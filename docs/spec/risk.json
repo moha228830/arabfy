@@ -1,0 +1,22 @@
+{
+  "tier": "T3",
+  "signals": {
+    "accounts": true,
+    "personal_data": true,
+    "money": true,
+    "payments": true,
+    "roles": ["platform_admin", "store_owner", "store_staff", "shopper", "app_developer_later"],
+    "multi_tenant": true,
+    "third_party_code": "themes and apps later",
+    "children": false,
+    "health": false,
+    "identity_documents": "merchant KYC handled by the payment gateway, not stored by the platform"
+  },
+  "reasons": [
+    "Payments: shoppers pay merchants through Paymob and cash on delivery, and merchants pay the platform a subscription.",
+    "Personal data of shoppers and merchants in many isolated stores; a leak between stores is the worst failure.",
+    "Several roles with different permissions: platform admin, store owner, store staff, shopper.",
+    "Stock and money invariants under concurrency: overselling and double charging must be impossible.",
+    "Later, third-party themes and apps run against merchant data, so scopes and isolation are needed from day one."
+  ]
+}

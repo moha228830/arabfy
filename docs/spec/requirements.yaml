@@ -1,0 +1,546 @@
+# Arabfy - requirements of phase 1 (closed launch in Egypt)
+# Each acceptance criterion names the test that will prove it.
+
+- id: REQ-001
+  title: التاجر يسجل وينشئ متجره
+  acceptance:
+    - id: AC-001-1
+      given: زائر مالوش حساب
+      when: يسجل برقم موبايل وإيميل ويختار اسم متجر متاح
+      then: يتعمل متجر بتجربة 14 يوم ورابط فرعي يفتح بثيم عربي
+      test: api/test/store_signup_test.go
+    - id: AC-001-2
+      given: اسم المتجر مستخدم قبل كده
+      when: تاجر تاني يحاول يسجل بنفس الاسم
+      then: التسجيل يترفض برسالة واضحة ومفيش متجر بيتعمل
+      test: api/test/store_signup_test.go
+  api: ["POST /v1/auth/signup", "POST /v1/stores"]
+  tests: [api/test/store_signup_test.go]
+
+- id: REQ-002
+  title: عزل بيانات كل متجر عن التاني
+  acceptance:
+    - id: AC-002-1
+      given: متجرين A وB لكل واحد طلبات
+      when: موظف في المتجر A يطلب طلب برقم تابع للمتجر B
+      then: الرد 404 ومفيش أي بيانات من B بتظهر
+      test: api/test/tenant_isolation_test.go
+    - id: AC-002-2
+      given: اتصال بقاعدة البيانات من غير رقم متجر متحدد في الجلسة
+      when: الكود يقرأ من جدول الطلبات
+      then: القراءة ترجع صفر صفوف بسبب Row-Level Security
+      test: api/test/tenant_isolation_test.go
+    - id: AC-002-3
+      given: اتصال من الـ pool اتستخدم قبل كده في طلب تابع للمتجر A
+      when: طلب جديد من غير متجر يستخدم نفس الاتصال
+      then: يرجع صفر صفوف لأن رقم المتجر بيتحط بـ SET LOCAL جوه كل transaction
+      test: api/test/tenant_isolation_test.go
+    - id: AC-002-4
+      given: قاعدة بيانات بعد كل الـ migrations
+      when: اختبار الـ CI يعدّي على كل جدول فيه store_id
+      then: RLS متفعّل ومفروض على كل جدول، ومستخدم التطبيق مش مالك الجداول وما عندهوش BYPASSRLS
+      test: api/test/rls_coverage_test.go
+  api: ["GET /v1/orders/{id}"]
+  tests: [api/test/tenant_isolation_test.go]
+
+- id: REQ-003
+  title: التاجر يضيف منتج بمتغيرات ومخزون
+  acceptance:
+    - id: AC-003-1
+      given: صاحب متجر مسجل دخول
+      when: يضيف منتج بمقاسين ولونين وسعر ومخزون لكل متغير
+      then: يتعمل أربع متغيرات والمنتج يظهر في المتجر
+      test: api/test/products_test.go
+    - id: AC-003-2
+      given: سعر منتج بكسور زي 149.99 جنيه
+      when: يتخزن ويتقرأ
+      then: يتخزن 14999 قرش مع كود EGP ويرجع بنفس القيمة بالظبط
+      test: api/test/money_test.go
+  api: ["POST /v1/products", "GET /v1/products/{id}"]
+  tests: [api/test/products_test.go, api/test/money_test.go]
+
+- id: REQ-004
+  title: العميل يتصفح المتجر بسرعة وبالعربي
+  acceptance:
+    - id: AC-004-1
+      given: صفحة منتج اتطلبت قبل كده
+      when: عميل تاني يفتحها
+      then: في 1000 طلب خلال 60 ثانية من نفس المنطقة p95 أقل من 50ms ونسبة الكاش فوق 90%، والرد مفيهوش Set-Cookie وCache-Control بتاعه public
+      test: api/test/storefront_cache_test.go
+    - id: AC-004-2
+      given: التاجر غيّر سعر منتج
+      when: عميل يفتح صفحة المنتج بعد التغيير
+      then: يشوف السعر الجديد خلال أقل من 10 ثواني
+      test: api/test/storefront_cache_test.go
+    - id: AC-004-3
+      given: المتجر لغته الأساسية عربي
+      when: الصفحة تتعرض
+      then: الصفحة فيها lang=ar وdir=rtl، والأرقام بالشكل اللي التاجر اختاره، والفرق مع الصورة المرجعية أقل من 0.1%
+      test: api/test/storefront_rtl_test.go
+  api: ["GET /products/{handle}"]
+  tests: [api/test/storefront_cache_test.go]
+
+- id: REQ-005
+  title: السعر النهائي بيتحسب في السيرفر بس
+  acceptance:
+    - id: AC-005-1
+      given: سلة فيها منتج بـ 200 جنيه
+      when: العميل يبعت طلب الدفع وفيه إجمالي 1 جنيه
+      then: السيرفر يتجاهل الرقم المبعوت ويحسب 200 جنيه زائد الشحن
+      test: api/test/checkout_test.go
+  api: ["POST /v1/checkout"]
+  tests: [api/test/checkout_test.go]
+
+- id: REQ-006
+  title: مفيش بيع أكتر من المخزون
+  acceptance:
+    - id: AC-006-1
+      given: متغير مخزونه قطعة واحدة
+      when: عميلين يطلبوه في نفس اللحظة
+      then: طلب واحد بس ينجح والتاني يترفض بإن المنتج خلصان، والمخزون ما ينزلش تحت الصفر
+      test: api/test/inventory_concurrency_test.go
+  api: ["POST /v1/checkout"]
+  tests: [api/test/inventory_concurrency_test.go]
+
+- id: REQ-007
+  title: الدفع عند الاستلام مع تأكيد الموبايل
+  acceptance:
+    - id: AC-007-1
+      given: عميل اختار الدفع عند الاستلام
+      when: يدخل كود التأكيد اللي وصله على موبايله
+      then: الطلب يتعمل وحالة الدفع منتظر التحصيل
+      test: api/test/cod_test.go
+    - id: AC-007-2
+      given: رقم العميل في قائمة حظر المتجر
+      when: يحاول يطلب بالدفع عند الاستلام
+      then: الخيار ده ما يظهرش، والدفع بالكارت يفضل متاح
+      test: api/test/cod_test.go
+    - id: AC-007-3
+      given: عميل ليه طلبين مرتجعين في نفس المتجر
+      when: التاجر يفتح طلبه الجديد
+      then: يظهر تحذير بعدد المرتجعات
+      test: api/test/cod_test.go
+  api: ["POST /v1/checkout", "POST /v1/checkout/{id}/verify-phone"]
+  tests: [api/test/cod_test.go]
+
+- id: REQ-008
+  title: الدفع بالكارت عن طريق Paymob
+  acceptance:
+    - id: AC-008-1
+      given: عميل اختار الدفع بالكارت
+      when: Paymob يبعت إشعار نجاح بتوقيع صحيح
+      then: حالة الدفع تبقى مدفوع ويتسجل حدث في الـ Outbox
+      test: api/test/paymob_webhook_test.go
+    - id: AC-008-2
+      given: نفس إشعار النجاح وصل مرتين
+      when: السيرفر يعالج التاني
+      then: التكرار يتعرف برقم معاملة Paymob، ومفيش تغيير ولا حدث تاني، والرد 200
+      test: api/test/paymob_webhook_test.go
+    - id: AC-008-3
+      given: إشعار بتوقيع غلط أو مبلغ مختلف عن الطلب
+      when: يوصل للسيرفر
+      then: يترفض ويتسجل في سجل الأمان والطلب ما يتغيرش
+      test: api/test/paymob_webhook_test.go
+  api: ["POST /v1/webhooks/paymob"]
+  tests: [api/test/paymob_webhook_test.go]
+
+- id: REQ-009
+  title: حالات الطلب والدفع والشحن منفصلة وليها سجل
+  acceptance:
+    - id: AC-009-1
+      given: طلب مدفوع وما اتشحنش
+      when: التاجر يلغيه
+      then: الطلب يبقى ملغي، والمخزون يرجع، والدفع يفضل مدفوع لحد ما الاسترداد يتم
+      test: api/test/order_lifecycle_test.go
+    - id: AC-009-2
+      given: طلب اتشحن
+      when: حد يحاول يرجّعه لحالة جديد
+      then: الانتقال يترفض لأنه مش مسموح في آلة الحالات
+      test: api/test/order_lifecycle_test.go
+    - id: AC-009-3
+      given: أي تغيير في حالة الطلب
+      when: يتم
+      then: يتسجل مين عمله وإمتى ومن أنهي حالة لأنهي حالة
+      test: api/test/order_lifecycle_test.go
+  api: ["POST /v1/orders/{id}/cancel", "GET /v1/orders/{id}/events"]
+  tests: [api/test/order_lifecycle_test.go]
+
+- id: REQ-010
+  title: الشحن عن طريق Bosta وتتبع الشحنة
+  acceptance:
+    - id: AC-010-1
+      given: طلب جاهز للشحن
+      when: التاجر يضغط اشحن مع Bosta
+      then: تتعمل شحنة ويتحفظ رقم التتبع وحالة الشحن تبقى اتسلمت لشركة الشحن
+      test: api/test/shipping_test.go
+    - id: AC-010-2
+      given: Bosta بعتت إشعار بإن الشحنة اتسلمت واتحصّلت
+      when: السيرفر يعالجه
+      then: حالة الشحن تبقى اتسلمت وحالة الدفع تبقى اتحصّل عند شركة الشحن
+      test: api/test/shipping_test.go
+  api: ["POST /v1/orders/{id}/shipments", "POST /v1/webhooks/bosta"]
+  tests: [api/test/shipping_test.go]
+
+- id: REQ-011
+  title: مطابقة فلوس الدفع عند الاستلام
+  acceptance:
+    - id: AC-011-1
+      given: عشر طلبات اتحصّلت وشركة الشحن حوّلت تسعة بس
+      when: التاجر يفتح شاشة المطابقة
+      then: يشوف الطلب الناقص بالمبلغ المتوقع والفرق بالظبط
+      test: api/test/cod_reconciliation_test.go
+  api: ["GET /v1/reconciliation/cod"]
+  tests: [api/test/cod_reconciliation_test.go]
+
+- id: REQ-012
+  title: اشتراك التاجر بالجنيه
+  acceptance:
+    - id: AC-012-1
+      given: تاجر خلصت تجربته وما دفعش
+      when: يفتح لوحة التحكم
+      then: يقدر يشوف بياناته ويدفع، والمتجر ما يستقبلش طلبات جديدة، ومفيش بيانات بتتمسح
+      test: api/test/billing_test.go
+    - id: AC-012-2
+      given: تاجر على باقة بداية
+      when: يرقّي لباقة نمو في نص الشهر
+      then: يدفع الفرق للأيام الفاضلة بس والميزات تتفتح فورًا
+      test: api/test/billing_test.go
+  api: ["POST /v1/billing/subscribe", "POST /v1/billing/change-plan"]
+  tests: [api/test/billing_test.go]
+
+- id: REQ-013
+  title: صلاحيات موظفي المتجر
+  acceptance:
+    - id: AC-013-1
+      given: موظف صلاحيته الطلبات بس
+      when: يحاول يغير سعر منتج أو يشوف الفواتير
+      then: الرد 403 والمحاولة تتسجل
+      test: api/test/authz_test.go
+  api: ["POST /v1/staff/invite", "PATCH /v1/products/{id}"]
+  tests: [api/test/authz_test.go]
+
+- id: REQ-014
+  title: مدير المنصة يراجع ويوقف المتاجر
+  acceptance:
+    - id: AC-014-1
+      given: متجر اتبلغ عنه إنه نصب
+      when: مدير المنصة يوقفه مع سبب
+      then: المتجر يعرض صفحة إيقاف والسبب واسم المدير يتسجلوا في سجل التدقيق
+      test: api/test/admin_test.go
+  api: ["POST /v1/admin/stores/{id}/suspend"]
+  tests: [api/test/admin_test.go]
+
+- id: REQ-015
+  title: الأحداث ما بتضيعش (Outbox)
+  acceptance:
+    - id: AC-015-1
+      given: طلب اتعمل ونظام الرسائل واقف
+      when: نظام الرسائل يرجع يشتغل
+      then: الحدث يوصل مرة على الأقل برقم حدث ثابت، وبترتيب أحداث نفس الطلب، والتأخير أقل من 30 ثانية بعد رجوع النظام
+      test: api/test/outbox_test.go
+    - id: AC-015-2
+      given: مستهلك استلم نفس الحدث مرتين
+      when: يعالجه
+      then: الأثر يحصل مرة واحدة بس، والحدث اللي فشل 5 مرات يروح لقائمة الفاشل ويقدر يتعاد
+      test: api/test/outbox_test.go
+  api: []
+  tests: [api/test/outbox_test.go]
+
+- id: REQ-016
+  title: حقوق العميل في بياناته
+  acceptance:
+    - id: AC-016-1
+      given: عميل طلب مسح بياناته من متجر
+      when: التاجر ينفذ الطلب
+      then: مفيش أي بيانات شخصية ليه في الطلبات والأحداث والـ Outbox وفهرس البحث وسجل التدقيق، والمبالغ والأرقام المحاسبية تفضل
+      test: api/test/privacy_test.go
+    - id: AC-016-2
+      given: عميل طلب نسخة من بياناته
+      when: التاجر يصدّرها
+      then: ملف فيه كل بياناته وطلباته في المتجر ده بس
+      test: api/test/privacy_test.go
+    - id: AC-016-3
+      given: أي طلب للسيرفر فيه موبايل أو عنوان
+      when: يتكتب في الـ logs
+      then: القيم دي متغطية ومش ظاهرة
+      test: api/test/log_redaction_test.go
+  api: ["POST /v1/customers/{id}/redact", "GET /v1/customers/{id}/export"]
+  tests: [api/test/privacy_test.go, api/test/log_redaction_test.go]
+
+- id: REQ-017
+  title: انتهاء الطلبات غير المدفوعة ورجوع المخزون
+  acceptance:
+    - id: AC-017-1
+      given: طلب كارت منتظر الدفع بقاله 16 دقيقة ومدة الحجز 15
+      when: مهمة الانتهاء تشتغل
+      then: الطلب يبقى expired والدفع voided والمخزون يرجع بالظبط
+      test: api/test/order_expiry_test.go
+    - id: AC-017-2
+      given: طلب انتهى
+      when: إشعار نجاح صحيح من Paymob يوصل متأخر
+      then: الطلب ما يرجعش مفتوح، والدفع يبقى paid_after_expiry، ويتبعت استرداد تلقائي وتنبيه للتاجر
+      test: api/test/order_expiry_test.go
+  api: []
+  tests: [api/test/order_expiry_test.go]
+
+- id: REQ-018
+  title: منع تكرار الطلب لو العميل ضغط مرتين
+  acceptance:
+    - id: AC-018-1
+      given: طلبين checkout بنفس Idempotency-Key ونفس المحتوى
+      when: يوصلوا في نفس اللحظة
+      then: طلب واحد بس يتعمل والردين متطابقين
+      test: api/test/idempotency_test.go
+    - id: AC-018-2
+      given: نفس المفتاح بمحتوى مختلف
+      when: يوصل خلال 24 ساعة
+      then: الرد 422 ومفيش طلب جديد
+      test: api/test/idempotency_test.go
+  api: ["POST /v1/checkout"]
+  tests: [api/test/idempotency_test.go]
+
+- id: REQ-019
+  title: الاسترداد الكلي والجزئي والمرتجع
+  acceptance:
+    - id: AC-019-1
+      given: طلب مدفوع بـ 500 جنيه
+      when: التاجر يسترد 200 والبوابة تأكد
+      then: الدفع يبقى partially_refunded والمتبقي للاسترداد 300
+      test: api/test/refund_test.go
+    - id: AC-019-2
+      given: طلب اترد منه 300 من 500
+      when: التاجر يحاول يسترد 300 تانيين
+      then: الطلب يترفض لأن المجموع هيعدّي المدفوع، وقاعدة البيانات بترفضه حتى لو الكود فوّته
+      test: api/test/refund_test.go
+    - id: AC-019-3
+      given: شحنة دفع عند الاستلام رجعت للتاجر
+      when: التاجر يستلمها
+      then: المخزون يرجع ومصاريف الشحن الضايعة تتسجل وسجل مرتجعات العميل يزيد واحد
+      test: api/test/refund_test.go
+  api: ["POST /v1/orders/{id}/refunds", "POST /v1/shipments/{id}/receive-return"]
+  tests: [api/test/refund_test.go]
+
+- id: REQ-020
+  title: حماية كود الـ SMS من الإساءة والتكلفة
+  acceptance:
+    - id: AC-020-1
+      given: نفس الرقم طلب 3 أكواد في ساعة
+      when: يطلب الرابع
+      then: الرد 429 ومفيش رسالة بتتبعت
+      test: api/test/otp_limits_test.go
+    - id: AC-020-2
+      given: كود اتبعت
+      when: حد يدخل كود غلط 5 مرات، أو يدخل الكود الصح بعد 5 دقايق
+      then: الكود يتلغى والتأكيد يفشل، والكود متخزن مشفّر بـ hash
+      test: api/test/otp_limits_test.go
+    - id: AC-020-3
+      given: رقم بره مصر (مش +20)، أو IP طلب 10 أكواد في ساعة، أو المتجر وصل لحد الرسائل اليومي
+      when: يطلب كود
+      then: الطلب يترفض من غير إرسال، والدفع بالكارت يفضل متاح
+      test: api/test/otp_limits_test.go
+  api: ["POST /v1/checkout/{id}/send-otp", "POST /v1/checkout/{id}/verify-phone"]
+  tests: [api/test/otp_limits_test.go]
+
+- id: REQ-021
+  title: فشل تحصيل الاشتراك والفاتورة الضريبية
+  acceptance:
+    - id: AC-021-1
+      given: اشتراك نشط وكارت التجديد اترفض
+      when: تفشل محاولات يوم 1 و3 و5
+      then: الاشتراك يدخل فترة سماح 7 أيام بتنبيه، وبعدها يتوقف استقبال الطلبات واللوحة تفضل للقراءة
+      test: api/test/billing_test.go
+    - id: AC-021-2
+      given: باقة سعرها 1499 جنيه قبل الضريبة
+      when: تتعمل الفاتورة
+      then: الضريبة 14% = 209.86 جنيه والإجمالي 1708.86 بالقرش بالظبط
+      test: api/test/billing_test.go
+    - id: AC-021-3
+      given: تاجر بيرقّي من بداية لنمو وفاضل 15 يوم من 30
+      when: يتحسب الفرق
+      then: الفرق floor((899-499) × 15 / 30) = 200 جنيه قبل الضريبة
+      test: api/test/billing_test.go
+  api: ["POST /v1/billing/subscribe", "POST /v1/billing/change-plan", "GET /v1/billing/invoices"]
+  tests: [api/test/billing_test.go]
+
+- id: REQ-022
+  title: آلات الحالات كاملة ومختبرة
+  acceptance:
+    - id: AC-022-1
+      given: جداول الحالات المكتوبة في وثيقة المنتج
+      when: الاختبار يجرب كل زوج حالات للطلب والدفع والشحنة والاشتراك
+      then: الانتقالات اللي في الجدول بس بتنجح، والباقي يرجع 409 من غير أي تغيير
+      test: api/test/state_machines_test.go
+  api: []
+  tests: [api/test/state_machines_test.go]
+
+- id: REQ-023
+  title: حساب الإجمالي بالشحن والخصم والعملات
+  acceptance:
+    - id: AC-023-1
+      given: سلة بـ 450 جنيه وكوبون 10% وشحن الجيزة 50 ورسوم دفع عند الاستلام 10
+      when: الإجمالي يتحسب
+      then: 450 - 45 + 50 + 10 = 465 جنيه بالظبط
+      test: api/test/totals_test.go
+    - id: AC-023-2
+      given: سلة فوق حد الشحن المجاني بعد الخصم
+      when: الإجمالي يتحسب
+      then: الشحن صفر
+      test: api/test/totals_test.go
+    - id: AC-023-3
+      given: آلاف السلات العشوائية بالجنيه والدينار (3 خانات)
+      when: اختبار الخصائص يشتغل
+      then: مجموع السطور ناقص الخصم زائد الشحن والرسوم يساوي الإجمالي دايمًا، ومفيش كسور أصغر من وحدة العملة
+      test: api/test/money_test.go
+  api: ["POST /v1/checkout", "PUT /v1/shipping-zones", "POST /v1/discounts"]
+  tests: [api/test/totals_test.go, api/test/money_test.go]
+
+- id: REQ-024
+  title: الإشعارات
+  acceptance:
+    - id: AC-024-1
+      given: طلب جديد اتأكد
+      when: يتعمل
+      then: التاجر يوصله تنبيه والعميل توصله رسالة تأكيد بالعربي خلال 60 ثانية
+      test: api/test/notifications_test.go
+    - id: AC-024-2
+      given: مزوّد الرسائل واقف
+      when: رسالة لازم تتبعت
+      then: الطلب نفسه ما يفشلش، والرسالة تتعاد بعدين
+      test: api/test/notifications_test.go
+  api: []
+  tests: [api/test/notifications_test.go]
+
+- id: REQ-025
+  title: حماية حسابات التجار ومدير المنصة
+  acceptance:
+    - id: AC-025-1
+      given: حد جرّب باسورد غلط 10 مرات لنفس الحساب في 15 دقيقة
+      when: يحاول تاني
+      then: الرد 429، ورسالة الخطأ واحدة سواء الحساب موجود أو لأ
+      test: api/test/auth_test.go
+    - id: AC-025-2
+      given: مدير منصة
+      when: يسجل دخول من غير التحقق بخطوتين
+      then: الدخول يترفض
+      test: api/test/auth_test.go
+    - id: AC-025-3
+      given: مدير منصة بيدخل على لوحة تاجر للدعم
+      when: يبدأ الجلسة
+      then: لازم سبب مكتوب، والجلسة 30 دقيقة بس، والتاجر يشوف شريط إن حد من الدعم جوه، وكله في سجل تدقيق ما يتعدّلش
+      test: api/test/admin_test.go
+    - id: AC-025-4
+      given: توكن دخول التاجر
+      when: تعدّي 15 دقيقة
+      then: ينتهي، والتجديد بتوكن بيتغير كل مرة، واستخدام توكن تجديد قديم بيقفل كل الجلسات
+      test: api/test/auth_test.go
+  api: ["POST /v1/auth/login", "POST /v1/auth/refresh", "POST /v1/admin/impersonate"]
+  tests: [api/test/auth_test.go, api/test/admin_test.go]
+
+- id: REQ-026
+  title: اختبار العزل والصلاحيات على كل مسار فيه رقم
+  acceptance:
+    - id: AC-026-1
+      given: كل مسار في عقد الـ API فيه {id}
+      when: يتطلب بتوكن متجر تاني، أو بتوكن موظف ما عندوش الصلاحية
+      then: الرد 404 للمتجر التاني و403 للموظف، والاختبار بيتولد من العقد فمفيش مسار يفوت
+      test: api/test/bola_generated_test.go
+  api: []
+  tests: [api/test/bola_generated_test.go]
+
+- id: REQ-027
+  title: التاجر يشتغل بالدفع عند الاستلام لحد ما بوابة الدفع توافق عليه
+  acceptance:
+    - id: AC-027-1
+      given: تاجر طلبه عند Paymob لسه تحت المراجعة
+      when: عميل يفتح الدفع
+      then: الدفع عند الاستلام بس اللي ظاهر، والتاجر شايف حالة الطلب في لوحته
+      test: api/test/gateway_onboarding_test.go
+    - id: AC-027-2
+      given: مفاتيح Paymob بتاعة التاجر
+      when: تتخزن
+      then: تتخزن مشفّرة، وما بتظهرش في أي رد أو log
+      test: api/test/gateway_onboarding_test.go
+  api: ["PUT /v1/payments/settings"]
+  tests: [api/test/gateway_onboarding_test.go]
+
+- id: REQ-028
+  title: إشعارات البوابة وشركة الشحن بتتربط بالمتجر الصح
+  acceptance:
+    - id: AC-028-1
+      given: إشعار من Bosta برقم شحنة تابع للمتجر B وموقّع بمفتاح المتجر A
+      when: يوصل
+      then: يترفض ويتسجل في سجل الأمان
+      test: api/test/webhook_tenant_test.go
+    - id: AC-028-2
+      given: إشعار صحيح بس وقته أقدم من 5 دقايق
+      when: يوصل
+      then: يترفض عشان ما يتعادش استخدامه
+      test: api/test/webhook_tenant_test.go
+  api: ["POST /v1/webhooks/paymob", "POST /v1/webhooks/bosta"]
+  tests: [api/test/webhook_tenant_test.go]
+
+- id: REQ-029
+  title: المنصة ما بتشوفش أرقام الكروت
+  acceptance:
+    - id: AC-029-1
+      given: عميل بيدفع بالكارت
+      when: يكتب بيانات الكارت
+      then: بيكتبها في صفحة البوابة المستضافة بس، ومفيش مسار في الـ API بيستقبل رقم كارت
+      test: api/test/pci_scope_test.go
+  api: []
+  tests: [api/test/pci_scope_test.go]
+
+- id: REQ-030
+  title: اسم المتجر الفرعي
+  acceptance:
+    - id: AC-030-1
+      given: اسم محجوز زي www أو api أو admin، أو فيه حروف غير a-z و0-9 والشرطة، أو أقل من 3 أو أكتر من 30 حرف
+      when: تاجر يختاره
+      then: الاسم يترفض برسالة واضحة
+      test: api/test/store_signup_test.go
+  api: ["POST /v1/stores"]
+  tests: [api/test/store_signup_test.go]
+
+- id: REQ-031
+  title: النسخ الاحتياطي والاسترجاع
+  acceptance:
+    - id: AC-031-1
+      given: نسخة استرجاع لأي لحظة شغالة
+      when: تجربة الاسترجاع الشهرية تتعمل على بيئة منفصلة
+      then: البيانات ترجع بفقد أقل من 5 دقايق في أقل من ساعة، والنتيجة تتسجل
+      test: ops/restore_drill.md
+  api: []
+  tests: [ops/restore_drill.md]
+
+- id: REQ-032
+  title: اختبار الضغط قبل الإطلاق
+  acceptance:
+    - id: AC-032-1
+      given: 20 طلب checkout في الثانية لمدة 10 دقايق موزعين على 50 متجر
+      when: اختبار الضغط يشتغل
+      then: p95 للـ checkout أقل من 400ms، والأخطاء أقل من 0.1%، ومفيش مخزون نزل تحت الصفر
+      test: load/checkout_load.js
+  api: []
+  tests: [load/checkout_load.js]
+
+- id: REQ-033
+  title: تجربة محرك الثيمات قبل الاعتماد عليه
+  acceptance:
+    - id: AC-033-1
+      given: مجموعة قوالب اختبار من ثيمنا العربي
+      when: تتعرض بالمحرك المرشح
+      then: كلها تطلع زي المتوقع، والصفحة بتتعرض في أقل من 5ms بدون كاش، والقالب اللي بيلف للأبد بيتوقف عند الحد. لو فشل، ننقل للبديل
+      test: spikes/liquid_spike_test.go
+  api: []
+  tests: [spikes/liquid_spike_test.go]
+
+- id: REQ-034
+  title: تصدير بيانات التاجر
+  acceptance:
+    - id: AC-034-1
+      given: تاجر عنده 5000 طلب
+      when: يطلب تصدير الطلبات
+      then: يوصله ملف CSV بكل طلباته هو بس في أقل من دقيقة، والعملية تتسجل في سجل التدقيق
+      test: api/test/export_test.go
+  api: ["POST /v1/exports"]
+  tests: [api/test/export_test.go]

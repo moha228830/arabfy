@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+/bin/
+/dist/
+node_modules/
+__pycache__/
+coverage.out
