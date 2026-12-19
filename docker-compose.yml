@@ -45,6 +45,9 @@ services:
       - .:/app
       - node_modules:/app/node_modules
       - pnpm-store:/pnpm-store
+      # Local development only: the local workshop provider starts workshop
+      # containers through the Docker API (spec §5.4). Deployed, workshops are E2B.
+      - /var/run/docker.sock:/var/run/docker.sock
     networks: [core, workshop]
     depends_on:
       db:
@@ -65,6 +68,9 @@ services:
     volumes:
       - .:/app
       - node_modules:/app/node_modules
+      # Local development only: the real-model tests (BLD-1, BLD-13) need a
+      # browser for gate checks b7 and b8 and workshops at the same time.
+      - /var/run/docker.sock:/var/run/docker.sock
     networks: [core]
     depends_on:
       db:
