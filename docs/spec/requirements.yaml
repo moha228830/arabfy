@@ -30,7 +30,7 @@
   milestone: m3
   text: "مسار جديد فيه معرّف وليس في اختبار TEN-4 يُفشل البناء"
   tests:
-    - test/gates/route-coverage.test.ts
+    - test/tenancy/routes-coverage.test.ts
 
 - id: TEN-6
   milestone: m0
@@ -621,19 +621,22 @@
   milestone: m6
   text: "**المطابقة:** صور الصفحة الرئيسية وصندوق الذكاء والمحرّر في Arabfy تطابق صور نوبل عند 540d4b99 على 390 و1440 بالعربية والإنجليزية، ما عدا المناطق المذكورة في القسم 13.2"
   tests:
-    - test/ui/parity.browser.test.ts
+    - test/web/parity.browser.test.ts
 
 - id: UI-5
   milestone: m6
   text: "كل مسار تناديه الصفحة له جواب في `compat-routes.md`، ومسار جديد بلا جواب يُفشل البناء. لكل مسار منفَّذ: شكل الرد وشكل الخطأ يطابقان مخططًا مستخرجًا من ردود نوبل المسجّلة"
   tests:
-    - test/compat/shapes.test.ts
+    - test/compat/routes.test.ts
+    - test/compat/auth.test.ts
+    - test/compat/projects.test.ts
 
 - id: UI-6
   milestone: m6
   text: "كل ما في جدول «يُخفى» غير ظاهر وغير قابل للوصول بالعربية والإنجليزية وعلى الجوال"
   tests:
-    - test/ui/hidden.browser.test.ts
+    - test/web/hidden.browser.test.ts
+    - test/compat/hidden.test.ts
 
 - id: UI-7
   milestone: m6
@@ -657,7 +660,7 @@
   milestone: m3
   text: "رحلة الدخول كما في نوبل: تسجيل يُظهر رموز الاسترجاع، وخروج، واستعادة برمز، ودخول. وزر Google غير ظاهر"
   tests:
-    - test/e2e/auth.browser.test.ts
+    - test/web/journey.browser.test.ts
 
 - id: UI-11
   milestone: m6
@@ -765,13 +768,14 @@
   milestone: m3
   text: "كل مسار يغيّر بيانات ويعتمد على كوكي (لوحة المدير، ونماذج المتجر، وإتمام الطلب) يرفض الطلب بلا رمزه أو بـ `Origin` غريب. ومسارات `/api` و`/v1` لا تقبل كوكي بديلًا عن الترويسة"
   tests:
-    - test/security/csrf.test.ts
+    - test/security/admin-csrf.test.ts
+    - test/security/auth-required.test.ts
 
 - id: SEC-3
   milestone: m3
   text: "كل مسار غير معلَن عامًّا يرفض الطلب بلا جلسة"
   tests:
-    - test/security/authn.test.ts
+    - test/security/auth-required.test.ts
 
 - id: SEC-4
   milestone: m4
@@ -837,10 +841,11 @@
   milestone: m3
   text: "سكربت مضمَّن بلا الرقم العشوائي في صفحة المنصة لا يُنفَّذ، والصفحة تعمل كاملة تحت السياسة بلا خطأ في الكونسول"
   tests:
-    - test/security/platform-csp.browser.test.ts
+    - test/web/csp.browser.test.ts
 
 - id: SEC-15
   milestone: m3
   text: "كل زوج في جدول دورة حياة المتجر: المسموح ينجح لمن يحقّ له، والباقي يُرفض"
   tests:
     - test/stores/lifecycle-states.test.ts
+    - test/stores/lifecycle-reopen.test.ts
