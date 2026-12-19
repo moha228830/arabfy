@@ -1,0 +1,62 @@
+// What a store is, as the page and the other modules see it (spec 13.2, 17).
+// Pure code: parsing of the few fields a merchant types, and the shapes.
+import type { StaffGroup } from '../../../kernel/actor.ts';
+import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { StoreStatus } from './lifecycle.ts';
+
+export const STORE_LOCALES = ['ar', 'en'] as const;
+export type StoreLocale = (typeof STORE_LOCALES)[number];
+export const DEFAULT_LOCALE: StoreLocale = 'ar';
+
+export const MEMBER_ROLES = ['owner', 'staff'] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+/** What the caller is in the store it asked about: a member, or a platform admin passing through. */
+export type StoreRole = MemberRole | 'platform_admin';
+
+export const STORE_NAME_MAX = 80;
+/** The name of the location every store is born with (spec 15.1); the panel shows it translated. */
+export const DEFAULT_LOCATION_NAME = 'main';
+
+/** One store as the project list needs it. */
+export interface StoreSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly subdomain: string;
+  readonly status: StoreStatus;
+  readonly starred: boolean;
+  readonly currency: CurrencyCode;
+  readonly locale: StoreLocale;
+  readonly role: StoreRole;
+  readonly createdAt: Date;
+}
+
+export interface Member {
+  readonly accountId: string;
+  readonly role: MemberRole;
+  readonly groups: readonly StaffGroup[];
+  readonly createdAt: Date;
+}
+
+/** A name of 1 to 80 characters once trimmed (the database counts code points, so does this). */
+export function parseStoreName(raw: string): string | undefined {
+  const name = raw.trim();
+  const length = Array.from(name).length;
+  return length >= 1 && length <= STORE_NAME_MAX ? name : undefined;
+}
+
+export function parseCurrency(raw: string): CurrencyCode | undefined {
+  return isCurrencyCode(raw) ? raw : undefined;
+}
+
+export function parseLocale(raw: string): StoreLocale | undefined {
+  return STORE_LOCALES.find((l) => l === raw);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The id in its one spelling (lower case), or undefined when it is not a UUID. */
+export function parseUuid(raw: string): string | undefined {
+  const id = raw.toLowerCase();
+  return UUID.test(id) ? id : undefined;
+}
