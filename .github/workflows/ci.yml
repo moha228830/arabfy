@@ -31,35 +31,22 @@ jobs:
 
   node:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_DB: arabfy
-          # CI only: the database is reachable from this job alone.
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d arabfy"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-    env:
-      PGHOST: localhost
-      PGPORT: "5432"
-      PGUSER: postgres
-      PGDATABASE: arabfy
+    # The tests run exactly as they do on a developer's machine: inside the
+    # compose `dev` container, which starts workshop containers through the
+    # Docker socket and joins their networks (spec 12.3). They cannot run on
+    # the runner itself, because the platform must be a container for that.
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm gates
-      - run: pnpm test
+      - name: Build the workshop and extraction images
+        run: |
+          docker build -t arabfy-workshop:dev docker/workshop
+          docker build -t arabfy-extract:dev docker/extract
+      - name: Start Postgres
+        run: docker compose up -d --wait db
+      - name: Install, typecheck, lint, gates and tests
+        run: >-
+          docker compose run --rm dev sh -c
+          "CI=true pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm gates && pnpm test"
+      - name: Leave nothing behind
+        if: always()
+        run: docker compose down -v
