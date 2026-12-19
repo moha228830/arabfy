@@ -1,0 +1,4 @@
+# The only third-party package: pypdfium2, pinned by version and by the sha256 of its
+# Linux x86-64 wheel (the same pin nobel's sandbox image uses, from nobel
+# src/platform/pdfExtract.ts at main 540d4b99). pip refuses any other file.
+pypdfium2==5.15.2 --hash=sha256:dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37
