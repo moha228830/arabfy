@@ -59,6 +59,8 @@ services:
     environment:
       PGHOST: db
       PGDATABASE: arabfy
+      # Node 22.12 in this image runs the .ts render workers only with this flag.
+      NODE_OPTIONS: --experimental-strip-types
     command: ["sleep", "infinity"]
     volumes:
       - .:/app
