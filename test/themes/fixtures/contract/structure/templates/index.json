@@ -1,0 +1,17 @@
+{
+  "sections": {
+    "slides": {
+      "type": "slides",
+      "settings": { "title": "Seasonal <picks>" },
+      "blocks": {
+        "s1": { "type": "slide", "settings": { "heading": "First", "text": "Line one", "link": "/collections/all", "cta": "Shop" } },
+        "q1": { "type": "quote", "settings": { "text": "\"Quoted\" & praised" } },
+        "s2": { "type": "slide", "settings": { "heading": "Second" } }
+      },
+      "block_order": ["s2", "q1", "s1"]
+    },
+    "intro": { "type": "text", "settings": { "heading": "Overridden heading", "align": "center" } },
+    "plain": { "type": "text", "settings": {} }
+  },
+  "order": ["intro", "slides", "plain"]
+}

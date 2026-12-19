@@ -1,0 +1,59 @@
+// Serving a file of a theme version (spec 11.1, 11.3): /assets/<version>/<file>.
+// A version never changes, so its files are kept for ever. Which versions a
+// host may ask for: a store address, the published one and the ones it
+// replaced (a page already in a browser still needs its files); a preview
+// address, the version of its token and no other. A draft is nobody's else.
+import { isAppError } from '../../../../kernel/errors.ts';
+import { engineResponse, resolveTarget, RETRY_AFTER_SECONDS } from './target.ts';
+import type { AssetRequest, FileResponse, PageResponse, StorefrontDeps } from './types.ts';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+const FILE_MAX = 255;
+
+// Only what a text column can hold. Images and fonts are binary: they will be
+// served from the media store (m4), not from theme_files.
+const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
+  ['.css', 'text/css; charset=utf-8'],
+  ['.js', 'text/javascript; charset=utf-8'],
+]);
+
+/** A path below assets/ that cannot leave it: plain segments, no dot segments, no separators but `/`. */
+export function safeAssetPath(file: string): string | undefined {
+  if (file === '' || file.length > FILE_MAX) return undefined;
+  const segments = file.split('/');
+  return segments.every((segment) => SEGMENT.test(segment) && segment !== '..') ? file : undefined;
+}
+
+function contentTypeOf(file: string): string | undefined {
+  const dot = file.lastIndexOf('.');
+  return dot === -1 ? undefined : CONTENT_TYPES.get(file.slice(dot).toLowerCase());
+}
+
+export async function serveAsset(deps: StorefrontDeps, request: AssetRequest): Promise<PageResponse | FileResponse> {
+  const resolved = await resolveTarget(deps, request.host, request.serviceWorkerFetch);
+  if (!resolved.ok) return resolved.response;
+  const { target } = resolved;
+  const missing = engineResponse('not_found', target.preview);
+
+  const file = safeAssetPath(request.file);
+  const contentType = file === undefined ? undefined : contentTypeOf(file);
+  if (file === undefined || contentType === undefined || !UUID.test(request.version)) return missing;
+
+  try {
+    if (target.preview) {
+      if (target.previewVersionId !== request.version) return missing;
+    } else {
+      const status = await deps.themes.versionStatus(target.storeId, request.version);
+      if (status !== 'published' && status !== 'superseded') return missing;
+    }
+    const files = await deps.themes.files(target.storeId, request.version);
+    const body = files === undefined || !Object.hasOwn(files, `assets/${file}`) ? undefined : files[`assets/${file}`];
+    if (body === undefined) return missing;
+    return { kind: 'file', status: 200, body, contentType, cache: target.preview ? 'none' : 'immutable', preview: target.preview };
+  } catch (error) {
+    deps.log.error('storefront.asset_failed', { storeId: target.storeId, versionId: request.version, error: error instanceof Error ? error.message : String(error) });
+    const unavailable = isAppError(error) && error.kind === 'unavailable';
+    return engineResponse(unavailable ? 'unavailable' : 'error', target.preview, unavailable ? RETRY_AFTER_SECONDS : undefined);
+  }
+}

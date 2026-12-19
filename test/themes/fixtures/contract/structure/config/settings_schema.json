@@ -1,0 +1,7 @@
+[
+  { "name": "Colors", "settings": [
+    { "type": "color", "id": "color_bg", "label": "Background", "default": "#fafafa" },
+    { "type": "color", "id": "color_ink", "label": "Ink", "default": "#222222" },
+    { "type": "select", "id": "font", "label": "Font", "options": [ { "value": "sans", "label": "Sans" }, { "value": "serif", "label": "Serif" } ], "default": "sans" }
+  ] }
+]

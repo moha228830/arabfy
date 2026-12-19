@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="{{ request.locale }}">
+<head>
+<meta charset="utf-8">
+{{ content_for_header }}
+{{ 'basics.css' | asset_url | stylesheet_tag }}
+</head>
+<body class="template-{{ template.name }}" data-page-type="{{ request.page_type }}" data-path="{{ request.path }}">
+{% section 'header' %}
+<main>
+{{ content_for_layout }}
+</main>
+{% section 'footer' %}
+</body>
+</html>

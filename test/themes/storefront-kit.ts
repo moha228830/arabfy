@@ -1,0 +1,144 @@
+// Shared set-up for the storefront HTTP tests (spec 11.3, 11.4, 11.7): a cloned
+// database, the real render pool on the render role, the real use case and its
+// Postgres ports, and a Fastify instance with the storefront plugin. A test file
+// builds one harness and seeds stores into it.
+import { readdir, readFile } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
+import { createFixedClock, type FixedClock } from '../../src/kernel/clock.ts';
+import type { UrlConfig } from '../../src/kernel/http/urls.ts';
+import { createPreviewTokens, type PreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
+import { createStorefront, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
+import type { RenderRequest, RenderResult, Renderer, ThemeSource } from '../../src/modules/themes/domain/render-types.ts';
+import { createPostgresPreviewTokenStore } from '../../src/modules/themes/infra/postgres-preview-tokens.ts';
+import { createRenderPool, type RenderPool } from '../../src/modules/themes/infra/render/index.ts';
+import { createPostgresStorefrontPorts, createSampleMedia } from '../../src/modules/themes/infra/storefront/index.ts';
+import { storefrontRoutes } from '../../src/modules/themes/http/storefront-routes.ts';
+import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
+import { seedStore, seedVersion, type SeededStore } from './db-seed.ts';
+
+export const URLS: UrlConfig = { scheme: 'http', platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost' };
+
+const BASE_ROOT = fileURLToPath(new URL('../../themes/base/', import.meta.url));
+const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
+
+let baseFiles: ThemeSource | undefined;
+
+/** Every text file of themes/base, by theme path. */
+export async function baseThemeFiles(): Promise<ThemeSource> {
+  if (baseFiles !== undefined) return baseFiles;
+  const files: Record<string, string> = {};
+  async function walk(dir: string): Promise<void> {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else if (/\.(liquid|json|css|js)$/u.test(entry.name)) files[relative(BASE_ROOT, path).split(sep).join('/')] = await readFile(path, 'utf8');
+    }
+  }
+  await walk(BASE_ROOT);
+  baseFiles = files;
+  return files;
+}
+
+/** The base theme with a marker on the body, so a test can tell which version was rendered. */
+export async function markedThemeFiles(marker: string): Promise<ThemeSource> {
+  const files = await baseThemeFiles();
+  const layout = files['layout/theme.liquid'] ?? '';
+  return { ...files, 'layout/theme.liquid': layout.replace('<body ', `<body data-version="${marker}" `) };
+}
+
+export interface HarnessOptions {
+  /** Wraps the real renderer: to count calls or to make it fail. */
+  readonly wrapRenderer?: (real: Renderer) => Renderer;
+  readonly poolSize?: number;
+  /** The render pool's kill timer; the default is the contract's 2 s. */
+  readonly renderTimeoutMs?: number;
+  readonly sampleMedia?: boolean;
+  readonly cacheBytes?: number;
+}
+
+export interface Calls {
+  renders: number;
+  readonly renderRequests: RenderRequest[];
+  readonly logged: { readonly event: string; readonly fields: Readonly<Record<string, unknown>> }[];
+}
+
+export interface Harness {
+  readonly td: TestDatabase;
+  readonly app: FastifyInstance;
+  readonly clock: FixedClock;
+  readonly previews: PreviewTokens;
+  readonly calls: Calls;
+  readonly pool: RenderPool;
+  /** One request to a host; the status, headers and body come back. */
+  get(host: string, path: string, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
+  send(method: 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'OPTIONS', host: string, path: string): Promise<LightMyRequestResponse>;
+  /** A store with its theme published (the base theme unless `files` is given). */
+  seedLiveStore(subdomain: string, options?: { status?: string; files?: ThemeSource }): Promise<SeededStore & { readonly versionId: string }>;
+  close(): Promise<void>;
+}
+
+export const storeHost = (subdomain: string): string => `${subdomain}.${URLS.storesDomain}`;
+export const previewHost = (token: string, subdomain: string): string => `${token}--${subdomain}.${URLS.storesDomain}`;
+
+export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
+  const td = await createTestDatabase();
+  // The render workers connect from the environment: point them at the clone.
+  const previousDatabase = process.env['PGDATABASE'];
+  process.env['PGDATABASE'] = td.name;
+  // Kept for the harness's whole life: a worker that is replaced after a kill reads it again.
+  const pool = createRenderPool({ size: options.poolSize ?? 2, ...(options.renderTimeoutMs === undefined ? {} : { renderTimeoutMs: options.renderTimeoutMs }) });
+  await pool.ready();
+
+  const calls: Calls = { renders: 0, renderRequests: [], logged: [] };
+  const counting: Renderer = {
+    async render(request): Promise<RenderResult> {
+      calls.renders += 1;
+      calls.renderRequests.push(request);
+      return pool.render(request);
+    },
+    close: () => pool.close(),
+  };
+  const renderer = options.wrapRenderer === undefined ? counting : options.wrapRenderer(counting);
+
+  const clock = createFixedClock(new Date());
+  const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(td.db), clock });
+  const ports = createPostgresStorefrontPorts(td.db, options.cacheBytes === undefined ? {} : { cacheBytes: options.cacheBytes });
+  const log: StorefrontLog = { error: (event, fields) => void calls.logged.push({ event, fields }) };
+  const storefront = createStorefront({ urls: URLS, ...ports, previews, renderer, log });
+
+  const app = Fastify({ logger: false });
+  await app.register(
+    storefrontRoutes({
+      storefront,
+      urls: URLS,
+      ...(options.sampleMedia === true ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}),
+    }),
+  );
+  await app.ready();
+
+  return {
+    td,
+    app,
+    clock,
+    previews,
+    calls,
+    pool,
+    get: (host, path, headers = {}) => app.inject({ method: 'GET', url: path, headers: { host, ...headers } }),
+    send: (method, host, path) => app.inject({ method, url: path, headers: { host } }),
+    async seedLiveStore(subdomain, seedOptions = {}) {
+      const store = await seedStore(td, subdomain, { nameAr: `متجر ${subdomain}`, nameEn: `Shop ${subdomain}`, currency: 'QAR' });
+      await td.admin.query('UPDATE stores SET status = $2 WHERE id = $1', [store.id, seedOptions.status ?? 'active']);
+      const versionId = await seedVersion(td, store.id, { final: 'published', files: seedOptions.files ?? (await baseThemeFiles()) });
+      return { ...store, versionId };
+    },
+    async close() {
+      await app.close();
+      await pool.close();
+      if (previousDatabase === undefined) delete process.env['PGDATABASE'];
+      else process.env['PGDATABASE'] = previousDatabase;
+      await td.drop();
+    },
+  };
+}
