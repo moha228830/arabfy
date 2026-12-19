@@ -1,0 +1,55 @@
+{%- assign current = product.selected_or_first_available_variant -%}
+<article class="container product">
+  <div class="product__gallery">
+    {%- for image in product.images -%}
+      <div class="product__image">{{ image | image_url: width: 900 | img_tag: image.alt }}</div>
+    {%- endfor -%}
+  </div>
+  <div class="product__info">
+    <h1 class="product__title">{{ product.title }}</h1>
+    <p class="product__price" data-product-price>
+      <s class="price__compare" data-price-compare{% unless current.compare_at_price %} hidden{% endunless %}>{% if current.compare_at_price %}{{ current.compare_at_price | money }}{% endif %}</s>
+      <span class="price__now" data-price-now>{{ current.price | money }}</span>
+    </p>
+    {%- unless product.available -%}
+      <p class="notice" role="status">{{ 'product.sold_out' | t }}</p>
+    {%- endunless -%}
+    {% form 'cart_add', product %}
+      {%- if product.variants.size > 1 -%}
+        <div class="field">
+          <label for="variant-{{ section.id }}">{{ product.options | join: ' / ' }}</label>
+          <select id="variant-{{ section.id }}" name="id" data-variant-select>
+            {%- for variant in product.variants -%}
+              <option value="{{ variant.id }}"
+                data-price="{{ variant.price | money }}"
+                data-compare="{% if variant.compare_at_price %}{{ variant.compare_at_price | money }}{% endif %}"
+                {%- if variant.id == current.id %} selected{% endif -%}
+                {%- unless variant.available %} disabled{% endunless -%}>
+                {{ variant.title }}{% unless variant.available %} ({{ 'product.sold_out' | t }}){% endunless %}
+              </option>
+            {%- endfor -%}
+          </select>
+        </div>
+      {%- else -%}
+        <input type="hidden" name="id" value="{{ current.id }}">
+      {%- endif -%}
+      <div class="field">
+        <label for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
+        <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
+      </div>
+      <button class="button button--block" type="submit"{% unless current.available %} disabled{% endunless %}>
+        {%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
+      </button>
+    {% endform %}
+    {%- if product.description != blank -%}
+      <div class="rte product__description">{{ product.description }}</div>
+    {%- endif -%}
+  </div>
+</article>
+
+{% schema %}
+{
+  "name": "Product",
+  "settings": []
+}
+{% endschema %}

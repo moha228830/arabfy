@@ -319,12 +319,14 @@
   text: "الثيم الأساسي يجتاز البوابة كاملة"
   tests:
     - test/themes/base.test.ts
+    - test/themes/base.browser.test.ts
 
 - id: THM-2
   milestone: m1
   text: "لكل فحص في البوابة ثيم معيب واحد على الأقل يُرفض بذلك الفحص تحديدًا"
   tests:
     - test/themes/gate-rejects.test.ts
+    - test/themes/gate-rejects.browser.test.ts
 
 - id: THM-3
   milestone: m1
@@ -415,6 +417,7 @@
   text: "رمز معاينة منتهٍ أو لمتجر آخر يرجع 404، والرد بلا تخزين"
   tests:
     - test/themes/preview.test.ts
+    - test/themes/preview-http.test.ts
 
 - id: THM-18
   milestone: m1

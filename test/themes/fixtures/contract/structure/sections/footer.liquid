@@ -1,0 +1,16 @@
+<footer id="{{ section.id }}">
+  <p>{{ section.settings.copyright }}</p>
+  <h2>{{ 'footer.links' | t }}</h2>
+  <ul>
+    {%- for block in section.blocks %}
+    <li class="{{ block.type }}" data-block="{{ block.id }}"><a href="{{ block.settings.url }}">{{ block.settings.label }}</a></li>
+    {%- endfor %}
+  </ul>
+</footer>
+{% schema %}
+{
+  "name": "Footer",
+  "settings": [ { "type": "text", "id": "copyright", "label": "Copyright", "default": "(c) default" } ],
+  "blocks": [ { "type": "link", "settings": [ { "type": "text", "id": "label", "label": "Label", "default": "Link" }, { "type": "url", "id": "url", "label": "URL", "default": "/" } ] } ]
+}
+{% endschema %}

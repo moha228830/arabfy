@@ -1,0 +1,3 @@
+[
+  { "name": "Colors", "settings": [ { "type": "color", "id": "color_primary", "label": "Primary", "default": "#112233" } ] }
+]

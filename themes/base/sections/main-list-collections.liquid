@@ -1,0 +1,32 @@
+<section class="container">
+  <header class="page-head">
+    <h1 class="page-head__title">{{ 'list_collections.title' | t }}</h1>
+  </header>
+  {%- paginate collections by 12 -%}
+    <ul class="grid" role="list">
+      {%- for item in collections -%}
+        <li>
+          <article class="card">
+            <a class="card__link" href="{{ item.url }}">
+              <div class="card__media">
+                {%- if item.image -%}{{ item.image | image_url: width: 480 | img_tag: item.image.alt }}{%- endif -%}
+              </div>
+              <p class="card__title">{{ item.title }}</p>
+              <p class="muted">{{ item.products_count }} {{ 'collection.products_count' | t }}</p>
+            </a>
+          </article>
+        </li>
+      {%- endfor -%}
+    </ul>
+    {%- if paginate.pages > 1 -%}
+      <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
+    {%- endif -%}
+  {%- endpaginate -%}
+</section>
+
+{% schema %}
+{
+  "name": "Collection list",
+  "settings": []
+}
+{% endschema %}

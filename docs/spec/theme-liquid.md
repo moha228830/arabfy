@@ -1,0 +1,116 @@
+# مرجع Liquid للثيم (العقد 1)
+
+هذا ما يكتبه الثيم بالضبط، ويطبّقه العارض بالضبط. المصدر البرمجي للقوائم هو `src/modules/themes/domain/contract.ts`، وأشكال البيانات في `storefront-data.ts`. الأسماء والسلوك على طريقة ثيمات Shopify (Online Store 2.0) حيث لا يُذكر غير ذلك، لأن نموذج الذكاء يعرفها جيدًا.
+
+## القوالب والأقسام
+
+- `templates/<اسم>.json`:
+
+```json
+{
+  "sections": {
+    "hero": { "type": "hero", "settings": { "heading": "..." }, "blocks": { "b1": { "type": "slide", "settings": {} } }, "block_order": ["b1"] }
+  },
+  "order": ["hero"]
+}
+```
+
+- اسم القالب يحدد الملف: `product` ← `templates/product.json`، وصفحة بقالب `page.about` ← `templates/page.about.json`.
+- العارض يعرض أقسام `order` بترتيبها، كلٌّ في `<div id="section-<id>" class="section section-<type>">`، ويضع الناتج في `content_for_layout`، ثم يعرض `layout/theme.liquid`.
+- **داخل القسم:** `section.id` و`section.settings.<x>` و`section.blocks` (مرتّبة حسب `block_order`، ولكل block: `block.id` و`block.type` و`block.settings`).
+- **قيم الإعدادات:** تؤخذ من JSON القالب. والإعداد غير المذكور يأخذ `default` من مخطط القسم.
+- `{% schema %} … {% endschema %}` في آخر القسم: JSON فيه `name` و`settings` (لكل إعداد `type` و`id` و`label` و`default` اختياري) و`blocks` اختياري. لا يُعرض شيء منه.
+  - أنواع الإعدادات: `text` و`textarea` و`richtext` و`number` و`range` و`checkbox` و`select` و`color` و`image_picker` و`url` و`product` و`collection` و`content_type`.
+- `{% section 'name' %}`: يعرض قسمًا ثابتًا في `layout` (مثل الرأس والتذييل)، وإعداداته من `config/settings_data.json` تحت `sections.<name>`.
+- `{% render 'snippet', var: value %}`: من `snippets/` فقط، بنطاق معزول. عمق التضمين حتى 10.
+- `{% style %} … {% endstyle %}`: يخرج `<style>` (الأنماط المضمَّنة مسموحة).
+
+## الكائنات (أسماء Liquid)
+
+| الكائن | الحقول |
+| --- | --- |
+| `shop` | `name` و`currency` و`locale` و`locales` و`email` و`phone` و`whatsapp` |
+| `product` | `id` و`handle` و`title` و`description` و`url` و`images` و`featured_image` و`options` و`variants` و`selected_or_first_available_variant` و`available` و`price` و`price_min` و`price_max` و`compare_at_price` و`fields.<x>` |
+| المتغير | `id` و`title` و`options` و`price` و`compare_at_price` و`sku` و`available` |
+| `collection` | `id` و`handle` و`title` و`description` و`url` و`image` و`products` و`products_count` و`fields.<x>` |
+| `collections` | `collections['handle']` أو `collections.handle` لتصنيف واحد، و`{% for c in collections %}` للكل (مرقَّمة) |
+| `content` | `content.<type>` قائمة إدخالات مرقَّمة، ولكل إدخال `id` وحقوله باسمها |
+| `page` | `handle` و`title` و`content` و`url` |
+| `cart` | `item_count` و`items` و`total_price` و`currency` (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية) |
+| `search` | `terms` و`results` و`results_count` (مرقَّمة) |
+| `settings` | قيم `config/settings_data.json` تحت `current` |
+| `request` | `locale` و`path` و`host` و`page_type` |
+| `routes` | `root_url` و`cart_url` و`search_url` و`collections_url` و`all_products_collection_url` |
+| `template` | `name` (مثل `product`) |
+
+- **المال:** قيمة المال في Liquid رقم صحيح بأصغر وحدة للعملة (مثل `price` = 12500). العرض بفلتر `money` (يعطي `125.00 ر.ق` أو `QAR 125.00` حسب اللغة) أو بفلتر `money_without_currency`. لا حساب للمال في الثيم.
+- **الصورة:** `src` و`alt` و`width` و`height`. تُعرض بـ `{{ image | image_url: width: 600 | img_tag: image.alt }}`.
+
+## الترقيم
+
+```liquid
+{% paginate collection.products by 12 %}
+  {% for product in collection.products %} … {% endfor %}
+  {{ paginate | default_pagination }}
+{% endpaginate %}
+```
+
+- الحدّ الأقصى 48 في الصفحة. القائمة غير المرقَّمة تعطي أول 48 فقط.
+- `paginate` فيه `current_page` و`pages` و`items` و`previous` و`next`.
+
+## النماذج
+
+`{% form 'cart_add', product %} … {% endform %}` يخرج `<form method="post" action="/cart/add">`، ومعه حقل خفي باسم `form_type` ورمز حماية. الأنواع: `cart_add` و`cart_update` و`checkout` و`contact` و`newsletter`. وحقل المتغير في `cart_add` اسمه `id`.
+
+## الفلاتر الخاصة بالمحرّك
+
+| الفلتر | المثال |
+| --- | --- |
+| `t` | `{{ 'cart.title' \| t }}` من `locales/<اللغة>.json`، ومفتاح مفقود يعرض المفتاح نفسه، والبوابة ترفضه (ب10) |
+| `asset_url` | `{{ 'theme.css' \| asset_url }}` ← `/assets/<رقم النسخة>/theme.css` |
+| `stylesheet_tag` و`script_tag` | `{{ 'theme.js' \| asset_url \| script_tag }}` ← `<script src="…" defer></script>` |
+| `image_url` | `{{ image \| image_url: width: 600 }}` |
+| `img_tag` | `<img src alt width height loading="lazy">` |
+| `link_to` | `{{ product.title \| link_to: product.url }}` |
+| `within` | `{{ product.url \| within: collection }}` |
+| `money` و`money_without_currency` | مذكوران أعلاه |
+| `default_pagination` | روابط الصفحات |
+
+## ما يرفضه العارض والبوابة
+
+- وسم أو فلتر خارج القائمة.
+- `include` (يُستعمل `render`).
+- `<script>` مضمَّن أو `on*=` في القوالب.
+- روابط خارجية لسكربت أو خط أو صورة.
+- SVG ملفًّا.
+
+## قرارات أُضيفت بعد كتابة الثيم الأساسي
+
+أسئلة ظهرت أثناء كتابة الثيم الأساسي، وهذه إجاباتها. العارض والثيم يلتزمان بها.
+
+1. **عناصر السلة:**
+   - حقول كل عنصر: `key` و`variant_id` و`title` و`variant_title` و`url` و`image` و`price` و`quantity` و`line_price`.
+   - في م1 يقدّم العارض سلة فارغة (`item_count` = 0)، والسلة الحقيقية تأتي في م5.
+2. **نموذج `cart_update`:** حقل رقمي باسم `updates[]` لكل سطر، بترتيب `cart.items`.
+3. **`config/settings_data.json`:** على شكل Shopify، `{ "current": { …القيم…, "sections": { "<اسم>": { "settings": {} } } } }`. أي أن `sections` داخل `current`، لا بجانبه.
+4. **قيمة `image_picker`:** إما فارغة، أو كائن `{ "src", "alt", "width", "height" }`، و`src` مسار على المنصة نفسها. العارض يرفض أي `src` خارجي.
+5. **النصوص:**
+   - `product.description` و`page.content` نص عادي في النسخة الأولى (لا HTML)، ويُهرَّب تلقائيًا.
+   - الفقرات بأسطر فارغة، والثيم يعرضها بـ `white-space: pre-line`.
+6. **روابط الصفحات:** `page.url` = `/pages/<handle>`، مثل Shopify. بهذا لا تتعارض مع المسارات المحجوزة.
+7. **معاملات الاستعلام:**
+   - البحث `q`، والترقيم `page`. لا يمرّ معامل غيرهما إلى القالب في م1.
+   - رابط النموذج: `routes.search_url`.
+8. **مبدّل اللغة:** لا يدخل م1، ويُضاف مع مسارات اللغة.
+9. **خيارات المتغير:** `variant.options` قائمة قيم بترتيب `product.options`.
+10. **المتغيرات غير المعرّفة:** تُعرض فارغة بلا خطأ (العارض ليس `strictVariables`)، كما في Shopify.
+11. **`paginate`:**
+    - الهدف أي تعبير، ومنه البحث بالأقواس مثل `content[section.settings.content_type]`.
+    - `by` رقم ثابت أو متغير، ويُقصّ إلى 1–48.
+12. **حماية النماذج:**
+    - لا رمز حماية داخل النموذج، لأن الصفحات تُحفظ في الكاش ويراها الجميع، فلا يمكن أن تحمل رمزًا خاصًا بكل زائر.
+    - الحماية في المحرّك عند استقبال الطلب: يفحص ترويسة `Origin`، وكوكي السلة `SameSite=Lax`. يُبنى هذا في م5 مع السلة.
+13. **عنوان إتمام الطلب:** النموذج يرسل إلى `/checkout` على عنوان المتجر، والمحرّك يحوّله إلى عنوان إتمام الطلب (القسم 4.2). يُبنى في م5.
+14. **`{% sections 'a', 'b' %}`:** يعرض عدة أقسام ثابتة متتالية، بالطريقة نفسها التي يعرض بها `{% section %}`.
+15. **`image_url`:** يضيف `?width=` و`&height=` إلى الرابط، وخادم الصور يصغّر الصورة بها (م4).
+16. **`{% render %}`:** يقبل اسمًا ثابتًا بين علامتي تنصيص فقط، لا متغيرًا.

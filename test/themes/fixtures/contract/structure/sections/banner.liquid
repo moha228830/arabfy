@@ -1,0 +1,2 @@
+<div class="banner">{{ section.settings.message | default: 'no message' }}</div>
+{% schema %}{ "name": "Banner", "settings": [ { "type": "text", "id": "message", "label": "Message", "default": "Welcome" } ] }{% endschema %}

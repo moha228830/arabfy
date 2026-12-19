@@ -1,0 +1,14 @@
+<section class="collection"><h1>{{ collection.title }} ({{ collection.products_count }})</h1>
+  {%- paginate collection.products by 4 %}
+  <p>page {{ paginate.current_page }} of {{ paginate.pages }}; {{ paginate.items }} items; prev={{ paginate.previous.url }} next={{ paginate.next.url }}</p>
+  <ul>
+    {%- for product in collection.products %}
+    {% render 'card', product: product, collection: collection %}
+    {%- else %}
+    <li>{{ 'list.empty' | t }}</li>
+    {%- endfor %}
+  </ul>
+  {%- if paginate.pages > 1 %}<nav>{{ paginate | default_pagination }}</nav>{% endif %}
+  {%- endpaginate %}
+</section>
+{% schema %}{ "name": "Collection", "settings": [] }{% endschema %}

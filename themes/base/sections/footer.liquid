@@ -1,0 +1,43 @@
+{%- assign tagline_default = 'footer.tagline' | t -%}
+<footer class="footer">
+  <div class="container footer__grid">
+    <div>
+      <p class="footer__brand">{{ shop.name }}</p>
+      <p class="muted">{{ section.settings.tagline | default: tagline_default }}</p>
+    </div>
+    <nav aria-label="{{ 'general.footer_menu' | t }}">
+      <ul class="footer__list" role="list">
+        <li><a href="{{ section.settings.about_url }}">{{ 'footer.about' | t }}</a></li>
+        <li><a href="{{ section.settings.shipping_url }}">{{ 'footer.shipping' | t }}</a></li>
+        <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
+        <li><a href="{{ routes.search_url }}">{{ 'general.search' | t }}</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2 class="footer__heading">{{ 'footer.contact' | t }}</h2>
+      <ul class="footer__list" role="list">
+        {%- if shop.email != blank -%}
+          <li><a href="mailto:{{ shop.email }}">{{ 'footer.email_us' | t }}</a></li>
+        {%- endif -%}
+        {%- if shop.phone != blank -%}
+          <li><a href="tel:{{ shop.phone | remove: ' ' }}"><bdi>{{ shop.phone }}</bdi></a></li>
+        {%- endif -%}
+        {%- if shop.whatsapp != blank -%}
+          <li>{{ 'footer.whatsapp' | t }}: <bdi>{{ shop.whatsapp }}</bdi></li>
+        {%- endif -%}
+      </ul>
+    </div>
+  </div>
+  <p class="container footer__legal muted">{{ shop.name }} &middot; {{ 'footer.rights' | t }}</p>
+</footer>
+
+{% schema %}
+{
+  "name": "Footer",
+  "settings": [
+    { "type": "text", "id": "tagline", "label": "Tagline (empty uses the translated default)" },
+    { "type": "url", "id": "about_url", "label": "About page link", "default": "/pages/about" },
+    { "type": "url", "id": "shipping_url", "label": "Shipping page link", "default": "/pages/shipping" }
+  ]
+}
+{% endschema %}

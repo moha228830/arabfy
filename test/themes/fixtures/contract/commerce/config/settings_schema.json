@@ -1,0 +1,1 @@
+[ { "name": "Shop", "settings": [ { "type": "text", "id": "shop_note", "label": "Note", "default": "note" } ] } ]

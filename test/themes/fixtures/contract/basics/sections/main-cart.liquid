@@ -1,0 +1,4 @@
+<section class="cart"><p>items={{ cart.item_count }} total={{ cart.total_price | money }} currency={{ cart.currency }}</p>
+  {%- if cart.item_count == 0 %}<p class="empty">empty</p>{% endif %}
+  {%- for item in cart.items %}<p>{{ item.title }}</p>{% endfor %}</section>
+{% schema %}{ "name": "Cart", "settings": [] }{% endschema %}

@@ -1,0 +1,23 @@
+{%- assign current = product.selected_or_first_available_variant -%}
+<article class="product" data-id="{{ product.id }}">
+  <h1>{{ product.title }}</h1>
+  <p class="handle">{{ product.handle }} {{ product.url }}</p>
+  <p class="description">{{ product.description }}</p>
+  <p>{{ 'product.price' | t }}: {{ product.price | money }} ({{ product.price_min | money }} - {{ product.price_max | money }})</p>
+  <p>compare={% if product.compare_at_price %}{{ product.compare_at_price | money }}{% else %}none{% endif %} available={{ product.available }}</p>
+  <p>options={{ product.options | join: '/' }} current={{ current.title }} sku={{ current.sku }}</p>
+  {%- unless product.available %}<p class="sold-out">{{ 'product.sold_out' | t }}</p>{% endunless %}
+  <ul class="variants">
+    {%- for variant in product.variants %}
+    <li data-id="{{ variant.id }}">{{ variant.title }} | {{ variant.options | join: ',' }} | {{ variant.price | money }} | {{ variant.available }} | {{ variant.sku }}</li>
+    {%- endfor %}
+  </ul>
+  <div class="images">
+    {%- for image in product.images %}
+    {{ image | image_url: width: 300 | img_tag: image.alt }} {{ image.width }}x{{ image.height }}
+    {%- endfor %}
+    {%- if product.featured_image %}<p>featured={{ product.featured_image.src }}</p>{% endif %}
+  </div>
+  <p>{{ product.title | link_to: product.url }}</p>
+</article>
+{% schema %}{ "name": "Product", "settings": [] }{% endschema %}
