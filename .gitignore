@@ -14,3 +14,4 @@ __pycache__/
 coverage.out
 test-results/
 .pnpm-store/
+.vitest-run.log
