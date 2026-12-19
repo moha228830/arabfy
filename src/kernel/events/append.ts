@@ -1,0 +1,32 @@
+// Writing an event. It runs on the caller's transaction (from withStore) and
+// never opens one of its own: the event commits or rolls back together with the
+// change it announces. The store is the one of the running withStore; a caller
+// cannot name another.
+import { sql } from 'kysely';
+import { systemClock, type Clock } from '../clock.ts';
+import { currentStoreId, type Tx } from '../db/index.ts';
+import { AppError } from '../errors.ts';
+import { newId } from '../ids.ts';
+import { validateEvent, type EventPayload, type NewEvent } from './envelope.ts';
+
+/** Appends the event and returns its id. */
+export async function appendEvent<P extends EventPayload>(
+  tx: Tx,
+  event: NewEvent<P>,
+  clock: Clock = systemClock,
+): Promise<string> {
+  const storeId = currentStoreId();
+  if (storeId === undefined) throw new AppError('internal', 'events.outside_store');
+  const payload = validateEvent(event);
+  const id = newId();
+  const now = clock.now();
+  // writer_xid takes its default, pg_current_xact_id(): the id of THIS transaction.
+  await sql`
+    INSERT INTO outbox_events
+      (store_id, id, type, entity_type, entity_id, entity_version, payload, created_at, next_attempt_at)
+    VALUES
+      (${storeId}, ${id}, ${event.type}, ${event.entityType}, ${event.entityId}, ${event.entityVersion},
+       ${JSON.stringify(payload)}::jsonb, ${now}, ${now})
+  `.execute(tx);
+  return id;
+}
