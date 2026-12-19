@@ -14,6 +14,9 @@ importers:
       kysely:
         specifier: 0.29.10
         version: 0.29.10
+      liquidjs:
+        specifier: 10.31.0
+        version: 10.31.0
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -27,6 +30,9 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
       oxlint:
         specifier: 1.98.0
         version: 1.98.0(oxlint-tsgolint@7.1.2000)
@@ -518,9 +524,17 @@ packages:
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
 
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
+
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
+
+  commander@10.0.1:
+    resolution: {integrity: sha512-y4Mg2tXshplEbSGzx7amzPwKKOCGuoSRP/CjEdwwk0FOGlUbq6lKuoyDZTNZkmxHdJtp54hdfY/JUrdL7Xfdug==}
+    engines: {node: '>=14'}
 
   cookie@2.0.2:
     resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
@@ -681,6 +695,11 @@ packages:
   lightningcss@1.33.0:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
+
+  liquidjs@10.31.0:
+    resolution: {integrity: sha512-6yfvjC3XjxwKDeT/nrHXNlz2bO62RM+bHtbadf4f3o1nGkCQbBfWKh8rg1WIPfc59Te4BJOpY337GvmfaizeHA==}
+    engines: {node: '>=16'}
+    hasBin: true
 
   magic-string@1.5.1:
     resolution: {integrity: sha512-moag5MKy0yEu7j9XCuhob2sKCCnflNEAS3hIDi1Pra8zmU+V+A2rLXYzIvibdYWyAXW6ZPhYBMcgGsweR+uEWA==}
@@ -1270,7 +1289,11 @@ snapshots:
       '@fastify/error': 4.3.0
       fastq: 1.20.5
 
+  axe-core@4.14.1: {}
+
   chai@6.3.0: {}
+
+  commander@10.0.1: {}
 
   cookie@2.0.2: {}
 
@@ -1410,6 +1433,10 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  liquidjs@10.31.0:
+    dependencies:
+      commander: 10.0.1
 
   magic-string@1.5.1:
     dependencies:

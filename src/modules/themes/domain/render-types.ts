@@ -1,0 +1,60 @@
+// The renderer's request and result (spec §11.6). Plain data both ways, so a
+// request crosses into a worker thread and a result comes back by structured
+// clone. The worker builds its StorefrontData from `data` itself.
+import type { Locale } from './contract.ts';
+
+/** Theme files by path (e.g. "sections/hero.liquid"). Text files as strings, binaries excluded. */
+export type ThemeSource = Readonly<Record<string, string>>;
+
+export type DataSourceRef =
+  | { readonly kind: 'sample' }
+  | { readonly kind: 'store'; readonly storeId: string };
+
+export interface RenderRequest {
+  /** Cache and log key; also used to look the theme up when `files` is absent. */
+  readonly themeVersionId: string;
+  readonly files: ThemeSource;
+  /** A template name from templates/ ("index", "product", "page.about"). */
+  readonly template: string;
+  readonly locale: Locale;
+  /** The request path, e.g. "/products/oud". */
+  readonly path: string;
+  /** Allowed query parameters only, already filtered and sorted. */
+  readonly query: Readonly<Record<string, string>>;
+  /** The handle the route resolved (product, collection or page), if any. */
+  readonly handle: string | undefined;
+  readonly data: DataSourceRef;
+  /** `content_for_header` comes from the engine, never from the theme (§11.3). */
+  readonly head: string;
+}
+
+export type RenderFailure =
+  /** The external timer killed the worker (§11.6). */
+  | { readonly kind: 'timeout' }
+  /** More than LIMITS.queriesPerPage loads. */
+  | { readonly kind: 'budget'; readonly queries: number }
+  | { readonly kind: 'output_too_large'; readonly bytes: number }
+  /** A parse or render error inside liquidjs, including its own limits. */
+  | { readonly kind: 'liquid'; readonly message: string; readonly file: string | undefined }
+  | { readonly kind: 'missing_template'; readonly template: string }
+  /** The data source failed (database down, bad store). Not the theme's fault: the gate must not blame the theme for it. */
+  | {
+      readonly kind: 'data';
+      readonly message: string;
+      /**
+       * The database was busy or gone (a cancelled statement, no connection left, a reset socket):
+       * it may pass in a moment, so the visitor is asked to come back (503) instead of shown an error (500).
+       * Absent for any other data failure.
+       */
+      readonly transient?: boolean;
+    };
+
+export type RenderResult =
+  | { readonly ok: true; readonly html: string; readonly queries: number; readonly ms: number }
+  | { readonly ok: false; readonly failure: RenderFailure; readonly ms: number };
+
+export interface Renderer {
+  render(request: RenderRequest): Promise<RenderResult>;
+  /** Stops all workers; pending renders resolve as timeout. */
+  close(): Promise<void>;
+}
