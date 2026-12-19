@@ -1,0 +1,147 @@
+// One run of one job, from the worker's claim to a state the database agrees
+// with (spec 12.2). The flow, by the job's states:
+//
+//   running ──engine finished──▶ gating ──gate passed──▶ succeeded (+ publish on a first build)
+//      │                           │
+//      │ question                  └─gate refused──▶ repairing ──engine finished──▶ gating ...
+//      ▼                                              (at most 2 repairs, then failed)
+//   waiting_answer  (the workshop is closed; a later run goes on from the answer)
+//
+//   any engine failure ──▶ failed, with the reason the merchant can read
+//   a stop, or a lost lease ──▶ nothing more is written
+//
+// The workshop is always killed, and the lease is kept by a heartbeat for as
+// long as the run holds it.
+import type { EngineDoors } from '../../domain/engine.ts';
+import type { Workshop } from '../../domain/workshop.ts';
+import type { JobRecord } from '../jobs/ports.ts';
+import { engineRun } from './engine-pass.ts';
+import { failureReasonOf } from './failure.ts';
+import { gateWorkshop } from './gating.ts';
+import { keepLease, Stopped } from './lease.ts';
+import type { RunnerDeps } from './ports.ts';
+import { alive, createEventSink, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
+import { fillWorkshop, loadSeed } from './seed.ts';
+
+export interface JobAddress {
+  readonly storeId: string;
+  readonly jobId: string;
+}
+
+function doorsFor(deps: RunnerDeps, workshop: Workshop, token: string): EngineDoors {
+  const { ports, paths, modelId } = deps.config;
+  return {
+    relayUrl: `${workshop.platformAddress}:${String(ports.relay)}${paths.relay}`,
+    toolsUrl: `${workshop.platformAddress}:${String(ports.tools)}${paths.tools}`,
+    token,
+    modelId,
+  };
+}
+
+function questionText(question: { readonly text: string; readonly options: readonly string[] }): string {
+  return question.options.length === 0 ? question.text : `${question.text}\n${question.options.map((o) => `- ${o}`).join('\n')}`;
+}
+
+/** The engine's loop: work, gate, and on a refusal work again with the gate's problems. */
+async function drive(ctx: RunContext, start: LeasedState): Promise<RunResult> {
+  const { job } = ctx;
+  let state = start;
+  let mode: 'build' | 'edit' | 'repair' | 'import' = job.kind;
+  let instructions = job.request;
+  for (;;) {
+    const outcome = await engineRun(ctx, mode, instructions);
+    alive(ctx);
+    if (outcome.kind === 'failed') {
+      if (outcome.cause === 'cancelled') throw new Stopped('cancelled');
+      return failRun(ctx, state, failureReasonOf(outcome), `${outcome.cause}: ${outcome.message}`);
+    }
+    if (outcome.kind === 'question') {
+      if (state !== 'running') return failRun(ctx, state, 'engine_error', 'the engine asked a question while repairing');
+      await ctx.sink.flush();
+      const asked = await ctx.deps.jobs.ask({ storeId: ctx.storeId, jobId: ctx.jobId, owner: ctx.owner, text: questionText(outcome.question) });
+      if (!asked.ok) throw new Stopped('lease_lost');
+      return { outcome: 'asked' };
+    }
+    const step = await gateWorkshop(ctx, state);
+    if (step.next === 'end') return step.result;
+    state = 'repairing';
+    mode = 'repair';
+    instructions = `${job.request}\n\n${step.instructions}`;
+  }
+}
+
+/** A job whose worker died while it was gating has lost the workshop with the theme in it: it goes back to work, as a repair would. */
+async function resumeFrom(ctx: RunContext): Promise<LeasedState | RunResult> {
+  if (ctx.job.state !== 'gating') return ctx.job.state === 'repairing' ? 'repairing' : 'running';
+  const moved = await move(ctx, { from: 'gating', to: 'repairing', reason: 'gate_failed_repairable' });
+  if (moved.ok) return 'repairing';
+  return failRun(ctx, 'gating', 'engine_error', `a recovered gating job could not go back to work: ${moved.reason}`);
+}
+
+/** Something outside the job's own rules broke: the job ends honestly, if this worker still holds it. */
+async function endAfterError(deps: RunnerDeps, address: JobAddress, signal: AbortSignal): Promise<RunResult> {
+  if (signal.aborted) return { outcome: 'stopped', why: signal.reason instanceof Stopped ? signal.reason.why : 'lease_lost' };
+  try {
+    const now = await deps.jobs.getJob(address);
+    if (now === undefined || now.leaseOwner !== deps.config.owner) return { outcome: 'stopped', why: 'lease_lost' };
+    if (now.state !== 'running' && now.state !== 'repairing' && now.state !== 'gating') return { outcome: 'stopped', why: 'lease_lost' };
+    const moved = await deps.jobs.transition({ ...address, from: now.state, to: 'failed', reason: 'fatal', owner: deps.config.owner, failureReason: 'engine_error' });
+    return moved.ok ? { outcome: 'failed', failureReason: 'engine_error' } : { outcome: 'stopped', why: 'lease_lost' };
+  } catch (error) {
+    deps.log(`runner.fail_unrecorded job=${address.jobId} ${error instanceof Error ? error.message : String(error)}`);
+    return { outcome: 'stopped', why: 'lease_lost' };
+  }
+}
+
+/**
+ * Runs a job this worker has claimed (state running, repairing or gating, leased to `deps.config.owner`).
+ * Never throws for a job's own troubles: they end the job `failed`, or the run `stopped`.
+ */
+export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<RunResult> {
+  const { storeId, jobId } = address;
+  const owner = deps.config.owner;
+  const job: JobRecord | undefined = await deps.jobs.getJob({ storeId, jobId });
+  const leased = job?.state === 'running' || job?.state === 'repairing' || job?.state === 'gating';
+  if (job === undefined || !leased || job.leaseOwner !== owner) return { outcome: 'stopped', why: 'lease_lost' };
+
+  const controller = new AbortController();
+  const unregister = deps.active.register(jobId, controller);
+  const lease = keepLease({
+    jobs: deps.jobs,
+    storeId,
+    jobId,
+    owner,
+    intervalMs: deps.config.heartbeatMs,
+    onLost: () => controller.abort(new Stopped('lease_lost')),
+    log: deps.log,
+  });
+  let workshop: Workshop | undefined;
+  try {
+    workshop = await deps.workshops.create({ jobId, storeId, env: deps.config.workshopEnv });
+    const ctx: RunContext = {
+      deps,
+      storeId,
+      jobId,
+      owner,
+      signal: controller.signal,
+      workshop,
+      seed: await loadSeed(deps, job),
+      job,
+      doors: doorsFor(deps, workshop, await deps.tokens.issue(job)),
+      sink: createEventSink(deps, storeId, jobId, controller.signal),
+    };
+    alive(ctx);
+    await fillWorkshop(workshop, deps.config.themeRoot, ctx.seed.files);
+    alive(ctx);
+    const start = await resumeFrom(ctx);
+    return typeof start === 'string' ? await drive(ctx, start) : start;
+  } catch (error) {
+    if (error instanceof Stopped) return { outcome: 'stopped', why: error.why };
+    deps.log(`runner.error job=${jobId} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    return await endAfterError(deps, address, controller.signal);
+  } finally {
+    lease.stop();
+    unregister();
+    await workshop?.kill().catch((error: unknown) => deps.log(`runner.kill_failed job=${jobId} ${error instanceof Error ? error.message : String(error)}`));
+  }
+}

@@ -1,0 +1,112 @@
+// The studio runner, composed (spec 12.2): what main.ts calls to get workers
+// that take build jobs from the queue and carry them to a truthful end. It
+// builds nothing the composition root already owns (the database, the jobs
+// service, the workshop provider, the engine, the theme versions and the gate);
+// it only joins them.
+import { hostname } from 'node:os';
+import { LIMITS, REQUIRED_TEMPLATES, THEME_FOLDERS, type ThemePublisher, type ThemeVersions } from '../../../themes/index.ts';
+import type { Clock } from '../../../../kernel/clock.ts';
+import type { Database } from '../../../../kernel/db/index.ts';
+import { abortJob } from '../../application/relay/index.ts';
+import type { Jobs } from '../../application/jobs/service.ts';
+import {
+  cancelJob,
+  createActiveRuns,
+  createWorker,
+  runJob,
+  type JobAddress,
+  type RunnerConfig,
+  type RunnerDeps,
+  type RunResult,
+  type StoreFactsSource,
+} from '../../application/runner/index.ts';
+import { JOB_LIMITS } from '../../domain/job.ts';
+import type { BuildEngine } from '../../domain/engine.ts';
+import type { WorkshopProvider } from '../../domain/workshop.ts';
+import type { CancelResult } from '../../application/jobs/service.ts';
+import { cachedBaseTheme } from './base-theme.ts';
+import { createPostgresTokenIssuer } from './postgres-token-issuer.ts';
+
+export interface StudioRunnerConfig {
+  readonly db: Pick<Database, 'withStore'>;
+  readonly jobs: Jobs;
+  readonly workshops: WorkshopProvider;
+  readonly engine: BuildEngine;
+  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'publishedId'>;
+  readonly publisher: Pick<ThemePublisher, 'publish'>;
+  /** The base theme's folder, e.g. `themes/base`. */
+  readonly baseThemeDir: string;
+  /** The model id the relay enforces; the engine is told it. */
+  readonly modelId: string;
+  /** The ports the platform opens to a workshop. */
+  readonly ports: { readonly relay: number; readonly tools: number };
+  /** The clock the jobs service runs on; the tokens it mints expire by the same time. */
+  readonly clock?: Clock;
+  readonly facts?: StoreFactsSource;
+  readonly owner?: string;
+  readonly concurrency?: number;
+  readonly themeRoot?: string;
+  readonly paths?: { readonly relay: string; readonly tools: string };
+  readonly heartbeatMs?: number;
+  readonly retryDelayMs?: number;
+  readonly pollMs?: number;
+  readonly sweepMs?: number;
+  readonly abortRelay?: (jobId: string) => number;
+  readonly log?: (line: string) => void;
+}
+
+export interface StudioRunner {
+  /** Starts claiming jobs and sweeping. */
+  start(): void;
+  /** Stops claiming; resolves when the runs in progress have ended. */
+  stop(): Promise<void>;
+  /** Runs one claimed job now (what the worker does for each claim). */
+  run(address: JobAddress): Promise<RunResult>;
+  /** The stop button: cancels the job, revokes its tokens, ends its requests and its engine. */
+  cancel(address: JobAddress): Promise<CancelResult>;
+}
+
+export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
+  const log = config.log ?? ((): void => undefined);
+  const owner = config.owner ?? `${hostname()}-${String(process.pid)}`;
+  const runnerConfig: RunnerConfig = {
+    owner,
+    themeRoot: config.themeRoot ?? '/work/theme',
+    ports: config.ports,
+    paths: config.paths ?? { relay: '/v1', tools: '' },
+    modelId: config.modelId,
+    heartbeatMs: config.heartbeatMs ?? JOB_LIMITS.heartbeatMs,
+    retryDelayMs: config.retryDelayMs ?? 2000,
+    pull: { folders: THEME_FOLDERS, limits: LIMITS, requiredTemplates: REQUIRED_TEMPLATES },
+    workshopEnv: {},
+  };
+  const deps: RunnerDeps = {
+    jobs: config.jobs,
+    workshops: config.workshops,
+    engine: config.engine,
+    versions: config.versions,
+    publisher: config.publisher,
+    baseTheme: cachedBaseTheme(config.baseThemeDir),
+    tokens: createPostgresTokenIssuer({ db: config.db, ...(config.clock === undefined ? {} : { clock: config.clock }) }),
+    ...(config.facts === undefined ? {} : { facts: config.facts }),
+    active: createActiveRuns(),
+    config: runnerConfig,
+    abortRelay: config.abortRelay ?? abortJob,
+    log,
+  };
+  const worker = createWorker({
+    jobs: config.jobs,
+    owner,
+    run: (address) => runJob(address, deps),
+    concurrency: config.concurrency ?? 2,
+    pollMs: config.pollMs ?? 1000,
+    sweepMs: config.sweepMs ?? 30_000,
+    log,
+  });
+  return {
+    start: () => worker.start(),
+    stop: () => worker.stop(),
+    run: (address) => runJob(address, deps),
+    cancel: (address) => cancelJob(address, deps),
+  };
+}
