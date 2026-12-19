@@ -12,3 +12,5 @@ Thumbs.db
 node_modules/
 __pycache__/
 coverage.out
+test-results/
+.pnpm-store/

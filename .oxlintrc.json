@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-explicit-any": "error",
+    "no-console": "error",
+    "eqeqeq": "error"
+  },
+  "overrides": [
+    {
+      "files": ["tools/**", "test/**"],
+      "rules": { "no-console": "off" }
+    }
+  ]
+}
