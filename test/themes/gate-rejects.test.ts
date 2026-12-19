@@ -29,7 +29,10 @@ interface Case {
 }
 
 const manyReads = Array.from({ length: 45 }, (_, i) => `{{ collections['c${i}'].title }}`).join('');
-const heavy = "{% for i in (1..40000) %}{% assign s = i | plus: 1 | times: 2 | minus: 1 %}{% endfor %}";
+// Slow enough to pass 60 ms on a fast processor (40,000 rounds did not, on CI),
+// and still far under the 2 s render kill even on a loaded machine (about 0.3 s here).
+// It sits in the hero, which only the home page shows, so the other pages stay fast.
+const heavy = "{% for i in (1..150000) %}{% assign s = i | plus: 1 | times: 2 | minus: 1 %}{% endfor %}";
 const ids = (n: number): string => String(n);
 
 const CASES: readonly Case[] = [
@@ -118,7 +121,7 @@ const CASES: readonly Case[] = [
   { name: 'literal English text in a template reaches the Arabic render', check: 'b10', code: 'b10.english_in_arabic', theme: () => prependTo(base, 'sections/hero.liquid', '<p>Welcome to our shop</p>') },
 
   // b11: speed
-  { name: 'a page that renders too slowly', check: 'b11', code: 'b11.render_slow', theme: () => prependTo(base, 'sections/footer.liquid', heavy), options: { pageRenderMs: 60 } },
+  { name: 'a page that renders too slowly', check: 'b11', code: 'b11.render_slow', theme: () => prependTo(base, 'sections/hero.liquid', heavy), options: { pageRenderMs: 60 } },
 ];
 
 describe('THM-2: each broken theme fails exactly its check, with its code', () => {

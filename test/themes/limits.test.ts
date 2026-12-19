@@ -12,7 +12,9 @@ const FAKE = new URL('../support/fake-storefront.ts', import.meta.url);
 const NO_COOPERATIVE_LIMITS = { renderLimit: Infinity, memoryLimit: Infinity, parseLimit: 1_000_000 } as const;
 
 const NESTED = '{% for i in (1..10000000) %}{% for j in (1..10000000) %}{% endfor %}{% endfor %}';
-const EMPTY_BODY = '{% for i in (1..10000000) %}{% endfor %}';
+// Nested so it can never finish on any machine: one flat loop of 10 million
+// finished inside the timeout on a fast CI processor, so the test proved nothing there.
+const EMPTY_BODY = '{% for i in (1..100000) %}{% for j in (1..100000) %}{% endfor %}{% endfor %}';
 const INFLATED_DATE = '{% for i in (1..100) %}{{ "now" | date: "%100000000N" | size }}{% endfor %}';
 
 let pool: RenderPool | undefined;
