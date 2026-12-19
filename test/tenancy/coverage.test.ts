@@ -1,0 +1,132 @@
+// TEN-3 and TEN-7: scan the catalog. Every table with a store_id has RLS
+// enabled and forced plus a policy; arabfy_app owns no table and bypasses
+// nothing; every foreign key between two store_id tables is composite and
+// includes store_id. A second, deliberately broken database proves the scan
+// can fail.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { foreignKeyProblems, isolationProblems } from '../support/catalog-scan.ts';
+import { createShopTables, createTenantTable } from '../support/tenant-tables.ts';
+import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
+
+let good: TestDatabase;
+let broken: TestDatabase;
+
+beforeAll(async () => {
+  good = await createTestDatabase();
+  await createShopTables(good);
+  await createTenantTable(good, { name: 'notes', columns: ['body text'] });
+
+  broken = await createTestDatabase();
+  await createTenantTable(broken, { name: 'products' });
+  await broken.admin.query(`
+    CREATE TABLE no_rls (store_id uuid NOT NULL, id uuid PRIMARY KEY);
+    CREATE TABLE unforced (store_id uuid NOT NULL, id uuid PRIMARY KEY);
+    ALTER TABLE unforced ENABLE ROW LEVEL SECURITY;
+    CREATE TABLE no_policy (store_id uuid NOT NULL, id uuid PRIMARY KEY);
+    ALTER TABLE no_policy ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE no_policy FORCE ROW LEVEL SECURITY;
+    CREATE TABLE nullable_store (store_id uuid, id uuid PRIMARY KEY);
+    ALTER TABLE nullable_store ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE nullable_store FORCE ROW LEVEL SECURITY;
+    CREATE POLICY p ON nullable_store USING (true);
+    CREATE TABLE app_owned (id uuid);
+    ALTER TABLE app_owned OWNER TO arabfy_app;
+    CREATE TABLE weak_parent (store_id uuid NOT NULL, id uuid NOT NULL UNIQUE, PRIMARY KEY (store_id, id));
+    CREATE TABLE weak_child (store_id uuid NOT NULL, id uuid PRIMARY KEY,
+      parent_id uuid REFERENCES weak_parent (id));
+  `);
+});
+
+afterAll(async () => {
+  await Promise.all([good.drop(), broken.drop()]);
+});
+
+describe('TEN-3: isolation coverage', () => {
+  it('a database built to the rules has no problems', async () => {
+    expect(await isolationProblems(good.admin)).toEqual([]);
+  });
+
+  it('the shipped migrations alone have no problems', async () => {
+    const fresh = await createTestDatabase();
+    try {
+      expect(await isolationProblems(fresh.admin)).toEqual([]);
+      // A table without store_id escapes row level security entirely, so every
+      // such table must be named here on purpose. New tenant tables need no edit.
+      const platformTables = await fresh.admin.query<{ relname: string }>(
+        `SELECT c.relname FROM pg_class c
+          WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
+            AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                             WHERE a.attrelid = c.oid AND a.attname = 'store_id' AND NOT a.attisdropped)
+          ORDER BY 1`,
+      );
+      expect(platformTables.rows.map((r) => r.relname)).toEqual(['schema_migrations', 'stores']);
+    } finally {
+      await fresh.drop();
+    }
+  });
+
+  it('every kind of violation is found when present', async () => {
+    const found = await isolationProblems(broken.admin);
+    expect(found).toContain('no_rls: row level security is not enabled');
+    expect(found).toContain('no_rls: row level security is not forced');
+    expect(found).toContain('no_rls: no policy');
+    expect(found).toContain('unforced: row level security is not forced');
+    expect(found).toContain('no_policy: no policy');
+    expect(found).toContain('nullable_store: store_id is nullable');
+    expect(found).toContain('arabfy_app owns table app_owned');
+  });
+
+  it('a role with BYPASSRLS is found', async () => {
+    await broken.admin.query('ALTER ROLE arabfy_render BYPASSRLS');
+    try {
+      expect(await isolationProblems(broken.admin)).toContain('role arabfy_render has BYPASSRLS');
+    } finally {
+      await broken.admin.query('ALTER ROLE arabfy_render NOBYPASSRLS');
+    }
+  });
+
+  it('the four roles can log in and inherit nothing', async () => {
+    const r = await good.admin.query<{ rolname: string; rolcanlogin: boolean; rolinherit: boolean }>(
+      `SELECT rolname, rolcanlogin, rolinherit FROM pg_roles WHERE rolname LIKE 'arabfy\\_%' ORDER BY 1`,
+    );
+    expect(r.rows).toEqual([
+      { rolname: 'arabfy_app', rolcanlogin: true, rolinherit: false },
+      { rolname: 'arabfy_migrator', rolcanlogin: true, rolinherit: false },
+      { rolname: 'arabfy_platform', rolcanlogin: true, rolinherit: false },
+      { rolname: 'arabfy_render', rolcanlogin: true, rolinherit: false },
+    ]);
+  });
+
+  it('only the migrator can create anything in the schema', async () => {
+    const r = await good.admin.query<{ role: string; can: boolean }>(
+      `SELECT r AS role, has_schema_privilege(r, 'public', 'CREATE') AS can
+       FROM unnest(ARRAY['arabfy_app', 'arabfy_platform', 'arabfy_render', 'arabfy_migrator']) AS r ORDER BY 1`,
+    );
+    expect(r.rows).toEqual([
+      { role: 'arabfy_app', can: false },
+      { role: 'arabfy_migrator', can: true },
+      { role: 'arabfy_platform', can: false },
+      { role: 'arabfy_render', can: false },
+    ]);
+  });
+
+  it('the render role has no privilege on any table by default', async () => {
+    const r = await good.admin.query<{ relname: string }>(
+      `SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace
+       AND has_table_privilege('arabfy_render', oid, 'SELECT')`,
+    );
+    expect(r.rows).toEqual([]);
+  });
+});
+
+describe('TEN-7: foreign keys between tenant tables', () => {
+  it('composite keys including store_id pass', async () => {
+    expect(await foreignKeyProblems(good.admin)).toEqual([]);
+  });
+
+  it('a single-column key between two store_id tables is found', async () => {
+    expect(await foreignKeyProblems(broken.admin)).toEqual([
+      'weak_child.weak_child_parent_id_fkey -> weak_parent is not a composite key including store_id',
+    ]);
+  });
+});
