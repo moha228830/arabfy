@@ -1,0 +1,78 @@
+# Local development and tests. Everything runs on Linux inside these containers,
+# the same as CI (spec §20.2): never run the suite on the Windows host.
+#
+#   docker compose up -d db
+#   docker compose run --rm dev pnpm install
+#   docker compose run --rm dev pnpm check
+#   docker compose run --rm browser node_modules/.bin/vitest run --config vitest.browser.config.ts
+#
+# Two networks (spec §4.3): `core` holds the program and Postgres; `workshop`
+# is internal, with no way out. Only the program sits on both, so a workshop
+# container reaches the relay and the tools door and nothing else.
+name: arabfy
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: arabfy
+      # Local only: no password on a database that listens on the core network
+      # alone. Deployed databases use real credentials from the environment.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    networks: [core]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d arabfy"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  dev:
+    image: node:24
+    working_dir: /app
+    environment:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      PNPM_HOME: /pnpm
+      npm_config_store_dir: /pnpm-store
+      pnpm_config_store_dir: /pnpm-store
+      PGHOST: db
+      PGDATABASE: arabfy
+    entrypoint: ["sh", "-c", "corepack enable >/dev/null 2>&1; exec \"$@\"", "--"]
+    command: ["sleep", "infinity"]
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - pnpm-store:/pnpm-store
+    networks: [core, workshop]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The Playwright image's corepack is too old to fetch pnpm, so this service
+  # calls the installed binaries directly:
+  #   docker compose run --rm browser node_modules/.bin/vitest run --config vitest.browser.config.ts
+  browser:
+    image: mcr.microsoft.com/playwright:v1.49.1-jammy
+    working_dir: /app
+    environment:
+      PGHOST: db
+      PGDATABASE: arabfy
+    command: ["sleep", "infinity"]
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    networks: [core]
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  core: {}
+  workshop:
+    internal: true
+
+volumes:
+  node_modules: {}
+  pnpm-store: {}
