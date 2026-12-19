@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+# The merchant page is a byte-for-byte copy of nobel's (apps/web/UPSTREAM holds its hashes): no line-ending conversion.
+apps/web/** -text
