@@ -129,7 +129,15 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     send: (method, host, path) => app.inject({ method, url: path, headers: { host } }),
     async seedLiveStore(subdomain, seedOptions = {}) {
       const store = await seedStore(td, subdomain, { nameAr: `متجر ${subdomain}`, nameEn: `Shop ${subdomain}`, currency: 'QAR' });
-      await td.admin.query('UPDATE stores SET status = $2 WHERE id = $1', [store.id, seedOptions.status ?? 'active']);
+      // A closed or suspended store carries the time it got there (migration 0008's checks).
+      await td.admin.query(
+        `UPDATE stores SET status = $2,
+           closed_at = CASE WHEN $2 IN ('closed', 'deleted') THEN now() END,
+           suspended_at = CASE WHEN $2 = 'suspended' THEN now() END,
+           deleted_at = CASE WHEN $2 = 'deleted' THEN now() END
+         WHERE id = $1`,
+        [store.id, seedOptions.status ?? 'active'],
+      );
       const versionId = await seedVersion(td, store.id, { final: 'published', files: seedOptions.files ?? (await baseThemeFiles()) });
       return { ...store, versionId };
     },

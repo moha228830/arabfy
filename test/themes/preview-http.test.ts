@@ -126,13 +126,13 @@ describe('a token that never existed', () => {
 describe('a store that is not open', () => {
   it('shows no preview, whatever the token', async () => {
     const token = await freshToken();
-    await h.td.admin.query("UPDATE stores SET status = 'suspended' WHERE id = $1", [alpha.id]);
+    await h.td.admin.query("UPDATE stores SET status = 'suspended', suspended_at = now() WHERE id = $1", [alpha.id]);
     try {
       const res = await h.get(previewHost(token, 'alpha-shop'), '/');
       expect(res.statusCode).toBe(404);
       expectNeverStored(res);
     } finally {
-      await h.td.admin.query("UPDATE stores SET status = 'active' WHERE id = $1", [alpha.id]);
+      await h.td.admin.query("UPDATE stores SET status = 'active', suspended_at = NULL WHERE id = $1", [alpha.id]);
     }
     expect((await h.get(previewHost(token, 'alpha-shop'), '/')).statusCode).toBe(200);
     expect((await h.get(storeHost('alpha-shop'), '/')).statusCode).toBe(200);
