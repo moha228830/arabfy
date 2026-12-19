@@ -1,0 +1,8 @@
+<article class="page"><h1>{{ page.title }}</h1>{{ page.content }}
+  {%- form 'contact' %}
+    <label>{{ 'form.email' | t }} <input type="email" name="contact[email]"></label>
+    <label>{{ 'form.message' | t }} <textarea name="contact[body]"></textarea></label>
+    <button>{{ 'form.send' | t }}</button>
+  {%- endform %}
+</article>
+{% schema %}{ "name": "Page", "settings": [] }{% endschema %}

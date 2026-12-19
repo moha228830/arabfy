@@ -1,0 +1,37 @@
+// Serving a store's pages and theme files (spec 11.3, 11.4, 11.6, 11.7). The
+// one door to this folder: the HTTP layer and the wiring import from here.
+import { serveAsset } from './assets.ts';
+import { servePage } from './serve.ts';
+import type { Storefront, StorefrontDeps } from './types.ts';
+
+export function createStorefront(deps: StorefrontDeps): Storefront {
+  return {
+    serve: (request) => servePage(deps, request),
+    asset: (request) => serveAsset(deps, request),
+  };
+}
+
+export { storefrontCsp } from './csp.ts';
+export { escapeHtml } from './head.ts';
+export type {
+  HeadFacts,
+  HeadOptions,
+  HeadSource,
+  LocalizedText,
+  PreviewResolver,
+  SampleMedia,
+  StoreDirectory,
+  StorefrontLog,
+  SubjectFacts,
+  ThemeStore,
+} from './ports.ts';
+export type { HandleSubject } from './routes.ts';
+export type {
+  AssetRequest,
+  CachePolicy,
+  FileResponse,
+  PageRequest,
+  PageResponse,
+  Storefront,
+  StorefrontDeps,
+} from './types.ts';

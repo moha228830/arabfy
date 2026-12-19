@@ -1,0 +1,82 @@
+// What serving a storefront request needs from the outside (spec 11.4, 11.6,
+// 11.7), declared here and implemented in infra, so the use case has no idea
+// Postgres or Fastify exist.
+import type { ResolvedStore } from '../../../../kernel/db/index.ts';
+import type { Locale } from '../../domain/contract.ts';
+import type { ThemeSource } from '../../domain/render-types.ts';
+import type { PreviewTokens } from '../preview-token.ts';
+import type { VersionStatus } from '../publish-ports.ts';
+import type { HandleSubject } from './routes.ts';
+
+/** Host to store: the store's subdomain in, its id and status out. Unknown is `undefined`. */
+export interface StoreDirectory {
+  resolve(subdomain: string): Promise<ResolvedStore | undefined>;
+}
+
+/** The files of theme versions. Versions never change, so what is read once may be kept. */
+export interface ThemeStore {
+  /** The store's one published version. */
+  publishedVersionId(storeId: string): Promise<string | undefined>;
+  versionStatus(storeId: string, versionId: string): Promise<VersionStatus | undefined>;
+  /** Every text file of the version by path, or undefined when the store has no such version. */
+  files(storeId: string, versionId: string): Promise<ThemeSource | undefined>;
+}
+
+export interface LocalizedText {
+  readonly ar: string;
+  readonly en: string;
+}
+
+export type SubjectFacts =
+  /** The page names no product, collection or page. */
+  | { readonly status: 'none' }
+  /** It names one that is not published (or not there). */
+  | { readonly status: 'missing' }
+  | {
+      readonly status: 'found';
+      readonly title: LocalizedText;
+      readonly description: LocalizedText;
+      readonly imageSrc: string | undefined;
+      /** A page's own template name (`page`, `page.about`). */
+      readonly template: string | undefined;
+    };
+
+export interface HeadFacts {
+  readonly shop: {
+    readonly name: LocalizedText;
+    readonly primaryLocale: Locale;
+    readonly locales: readonly Locale[];
+  };
+  readonly subject: SubjectFacts;
+  /** The store's published theme version, when it was asked for (`publishedVersion`) and the store has one. */
+  readonly publishedVersionId: string | undefined;
+}
+
+export interface HeadOptions {
+  /** Also read which version is published, in the same snapshot (a store address; a preview names its own version). */
+  readonly publishedVersion: boolean;
+}
+
+/** The few published facts the engine's own head needs, read in one short snapshot. */
+export interface HeadSource {
+  /** Undefined when the store has no profile yet (it cannot be shown). */
+  load(
+    storeId: string,
+    subject: { readonly kind: HandleSubject; readonly handle: string } | undefined,
+    options: HeadOptions,
+  ): Promise<HeadFacts | undefined>;
+}
+
+export type PreviewResolver = Pick<PreviewTokens, 'resolve'>;
+
+export interface StorefrontLog {
+  error(event: string, fields: Readonly<Record<string, unknown>>): void;
+}
+
+export type { VersionStatus };
+
+/** The pictures of the sample store (themes/sample-media), served in development and tests only. */
+export interface SampleMedia {
+  /** A file by its name; undefined for anything that is not one of them. */
+  read(name: string): Promise<{ readonly body: Uint8Array; readonly contentType: string } | undefined>;
+}

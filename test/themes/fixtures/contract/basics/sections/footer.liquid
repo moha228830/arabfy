@@ -1,0 +1,6 @@
+<footer>
+  <p>{{ shop.name }} / {{ shop.currency }} / {{ shop.locale }} / {{ shop.locales | join: ',' }}</p>
+  <p>{{ shop.email }} {{ shop.phone }} {{ shop.whatsapp }}</p>
+  <p>primary={{ settings.color_primary }}</p>
+</footer>
+{% schema %}{ "name": "Footer", "settings": [] }{% endschema %}

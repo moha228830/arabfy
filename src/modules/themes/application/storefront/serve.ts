@@ -1,0 +1,177 @@
+// Serving one storefront page (spec 11.3, 11.4, 11.6, 11.7): host to store,
+// route to template, version to files, the engine's head, the render, and
+// every way it can go wrong as a page the engine writes. The page cache of m5
+// wraps `renderPage`: its key is the store, the revision, the path, the locale
+// and the query, and a hit skips straight to `respond`.
+import { createHash } from 'node:crypto';
+import { isAppError } from '../../../../kernel/errors.ts';
+import { LIMITS, type Locale } from '../../domain/contract.ts';
+import type { RenderFailure } from '../../domain/render-types.ts';
+import type { ThemeSource } from '../../domain/render-types.ts';
+import type { EnginePageKind } from './engine-pages.ts';
+import { buildContentForHeader, type HeadSubject } from './head.ts';
+import type { HeadFacts, LocalizedText } from './ports.ts';
+import { matchRoute } from './routes.ts';
+import { engineResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
+import type { PageRequest, PageResponse, StorefrontDeps } from './types.ts';
+
+
+function pick(locale: Locale, text: LocalizedText): string {
+  const [first, second] = locale === 'ar' ? [text.ar, text.en] : [text.en, text.ar];
+  return first.trim() === '' ? second : first;
+}
+
+/** A weak validator: the version and the exact page. Data that changed under one version changes the page, so never a stale 304. */
+function weakEtag(versionId: string, html: string): string {
+  const hash = createHash('sha256').update(versionId).update('\0').update(html).digest('hex').slice(0, 24);
+  return `W/"${hash}"`;
+}
+
+/**
+ * Which engine page a failed render is shown as. A render that ran out of time, and one whose
+ * database was busy or gone, may succeed a moment later: 503 and a Retry-After. Anything else is ours: 500.
+ */
+export function failureKind(failure: RenderFailure): EnginePageKind {
+  const passing = failure.kind === 'timeout' || (failure.kind === 'data' && failure.transient === true);
+  return passing ? 'unavailable' : 'error';
+}
+
+interface Plan {
+  readonly template: string;
+  readonly handle: string | undefined;
+  readonly locale: Locale;
+  readonly head: string;
+  readonly noindex: boolean;
+}
+
+function hasTemplate(files: ThemeSource, name: string): boolean {
+  return Object.hasOwn(files, `templates/${name}.json`);
+}
+
+/** The template, the handle and the head for what the path asked, given what the store has. */
+function plan(
+  target: Target,
+  deps: StorefrontDeps,
+  route: ReturnType<typeof matchRoute>,
+  facts: HeadFacts,
+  files: ThemeSource,
+): Plan {
+  const locale = facts.shop.primaryLocale;
+  let template = route.template;
+  let handle = route.handle;
+  let subject: HeadSubject | undefined;
+
+  if (route.subject !== undefined && facts.subject.status === 'found') {
+    const found = facts.subject;
+    subject = {
+      title: pick(locale, found.title),
+      description: pick(locale, found.description),
+      imageSrc: found.imageSrc,
+      kind: route.subject === 'product' ? 'product' : 'website',
+    };
+    if (route.subject === 'page' && found.template !== undefined && hasTemplate(files, found.template)) template = found.template;
+  } else if (route.subject !== undefined) {
+    template = '404';
+    handle = undefined;
+  }
+  // A page the theme has no template for (a list of collections, say) is a page that is not there.
+  if (template !== '404' && !hasTemplate(files, template)) {
+    template = '404';
+    handle = undefined;
+  }
+
+  const noindex = target.preview || target.pendingReview || template === '404';
+  const head = buildContentForHeader({
+    urls: deps.urls,
+    subdomain: target.subdomain,
+    locale,
+    shopName: pick(locale, facts.shop.name),
+    path: template === '404' ? '/' : route.path,
+    subject: template === '404' ? undefined : subject,
+    noindex,
+  });
+  return { template, handle, locale, head, noindex };
+}
+
+async function renderPage(deps: StorefrontDeps, target: Target, request: PageRequest, shed: () => PageResponse | undefined): Promise<PageResponse> {
+  const route = matchRoute(request.path, request.search);
+  // One snapshot answers the head's facts and, for a store address, which version is published:
+  // two short transactions per page would cost a connection round trip each, for nothing.
+  const facts = await deps.head.load(
+    target.storeId,
+    route.subject === undefined || route.handle === undefined ? undefined : { kind: route.subject, handle: route.handle },
+    { publishedVersion: target.previewVersionId === undefined },
+  );
+  const late = shed();
+  if (late !== undefined) return late;
+  const versionId = target.previewVersionId ?? facts?.publishedVersionId;
+  // No profile, or no published theme yet: there is nothing to show.
+  if (facts === undefined || versionId === undefined) return engineResponse('not_found', target.preview);
+  const files = await deps.themes.files(target.storeId, versionId);
+  // The version is gone (a preview of a deleted draft).
+  if (files === undefined) return engineResponse('not_found', target.preview);
+
+  const chosen = plan(target, deps, route, facts, files);
+  const result = await deps.renderer.render({
+    themeVersionId: versionId,
+    files,
+    template: chosen.template,
+    locale: chosen.locale,
+    path: route.path,
+    query: route.query,
+    handle: chosen.handle,
+    data: { kind: 'store', storeId: target.storeId },
+    head: chosen.head,
+  });
+
+  if (!result.ok) {
+    const kind = failureKind(result.failure);
+    deps.log.error('storefront.render_failed', {
+      storeId: target.storeId,
+      versionId,
+      template: chosen.template,
+      path: route.path,
+      failure: result.failure,
+      // Why the visitor got a 503 or a 500, in one word for whoever reads the log.
+      reason: kind === 'unavailable' ? (result.failure.kind === 'timeout' ? 'render_timeout' : 'data_unavailable') : 'render_error',
+      ms: result.ms,
+    });
+    return engineResponse(kind, target.preview, kind === 'unavailable' ? RETRY_AFTER_SECONDS : undefined);
+  }
+
+  const status = chosen.template === '404' ? 404 : 200;
+  return {
+    kind: 'page',
+    status,
+    html: result.html,
+    cache: target.preview ? 'none' : 'revalidate',
+    preview: target.preview,
+    noindex: chosen.noindex,
+    etag: target.preview ? undefined : weakEtag(versionId, result.html),
+    retryAfterSeconds: undefined,
+    engine: undefined,
+  };
+}
+
+export async function servePage(deps: StorefrontDeps, request: PageRequest): Promise<PageResponse> {
+  const started = performance.now();
+  const resolved = await resolveTarget(deps, request.host, request.serviceWorkerFetch);
+  if (!resolved.ok) return resolved.response;
+  const { target } = resolved;
+  // A request that waited longer than a render may take for the database and the pool is answered 503 now,
+  // not rendered late: under overload every extra step only deepens the queue behind it.
+  const budgetMs = deps.waitBudgetMs ?? LIMITS.renderTimeoutMs;
+  const shed = (): PageResponse | undefined => {
+    const waited = performance.now() - started;
+    if (waited <= budgetMs) return undefined;
+    deps.log.error('storefront.shed', { storeId: target.storeId, reason: 'queue_timeout', waitedMs: Math.round(waited) });
+    return engineResponse('unavailable', target.preview, RETRY_AFTER_SECONDS);
+  };
+  try {
+    return shed() ?? (await renderPage(deps, target, request, shed));
+  } catch (error) {
+    deps.log.error('storefront.failed', { storeId: target.storeId, error: error instanceof Error ? error.message : String(error) });
+    const unavailable = isAppError(error) && error.kind === 'unavailable';
+    return engineResponse(unavailable ? 'unavailable' : 'error', target.preview, unavailable ? RETRY_AFTER_SECONDS : undefined);
+  }
+}

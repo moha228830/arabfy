@@ -1,0 +1,8 @@
+<section class="search"><h1>{{ search.terms }} / {{ search.results_count }}</h1>
+  {%- paginate search.results by 3 %}
+  <p>{{ 'list.page' | t }} {{ paginate.current_page }}/{{ paginate.pages }}</p>
+  <ul>{%- for product in search.results %}<li>{{ product.title }}</li>{% endfor %}</ul>
+  {%- if paginate.pages > 1 %}<nav>{{ paginate | default_pagination }}</nav>{% endif %}
+  {%- endpaginate %}
+</section>
+{% schema %}{ "name": "Search", "settings": [] }{% endschema %}

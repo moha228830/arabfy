@@ -1,0 +1,7 @@
+<header>{{ shop.name }} {{ settings.shop_note }}
+  {%- form 'newsletter' %}
+    <label>{{ 'form.email' | t }} <input type="email" name="contact[email]"></label>
+    <button>{{ 'form.subscribe' | t }}</button>
+  {%- endform %}
+</header>
+{% schema %}{ "name": "Header", "settings": [] }{% endschema %}
