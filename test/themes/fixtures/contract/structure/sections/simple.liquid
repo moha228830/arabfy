@@ -1,0 +1,7 @@
+<section class="simple" data-template="{{ template.name }}"><p>{{ request.page_type }} {{ request.path }}</p>
+  {%- if product %}<p>product {{ product.title }}</p>{% endif %}
+  {%- if collection %}<p>collection {{ collection.title }}</p>{% endif %}
+  {%- if page %}<p>page {{ page.title }}</p>{% endif %}
+  {%- if search %}<p>search {{ search.terms }}</p>{% endif %}
+  {% render 'badge', text: template.name %}</section>
+{% schema %}{ "name": "Simple", "settings": [] }{% endschema %}

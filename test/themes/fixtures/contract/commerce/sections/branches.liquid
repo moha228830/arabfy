@@ -1,0 +1,8 @@
+<section class="branches">
+  {%- paginate content[section.settings.content_type] by 2 %}
+  <p>{{ paginate.current_page }}/{{ paginate.pages }}</p>
+  <ul>{%- for entry in content[section.settings.content_type] %}<li data-id="{{ entry.id }}">{{ entry.name }} - {{ entry.address }} - {{ entry.hours }}</li>{% endfor %}</ul>
+  {%- if paginate.pages > 1 %}<nav>{{ paginate | default_pagination }}</nav>{% endif %}
+  {%- endpaginate %}
+</section>
+{% schema %}{ "name": "Branches", "settings": [ { "type": "content_type", "id": "content_type", "label": "Type", "default": "branches" } ] }{% endschema %}

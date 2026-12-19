@@ -1,0 +1,14 @@
+<article class="product"><h1>{{ product.title }}</h1>
+  {%- form 'cart_add', product %}
+    {%- if product.variants.size > 1 %}
+    <select name="id">
+      {%- for variant in product.variants %}<option value="{{ variant.id }}"{% unless variant.available %} disabled{% endunless %}>{{ variant.title }} {{ variant.price | money }}</option>{% endfor %}
+    </select>
+    {%- else %}
+    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+    {%- endif %}
+    <input type="number" name="quantity" value="1">
+    <button{% unless product.available %} disabled{% endunless %}>{{ 'form.add' | t }}</button>
+  {%- endform %}
+</article>
+{% schema %}{ "name": "Product", "settings": [] }{% endschema %}

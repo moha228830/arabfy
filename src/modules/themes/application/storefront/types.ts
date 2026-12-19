@@ -1,0 +1,75 @@
+// The storefront use case's request and response, plain data both ways: the
+// HTTP layer turns a response into headers and a body, and nothing here knows
+// what a header is called.
+import type { UrlConfig } from '../../../../kernel/http/urls.ts';
+import type { Renderer } from '../../domain/render-types.ts';
+import type { HeadSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
+import type { EnginePageKind } from './engine-pages.ts';
+
+export interface StorefrontDeps {
+  readonly urls: UrlConfig;
+  readonly stores: StoreDirectory;
+  readonly themes: ThemeStore;
+  readonly previews: PreviewResolver;
+  readonly head: HeadSource;
+  readonly renderer: Renderer;
+  readonly log: StorefrontLog;
+  /** How long a request may have waited, in total, before it is answered 503 instead of rendered. Default: the render timeout. */
+  readonly waitBudgetMs?: number;
+}
+
+export interface PageRequest {
+  /** The raw Host header. */
+  readonly host: string | undefined;
+  /** The path, as the address wrote it (still percent-encoded), without the query. */
+  readonly path: string;
+  /** The raw query string, without the `?`. */
+  readonly search: string;
+  /** The request is the browser fetching a service worker script (spec 11.3). */
+  readonly serviceWorkerFetch: boolean;
+}
+
+export interface AssetRequest {
+  readonly host: string | undefined;
+  readonly version: string;
+  /** The file below assets/, decoded. */
+  readonly file: string;
+  readonly serviceWorkerFetch: boolean;
+}
+
+/** How a response may be kept, said in the use case's words (the HTTP layer picks the header). */
+export type CachePolicy =
+  /** A browse page: kept, but asked about again every time. */
+  | 'revalidate'
+  /** An asset of a version: never changes. */
+  | 'immutable'
+  | 'none';
+
+export interface PageResponse {
+  readonly kind: 'page';
+  readonly status: number;
+  readonly html: string;
+  readonly cache: CachePolicy;
+  /** The address is a preview: private, no referrer. */
+  readonly preview: boolean;
+  /** Search engines are asked to stay away. */
+  readonly noindex: boolean;
+  readonly etag: string | undefined;
+  readonly retryAfterSeconds: number | undefined;
+  /** Set for an engine-written page. */
+  readonly engine: EnginePageKind | undefined;
+}
+
+export interface FileResponse {
+  readonly kind: 'file';
+  readonly status: 200;
+  readonly body: string;
+  readonly contentType: string;
+  readonly cache: CachePolicy;
+  readonly preview: boolean;
+}
+
+export interface Storefront {
+  serve(request: PageRequest): Promise<PageResponse>;
+  asset(request: AssetRequest): Promise<PageResponse | FileResponse>;
+}

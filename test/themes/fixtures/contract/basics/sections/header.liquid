@@ -1,0 +1,11 @@
+<header>
+  <a href="{{ routes.root_url }}">{{ shop.name }}</a>
+  <nav>
+    <a href="{{ routes.root_url }}">{{ 'nav.home' | t }}</a>
+    <a href="{{ routes.collections_url }}">{{ routes.collections_url }}</a>
+    <a href="{{ routes.all_products_collection_url }}">{{ routes.all_products_collection_url }}</a>
+    <a href="{{ routes.search_url }}">{{ routes.search_url }}</a>
+    <a href="{{ routes.cart_url }}">{{ 'nav.cart' | t }} ({{ cart.item_count }})</a>
+  </nav>
+</header>
+{% schema %}{ "name": "Header", "settings": [] }{% endschema %}

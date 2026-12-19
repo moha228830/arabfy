@@ -1,0 +1,18 @@
+<section class="collection" data-id="{{ collection.id }}">
+  <h1>{{ collection.title }}</h1>
+  <p>{{ collection.description }} / {{ collection.products_count }} / {{ collection.url }}</p>
+  {%- if collection.image %}{{ collection.image | image_url: width: 400 | img_tag: collection.image.alt }}{% endif %}
+  <ul>
+    {%- for product in collection.products limit: 6 %}
+    <li>{{ product.title }} {{ product.price | money }} {{ product.url | within: collection }}</li>
+    {%- endfor %}
+  </ul>
+  {%- assign titles = collection.products | map: 'title' -%}
+  <p>titles={{ titles | size }} first={{ titles | first }}</p>
+  {%- assign available = collection.products | where: 'available', true -%}
+  <p>available={{ available | size }}</p>
+  {%- assign cheap = collection.products | sort: 'price' | first -%}
+  <p>cheapest={{ cheap.title }}</p>
+  <p>other={{ collections['oud'].title }} {{ collections.gifts.title }}</p>
+</section>
+{% schema %}{ "name": "Collection", "settings": [] }{% endschema %}

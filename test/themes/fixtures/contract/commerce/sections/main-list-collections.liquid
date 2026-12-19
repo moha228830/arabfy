@@ -1,0 +1,8 @@
+<section class="collections">
+  {%- paginate collections by 3 %}
+  <p>page {{ paginate.current_page }} of {{ paginate.pages }}</p>
+  <ul>{%- for c in collections %}<li><a href="{{ c.url }}">{{ c.title }}</a> {{ c.products_count }}</li>{% endfor %}</ul>
+  {%- if paginate.pages > 1 %}<nav>{{ paginate | default_pagination }}</nav>{% endif %}
+  {%- endpaginate %}
+</section>
+{% schema %}{ "name": "Collections", "settings": [] }{% endschema %}

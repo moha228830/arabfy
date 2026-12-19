@@ -1,0 +1,3 @@
+<section class="search"><h1>"{{ search.terms }}" {{ search.results_count }}</h1>
+  <ul>{%- for result in search.results limit: 5 %}<li>{{ result.title }} {{ result.url }}</li>{% endfor %}</ul></section>
+{% schema %}{ "name": "Search", "settings": [] }{% endschema %}

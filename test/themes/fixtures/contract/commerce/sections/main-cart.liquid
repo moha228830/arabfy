@@ -1,0 +1,8 @@
+<section class="cart">
+  {%- form 'cart_update', cart %}
+    {%- for item in cart.items %}<input type="number" name="updates[]" value="{{ item.quantity }}">{% else %}<p>{{ 'list.empty' | t }}</p>{% endfor %}
+    <button>{{ 'form.update' | t }}</button>
+  {%- endform %}
+  {%- form 'checkout', cart %}<button>{{ 'form.checkout' | t }}</button>{% endform %}
+</section>
+{% schema %}{ "name": "Cart", "settings": [] }{% endschema %}

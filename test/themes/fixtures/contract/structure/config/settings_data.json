@@ -1,0 +1,4 @@
+{ "current": { "color_bg": "#f0f0e8", "font": "serif", "sections": {
+  "banner": { "settings": { "message": "Free shipping over 200" } },
+  "footer": { "settings": { "copyright": "(c) structure" }, "blocks": { "l1": { "type": "link", "settings": { "label": "About", "url": "/pages/about" } }, "l2": { "type": "link", "settings": { "label": "Shipping", "url": "/pages/shipping" } } }, "block_order": ["l2", "l1"] }
+} } }
