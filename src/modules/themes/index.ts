@@ -1,0 +1,52 @@
+// The themes module's public surface: what other modules (studio) may use.
+// Only domain and application are exported here; infrastructure (renderer
+// pools, browsers, Postgres stores) is built in the composition root and
+// passed in through the ports below.
+
+export {
+  CONTRACT_VERSION,
+  THEME_FOLDERS,
+  REQUIRED_FILES,
+  REQUIRED_TEMPLATES,
+  LAYOUT_REQUIRED_OUTPUTS,
+  LOCALES,
+  ALLOWED_TAGS,
+  ALLOWED_FILTERS,
+  SETTING_TYPES,
+  FORM_TYPES,
+  THEME_OBJECTS,
+  LIMITS,
+} from './domain/contract.ts';
+export type { RequiredTemplate, Locale, FormType } from './domain/contract.ts';
+
+export { GATE_CHECKS, RUNNER_CHECKS, PUBLISH_RECHECKS, gatePassed } from './domain/gate-types.ts';
+export type { GateCheckId, GateOutcome, GateProblem, GateCheckResult, GateResult } from './domain/gate-types.ts';
+export type { ThemeSource } from './domain/render-types.ts';
+
+export { GATE_OPTIONS, versionIdOf, runGate, isInfrastructureFailure } from './application/gate/run-gate.ts';
+export type { BinarySniff, BinaryFile, GateTheme, GateInput, GateDeps, GateOptions } from './application/gate/types.ts';
+export { createGateRecheck } from './application/gate/recheck.ts';
+export type { GateRecheckDeps } from './application/gate/recheck.ts';
+
+export { createThemePublisher } from './application/publish.ts';
+export type { PublishResult, ThemePublisher, ThemePublisherDeps } from './application/publish.ts';
+export { VERSION_STATUSES } from './application/publish-ports.ts';
+export type {
+  VersionStatus,
+  ThemeVersionRecord,
+  PublishTransaction,
+  ThemePublishStore,
+  RecheckTarget,
+  RecheckResult,
+  Recheck,
+} from './application/publish-ports.ts';
+
+export { createThemeVersions } from './application/save-version.ts';
+export type {
+  NewDraft,
+  SaveVersionInput,
+  SavedVersion,
+  ThemeVersions,
+  ThemeVersionsDeps,
+  ThemeVersionStore,
+} from './application/save-version.ts';
