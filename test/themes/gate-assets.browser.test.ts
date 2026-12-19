@@ -1,0 +1,41 @@
+// A theme's own binary assets (images, fonts) reach the browser through the
+// gate's readBinary, and a binary the gate cannot read is a broken image, not a
+// silent pass.
+import { readFile } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { GateInput } from '../../src/modules/themes/application/gate/types.ts';
+import { createGateDeps, createPlaywrightChecks, runGate, sniffBinary } from '../../src/modules/themes/infra/gate/index.ts';
+import { baseTheme, browserTestRenderer, codesOf, edit, failed, prependTo } from './fixtures/gate/helpers.ts';
+
+const SAMPLE_PNG = new URL('../../themes/sample-media/amber.png', import.meta.url);
+
+let bytes: Uint8Array;
+const readBinary = (path: string): Promise<Uint8Array | undefined> => Promise.resolve(path === 'assets/pic.png' ? bytes : undefined);
+
+let renderer: ReturnType<typeof browserTestRenderer>;
+let theme: GateInput;
+beforeAll(async () => {
+  renderer = browserTestRenderer();
+  bytes = await readFile(SAMPLE_PNG);
+  const base = await baseTheme();
+  theme = edit(prependTo(base, 'sections/hero.liquid', "<img src=\"{{ 'pic.png' | asset_url }}\" alt=\"\" width=\"40\" height=\"40\">"), {
+    binaries: { 'assets/pic.png': { bytes: bytes.byteLength, sniff: sniffBinary(bytes) } },
+  });
+}, 60_000);
+afterAll(async () => {
+  await renderer.close();
+});
+
+describe('binary theme assets in the browser', () => {
+  it('serves a theme image from readBinary, and the page passes', async () => {
+    const result = await runGate(theme, createGateDeps({ renderer, browser: createPlaywrightChecks(), readBinary }));
+    expect(failed(result)).toEqual([]);
+    expect(result.passed).toBe(true);
+  }, 170_000);
+
+  it('fails b7 when the gate cannot read the file it was told about', async () => {
+    const result = await runGate(theme, createGateDeps({ renderer, browser: createPlaywrightChecks() }));
+    expect(failed(result)).toEqual(['b7']);
+    expect(codesOf(result, 'b7')).toContain('b7.broken_image');
+  }, 170_000);
+});
