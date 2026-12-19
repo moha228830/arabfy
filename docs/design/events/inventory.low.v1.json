@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inventory.low",
+  "x-version": 1,
+  "description": "Stock of a variant at a location fell to or below its threshold. The entity is the inventory level.",
+  "type": "object",
+  "properties": {
+    "variantId": { "type": "string", "format": "uuid" },
+    "locationId": { "type": "string", "format": "uuid" },
+    "available": { "type": "integer" },
+    "threshold": { "type": "integer", "minimum": 0 }
+  }
+}

@@ -31,10 +31,8 @@ describe('layers gate', () => {
     expect(await problemsFor({ 'src/kernel/a.ts': 'export const a = 1;\n' })).toEqual([]);
   });
 
-  it('passes on a clean modular tree except main reaching into infra', async () => {
-    const problems = await problemsFor(clean);
-    expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('src/main.ts');
+  it('passes on a clean modular tree, main reaching into infra included (it is the composition root)', async () => {
+    expect(await problemsFor(clean)).toEqual([]);
   });
 
   it('passes when main only imports module index files', async () => {

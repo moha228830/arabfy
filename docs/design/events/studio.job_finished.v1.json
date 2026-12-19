@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "studio.job_finished",
+  "x-version": 1,
+  "description": "A build job ended. The entity is the job.",
+  "type": "object",
+  "required": ["outcome"],
+  "properties": {
+    "outcome": { "type": "string", "enum": ["done", "failed", "cancelled"] },
+    "kind": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+  }
+}

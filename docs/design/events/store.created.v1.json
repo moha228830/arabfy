@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "store.created",
+  "x-version": 1,
+  "description": "A store was created. The entity is the store.",
+  "type": "object",
+  "properties": {
+    "ownerId": { "type": "string", "format": "uuid" },
+    "status": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+  }
+}

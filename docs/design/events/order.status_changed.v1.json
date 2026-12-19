@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "order.status_changed",
+  "x-version": 1,
+  "description": "An order moved to another status. The entity is the order.",
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "previousStatus": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "customerId": { "type": "string", "format": "uuid" },
+    "total": { "type": "integer", "minimum": 0 },
+    "paid": { "type": "boolean" },
+    "itemIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 100 }
+  }
+}
