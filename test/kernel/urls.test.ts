@@ -5,7 +5,7 @@ import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 
 const dev: UrlConfig = { scheme: 'http', platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost', port: 3000 };
 const prod: UrlConfig = { scheme: 'https', platformDomain: 'example.com', storesDomain: 'example.store' };
-const token = '0123456789abcdef0123';
+const token = '0123456789abcdef0123'; // gitleaks:allow (fake preview token)
 const hostOf = (origin: string): string => new URL(origin).hostname;
 
 describe('origin builders', () => {

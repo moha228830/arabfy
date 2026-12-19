@@ -3,7 +3,7 @@ import { classifyHost, normalizeHostHeader } from '../../src/kernel/http/hosts.t
 import type { HostConfig } from '../../src/kernel/http/hosts.ts';
 
 const config: HostConfig = { platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost' };
-const token = '0123456789abcdef0123';
+const token = '0123456789abcdef0123'; // gitleaks:allow (fake preview token)
 
 describe('classifyHost (spec §4.2)', () => {
   it('classifies the platform host', () => {
