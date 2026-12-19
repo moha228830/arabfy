@@ -1,0 +1,114 @@
+// Who is acting (spec 15.1, PLT-2 and PLT-3). Every use case takes an actor,
+// and every audit line records its kind and id. The same scope vocabulary
+// serves staff roles, AI job tokens and, later, installed apps: an outside app
+// will use exactly what we use ourselves from day one.
+//
+// Two levels:
+//  - A Principal is who signed in: a merchant account or a platform admin.
+//    Account-level use cases (list my stores, create a store, change my
+//    password) take a Principal.
+//  - An Actor acts inside ONE store, with the scopes it holds there. Every
+//    store-level use case takes an Actor. Kinds: owner, staff, ai_job, app,
+//    and platform_admin (acting on a store for support or moderation).
+
+import { AppError } from './errors.ts';
+
+export const RESOURCES = [
+  'products', // products, variants, collections
+  'inventory', // stock levels per location
+  'content', // content types, entries, pages, form messages
+  'themes', // theme versions, drafts, publishing
+  'orders', // orders and their state
+  'customers', // shoppers seen in orders, the block list
+  'settings', // store settings, delivery zones, coupons, plan view
+  'staff', // members and their scopes
+  'studio', // build jobs: start, answer, stop
+] as const;
+export type Resource = (typeof RESOURCES)[number];
+
+export type Scope = `read_${Resource}` | `write_${Resource}`;
+
+export const SCOPES: readonly Scope[] = RESOURCES.flatMap((r): Scope[] => [`read_${r}`, `write_${r}`]);
+
+export function isScope(value: string): value is Scope {
+  return (SCOPES as readonly string[]).includes(value);
+}
+
+/** A write scope always carries its read scope with it. */
+export function withImpliedReads(scopes: Iterable<Scope>): ReadonlySet<Scope> {
+  const all = new Set<Scope>();
+  for (const s of scopes) {
+    all.add(s);
+    const read = s.replace('write_', 'read_');
+    if (read !== s && isScope(read)) all.add(read);
+  }
+  return all;
+}
+
+/**
+ * The staff permission groups the merchant ticks in the panel (spec 3). Each is
+ * a fixed set of scopes from the one vocabulary above. `staff` (managing other
+ * members) is the owner's alone and is in no group.
+ */
+export const STAFF_GROUPS = {
+  catalog: ['write_products', 'write_inventory'],
+  orders: ['write_orders', 'write_customers', 'read_products', 'read_inventory'],
+  content: ['write_content'],
+  theme: ['write_themes', 'write_studio', 'read_products', 'read_content'],
+  settings: ['write_settings'],
+} as const satisfies Readonly<Record<string, readonly Scope[]>>;
+export type StaffGroup = keyof typeof STAFF_GROUPS;
+export const STAFF_GROUP_NAMES: readonly StaffGroup[] = ['catalog', 'orders', 'content', 'theme', 'settings'];
+
+export function scopesOfGroups(groups: Iterable<StaffGroup>): ReadonlySet<Scope> {
+  const scopes: Scope[] = [];
+  for (const g of groups) scopes.push(...STAFF_GROUPS[g]);
+  return withImpliedReads(scopes);
+}
+
+/** The owner holds every scope in their store. */
+export const OWNER_SCOPES: ReadonlySet<Scope> = new Set(SCOPES);
+
+export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app'] as const;
+export type ActorKind = (typeof ACTOR_KINDS)[number];
+
+export interface Principal {
+  readonly kind: 'account' | 'platform_admin';
+  /** The account id. */
+  readonly id: string;
+}
+
+export interface Actor {
+  readonly kind: ActorKind;
+  /** Account id, job id, or app installation id, by kind. */
+  readonly id: string;
+  readonly storeId: string;
+  readonly scopes: ReadonlySet<Scope>;
+  /** For an ai_job: the account that asked for the job (its scopes bound the job's). */
+  readonly onBehalfOf?: string;
+}
+
+/** The one guard every store-level use case calls first. */
+export function requireScope(actor: Actor | undefined, storeId: string, scope: Scope): Actor {
+  if (actor === undefined) throw new AppError('unauthenticated', 'actor.missing');
+  // Another store's data answers like absent data (spec 7.2): never "forbidden".
+  if (actor.storeId !== storeId) throw new AppError('not_found', 'store.not_found');
+  if (!actor.scopes.has(scope)) throw new AppError('forbidden', 'actor.scope_missing', { details: { scope } });
+  return actor;
+}
+
+/** For account-level use cases. */
+export function requirePrincipal(principal: Principal | undefined): Principal {
+  if (principal === undefined) throw new AppError('unauthenticated', 'principal.missing');
+  return principal;
+}
+
+/** What an audit line records about who acted (spec 15.1, PLT-2). */
+export interface AuditActor {
+  readonly actorKind: ActorKind | Principal['kind'];
+  readonly actorId: string;
+}
+
+export function auditActorOf(who: Actor | Principal): AuditActor {
+  return { actorKind: who.kind, actorId: who.id };
+}
