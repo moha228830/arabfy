@@ -1,0 +1,411 @@
+/*
+ * The 2026-11 «Build» design (#212): the landing and the home before a project.
+ *
+ * Only the pages before a project: `#landing` (`#ld-main`) and the home's `.hero`. The workspace, publish, domains,
+ * servers and the account are untouched. Every colour is one of the page's own tokens (`sawiha-2026.css`), so light,
+ * dark and the brand's red follow without a rule here. Logical properties throughout: Arabic is right-to-left, English
+ * left-to-right, from the same rules.
+ */
+
+/* ── Shared pieces ─────────────────────────────────────────── */
+.sb-wrap{max-width:35rem;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.sb-h1{font-size:clamp(2rem,9vw,3.1rem);font-weight:900;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance;color:var(--ink)}
+.sb-h1 em,.sb-h2 em{font-style:normal;color:var(--accent)}
+.sb-h2{font-size:clamp(1.45rem,6.4vw,1.9rem);font-weight:900;line-height:1.15;margin:0;text-wrap:balance;color:var(--ink)}
+.sb-lede{color:var(--ink-soft);margin:.6rem 0 0;font-size:.95rem;max-width:36ch}
+.sb-q{font-size:1.05rem;font-weight:800;margin:1.8rem 0 0;color:var(--ink)}
+.sb-eyebrow{display:block;font-size:.75rem;font-weight:700;letter-spacing:.22em;color:var(--accent);text-transform:uppercase}
+:root[lang="ar"] .sb-eyebrow{letter-spacing:.04em}
+.sb-arrow{display:inline-block}
+:root[dir="ltr"] .sb-arrow{transform:scaleX(-1)}
+.sb-btn{white-space:nowrap;display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.3rem;border-radius:999px;font-weight:700;font-size:.9rem;text-decoration:none;transition:transform .15s}
+.sb-btn:active{transform:scale(.97)}
+.sb-btn-red{background:var(--accent);color:var(--on-accent)}
+
+/* The mascot: a place the brand fills (build-2026.js); empty — and so not drawn — for a brand without one. */
+.brand-mascot:empty{display:none}
+.brand-mascot img{display:block;width:100%;height:auto}
+.brand-logo{display:block;height:2.4rem;width:auto}
+@media (prefers-reduced-motion:no-preference){
+  .sb-mascot{animation:sb-bob 3.2s ease-in-out infinite}
+  .sb-flyer{animation:sb-fly 2.6s ease-in-out infinite}
+}
+@keyframes sb-bob{50%{transform:translateY(-8px) rotate(2deg)}}
+@keyframes sb-fly{50%{transform:translateY(-10px) rotate(-6deg)}}
+
+/* The two ways to start: compact rows, the AI one marked by its red icon. */
+.sb-starts{display:flex;flex-direction:column;gap:.5rem;margin-top:.75rem;max-width:22rem}
+.sb-start{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:.75rem;padding:.6rem .9rem .6rem .6rem;border-radius:.9rem;border:1px solid var(--rule);background:var(--panel);color:var(--ink);text-decoration:none;box-shadow:0 1px 3px rgb(0 0 0 / .04);transition:border-color .15s,box-shadow .15s,transform .15s}
+.sb-start:hover{border-color:var(--accent);transform:translateY(-1px)}
+.sb-start:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sb-start-ico{grid-row:span 2;width:2.15rem;height:2.15rem;border-radius:.65rem;display:grid;place-items:center;background:var(--ground);color:var(--ink)}
+.sb-start-ai .sb-start-ico{background:var(--accent);color:var(--on-accent)}
+.sb-start-ico svg,.sb-kind-ico svg,.sb-svc-ico svg,.sb-go svg{width:1.1rem;height:1.1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sb-start-ai .sb-start-ico svg,.sb-go svg{fill:currentColor;stroke:none}
+.sb-start b{font-size:.85rem;font-weight:800;line-height:1.2}
+.sb-start-sub{grid-column:2;font-size:.72rem;color:var(--ink-soft);line-height:1.3}
+.sb-start-go{grid-column:3;grid-row:1/span 2;color:var(--ink-faint)}
+.sb-start:hover .sb-start-go{color:var(--accent)}
+
+/* ── Landing (#landing): the hero, templates and build box are in the block at the end of this file ── */
+.sb-build{position:relative}
+.sb-build .sb-wrap{position:relative;padding-block:2rem 2.5rem}
+.sb-flyer{position:absolute;inset-inline-end:max(10px,env(safe-area-inset-right,0px));inset-block-start:.25rem;width:4.4rem;pointer-events:none}
+
+/* The composer, the design's card: a soft field, the two kinds under it, the start on the far side. */
+.sb-composer{margin-top:.9rem;border-radius:1.5rem;padding:.75rem;background:var(--panel);border:1px solid var(--rule);box-shadow:0 10px 36px rgb(0 0 0 / .09);display:block}
+.sb-composer textarea{width:100%;min-height:7.5rem;resize:vertical;border:0;border-radius:1rem;background:var(--ground);padding:1rem;font:inherit;color:var(--ink)}
+.sb-composer textarea:focus{outline:2px solid var(--accent-wash)}
+.sb-composer-row{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-top:.75rem;flex-wrap:wrap}
+.sb-composer .ld-composer-note{display:block;margin-top:.6rem;font-size:.75rem;color:var(--ink-soft)}
+.sb-go{display:inline-flex;align-items:center;gap:.45rem;border-radius:.8rem}
+.sb-kinds,#what-seg{display:flex;gap:.6rem}
+.sb-kind,#what-seg button{display:flex;flex-direction:column;align-items:center;gap:.25rem;font-size:.7rem;font-weight:700;color:var(--ink-soft);background:none;border:0;padding:0;cursor:pointer}
+.sb-kind-ico,#what-seg button svg{width:3rem;height:3rem;border-radius:1rem;border:1px solid var(--rule);display:grid;place-items:center;background:var(--panel);color:var(--ink);transition:background .15s,color .15s}
+#what-seg button svg{padding:.85rem;box-sizing:border-box;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sb-kind.on,#what-seg button.on{color:var(--accent)}
+.sb-kind.on .sb-kind-ico,#what-seg button.on svg{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#what-seg button:disabled{opacity:.45;cursor:not-allowed}
+#landing .ld-chips{margin-top:.9rem}
+
+/* ── Home before a project (#view-dashboard .hero) ─────────── */
+#view-dashboard .hero{position:relative;display:block;text-align:start;max-width:40rem;margin-inline:auto;padding-block:1.5rem 1rem}
+#view-dashboard .hero > .sb-h1{padding-inline-end:4.5rem}
+#view-dashboard .hero .sb-flyer{inset-block-start:.5rem}
+#view-dashboard .hero > .sb-h2{margin-top:2.2rem}
+.sb-templates{margin-top:2.2rem}
+.sb-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.9rem;padding:.3rem;border-radius:1.1rem;background:var(--ground)}
+.sb-tab{flex:1 1 auto;border:0;border-radius:.8rem;padding:.55rem .8rem;font:inherit;font-size:.8rem;font-weight:700;background:none;color:var(--ink-soft);cursor:pointer}
+.sb-tab[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.sb-carousel{display:flex;gap:.9rem;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:1rem;padding-bottom:.4rem;scrollbar-width:thin}
+.sb-carousel > *{flex:0 0 min(100%,22rem);scroll-snap-align:start;min-width:0}
+.sb-carousel > .subpage-empty{flex-basis:100%}
+.sb-all{display:inline-flex;gap:.35rem;margin-top:.6rem;font-size:.8rem;font-weight:700;color:var(--accent);text-decoration:none}
+#view-dashboard .composer-card{margin-top:.9rem;border-radius:1.5rem}
+#view-dashboard #what-seg{margin:.6rem .35rem .2rem}
+
+/* ── My projects: the same page, in the design's type and spacing ── */
+#view-projects .subpage-head h1{font-size:clamp(1.6rem,7vw,2.2rem);font-weight:900;letter-spacing:-.02em}
+#view-projects .example-tabs{border-radius:1.1rem}
+
+/* The home's site/app choice as two icons under the box (#212): the earlier pill's ground and frame are dropped. */
+#view-dashboard #what-seg{background:none;border:0;padding:0;box-shadow:none;width:auto;justify-content:flex-start}
+#view-dashboard #what-seg button{background:none;box-shadow:none;border:0;min-height:0;flex:0 0 auto}
+
+/* Templates by price (#212): each tab its line and its price, as the design draws them; each card its kind of business. */
+#home-tpl-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.sb-tab{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.6rem .25rem;min-width:0}
+.sb-tab small{font-size:.75rem;font-weight:700}
+.sb-tab strong{font-size:clamp(1.05rem,4.6vw,1.35rem);font-weight:900;font-variant-numeric:tabular-nums}
+#home-tpl-grid .sanono-shot{position:relative}
+.sb-kind-badge{position:absolute;inset-block-start:.6rem;inset-inline-start:.6rem;z-index:1;padding:.2rem .65rem;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:.72rem;font-weight:800;box-shadow:0 2px 8px rgb(0 0 0 / .18)}
+
+/* The landing bar on a phone (#212): «ابدأ الآن» stays one line; the logo gives way first, since it is the widest thing there. */
+#landing .ld-actions button{white-space:nowrap}
+@media(max-width:36rem){#landing .ld-nav .brand-logo{height:2rem}#landing .ld-actions button{padding-inline:.7rem}}
+@media(max-width:24rem){#landing .ld-nav{gap:.35rem}#landing .ld-nav .brand-logo{height:1.3rem}#landing .ld-actions{gap:.35rem}#landing .ld-actions button{padding-inline:.55rem;font-size:.85rem}}
+
+/* ── Desktop (#212): the same page laid out for a wide screen, not a phone column in the middle of it. ── */
+@media(min-width:64rem){
+  #view-dashboard .hero{max-width:69rem;padding-inline:0}
+  #view-dashboard .hero > .sb-h1{font-size:clamp(3rem,4.6vw,4.2rem)}
+  #view-dashboard .hero .sb-flyer{width:6.5rem}
+  .sb-starts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;max-width:none}
+  .sb-start{padding:1rem 1.2rem 1rem 1rem;border-radius:1.1rem}
+  .sb-start b{font-size:1rem}
+  #home-tpl-tabs{max-width:36rem}
+  #home-tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:1.2rem;overflow:visible;scroll-snap-type:none}
+  #home-tpl-grid > *{min-width:0}
+  #view-dashboard .hero .sb-flyer{width:8rem;inset-block-start:2rem}
+  .sb-wrap{max-width:69rem}
+}
+
+/* ═══ The landing, 2026-11: white, huge and heavy, one red button; the templates; the one build box ═══ */
+#landing .ld-nav{min-height:3.6rem;border-bottom:0;background:color-mix(in srgb,var(--ground) 92%,transparent)}
+#landing .ld-nav .ld-brand{padding:.3rem .5rem;border-radius:999px;background:var(--panel);box-shadow:0 1px 8px rgb(0 0 0 / .08)}
+#landing .ld-links a{color:var(--ink);font-weight:700}
+#landing .ld-actions{align-items:center}
+#landing .ld-login{border:0;background:none;color:var(--ink);box-shadow:none}
+#landing .ld-signup{display:inline-flex;align-items:center;gap:.4rem;background:var(--accent);color:var(--on-accent);border-radius:999px;box-shadow:0 6px 18px rgb(217 2 23 / .28)}
+#landing .ld-signup svg{width:1rem;height:1rem;fill:currentColor;flex:none}
+#landing .lang-btn{border-radius:999px}
+
+#landing .sb-hero{padding-block:clamp(1.5rem,5vw,4rem) 1rem;overflow:hidden}
+#landing .sb-wrap{max-width:72rem}
+#landing .sb-hero-grid{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:.5rem}
+#landing .sb-hero-copy{min-width:0;width:100%}
+#landing .sb-eyebrow{font-size:.8rem;font-weight:800;margin-bottom:1rem}
+#landing .sb-hero .sb-h1{font-size:clamp(2rem,9.5vw,3.2rem);line-height:1.12;letter-spacing:-.035em;font-weight:900;margin:0;text-wrap:balance;overflow-wrap:break-word}
+#landing .sb-hero .sb-h1 em{display:block}
+#landing .sb-hero .sb-lede{font-size:clamp(1rem,3.6vw,1.2rem);max-width:30ch;text-wrap:balance;margin-top:1.1rem;color:var(--ink-soft)}
+#landing .sb-hero-cta{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem 1.4rem;margin-top:1.6rem}
+#landing .sb-btn-xl{min-height:3.6rem;padding:.8rem 2.1rem;font-size:1.15rem;font-weight:800;border:0;cursor:pointer;font-family:inherit;box-shadow:0 14px 30px rgb(217 2 23 / .3)}
+#landing .sb-btn-xl:focus-visible,.sb-link:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.sb-link{color:var(--ink);font-weight:800;font-size:1rem;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.35em;text-decoration-color:var(--accent)}
+.sb-link:hover{color:var(--accent-ink)}
+#landing .sb-mascot{display:block;width:min(74vw,22rem);justify-self:center;margin-top:.5rem}
+@media(min-width:56rem){
+  #landing .sb-hero-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);align-items:center;gap:2rem}
+  #landing .sb-hero .sb-h1{font-size:clamp(2.8rem,4.4vw,4.2rem)}
+  #landing .sb-mascot{width:min(100%,25rem);margin-top:0}
+}
+
+/* New templates */
+.ld-tpl{padding-block:clamp(2.5rem,6vw,4.5rem);background:var(--ground)}
+.ld-tpl.hidden{display:none}
+.ld-tpl .sb-h2{font-size:clamp(1.9rem,7vw,3rem);margin-top:.4rem}
+.ld-tpl .sb-lede{max-width:44ch}
+.ld-tpl-tabs{display:flex;gap:.5rem;overflow-x:auto;margin-top:1.4rem;padding-bottom:.3rem;scrollbar-width:none}
+.ld-tpl-tabs::-webkit-scrollbar{display:none}
+.ld-tpl-tabs.hidden{display:none}
+.ld-tpl-tab{flex:none;min-height:2.6rem;padding:0 1.2rem;border:1px solid var(--rule);border-radius:999px;background:var(--panel);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.ld-tpl-tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ld-tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1.1rem;margin-top:1.4rem}
+.ld-tpl-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--rule);border-radius:1.5rem;overflow:hidden;background:var(--panel);box-shadow:0 10px 30px rgb(0 0 0 / .07);transition:transform .18s,box-shadow .18s}
+.ld-tpl-card:hover{transform:translateY(-3px);box-shadow:0 18px 40px rgb(0 0 0 / .12)}
+.ld-tpl-peek{position:absolute;inset:0;z-index:2;border:0;background:transparent;cursor:zoom-in}
+.ld-tpl-peek:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.ld-tpl-badge{position:absolute;z-index:3;inset-block-start:.7rem;inset-inline-start:.7rem;padding:.25rem .8rem;border-radius:999px;background:var(--ink);color:var(--ground);font-size:.78rem;font-weight:800;box-shadow:0 2px 8px rgb(0 0 0 / .2);pointer-events:none}
+.ld-tpl-badge.free{background:var(--accent);color:var(--on-accent)}
+.ld-tpl-body{display:flex;flex-direction:column;gap:.45rem;padding:1.1rem 1.2rem 1.2rem;flex:1}
+.ld-tpl-body h3{margin:0;font-size:1.25rem;font-weight:900;color:var(--ink)}
+.ld-tpl-body p{margin:0;color:var(--ink-soft);font-size:.9rem;line-height:1.7}
+.ld-tpl-foot{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:auto;padding-top:.6rem}
+.ld-tpl-price{font-weight:800;color:var(--ink);font-size:.95rem}
+.ld-tpl-go{min-height:2.7rem;padding:0 1.3rem;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+.ld-tpl-go:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ld-tpl-all{margin-top:1.4rem;max-width:24rem}
+
+/* The build box, once */
+#landing .sb-build{background:var(--panel-2,var(--ground));border-block:1px solid var(--rule)}
+#landing .sb-build .sb-wrap{padding-block:clamp(2.5rem,6vw,4.5rem);max-width:46rem}
+#landing .sb-build .sb-h2{font-size:clamp(1.9rem,7vw,3rem);margin-top:.4rem}
+#landing .sb-build .sb-lede{max-width:44ch}
+#landing .sb-composer{margin-top:1.4rem}
+#landing .sb-composer textarea{font-size:1rem}
+
+/* Closing band: the brand red, then the footer; the bottom clears the support pill */
+#landing .ld-final{--accent:#d90217;--on-accent:#fff;background:var(--accent);color:#fff;border-radius:2rem 2rem 0 0}
+#landing .ld-final h2{color:#fff;font-size:clamp(1.9rem,7vw,3rem);font-weight:900}
+#landing .ld-final p{color:#fff}
+#landing .ld-mail{border-color:rgb(255 255 255 / .75);color:#fff;border-radius:999px}
+#landing .ld-mail:hover{background:rgb(255 255 255 / .14)}
+#landing .ld-google{border-radius:999px}
+#landing .ld-footer{padding-block:1.6rem calc(5.5rem + env(safe-area-inset-bottom,0px))}
+
+/* The support pill on the front door: a red pill at the bottom end, always with its words, the page clearing it */
+html:not([data-boot]):not([data-session]) .store-fab,html[data-front="store"] .store-fab{inset-block-end:calc(1rem + env(safe-area-inset-bottom,0px));inset-inline-end:max(1rem,env(safe-area-inset-right,0px));width:auto;height:auto;min-height:3rem;padding:0 1.2rem;background:var(--accent);color:var(--on-accent);box-shadow:0 10px 26px rgb(217 2 23 / .35)}
+html:not([data-boot]):not([data-session]) .store-fab span:last-child,html[data-front="store"] .store-fab span:last-child{display:inline}
+/* A phone keeps the round button: the labelled pill covered the template tabs and «جرّب القالب» as the page scrolled (#253). */
+@media(max-width:52rem){html:not([data-boot]):not([data-session]) .store-fab,html[data-front="store"] .store-fab{width:3.25rem;height:3.25rem;padding:0;justify-content:center}html:not([data-boot]):not([data-session]) .store-fab span:last-child,html[data-front="store"] .store-fab span:last-child{display:none}}
+@media(max-width:24rem){#landing .ld-signup svg{display:none}#landing .ld-login{padding-inline:.4rem}}
+@media(max-width:30rem){#landing .ld-nav{padding-inline:.7rem;gap:.35rem}#landing .ld-nav .ld-brand{padding:.25rem .4rem;min-width:0;flex:0 1 auto}#landing .ld-nav .brand-logo{height:1.5rem}#landing .ld-actions{gap:.2rem;margin-inline-start:auto}#landing .ld-actions button{padding-inline:.6rem;min-height:2.4rem;font-size:.85rem}#landing .ld-signup svg{display:none}#landing .lang-btn{min-width:2.4rem}}
+@media(max-width:40rem){#landing .sb-hero{padding-bottom:3.5rem}}
+/* With the app choice hidden (MOBILE_APP_VISIBLE) the start button stands alone: full width. */
+#landing .sb-composer-row:has(.sb-kinds.hidden) .sb-go{width:100%;justify-content:center}
+
+/* Template cards (perf): a light picture of the theme in the page's language, not its live preview as code. */
+.example-shot{display:block;width:100%;height:100%;object-fit:cover;object-position:top center;background:var(--panel-3)}
+/* On a phone the cards stand one under another, full width: no side-by-side, no sideways swipe. */
+@media(max-width:40rem){
+  #home-tpl-grid.sb-carousel,.sanono-grid,.ld-tpl-grid,.example-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;overflow:visible;scroll-snap-type:none}
+  #home-tpl-grid.sb-carousel > *,.sanono-grid > *,.ld-tpl-grid > *,.example-grid > *{flex:none;width:100%;min-width:0}
+}
+/* The templates section stands from the first paint (owner: «استكشف القوالب لا تعمل» — the link pointed at a hidden
+   section until the catalogue arrived): placeholder cards hold its place until the real ones replace them. */
+#landing .ld-tpl-skel{aspect-ratio:1280/1060;border-radius:1.25rem;background:linear-gradient(100deg,#ececec 30%,#f6f6f6 50%,#ececec 70%) 0 0/300% 100%}
+@media(prefers-reduced-motion:no-preference){#landing .ld-tpl-skel{animation:ld-skel 1.4s ease-in-out infinite}@keyframes ld-skel{to{background-position:-150% 0}}}
+
+/* The home bar on a phone (owner, 2026-11-22: «الناف بار كبير يعمل سكرول عرضي»): menu, logo and balance were 393px wide on a
+   360px screen, the consumption-history icon past the edge. A slightly smaller logo and balance keep all three on one line. */
+@media(max-width:30rem){#dash-bar{gap:.35rem;padding-inline:.6rem}#dash-bar .brand{min-width:0;flex:0 1 auto}#dash-bar .brand-logo{height:1.7rem}#dash-bar .bal-chip{gap:.3rem;padding-inline-start:.55rem;min-height:2.25rem}#dash-bar .bal-chip strong{font-size:.85rem}#dash-bar .bal-history{width:2.25rem;min-width:2.25rem;height:2.25rem}}
+@media(max-width:24rem){.projects-all{white-space:normal;max-width:100%}}
+/* «ابنِ بالذكاء الاصطناعي» as a dialog (owner, 2026-11-23): the page's own form, moved in while the dialog is open. */
+#modal-sheet.composer-sheet{width:min(42rem,calc(100vw - 2rem));max-height:calc(var(--fit-h,100dvh) - 2rem);overflow-y:auto}
+#modal-sheet.composer-sheet .composer-card{overflow:visible}
+#modal-sheet.composer-sheet .composer-row{position:sticky;bottom:-1px;z-index:2;background:var(--panel);padding-bottom:.4rem}
+#modal-sheet.composer-sheet .composer-dialog-title{margin:0 0 .8rem;font-size:1.25rem;font-weight:800}
+#modal-sheet.composer-sheet .composer-card{margin:0;box-shadow:none}
+
+/* The attach button above the lane choice on a phone (owner, 2026-11-23: «ايقونه الارفاق مكانها سئ … اعلي النوع سريع»):
+   its own line at the start, then the lanes, then «ابدأ البناء». */
+@media(max-width:44rem){#home-composer .composer-row #hero-attach{order:-1;margin-inline-end:auto}#home-composer .composer-row #engine-toggle{flex:1 1 100%}#home-composer .composer-row>.spacer{display:none}}
+/* Under Snoonu the platform is drawn by the product's logo alone (#253): no «س» box beside it on the sign-in sheet, and
+   the boot screen shows the logo before any script runs (only this rule fetches it, so Sawiha never loads a partner mark). */
+html[data-brand="snoonu"] #auth .sheet h2:before{content:none}
+html[data-brand="snoonu"] #auth .sheet h2 .brand-logo{height:2.6rem}
+html[data-brand="snoonu"] .boot-card .brand-mark{display:none}
+html[data-brand="snoonu"] .boot-word{width:11rem;height:2.8rem;background:url(/brand/snoonu-build.png) center/contain no-repeat;color:transparent;overflow:hidden;white-space:nowrap}
+
+/* «الباقات والأسعار» (#253) */
+.ld-price{padding-block:clamp(2.5rem,6vw,4.5rem);background:var(--ground)}
+.ld-price.hidden{display:none}
+.ld-family .ld-price-card h4{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.ld-family .sb-suite-tag{font-size:.68rem;font-weight:700}
+.ld-family .ld-price-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))}
+.ld-price .sb-h2{font-size:clamp(1.9rem,7vw,3rem);margin-top:.4rem}
+.ld-price .sb-lede{max-width:44ch}
+.ld-price-note{margin:1rem 0 0;padding:.6rem .9rem;border:1px solid var(--rule);border-radius:.9rem;background:var(--panel);color:var(--ink-soft);font-size:.88rem}
+.ld-price-group{margin:1.8rem 0 0;font-size:1.15rem;font-weight:900;color:var(--ink)}
+.ld-price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr));gap:.9rem;margin-top:.8rem}
+.ld-price-card{display:flex;flex-direction:column;gap:.45rem;min-width:0;padding:1rem 1.1rem;border:1px solid var(--rule);border-radius:1.2rem;background:var(--panel)}
+.ld-price-card h4{margin:0;font-size:1.05rem;font-weight:900;color:var(--ink)}
+.ld-price-from,.ld-price-amount em{font-size:.8rem;font-style:normal;color:var(--ink-soft)}
+.ld-price-amount{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .5rem;font-weight:800;color:var(--ink)}
+.ld-price-amount b{font-size:1.25rem}
+.ld-price-amount small{font-size:.82rem;font-weight:600;color:var(--ink-soft)}
+.ld-price-list{margin:.2rem 0 0;padding:0;list-style:none;color:var(--ink-soft);font-size:.85rem;line-height:1.7}
+.ld-price-quote{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin-top:1.6rem;color:var(--ink-soft)}
+
+
+/* «اطلب موقعك» and «تاجر في سنونو؟» (#253): four ways in, two by two on a wide screen. */
+@media (min-width: 900px) { .sb-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sb-start-soon { position: relative; opacity: .62; cursor: not-allowed; }
+/* The coming-soon banner over the home page, as wide as the hero under it and clear of the mascot: one line on a wide screen, stacked on a phone. */
+.sb-suite { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; padding: .7rem 1rem; box-sizing: border-box; max-inline-size: min(1104px, calc(100% - 32px)); margin: 1rem auto 0; border-radius: 1rem; border: 1px solid var(--rule); background: color-mix(in srgb, var(--brand, #d90217) 7%, var(--panel)); color: var(--ink); }
+.sb-suite b { font-size: .95rem; font-weight: 800; }
+.sb-suite-sub { font-size: .85rem; color: var(--ink-soft); }
+.sb-suite-tag { padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: var(--sb-ink, #1b1b1f); color: #fff; }
+.sb-soon { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: var(--sb-ink, #1b1b1f); color: #fff; }
+/* Dictation (#253, voice.js): a microphone in the corner of a text box. */
+.mic-wrap { position: relative; display: block; }
+.mic-wrap textarea { padding-inline-end: 44px; inline-size: 100%; box-sizing: border-box; }
+/* Above the box it sits in: the build box is positioned with a z-index of its own and covered the button, so a press
+   reached the textarea (seen on production). And `hidden` must win over the `display` these buttons are given. */
+.mic-btn { z-index: 2; }
+.mic-btn[hidden], .order-voice [hidden], .mic-note[hidden] { display: none; }
+.mic-note { display: block; margin-block-start: 6px; font-size: .82rem; color: var(--danger, #b91c1c); }
+.mic-btn { position: absolute; inset-block-end: 8px; inset-inline-end: 8px; inline-size: 34px; block-size: 34px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--sb-line, #ddd); background: #fff; cursor: pointer; padding: 0; }
+.mic-btn svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.mic-btn.listening, #order-record.listening { background: #e11d48; border-color: #e11d48; color: #fff; }
+.order-logo-preview { max-inline-size: 96px; max-block-size: 96px; object-fit: contain; border-radius: 8px; margin-block-end: 8px; }
+.order-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 12px; }
+.order-voice audio { max-inline-size: 100%; }
+/* Phone polish (owner, 2026-12-06), measured at 360 and 390 px in Arabic and English. */
+/* The header's logo keeps its width: the brand box shrank under it and the currency picker sat on the logo. */
+#dash-bar .brand { flex: 0 0 auto; }
+@media (max-width: 520px) {
+  /* The picker is in the drawer's foot too; the bar has no room for it beside the logo and the balance. */
+  #dash-bar .currency-pick { display: none; }
+  .sb-suite { padding: .6rem .8rem; }
+  .sb-suite b { font-size: .9rem; }
+  .sb-suite-sub { font-size: .8rem; line-height: 1.5; }
+}
+/* «قريبًا» on the merchant card takes a place of its own in the card's grid, so it never lies over the words. */
+.sb-start-soon .sb-soon { position: static; grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+/* The drawer's foot stays inside the drawer: the address is cut with an ellipsis, not the buttons pushed off the screen. */
+#sidebar .side-bottom { min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
+#sidebar .side-bottom .who-mail { min-inline-size: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sidebar .side-bottom .spacer { display: none; }
+/* A long project name in the drawer is cut at its own end with an ellipsis, not run past the edge. */
+#recents .side-item { min-inline-size: 0; }
+#recents .side-item span[dir] { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+html[dir="rtl"] #recents .side-item span[dir] { text-align: right; }
+html[dir="ltr"] #recents .side-item span[dir] { text-align: left; }
+
+/* The guide link (#253) is an <a> among the drawer buttons: it lays out like them. */
+a.side-item{display:flex;align-items:center;gap:.5rem;text-decoration:none}
+
+/* ══ Rows that hold whatever they are given (#297) ══════════════════════════════════════════════════════════
+   A client saw «All projects (26)» lying over «Balance», and rows that looked crowded or cut. Each was a row that
+   fitted the words, the currency and the count it was drawn with and no others. So every row here names what must
+   stay whole and what gives way first, and gives way by its own width, never the screen's: the same rule then holds
+   in the other language, under a longer currency and with one more control. `test/ui-layout.browser.test.ts`
+   measures every screen a merchant walks, at phone, tablet and desktop widths, in both languages. */
+
+/* ── the top bar on a wide screen ── */
+@media (min-width:64.01rem){
+  /* The brand, the balance and the person's corner stay whole; the destinations take what is left. */
+  #sidebar,#app.collapsed #sidebar{container:topbar/inline-size;gap:clamp(.5rem,1.6vw,1.5rem)}
+  #sidebar .side-top,#sidebar .bal,#sidebar .side-bottom{flex:none}
+  /* A destination that still finds no room drops out whole (a row that wraps under a one-row window), so nothing is
+     ever drawn over the balance. */
+  .side-scroll{flex-wrap:wrap;align-content:flex-start;row-gap:2rem;block-size:2.6rem;overflow:clip;overflow-clip-margin:.4rem}
+  .side-group{flex:none}
+  /* The bar's column is never wider than 77.5rem, and six destinations, the balance and the corner measure more than
+     that with their captions: so the shortcut's hint and the balance's caption are not drawn in it at any width. */
+  #nav-search .count,#sidebar .bal-label{display:none}
+  .side-scroll>.side-item,.side-group>.side-item{padding-inline:.6rem}
+  .side-scroll{gap:0 .1rem}
+  /* Just past the drawer's breakpoint: search keeps its glyph and its shortcut, and every destination keeps its word. */
+  @container topbar (max-width:75rem){
+    .side-scroll>.side-item,.side-group>.side-item{padding-inline:.45rem;font-size:.9rem}
+    #nav-search{font-size:0}
+    #nav-search .ico{display:inline;font-size:1.15rem}
+    #sidebar .side-bottom{gap:.15rem}
+  }
+  /* The least room there is: the count of projects is on their page, and the person's mark takes a control's size. */
+  @container topbar (max-width:68rem){
+    #sidebar .side-item .count{display:none}
+    #sidebar .side-bottom .avatar{width:2.4rem;height:2.4rem}
+  }
+}
+@media (min-width:64.01rem) and (max-width:75rem){
+  #sidebar,#app.collapsed #sidebar{padding-inline:1rem;gap:.5rem}
+}
+
+/* ── the editor's bar on a phone ── */
+@media (max-width:44rem){
+  /* The project's name is the row's subject: «متقدّم» joins the other tools behind «⋯» and the name takes its room. */
+  #advanced-toggle{display:none}
+  #project-menu-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:.3rem;padding-inline:.5rem;text-align:start}
+  #project-name{flex:1 1 0;min-width:0;font-size:.85rem}
+  .topbar .spacer{display:none}
+}
+
+/* ── a fingertip (44px) on a phone, wherever a control was drawn smaller ── */
+@media (max-width:44rem){
+  .topbar button,.topbar .icon-btn,#dash-bar .icon-btn,#dash-bar .bal-chip,.sheet button,.example-tab,.subpage-back,.infra-center .infra-tabs button,.infra-close,.publish-close,.guide-band-parts a,.card-actions button,.mic-btn{min-height:44px;min-width:44px}
+  #dash-bar .bal-history,.topbar .icon-btn,.card-actions button,.mic-btn{width:44px;height:44px}
+  .guide-band-parts a,.subpage-back,.example-tab{display:inline-flex;align-items:center}
+}
+
+/* ── the passing note stays off the bar a thumb is using: the bottom bar, or the chat's field ── */
+@media (max-width:64rem){
+  .toast{inset-block-end:calc(5.75rem + env(safe-area-inset-bottom,0px))}
+}
+/* Beside the conversation it keeps to the preview's side: centred on the screen, a long note reached over the composer. */
+@media (min-width:64.01rem){
+  body:has(#view-editor:not(.hidden)) .toast{inset-inline:auto 1.5rem;transform:none;max-width:min(28rem,calc(100vw - 3rem))}
+}
+
+/* ── the preview's tools on a tablet: two rows that each mean something, never a row and a stray ── */
+@media (min-width:44.01rem) and (max-width:64rem){
+  /* Line one: what is on show and how to reach it. Line two: what to do to it. The phone already reads this way (#72). */
+  #bar-preview>*{order:1}
+  #bar-preview #reload,#bar-preview #open-tab{order:2}
+  #bar-preview .bar-break{display:block;flex:0 0 100%;height:0;order:3}
+  #bar-preview #resume-wrap,#bar-preview #mark,#bar-preview #shot,#bar-preview #keys-toggle{order:4}
+}
+/* The address gives way to the tools beside it: shown only where the panel is wide enough to read one. */
+.panel{container:panel/inline-size}
+@container panel (max-width:64rem){#preview-url{display:none}}
+
+/* ── a label is never cut: a step is as wide as its name, and a long choice takes a second line ── */
+.publish-flow-steps{grid-auto-columns:minmax(max-content,1fr)}
+.more-summary{flex-wrap:wrap}
+.more-chosen{white-space:normal;overflow:visible}
+
+/* ── the conversation keeps its room ──
+   Beside a 900px preview the transcript was left 147px: the greeting card, four suggestions one under another and the
+   composer took the rest, and the last message showed as a cut line. The suggestions run in one row that scrolls
+   sideways, the figures sit on one line each, and neither card can take the transcript's floor. */
+.chat{grid-template-rows:auto fit-content(40%) minmax(9rem,1fr) fit-content(38%) auto fit-content(30%) auto auto}
+.chat>#handoff,.chat>.engine-next{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.engine-next{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;gap:.4rem 0;overflow-x:auto;scrollbar-width:none;padding-block-end:.2rem;container-type:inline-size}
+/* The heading stays put while the row under it scrolls: it is as wide as the window, and lends the columns no width. */
+.engine-next-head{grid-row:1;grid-column:1/span 12;contain:inline-size;inline-size:100cqi;position:sticky;inset-inline-start:0}
+.engine-next-step{grid-row:2;margin-inline-end:.4rem}
+.handoff-stats{grid-template-columns:repeat(4,minmax(max-content,1fr))}
+.handoff-stat span{white-space:nowrap}
+
+/* ── the ways to start fill the row they are given: two abreast on a tablet, one on a phone, no empty half ── */
+@media (max-width:899.98px){
+  .sb-starts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));max-width:none}
+  .sb-start{align-content:center}
+}
+
+/* ── the home keeps a margin: just past the drawer's breakpoint its column was the whole screen, text on the glass ── */
+@media (min-width:64rem){
+  #view-dashboard .hero{max-width:min(69rem,100% - 2rem)}
+}

@@ -1,0 +1,468 @@
+{
+ "_about": "Answers recorded from nobel's server (test/fixtures/ui-tour.json at origin/main 540d4b99), trimmed to the fields the page reads and made anonymous. The shape tests (UI-5) compare Arabfy's answers to the types here.",
+ "/api/me": {
+  "userId": "u_example",
+  "email": "owner@example.test",
+  "role": "member",
+  "maintenance": false,
+  "privileged": false
+ },
+ "/api/projects": {
+  "projects": [
+   {
+    "projectId": "p_example",
+    "name": "مقهى الركن",
+    "state": "running",
+    "stateLabel": "مبنيّ",
+    "createdAt": 1796497039005,
+    "lastActiveAt": 1796576388394,
+    "changedAt": 1796559826569,
+    "publish": "never",
+    "domainEligible": false,
+    "stackId": "next-sqlite",
+    "starred": false,
+    "slug": "maison-aroma"
+   }
+  ]
+ },
+ "/api/stacks": {
+  "stacks": [
+   {
+    "id": "react-vite",
+    "displayName": "React + Vite"
+   },
+   {
+    "id": "next-sqlite",
+    "displayName": "Next.js + SQLite"
+   },
+   {
+    "id": "laravel-inertia",
+    "displayName": "Laravel + Inertia (React)"
+   }
+  ]
+ },
+ "/api/intake": {
+  "lanes": [
+   {
+    "id": "dsh-fast",
+    "label": "سريع",
+    "description": "واجهةٌ مميّزة بتصميمٍ احترافيّ حسب طلبك خلال دقائق، ثمّ تضيف العمق بطلباتك خطوةً خطوة."
+   },
+   {
+    "id": "dsh",
+    "label": "مميّز",
+    "description": "يبني مشروعك بعمقٍ كامل من أوّل طلب — أطول من السريع."
+   },
+   {
+    "id": "dsh-pro",
+    "label": "المسار الاحترافي",
+    "description": "يفهم طلبك أوّلًا ثمّ يخطّط ويبني خطوةً خطوة مع اختبار كلّ جزء ومراجعته قبل التسليم — أبطأ من السريع، وأتقن."
+   }
+  ],
+  "kinds": [
+   {
+    "id": "brochure",
+    "label": "موقع تعريفي",
+    "pages": 4
+   }
+  ],
+  "githubImport": false,
+  "literalCopy": false
+ },
+ "/api/model-tiers": {
+  "tiers": [
+   {
+    "id": "balanced",
+    "alias": {
+     "ar": "المتوازن",
+     "en": "Balanced"
+    },
+    "description": {
+     "ar": "جودة عالية بسعر معقول",
+     "en": "High quality at a fair price"
+    },
+    "costBand": 3,
+    "vision": true
+   },
+   {
+    "id": "smart",
+    "alias": {
+     "ar": "الأذكى",
+     "en": "Smartest"
+    },
+    "description": {
+     "ar": "لأصعب المشاريع وأدقّها تصميمًا",
+     "en": "For the hardest, most polished work"
+    },
+    "costBand": 4,
+    "vision": true
+   },
+   {
+    "id": "fast",
+    "alias": {
+     "ar": "السريع",
+     "en": "Fast"
+    },
+    "description": {
+     "ar": "سريع ومناسب لأغلب المشاريع",
+     "en": "Quick, and right for most projects"
+    },
+    "costBand": 2,
+    "vision": true
+   },
+   {
+    "id": "economy",
+    "alias": {
+     "ar": "الاقتصادي",
+     "en": "Economy"
+    },
+    "description": {
+     "ar": "الأقل كلفة للمشاريع البسيطة",
+     "en": "The lowest cost, for simple projects"
+    },
+    "costBand": 1,
+    "vision": false
+   }
+  ],
+  "defaults": {
+   "dsh-fast": "balanced",
+   "dsh": "balanced",
+   "dsh-pro": "smart"
+  }
+ },
+ "/api/integrations": {
+  "enabled": false,
+  "integrations": []
+ },
+ "/api/service-requests/mine": {
+  "requests": [
+   {
+    "id": "sr_c37846be86434f88",
+    "kind": "build",
+    "status": "pending",
+    "phone": "+0",
+    "name": "x",
+    "need": "x",
+    "logo": {
+     "id": "su_6e3d82980b8c47be",
+     "mediaType": "image/png"
+    },
+    "voice": {
+     "id": "su_046590c994bb4159",
+     "mediaType": "audio/webm"
+    },
+    "createdAt": 1796581843089,
+    "updatedAt": 1796581843089
+   }
+  ]
+ },
+ "/api/sanono": {
+  "sections": [
+   {
+    "id": "restaurants",
+    "label": {
+     "ar": "مطاعم",
+     "en": "Restaurants"
+    },
+    "soon": 2,
+    "themes": [
+     {
+      "id": "maida",
+      "name": {
+       "ar": "ثيم «مائدة»",
+       "en": "Maida theme"
+      },
+      "blurb": {
+       "ar": "منيو بصور كبيرة، أحجام وإضافات وبدون، وطلب توصيل أو استلام.",
+       "en": "A photo-led menu with sizes, extras and removals, for delivery or pickup."
+      },
+      "available": true,
+      "tier": "free",
+      "tierLabel": {
+       "ar": "مجاني",
+       "en": "Free"
+      },
+      "exampleId": "snoonu-restaurant",
+      "version": 8,
+      "priceUnits": 0,
+      "hasPreview": true
+     },
+     {
+      "id": "tabaq",
+      "name": {
+       "ar": "ثيم «طبق»",
+       "en": "Tabaq theme"
+      },
+      "blurb": {
+       "ar": "واجهة حيّة: شريحة كاملة لكل طبق بلونه وكلمته الضخمة، وحركة في كل قسم.",
+       "en": "A motion-led storefront: a full-bleed slide per dish with its colour and giant word, and motion in every section."
+      },
+      "available": true,
+      "tier": "pro",
+      "tierLabel": {
+       "ar": "برو",
+       "en": "Pro"
+      },
+      "exampleId": "snoonu-tabaq",
+      "version": 9,
+      "priceUnits": 85000,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "flowers",
+    "label": {
+     "ar": "زهور",
+     "en": "Flowers"
+    },
+    "soon": 2,
+    "themes": [
+     {
+      "id": "petal",
+      "name": {
+       "ar": "ثيم «بتلة»",
+       "en": "Petal theme"
+      },
+      "blurb": {
+       "ar": "تنسيقات بالحجم واللون والتغليف، بطاقة إهداء وموعد توصيل.",
+       "en": "Bouquets by size, colour and wrapping, with a gift card and a delivery time."
+      },
+      "available": true,
+      "tier": "free",
+      "tierLabel": {
+       "ar": "مجاني",
+       "en": "Free"
+      },
+      "exampleId": "snoonu-flowers",
+      "version": 9,
+      "priceUnits": 0,
+      "hasPreview": true
+     },
+     {
+      "id": "ghaima",
+      "name": {
+       "ar": "ثيم «غيمة»",
+       "en": "Ghaima theme"
+      },
+      "blurb": {
+       "ar": "متجر ورد يطفو في سماء غروب حيّة: باقات تدور في قوس، وبتلات تحملها الريح، وبطاقة إهداء تُكتب بخط اليد.",
+       "en": "A flower shop floating in a living sunset sky: bouquets in an arch, petals on the wind and a gift card written by hand."
+      },
+      "available": true,
+      "tier": "advanced",
+      "tierLabel": {
+       "ar": "متقدم",
+       "en": "Advanced"
+      },
+      "exampleId": "snoonu-ghaima",
+      "version": 5,
+      "priceUnits": 53000,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "cafes",
+    "label": {
+     "ar": "كافيهات",
+     "en": "Cafés"
+    },
+    "soon": 2,
+    "themes": [
+     {
+      "id": "rashfa",
+      "name": {
+       "ar": "ثيم «رشفة»",
+       "en": "Rashfa theme"
+      },
+      "blurb": {
+       "ar": "كافيه حيّ: شريحة كاملة لكل مشروب بلونه وكلمته الضخمة، وحجم وحليب وشوت إضافي ونكهات، واستلام أو توصيل.",
+       "en": "A motion-led café: a full-bleed slide per drink in its colour and giant word, with size, milk, extra shots and flavours, for pickup or delivery."
+      },
+      "available": true,
+      "tier": "pro",
+      "tierLabel": {
+       "ar": "برو",
+       "en": "Pro"
+      },
+      "exampleId": "snoonu-cafe",
+      "version": 5,
+      "priceUnits": 85000,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "gifts",
+    "label": {
+     "ar": "هدايا",
+     "en": "Gifts"
+    },
+    "soon": 3,
+    "themes": [
+     {
+      "id": "bahja",
+      "name": {
+       "ar": "ثيم «بهجة»",
+       "en": "Bahja theme"
+      },
+      "blurb": {
+       "ar": "متجر هدايا بالمناسبات: علب وسلال وعطور وشوكولاتة، بطاقة إهداء وموعد توصيل.",
+       "en": "A gift shop by occasion: boxes, hampers, perfume and chocolate, with a gift card and a delivery time."
+      },
+      "available": true,
+      "tier": "advanced",
+      "tierLabel": {
+       "ar": "متقدم",
+       "en": "Advanced"
+      },
+      "exampleId": "snoonu-gifts",
+      "version": 2,
+      "priceUnits": 53000,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "toys",
+    "label": {
+     "ar": "ألعاب وأطفال",
+     "en": "Toys & kids"
+    },
+    "soon": 3,
+    "themes": [
+     {
+      "id": "bulbul",
+      "name": {
+       "ar": "ثيم «بلبل»",
+       "en": "Bulbul theme"
+      },
+      "blurb": {
+       "ar": "متجر ألعاب وأطفال مبهج: أقسام بالعمر والنوع، عروض العودة للمدارس والهدايا، وتغليف هدية.",
+       "en": "A joyful toys and kids shop: categories by age and kind, back-to-school and gift offers, and gift wrapping."
+      },
+      "available": true,
+      "tier": "basic",
+      "tierLabel": {
+       "ar": "أساسي",
+       "en": "Basic"
+      },
+      "exampleId": "snoonu-toys",
+      "version": 1,
+      "priceUnits": 28000,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "electronics",
+    "label": {
+     "ar": "إلكترونيات",
+     "en": "Electronics"
+    },
+    "soon": 3,
+    "themes": [
+     {
+      "id": "nabdha",
+      "name": {
+       "ar": "ثيم «نبضة»",
+       "en": "Nabdha theme"
+      },
+      "blurb": {
+       "ar": "متجر إلكترونيات أنيق: جوالات وحواسيب وصوتيات وساعات، بخيارات السعة واللون والضمان، ومواصفات لكل منتج.",
+       "en": "A sleek electronics shop: phones, computers, audio and watches, with storage, colour and warranty options and specs for every product."
+      },
+      "available": true,
+      "tier": "basic",
+      "tierLabel": {
+       "ar": "أساسي",
+       "en": "Basic"
+      },
+      "exampleId": "snoonu-electronics",
+      "version": 1,
+      "priceUnits": 28000,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "grocery",
+    "label": {
+     "ar": "بقالة",
+     "en": "Grocery"
+    },
+    "soon": 3,
+    "themes": [
+     {
+      "id": "dukkan",
+      "name": {
+       "ar": "ثيم «دكّان»",
+       "en": "Dukkan theme"
+      },
+      "blurb": {
+       "ar": "سوبرماركت كامل: بحث كبير، أقسام ملوّنة، عروض، وشبكة منتجات بالأوزان والخصومات.",
+       "en": "A full supermarket: a big search, coloured categories, offers and a product grid with weights and discounts."
+      },
+      "available": true,
+      "tier": "free",
+      "tierLabel": {
+       "ar": "مجاني",
+       "en": "Free"
+      },
+      "exampleId": "snoonu-dukkan",
+      "version": 2,
+      "priceUnits": 0,
+      "hasPreview": true
+     }
+    ]
+   },
+   {
+    "id": "sweets",
+    "label": {
+     "ar": "حلويات",
+     "en": "Sweets"
+    },
+    "soon": 4,
+    "themes": []
+   },
+   {
+    "id": "pharmacy",
+    "label": {
+     "ar": "صيدلية",
+     "en": "Pharmacy"
+    },
+    "soon": 3,
+    "themes": [
+     {
+      "id": "shifa",
+      "name": {
+       "ar": "ثيم «شفاء»",
+       "en": "Shifa theme"
+      },
+      "blurb": {
+       "ar": "صيدلية ومستلزمات صحية: فيتامينات وعناية وأم وطفل، وزر «اسأل الصيدلي» على واتساب.",
+       "en": "A pharmacy and health store: vitamins, care, mother and baby, and an «Ask the pharmacist» WhatsApp button."
+      },
+      "available": true,
+      "tier": "free",
+      "tierLabel": {
+       "ar": "مجاني",
+       "en": "Free"
+      },
+      "exampleId": "snoonu-shifa",
+      "version": 2,
+      "priceUnits": 0,
+      "hasPreview": true
+     }
+    ]
+   }
+  ],
+  "startable": true
+ },
+ "/api/projects/:id/slug": {
+  "available": true,
+  "slug": "maison-aroma",
+  "url": "https://maison-aroma.example.test"
+ }
+}

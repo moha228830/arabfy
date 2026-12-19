@@ -1,0 +1,31 @@
+/** The page's English, part 1 of 4 — the shell: brand, sidebar, the home bar (phase 1 of #200). */
+export const PAGE_SHELL = {
+  // ── The shell: brand, sidebar, the home bar (phase 1) ──
+  'سويها — ابنِ موقعك أو تطبيقك بالمحادثة': 'Sawiha — build your site or app by chatting',
+  'سويها': 'Sawiha',
+  'س': 'S',
+  '؟': '?',
+  'الرئيسة': 'Home',
+  'بحث': 'Search',
+  'الدومينات': 'Domains',
+  'الاستضافة': 'Hosting',
+  'المشاريع': 'Projects',
+  'كلّ المشاريع': 'All projects',
+  'المميّزة': 'Starred',
+  'المنشورة': 'Published',
+  'الأخيرة': 'Recent',
+  'طيّ الشريط (Cmd+B)': 'Collapse the sidebar (Cmd+B)',
+  'السمة': 'Theme',
+  'تبديل السمة': 'Switch theme',
+  'الحساب': 'Account',
+  'فتح قائمة المشاريع': 'Open the projects list',
+  'رصيدك': 'Balance',
+  'انتهى الرصيد': 'Out of balance',
+  'اشحن': 'Top up',
+  'شحن الرصيد': 'Top up your balance',
+  'سجلّ الاستهلاك': 'Usage history',
+  'أكّد بريدك لتصلك إشعارات مواقعك: التجهيز والنشر ومواعيد التجديد.': 'Confirm your email to get your sites’ notices: setup, publishing and renewal dates.',
+  'أكّد الآن': 'Confirm now',
+  // Two things the page joins with a dot, each looked up on its own («الأذكى · تلقائي»).
+  '{0} · {1}': '{0} · {1}',
+};

@@ -1,0 +1,551 @@
+/*
+ * نافذةُ النشر — رموزها في infrastructure-center.css (`--sf-*`)، بهويّة سويها.
+ * ثلاثةُ قوانين تحكم كلَّ ما يلي: نصٌّ لا يقلّ عن 13px ولا رماديٌّ تحت 4.5:1؛
+ * فعلٌ رئيسيٌّ واحدٌ ظاهرٌ في كلّ خطوة؛ والسعرُ يُقرأ قبل وصفه.
+ */
+.publish-flow {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-rows: 4.5rem minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--sf-ground);
+  color: var(--sf-ink);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.publish-flow.hidden { display: none; }
+.publish-flow button,
+.publish-flow input { font: inherit; letter-spacing: 0; }
+.publish-flow :is(button, input, select, summary, a):focus-visible { outline: 0; box-shadow: var(--sf-ring); }
+.publish-flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .75rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--sf-line);
+  background: var(--sf-panel);
+}
+.publish-flow-title { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.publish-flow-title h2 { margin: 0; font-size: 1.2rem; font-weight: 800; line-height: 1.35; }
+.publish-eyebrow { padding: .2rem .7rem; border-radius: 999px; background: var(--sf-accent-wash); color: var(--sf-accent-strong); font-size: .8125rem; font-weight: 800; }
+.publish-close, .publish-hosting {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.5rem;
+  min-height: 2.6rem;
+  padding: .4rem 1rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: var(--sf-radius-sm);
+  background: var(--sf-panel);
+  color: var(--sf-ink-2);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.publish-close:hover, .publish-hosting:hover { border-color: var(--sf-ink-3); background: var(--sf-panel-2); }
+/* Beside «إغلاق», not centred between it and the title. */
+.publish-hosting { margin-inline-start: auto; white-space: nowrap; }
+.publish-flow-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  min-height: 0;
+  overflow: hidden;
+}
+.publish-flow-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 2rem max(1.5rem, calc((100% - 52rem) / 2)) 2.5rem;
+}
+/* الخطوات: شريطُ تقدّمٍ مقروء — رقمٌ في دائرة واسمٌ بخطٍّ عاديّ، والجاريةُ أوضحُها. */
+.publish-flow-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(7rem, 1fr);
+  gap: .5rem;
+  margin-bottom: 2.25rem;
+  padding: .4rem;
+  border: 1px solid var(--sf-line);
+  border-radius: calc(var(--sf-radius) + 2px);
+  background: var(--sf-panel);
+  box-shadow: var(--sf-shadow-1);
+}
+.publish-flow-step {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: .45rem .75rem;
+  color: var(--sf-ink-3);
+  font-size: .95rem;
+  font-weight: 700;
+  border: 0;
+  border-radius: var(--sf-radius-sm);
+  background: transparent;
+  text-align: start;
+}
+.publish-flow-step:not(:disabled) { cursor: pointer; }
+.publish-flow-step:not(:disabled):hover { background: var(--sf-panel-2); }
+.publish-flow-step:disabled { opacity: 1; }
+.publish-flow-step > span {
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1.5px solid var(--sf-line-strong);
+  border-radius: 50%;
+  background: var(--sf-panel);
+  font-size: .8125rem;
+  font-weight: 800;
+}
+.publish-flow-step b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.publish-flow-step.on { background: var(--sf-accent-wash); color: var(--sf-ink); }
+.publish-flow-step.on > span { border-color: var(--sf-fill); background: var(--sf-fill); color: var(--sf-on-fill); }
+.publish-flow-step.done { color: var(--sf-accent); }
+.publish-flow-step.done > span { border-color: var(--sf-accent-line); background: var(--sf-accent-wash); color: var(--sf-accent); }
+.publish-panel { width: min(100%, 48rem); min-width: 0; margin: 0 auto; }
+.publish-panel h3 { margin: 0; font-size: clamp(1.55rem, 1.25rem + 1vw, 2.05rem); font-weight: 800; line-height: 1.3; text-wrap: balance; }
+.publish-lead { max-width: 42rem; margin: .6rem 0 1.75rem; color: var(--sf-ink-2); font-size: 1.02rem; line-height: 1.85; text-wrap: pretty; }
+/* البطاقة: سطحٌ واحدٌ بحدٍّ رفيعٍ وظلٍّ خفيف، والمختارةُ بحلقةٍ من لون الهويّة. */
+.publish-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.publish-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: .85rem;
+  min-height: 5.5rem;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius);
+  background: var(--sf-panel);
+  box-shadow: var(--sf-shadow-1);
+  color: var(--sf-ink);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.publish-choice:hover { border-color: var(--sf-accent-line); box-shadow: var(--sf-shadow-2); }
+.publish-choice.selected { border-color: var(--sf-accent); box-shadow: 0 0 0 1px var(--sf-accent) inset, var(--sf-ring); }
+.publish-choice-mark {
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  margin-top: .05rem;
+  border: 2px solid var(--sf-line-strong);
+  border-radius: 50%;
+  color: var(--sf-on-fill);
+  font-size: .8125rem;
+  font-weight: 900;
+}
+.publish-choice.selected .publish-choice-mark { border-color: var(--sf-fill); background: var(--sf-fill); }
+.publish-choice-copy { display: grid; gap: .3rem; min-width: 0; }
+.publish-choice-copy b { font-size: 1.05rem; font-weight: 800; line-height: 1.45; }
+.publish-choice-copy small { color: var(--sf-ink-3); font-size: .9rem; line-height: 1.65; }
+.publish-field { display: grid; gap: .5rem; margin-top: 1.4rem; color: var(--sf-ink-2); font-size: .95rem; font-weight: 700; }
+.publish-field input,
+.publish-field select {
+  width: 100%;
+  min-height: 3.15rem;
+  padding: .7rem .95rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: var(--sf-radius-sm);
+  outline: none;
+  background: var(--sf-panel);
+  color: var(--sf-ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.publish-field input:focus,
+.publish-field select:focus { border-color: var(--sf-accent); box-shadow: var(--sf-ring); }
+.publish-field.invalid input { border-color: var(--sf-danger); }
+.publish-field-status { min-height: 1.4rem; margin-top: .4rem; color: var(--sf-ink-3); font-size: .875rem; }
+.publish-field-status.ok { color: var(--sf-accent); }
+.publish-field-status.bad { color: var(--sf-danger); }
+.publish-field-status.waiting { color: var(--sf-info); }
+.publish-buy-domain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .3rem 1rem;
+  margin-top: 1.1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius);
+  background: var(--sf-panel);
+}
+.publish-buy-domain > span { color: var(--sf-ink-3); font-size: .9rem; }
+.publish-buy-domain > button { grid-column: 2; grid-row: 1 / 3; min-height: 2.75rem; }
+/* الباقة: الاسمُ ثمّ السعرُ بارزًا ثمّ ما تشمله قائمةً بعلامات صحّ — لا سطرٌ واحدٌ بنقاطٍ متلاصقة. */
+.publish-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .9rem; }
+.publish-plan { min-height: 8rem; padding-block: 1.25rem; }
+.publish-plan .publish-choice-copy > small { color: var(--sf-ink); font-size: 1.2rem; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.publish-current {
+  position: absolute;
+  inset: .85rem auto auto .85rem;
+  padding: .2rem .65rem;
+  border-radius: 999px;
+  background: var(--sf-accent-wash);
+  color: var(--sf-accent-strong);
+  font-size: .75rem;
+  font-weight: 800;
+}
+.publish-plan-lines { display: grid; gap: .3rem; margin-top: .45rem; padding-top: .6rem; border-top: 1px dashed var(--sf-line); color: var(--sf-ink-2); font-size: .9rem; line-height: 1.6; }
+.publish-plan-line { position: relative; padding-inline-start: 1.5rem; }
+.publish-plan-line::before { content: '✓'; position: absolute; inset-inline-start: 0; top: 0; color: var(--sf-accent); font-weight: 900; }
+.publish-data-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .9rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius);
+  background: var(--sf-panel);
+}
+.publish-data-row > div { display: grid; gap: .2rem; min-width: 0; }
+.publish-data-row b { font-size: 1rem; }
+.publish-data-row span { color: var(--sf-ink-3); font-size: .875rem; line-height: 1.6; }
+.publish-data-row strong { color: var(--sf-accent); font-size: .875rem; }
+.publish-data-icon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: var(--sf-radius-sm); background: var(--sf-accent-wash); color: var(--sf-accent) !important; font: 800 .75rem/1 ui-monospace, monospace !important; }
+.publish-warning,
+.publish-error { margin: 1.1rem 0 0; padding: .85rem 1.05rem; border: 1px solid var(--sf-warn-line); border-inline-start-width: 4px; border-radius: var(--sf-radius-sm); background: var(--sf-warn-wash); color: var(--sf-warn); font-size: .95rem; line-height: 1.75; }
+/* المراجعة: بطاقةٌ واحدةٌ بصفوفٍ متناوبة — التسميةُ هادئة والقيمةُ واضحة. */
+.publish-review { overflow: hidden; border: 1px solid var(--sf-line); border-radius: var(--sf-radius); background: var(--sf-panel); box-shadow: var(--sf-shadow-1); }
+.publish-review-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr); align-items: baseline; gap: 1rem; padding: .95rem 1.25rem; border-bottom: 1px solid var(--sf-line); }
+.publish-review-row:last-child { border-bottom: 0; }
+.publish-review-row span { color: var(--sf-ink-3); font-size: .9rem; }
+.publish-review-row b { min-width: 0; overflow-wrap: anywhere; font-size: 1rem; font-weight: 700; }
+/* الفاتورة: المجموعُ أكبرُ رقمٍ في الشاشة، وكلُّ بندٍ في سطره. */
+.publish-bill { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .35rem 1rem; margin-top: 1.25rem; padding: 1.25rem 1.4rem; border: 1px solid var(--sf-accent-line); border-radius: var(--sf-radius); background: var(--sf-accent-wash); }
+.publish-bill > span { color: var(--sf-ink-2); font-size: .95rem; font-weight: 700; }
+.publish-bill strong { font-size: 1.75rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.publish-bill small { grid-column: 1 / -1; color: var(--sf-ink-3); font-size: .875rem; line-height: 1.75; }
+.publish-actions { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--sf-line); }
+.publish-actions-spacer { flex: 1; }
+.publish-actions button { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 3rem; min-width: 7.5rem; padding: .55rem 1.5rem; border: 1px solid var(--sf-line-strong); border-radius: var(--sf-radius-sm); background: var(--sf-panel); color: var(--sf-ink); font-size: 1rem; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; }
+.publish-actions button:hover { border-color: var(--sf-ink-3); }
+.publish-actions button.primary { border-color: var(--sf-fill); background: var(--sf-fill); color: var(--sf-on-fill); font-weight: 800; box-shadow: 0 1px 2px rgba(6, 96, 79, .2), 0 6px 16px color-mix(in srgb,var(--accent) 22%,transparent); }
+.publish-actions button.primary:hover { border-color: var(--sf-fill-hover); background: var(--sf-fill-hover); }
+.publish-actions button:disabled { cursor: not-allowed; opacity: .45; box-shadow: none; }
+/* كلُّ زرٍّ رئيسيٍّ في النافذة (ابحث، اختر) بتعبئة الهويّة نفسِها — لا لكنةِ الليل الفاتحة تحت نصٍّ أبيض. */
+.publish-flow button.primary { border-color: var(--sf-fill); background: var(--sf-fill); color: var(--sf-on-fill); font-weight: 800; }
+.publish-flow button.primary:hover:not(:disabled) { border-color: var(--sf-fill-hover); background: var(--sf-fill-hover); }
+/* الملخّص: ما اخترتَه حتّى الآن، كلُّ بندٍ في سطرين واضحين. */
+.publish-summary { min-width: 0; overflow: auto; padding: 2rem 1.5rem; border-inline-start: 1px solid var(--sf-line); background: var(--sf-panel); }
+.publish-summary h3 { margin: 0 0 .75rem; font-size: 1.05rem; font-weight: 800; }
+.publish-facts { margin: 0; }
+.publish-facts dt { margin-top: 0; padding-top: .9rem; border-top: 1px solid var(--sf-line); color: var(--sf-ink-3); font-size: .8125rem; font-weight: 600; }
+.publish-facts dt:first-child { border-top: 0; padding-top: .25rem; }
+.publish-facts dd { margin: .2rem 0 .9rem; overflow-wrap: anywhere; color: var(--sf-ink); font-size: .95rem; font-weight: 700; line-height: 1.55; }
+.publish-safe-note { margin-top: 1.25rem; padding: .85rem 1rem; border-radius: var(--sf-radius-sm); background: var(--sf-panel-2); color: var(--sf-info); font-size: .875rem; line-height: 1.75; }
+/* التقدّم: علامةٌ كبيرة، وخطٌّ زمنيٌّ تُقرأ خطواته من بعيد. */
+.publish-progress-panel { text-align: center; }
+.publish-progress-mark { width: 4.25rem; height: 4.25rem; display: grid; place-items: center; margin: .5rem auto 1.25rem; border: 1px solid var(--sf-accent-line); border-radius: 50%; background: var(--sf-accent-wash); color: var(--sf-accent); font-size: 1.6rem; font-weight: 900; box-shadow: 0 0 0 8px color-mix(in srgb, var(--sf-accent-wash) 55%, transparent); }
+.publish-timeline { display: grid; gap: 0; width: min(100%, 34rem); margin: 1.75rem auto; padding: 1.25rem 1.5rem; border: 1px solid var(--sf-line); border-radius: var(--sf-radius); background: var(--sf-panel); list-style: none; text-align: start; }
+.publish-timeline li { position: relative; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); align-items: center; gap: .8rem; min-height: 3.4rem; color: var(--sf-ink-3); font-size: 1rem; }
+.publish-timeline li:not(:last-child):after { content: ''; position: absolute; inset-inline-start: 1.06rem; inset-block-start: 2.3rem; width: 2px; height: 1.25rem; border-radius: 2px; background: var(--sf-line); }
+.publish-timeline li > span { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; z-index: 1; border: 1.5px solid var(--sf-line-strong); border-radius: 50%; background: var(--sf-panel); font-size: .8125rem; font-weight: 800; }
+.publish-timeline li.active { color: var(--sf-ink); font-weight: 700; }
+.publish-timeline li.active > span { border: 5px solid var(--sf-accent-wash); background: var(--sf-fill); }
+.publish-timeline li.done { color: var(--sf-accent); }
+.publish-timeline li.done > span { border-color: var(--sf-accent-line); background: var(--sf-accent-wash); }
+.publish-error { width: min(100%, 38rem); margin-inline: auto; border-color: var(--sf-danger-line); background: var(--sf-danger-wash); color: var(--sf-danger); text-align: start; }
+.publish-error-detail { width: min(100%, 38rem); max-height: 13rem; margin: .75rem auto 0; overflow: auto; padding: .9rem 1rem; border: 1px solid var(--sf-line); border-radius: var(--sf-radius-sm); background: #15211d; color: #e4ece9; font: .8125rem/1.65 ui-monospace, monospace; direction: ltr; text-align: left; }
+.publish-live-link { display: block; width: min(100%, 38rem); margin: 1.1rem auto; padding: .75rem 1rem; overflow-wrap: anywhere; border: 1px solid var(--sf-accent-line); border-radius: var(--sf-radius-sm); background: var(--sf-accent-wash); color: var(--sf-accent-strong); font: 700 .95rem/1.6 ui-monospace, monospace; direction: ltr; text-decoration: none; }
+.publish-live-link:hover { text-decoration: underline; }
+.publish-success-actions { width: min(100%, 38rem); margin-inline: auto; }
+.publish-loading { min-height: 100%; display: grid; place-items: center; color: var(--sf-ink-3); }
+
+:root[data-theme="dark"] .publish-flow { background: #101715; color: #f0f0f0; }
+:root[data-theme="dark"] .publish-flow-head,
+:root[data-theme="dark"] .publish-summary,
+:root[data-theme="dark"] .publish-choice,
+:root[data-theme="dark"] .publish-field input,
+:root[data-theme="dark"] .publish-field select,
+:root[data-theme="dark"] .publish-timeline li > span { background: #141414; color: #f0f0f0; }
+:root[data-theme="dark"] .publish-flow-head,
+:root[data-theme="dark"] .publish-summary,
+:root[data-theme="dark"] .publish-flow-steps,
+:root[data-theme="dark"] .publish-review,
+:root[data-theme="dark"] .publish-review-row,
+:root[data-theme="dark"] .publish-actions,
+:root[data-theme="dark"] .publish-data-row { border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-choice,
+:root[data-theme="dark"] .publish-field input,
+:root[data-theme="dark"] .publish-field select { border-color: #3a4743; }
+:root[data-theme="dark"] .publish-facts dd,
+:root[data-theme="dark"] .publish-review-row b { color: #e2ebe7; }
+
+@media (max-width: 54rem) {
+  .publish-flow { grid-template-rows: 3.9rem minmax(0, 1fr); }
+  .publish-flow-body { grid-template-columns: 1fr; overflow: auto; }
+  .publish-flow-main { overflow: visible; padding: 1rem 1rem 0; }
+  .publish-summary { order: -1; display: none; }
+  .publish-flow-steps { grid-auto-columns: minmax(5rem, 1fr); margin-bottom: 1.5rem; overflow-x: auto; }
+  .publish-choice-grid,
+  .publish-plan-grid { grid-template-columns: 1fr; }
+  .publish-panel h3 { font-size: 1.5rem; }
+  .publish-lead { margin-bottom: 1.35rem; font-size: 1rem; }
+  /* الفعلُ في متناول الإبهام: شريطٌ ثابتٌ بحدٍّ وظلٍّ يفصله عمّا يمرّ تحته. */
+  .publish-actions { position: sticky; bottom: 0; z-index: 2; margin-inline: -1rem; margin-top: 1.5rem; padding: .85rem 1rem calc(.85rem + env(safe-area-inset-bottom)); background: var(--sf-panel); box-shadow: 0 -8px 24px rgba(16, 36, 31, .06); }
+  :root[data-theme="dark"] .publish-actions { background: var(--sf-panel); }
+}
+
+@media (max-width: 34rem) {
+  .publish-flow-head { padding-inline: .85rem; }
+  .publish-eyebrow { display: none; }
+  /* على الهاتف: أرقامُ الخطوات صغيرةً واسمُ الجارية وحدَه ظاهرًا — يعرف أين هو بلا أربعة أرقامٍ صمّاء. */
+  .publish-flow-steps { display: flex; gap: .3rem; padding: .3rem; }
+  .publish-flow-step { flex: 0 0 auto; justify-content: center; min-height: 2.75rem; padding: .35rem .5rem; }
+  .publish-flow-step.on { flex: 1 1 auto; justify-content: flex-start; }
+  .publish-flow-step b { display: none; }
+  .publish-flow-step.on b { display: block; }
+  .publish-choice { padding: 1rem 1.05rem; }
+  .publish-review-row { grid-template-columns: 1fr; gap: .2rem; padding-inline: 1rem; }
+  .publish-actions button { min-width: 0; flex: 1; padding-inline: 1rem; }
+  .publish-buy-domain { grid-template-columns: 1fr; }
+  .publish-buy-domain > button { grid-column: 1; grid-row: auto; }
+  .publish-bill { padding: 1.1rem 1.1rem; }
+  .publish-bill strong { font-size: 1.5rem; }
+}
+
+/* The term, above the plans it prices. */
+.publish-terms { display: inline-flex; gap: .3rem; padding: .3rem; margin: .2rem 0 .9rem; border: 1px solid var(--sf-line); border-radius: 999px; background: var(--sf-panel); }
+.publish-term { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.3rem; padding: .3rem 1rem; border: 0; border-radius: 999px; background: transparent; color: var(--sf-ink-3); font: inherit; cursor: pointer; }
+.publish-term small { padding: .05rem .4rem; border-radius: 999px; background: var(--sf-accent-wash); color: var(--sf-accent-strong); font-size: .75rem; font-weight: 800; }
+.publish-term.on { background: var(--sf-fill); color: var(--sf-on-fill); font-weight: 800; }
+.publish-term.on small { background: rgba(255,255,255,.2); color: var(--sf-on-fill); }
+:root[data-theme="dark"] .publish-terms { background: #141414; border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-term { color: #d6d6d6; }
+@media (max-width: 36rem) { .publish-terms { display: flex; } .publish-term { flex: 1 1 0; justify-content: center; padding-inline: .4rem; } }
+
+/* The room a site takes on its server, folded until asked. */
+.publish-site-size { margin: 1.4rem 0 .2rem; padding-top: 1.1rem; border-top: 1px solid var(--sf-line); }
+.publish-site-size summary { color: var(--sf-ink); font-size: 1rem; font-weight: 800; cursor: pointer; }
+.publish-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin-top: .7rem; }
+.publish-size { display: grid; gap: .2rem; min-height: 3.75rem; padding: .7rem .85rem; border: 1px solid var(--sf-line); border-radius: var(--sf-radius-sm); background: var(--sf-panel); color: var(--sf-ink-2); font: inherit; text-align: start; cursor: pointer; }
+.publish-size small { color: var(--sf-ink-3); font-size: .75rem; line-height: 1.5; }
+.publish-size.on { border-color: var(--sf-accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.publish-owned-head { margin: 1.4rem 0 .6rem; font-size: 1.15rem; font-weight: 800; }
+.publish-plan-holds { display: block; margin-top: .2rem; color: var(--sf-accent-strong); font-size: .75rem; font-weight: 700; }
+:root[data-theme="dark"] .publish-site-size { border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-site-size summary { color: #e4e4e4; }
+:root[data-theme="dark"] .publish-size { background: #141414; border-color: #2e2e2e; color: #e4e4e4; }
+:root[data-theme="dark"] .publish-size small { color: #a9b8b2; }
+:root[data-theme="dark"] .publish-size.on { border-color: #0f9a7e; box-shadow: inset 0 0 0 1px #0f9a7e; }
+:root[data-theme="dark"] .publish-plan-holds { color: var(--accent); }
+
+/* A server of the site's own: the paid way to publish. */
+.publish-dedicated-head { margin: 2rem 0 .3rem; padding-top: 1.5rem; border-top: 1px solid var(--sf-line); }
+.publish-dedicated-head h4 { margin: 0 0 .35rem; font-size: 1.25rem; font-weight: 800; }
+.publish-dedicated-head p { margin: 0; color: var(--sf-ink-2); font-size: .95rem; line-height: 1.8; }
+.publish-tier { margin: 1.25rem 0 .6rem; color: var(--sf-ink-2); font-size: .95rem; font-weight: 800; }
+.publish-server:disabled { cursor: not-allowed; opacity: .55; }
+.publish-server:disabled:hover { border-color: var(--sf-line); }
+.publish-dedicated-note { margin: 1rem 0 0; padding: .85rem 1.05rem; border: 1px solid var(--sf-accent-line); border-inline-start-width: 4px; border-radius: var(--sf-radius-sm); background: var(--sf-accent-wash); color: var(--sf-ink-2); font-size: .95rem; line-height: 1.75; }
+.publish-dedicated-standing { display: grid; gap: .3rem; margin-top: 1.2rem; padding: 1rem; border: 1px solid var(--sf-accent-line); border-radius: 8px; background: var(--sf-accent-wash); }
+.publish-dedicated-standing span { color: var(--sf-ink-3); font-size: .875rem; }
+.publish-dedicated-standing button { justify-self: start; min-height: 2.4rem; margin-top: .3rem; padding: 0 1rem; border: 1px solid var(--sf-accent); border-radius: 6px; background: var(--sf-panel); color: var(--sf-accent); font: inherit; font-weight: 700; cursor: pointer; }
+:root[data-theme="dark"] .publish-dedicated-head { border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-dedicated-head p,
+:root[data-theme="dark"] .publish-dedicated-standing span { color: #a9b8b2; }
+:root[data-theme="dark"] .publish-dedicated-note,
+:root[data-theme="dark"] .publish-dedicated-standing { background: #141414; border-color: #2c4a41; color: #c9d8d2; }
+:root[data-theme="dark"] .publish-dedicated-standing button { background: #141414; }
+:root[data-theme="dark"] .publish-timeline li { color: #7f8d88; }
+:root[data-theme="dark"] .publish-timeline li.active { color: #f0f0f0; }
+:root[data-theme="dark"] .publish-timeline li.active > span { border-color: #1f3d35; background: #0f9a7e; }
+:root[data-theme="dark"] .publish-timeline li.done { color: var(--accent); }
+:root[data-theme="dark"] .publish-timeline li.done > span { border-color: #2c5a4e; background: #141414; color: var(--accent); }
+:root[data-theme="dark"] .publish-timeline li:not(:last-child):after { background: #2e2e2e; }
+:root[data-theme="dark"] .publish-progress-mark { border-color: #2c5a4e; background: #141414; color: var(--accent); }
+.publish-waited { margin: -.3rem 0 0; color: var(--sf-ink-3); font-size: .875rem; }
+:root[data-theme="dark"] .publish-waited { color: #93a39d; }
+.publish-dedicated-standing .publish-dedicated-note { margin: .2rem 0 0; }
+.publish-dedicated-standing .publish-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--sf-danger); font: inherit; font-size: .875rem; text-decoration: underline; cursor: pointer; }
+:root[data-theme="dark"] .publish-dedicated-standing .publish-link { color: #f0a3a9; }
+
+/* عرضُ ربط واتساب في شاشة الانتظار: رابطٌ هادئ لا زرّ يزاحم التقدّم. */
+.publish-wa-offer { margin-top: 1rem; padding: .55rem .9rem; border: 1px dashed var(--sf-accent-line); border-radius: .6rem; background: transparent; color: var(--sf-accent-strong); font: inherit; font-size: .875rem; cursor: pointer; }
+.publish-wa-offer:hover { background: var(--sf-accent-wash); }
+:root[data-theme="dark"] .publish-wa-offer { color: color-mix(in srgb,var(--accent) 45%,#fff); border-color: #3f6e61; }
+:root[data-theme="dark"] .publish-wa-offer:hover { background: #16231f; }
+
+/*
+ * الخطوة الجارية تنبض: انتظارُ ساعةٍ على خطوةٍ لا تتحرّك يُقرأ انتظارًا لا صفحةً تجمّدت.
+ * ومن طلب تقليل الحركة يرى الحلقة ثابتة.
+ */
+@keyframes publish-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb,var(--accent) 35%,transparent); }
+  50% { box-shadow: 0 0 0 .45rem color-mix(in srgb,var(--accent) 0%,transparent); }
+}
+@keyframes publish-pulse-dark {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(95, 208, 180, .4); }
+  50% { box-shadow: 0 0 0 .45rem rgba(95, 208, 180, 0); }
+}
+.publish-timeline li.active > span { animation: publish-pulse 1.8s ease-in-out infinite; }
+:root[data-theme="dark"] .publish-timeline li.active > span { animation-name: publish-pulse-dark; }
+@media (prefers-reduced-motion: reduce) {
+  .publish-timeline li.active > span,
+  :root[data-theme="dark"] .publish-timeline li.active > span { animation: none; }
+}
+.publish-heard { margin: -.6rem 0 0; color: var(--sf-ink-3); font-size: .8125rem; }
+:root[data-theme="dark"] .publish-heard { color: #93a39d; }
+
+/* «أكّد بريدك» مكانَ الوعد: سطرٌ هادئ بزرّه، لا نافذةٌ تقفز. */
+.publish-mail-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem .6rem; margin: .8rem 0 0; color: var(--sf-warn); font-size: .875rem; }
+.publish-mail-confirm .publish-link { padding: 0; border: 0; background: none; color: var(--sf-accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.publish-bill .publish-mail-confirm { grid-column: 1 / -1; justify-content: flex-start; margin: .2rem 0 0; }
+.publish-bill .publish-bill-promise { color: var(--sf-accent-strong); }
+:root[data-theme="dark"] .publish-mail-confirm { color: #bea037; }
+:root[data-theme="dark"] .publish-mail-confirm .publish-link { color: var(--accent); }
+:root[data-theme="dark"] .publish-bill .publish-bill-promise { color: color-mix(in srgb,var(--accent) 45%,#fff); }
+
+/* الدومين قيد الربط: جملة المنصّة كما هي، هادئةً ما دام يُنتظر، وبلون التنبيه حين صار للفريق. */
+.publish-domain-link { margin: .7rem 0 0; color: var(--sf-accent-strong); font-size: .9rem; }
+.publish-domain-link.handed-over { color: var(--sf-warn); }
+:root[data-theme="dark"] .publish-domain-link { color: color-mix(in srgb,var(--accent) 45%,#fff); }
+:root[data-theme="dark"] .publish-domain-link.handed-over { color: #bea037; }
+
+/* ما هو محفوظ وما يمكن الرجوع إليه: سطران هادئان في أعلى الخطوة، لا يزاحمان الاختيار. */
+.publish-last-copy { margin: .4rem 0 0; color: var(--sf-accent-strong); font-size: .875rem; }
+.publish-rollback { margin: .5rem 0 0; }
+.publish-rollback .publish-link { padding: 0; border: 0; background: none; color: var(--sf-danger); font: inherit; font-size: .875rem; text-decoration: underline; cursor: pointer; }
+.publish-rollback .publish-link:disabled { opacity: .6; cursor: default; }
+:root[data-theme="dark"] .publish-last-copy { color: color-mix(in srgb,var(--accent) 45%,#fff); }
+:root[data-theme="dark"] .publish-rollback .publish-link { color: #f0a3a9; }
+
+/* الخطوة المتأخّرة حالةٌ بنفسها: كهرمانيّة بعلامةٍ وكلمة، لا خطوةٌ تبدو كأنّها لم تبدأ. واللون ليس الإشارة الوحيدة. */
+.publish-timeline li.late { color: var(--sf-warn); }
+.publish-timeline li.late > span { border: 2px solid var(--sf-warn-line); background: var(--sf-warn-wash); color: var(--sf-warn); font-weight: 700; }
+.publish-progress-mark.warn { border-color: var(--sf-warn-line); background: var(--sf-warn-wash); color: var(--sf-warn); }
+:root[data-theme="dark"] .publish-timeline li.late { color: #bea037; }
+:root[data-theme="dark"] .publish-timeline li.late > span { border-color: #8a6a1f; background: #2a2210; color: #bea037; }
+:root[data-theme="dark"] .publish-progress-mark.warn { border-color: #8a6a1f; background: #2a2210; color: #bea037; }
+/* الزرّ وهو يعمل: يبقى مركَّزًا ومقروءًا، ولا يُضغط مرّتين. */
+.publish-actions [aria-busy="true"] { opacity: .75; cursor: progress; }
+.publish-actions button[aria-busy="true"]::before,
+.publish-dedicated-standing button[aria-busy="true"]::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-inline-end: .45rem; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; vertical-align: -.1rem; animation: publish-spin .8s linear infinite; }
+.publish-dedicated-standing button[aria-busy="true"] { opacity: .75; cursor: progress; }
+@keyframes publish-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .publish-actions button[aria-busy="true"]::before, .publish-dedicated-standing button[aria-busy="true"]::before { animation: none; } }
+
+/* طريقٌ إلى الدومين لا يكتمل: يُرسم معطّلًا بسببه الواحد، لا يُعرَض حيًّا. */
+.publish-choice:disabled { cursor: not-allowed; opacity: 1; border-style: dashed; background: var(--sf-panel-2); color: var(--sf-ink-2); }
+.publish-choice:disabled:hover { border-color: var(--sf-line); }
+.publish-choice:disabled .publish-choice-mark { opacity: .5; }
+:root[data-theme="dark"] .publish-choice:disabled { background: #131b18; color: #b9c6c1; }
+:root[data-theme="dark"] .publish-choice:disabled:hover { border-color: #3a4743; }
+/* سببُ الإغلاق مرّةً واحدة تحت الطرق، بتباينٍ مقروء. */
+.publish-road-reason { margin: .9rem 0 0; padding: .85rem 1.05rem; border: 1px solid var(--sf-accent-line); border-inline-start-width: 4px; border-radius: var(--sf-radius-sm); background: var(--sf-accent-wash); color: var(--sf-ink-2); font-size: .95rem; line-height: 1.75; }
+:root[data-theme="dark"] .publish-road-reason { background: #141414; color: #c9d8d2; }
+
+/* إعداد الدومين بعد النشر: مطويٌّ تحت اسمه وحالته، فتبقى لحظةُ النجاح نظيفة. */
+.publish-dns { width: min(100%, 38rem); margin: 1rem auto 0; border: 1px solid var(--sf-line); border-radius: 8px; background: var(--sf-panel); text-align: start; }
+.publish-dns-head { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: .8rem 1rem; font-size: .9rem; cursor: pointer; }
+.publish-dns-name { min-width: 0; overflow-wrap: anywhere; color: var(--sf-ink-2); font: .82rem/1.5 monospace; }
+.publish-dns-pill { margin-inline-start: auto; padding: .12rem .6rem; border-radius: 999px; font-size: .8125rem; font-weight: 700; white-space: nowrap; }
+.publish-dns-pill.waiting { background: var(--sf-warn-wash); color: var(--sf-warn); }
+.publish-dns-pill.ok { background: var(--sf-accent-wash); color: var(--sf-accent-strong); }
+.publish-dns-lead,
+.publish-dns-note { margin: 0; padding: 0 1rem .7rem; color: var(--sf-ink-3); font-size: .875rem; line-height: 1.75; }
+.publish-dns-note { padding-top: .7rem; font-size: .8125rem; }
+.publish-dns-note + .publish-dns-note { padding-top: 0; }
+.publish-dns-table { display: grid; margin: 0 1rem; border-top: 1px solid var(--sf-line); }
+.publish-dns-row { display: grid; grid-template-columns: 3.4rem minmax(5rem, 9rem) minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid var(--sf-line); }
+.publish-dns-labels { padding: .4rem 0; color: var(--sf-ink-3); font-size: .75rem; }
+.publish-dns-type { color: var(--sf-ink-2); font: 700 .76rem/1.4 monospace; text-align: left; }
+.publish-dns-host,
+.publish-dns-value { min-width: 0; overflow-wrap: anywhere; text-align: left; font: .78rem/1.5 monospace; color: var(--sf-ink); }
+.publish-dns-value { padding: .25rem .45rem; border-radius: 6px; background: var(--sf-panel-2); }
+.publish-dns-copy { min-height: 2rem; padding: .2rem .65rem; border: 1px solid var(--sf-line-strong); border-radius: 6px; background: var(--sf-panel); color: var(--sf-accent); font: inherit; font-size: .8125rem; font-weight: 700; cursor: pointer; }
+:root[data-theme="dark"] .publish-dns { background: #141414; border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-dns-name,
+:root[data-theme="dark"] .publish-dns-type,
+:root[data-theme="dark"] .publish-dns-host,
+:root[data-theme="dark"] .publish-dns-value { color: #e4e4e4; }
+:root[data-theme="dark"] .publish-dns-value { background: #101715; }
+:root[data-theme="dark"] .publish-dns-lead,
+:root[data-theme="dark"] .publish-dns-note { color: #a9b8b2; }
+:root[data-theme="dark"] .publish-dns-table,
+:root[data-theme="dark"] .publish-dns-row { border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-dns-copy { background: #141414; border-color: #3a4743; color: var(--accent); }
+:root[data-theme="dark"] .publish-dns-pill.waiting { background: #2a2210; color: #bea037; }
+:root[data-theme="dark"] .publish-dns-pill.ok { background: #141414; color: var(--accent); }
+/* على الهاتف: كلُّ سجلٍّ بطاقةٌ من سطرين — النوع والاسم، ثمّ القيمة بزرّ نسخها — لا جدولٌ ينكسر. */
+@media (max-width: 34rem) {
+  .publish-dns-labels { display: none; }
+  .publish-dns-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .5rem; }
+  .publish-dns-value { grid-column: 1 / 3; grid-row: 2; }
+  .publish-dns-copy { grid-column: 3; grid-row: 2; }
+}
+
+/*
+ * One launch: a new name searched and chosen inside the flow, one bill with a
+ * line per thing it buys, and its progress part by part. Built from the
+ * domains console's result rows (`dom-*`) and this flow's own tokens.
+ */
+.publish-new-domain { display: grid; gap: .6rem; margin-top: 1rem; }
+.publish-new-domain .dom-search-form input { min-height: 3.15rem; }
+.publish-new-domain .dom-search-form button.primary { min-height: 3.15rem; padding-inline: 1.4rem; font-weight: 800; }
+.publish-new-domain .dom-result { gap: .85rem; padding: 1rem 1.15rem; }
+.publish-new-domain .dom-owner-form { padding: 1.15rem; }
+.publish-hint { margin: 0; color: var(--sf-ink-3); font-size: .9rem; line-height: 1.75; }
+.publish-bill-lines { grid-column: 1 / -1; display: grid; gap: .35rem; margin: 0 0 .55rem; padding: 0 0 .6rem; border-bottom: 1px dashed var(--sf-accent-line); list-style: none; }
+.publish-bill-lines li { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; }
+.publish-bill-lines li span { min-width: 0; overflow-wrap: anywhere; }
+.publish-bill-lines li b { flex: none; font-weight: 700; }
+.publish-bill .publish-bill-promise { color: var(--sf-accent-strong); }
+.publish-parts li { grid-template-columns: 2rem minmax(0, 1fr); min-height: 3.6rem; }
+.publish-parts li:not(:last-child):after { height: 1.7rem; }
+.publish-part-copy { display: grid; gap: .1rem; }
+.publish-part-copy b { color: inherit; }
+.publish-part-copy small { color: var(--sf-ink-3); font-size: .875rem; line-height: 1.6; }
+.publish-parts li.late { color: var(--sf-warn); }
+.publish-parts li.late > span { border-color: var(--sf-warn-line); background: var(--sf-warn-wash); color: var(--sf-warn); }
+.publish-launch-bill { margin: .2rem 0 .6rem; color: var(--sf-ink-2); font-size: .95rem; }
+:root[data-theme="dark"] .publish-hint,
+:root[data-theme="dark"] .publish-part-copy small { color: #a9b6b1; }
+:root[data-theme="dark"] .publish-bill-lines { border-color: #2e2e2e; }
+:root[data-theme="dark"] .publish-launch-bill { color: #d6d6d6; }
+@media (max-width: 34rem) {
+  .publish-new-domain .dom-result { grid-template-columns: minmax(0, 1fr) auto; }
+  .publish-new-domain .dom-result > button { grid-column: 1 / -1; }
+  .publish-new-domain .dom-owner-form { grid-template-columns: minmax(0, 1fr); }
+}
+.publish-not-offered bdi { text-decoration: none; }
+.publish-parts { width: min(100%, 36rem); }
+.publish-parts li { align-items: start; padding-block: .35rem; }
+.publish-parts li > span { margin-top: .1rem; }
+/* The shared pool: its plans the way to publish, and its one sentence when there is no room. */
+.publish-pool-head { margin: 1rem 0 .6rem; color: var(--sf-ink-2); font-size: .95rem; font-weight: 700; line-height: 1.75; }
+.publish-dedicated-note.publish-closed { border-inline-start-color: var(--sf-warn-line); background: var(--sf-warn-wash); color: var(--sf-warn); }
+:root[data-theme="dark"] .publish-pool-head { color: #c9d8d2; }
+:root[data-theme="dark"] .publish-dedicated-note.publish-closed { background: #241f10; border-color: #6b5a1f; color: #e8d9a8; }
+/* «كود خصم (اختياريّ)» on the review bill: the amount it changes is the server's answer, never this page's. */
+.publish-coupon { grid-column: 1 / -1; display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .3rem; margin-top: .6rem; }
+.publish-coupon input { min-width: 0; width: 100%; box-sizing: border-box; min-height: 2.6rem; padding: .4rem .7rem; border: 1px solid var(--sf-accent-line); border-radius: 6px; background: var(--sf-panel); font: inherit; letter-spacing: .05em; }
+.publish-coupon .publish-warning { margin: 0; }
+.publish-bill-was { margin-inline-end: .35rem; color: var(--sf-ink-3); font-weight: 400; }
+.publish-bill .publish-bill-off, .publish-bill-lines .publish-bill-off { margin-inline-end: .35rem; color: var(--sf-accent-strong); font-size: .875rem; font-weight: 700; }
+:root[data-theme="dark"] .publish-coupon input { border-color: #2e2e2e; background: #141a18; color: inherit; }
+:root[data-theme="dark"] .publish-bill-was { color: #a9b6b1; }
+:root[data-theme="dark"] .publish-bill .publish-bill-off,
+:root[data-theme="dark"] .publish-bill-lines .publish-bill-off { color: color-mix(in srgb,var(--accent) 45%,#fff); }
+/* Shut only where money has already arrived on this launch: nothing of it is priced again. */
+.publish-coupon input:disabled { opacity: .55; cursor: not-allowed; }
+.publish-coupon .publish-link { justify-self: start; font-size: .9rem; }
+/* A payment page already open: what it costs, when it frees itself, and the one press that gives it up. */
+.publish-open-page { display: grid; gap: .4rem; justify-items: start; }
+.publish-open-page .publish-drop { font-size: .9rem; }

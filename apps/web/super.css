@@ -1,0 +1,61 @@
+/* The operator's portal (#220). Tokens come from sawiha-2026.css; the fallbacks make the page legible without it. */
+html:root { --s-ground: var(--ground, #f7f6f1); --s-panel: var(--panel, #fbfaf6); --s-ink: var(--ink, #17362f); --s-soft: var(--ink-soft, #687772); --s-rule: var(--rule, rgba(0,0,0,.1)); --s-accent: var(--accent, #087a64); --s-danger: var(--danger, #b73d45); }
+html:root[data-theme="dark"] { --ground: #141a18; --panel: #1b2321; --panel-2: #222c29; --ink: #e8efec; --ink-soft: #a3b1ab; --rule: rgba(255,255,255,.12); --accent: #5fd0b4; --danger: #ff8a93; }
+body.super { margin: 0; min-height: 100dvh; background: var(--s-ground); color: var(--s-ink); font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; line-height: 1.7; }
+.super [hidden] { display: none !important; }
+.super-card { box-sizing: border-box; width: min(100% - 32px, 28rem); margin: clamp(2rem, 12vh, 6rem) auto; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid var(--s-rule); border-radius: 22px; background: var(--s-panel); box-shadow: 0 18px 55px rgba(0,0,0,.09); }
+.super-card h1 { margin: 0 0 .4rem; font-size: 1.6rem; letter-spacing: -.03em; }
+.super-card p { margin: 0 0 1rem; color: var(--s-soft); }
+.super-card label { display: block; margin: .8rem 0 .25rem; font-weight: 700; font-size: .9rem; }
+.super-card input { box-sizing: border-box; width: 100%; min-height: 3rem; padding: 0 .9rem; border: 1px solid var(--s-rule); border-radius: 12px; background: var(--s-ground); color: inherit; font: inherit; }
+.super-card input:focus-visible, .super button:focus-visible, .super-tabs button:focus-visible { outline: 3px solid color-mix(in srgb, var(--s-accent) 45%, transparent); outline-offset: 2px; }
+.super-card .primary { width: 100%; min-height: 3rem; margin-top: 1rem; border: 0; border-radius: 12px; background: var(--s-accent); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.super-card .primary[disabled] { opacity: .6; cursor: progress; }
+#super-note:not(:empty) { margin: .8rem 0 0; padding: .65rem .85rem; border: 1px solid color-mix(in srgb, var(--s-danger) 45%, var(--s-rule)); border-radius: 12px; color: var(--s-ink); background: color-mix(in srgb, var(--s-danger) 8%, var(--s-panel)); }
+.super-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem max(16px, 3vw); border-bottom: 1px solid var(--s-rule); background: var(--s-panel); }
+.super-title { font-size: 1.05rem; letter-spacing: -.02em; }
+.super-who { margin-inline-start: auto; color: var(--s-soft); font-size: .85rem; overflow-wrap: anywhere; }
+.super-ghost { min-height: 2.5rem; padding: 0 .9rem; border: 1px solid var(--s-rule); border-radius: 999px; background: transparent; color: var(--s-ink); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.super-ghost:hover { background: var(--s-ground); }
+.super-tabs { display: flex; gap: .4rem; overflow-x: auto; padding: .6rem max(16px, 3vw); border-bottom: 1px solid var(--s-rule); }
+.super-tabs:empty { display: none; }
+.super-tabs button { flex: none; min-height: 2.5rem; padding: 0 1rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--s-soft); font: inherit; font-weight: 700; cursor: pointer; }
+.super-tabs button[aria-selected="true"] { background: var(--s-ink); border-color: var(--s-ink); color: var(--s-panel); }
+.super-view { padding: 1.25rem max(16px, 3vw) 4rem; outline: none; }
+.super-empty { padding: 3rem 0; text-align: center; color: var(--s-soft); }
+
+/* The tabs' shared pieces (#221). The old page's class names survive on moved code, so they are defined here for the portal. */
+.super { --line: var(--s-rule); --danger: var(--s-danger); }
+.super-view { max-width: 72rem; margin-inline: auto; }
+.super-view h2 { margin: 0 0 .3rem; font-size: 1.3rem; letter-spacing: -.02em; }
+.super-view h3 { margin: 1.4rem 0 .5rem; font-size: 1.05rem; }
+.super-view .note, .super-view .super-head p { margin: 0 0 .8rem; color: var(--s-soft); font-size: .9rem; }
+.super-view .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.super-view button { min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--s-rule); border-radius: 12px; background: transparent; color: var(--s-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.super-view button.primary { background: var(--s-accent); border-color: var(--s-accent); color: #fff; }
+.super-view button.danger { background: var(--s-danger); border-color: var(--s-danger); color: #fff; }
+.super-view button[disabled] { opacity: .55; cursor: progress; }
+.super-view button:focus-visible, .super-view .super-field:focus-visible { outline: 3px solid color-mix(in srgb, var(--s-accent) 45%, transparent); outline-offset: 2px; }
+.super-field, .super-view input:not([type="checkbox"]), .super-view select, .super-view textarea { box-sizing: border-box; width: 100%; min-height: 2.6rem; padding: .45rem .7rem; border: 1px solid var(--s-rule); border-radius: 10px; background: var(--s-ground); color: inherit; font: inherit; }
+.super-view textarea { min-height: 12rem; direction: ltr; text-align: left; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+.super-panel { display: grid; gap: .5rem; margin-block-end: .8rem; padding: .8rem .9rem; border: 1px solid var(--s-rule); border-radius: 14px; background: var(--s-panel); }
+.super-said { margin: .6rem 0; padding: .6rem .8rem; border-radius: 10px; color: var(--s-soft); }
+.super-said.bad { color: var(--s-ink); border: 1px solid color-mix(in srgb, var(--s-danger) 45%, var(--s-rule)); background: color-mix(in srgb, var(--s-danger) 8%, var(--s-panel)); }
+.super-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.super-view .toast, body.super > .toast { position: fixed; inset-inline: 16px; bottom: 16px; z-index: 50; max-width: 28rem; margin-inline: auto; padding: .7rem 1rem; border-radius: 12px; background: var(--s-ink); color: var(--s-panel); text-align: center; }
+.super-view table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.super-view th, .super-view td { padding: .45rem .5rem; border-bottom: 1px solid var(--s-rule); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.super-scroll { overflow-x: auto; }
+.emergency-switch { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; align-items: center; padding: .7rem .85rem; margin-block-end: .6rem; border: 1px solid var(--s-rule); border-radius: 14px; background: var(--s-panel); }
+.emergency-switch small { color: var(--s-soft); grid-column: 1; line-height: 1.7; }
+.emergency-switch .on { color: var(--s-danger); font-weight: 700; }
+.emergency-banner { margin-block-end: 1rem; padding: .7rem 1rem; border-radius: 12px; background: var(--s-danger); color: #fff; font-weight: 700; }
+/* The infrastructure and review screens keep the page's own classes (infrastructure-center.css), laid out for the portal's width. */
+.super-view .infra-main { padding: 0; overflow: visible; }
+.super-view .infra-table-head { display: none; }
+.super-view .infra-table-row, .super-view .infra-server-row { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+@media (min-width: 52rem) {
+  .super-view .infra-table-head { display: grid; }
+  .super-view .infra-table-row { grid-template-columns: minmax(11rem, 1.4fr) minmax(7rem, .8fr) minmax(8rem, .8fr) minmax(10rem, 1fr) minmax(9rem, auto); }
+  .super-view .infra-server-row { grid-template-columns: minmax(12rem, 1fr) minmax(15rem, 1.4fr) minmax(15rem, auto); }
+}

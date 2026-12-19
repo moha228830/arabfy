@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="color-scheme" content="light dark" />
+<title>بوابة السوبر أدمن — سويحا</title>
+<script src="/super-theme.js"></script>
+<link rel="stylesheet" href="/sawiha-2026.css" />
+<link rel="stylesheet" href="/infrastructure-center.css" />
+<link rel="stylesheet" href="/super.css" />
+</head>
+<body class="super">
+<main id="super-login" class="super-card" hidden aria-labelledby="super-login-title">
+  <h1 id="super-login-title">بوابة السوبر أدمن</h1>
+  <p>الدخول بكلمة المرور ثم مفتاح الأمان. هذه البوابة لحساب المشغّل وحده.</p>
+  <form id="super-login-form" autocomplete="on">
+    <label for="super-email">البريد الإلكتروني</label>
+    <input id="super-email" name="email" type="email" autocomplete="username" required dir="ltr" />
+    <label for="super-password">كلمة المرور</label>
+    <input id="super-password" name="password" type="password" autocomplete="current-password" required dir="ltr" />
+    <p id="super-note" role="status" aria-live="polite"></p>
+    <button id="super-submit" type="submit" class="primary">دخول</button>
+  </form>
+</main>
+
+<div id="super-shell" hidden>
+  <header class="super-bar">
+    <strong class="super-title">بوابة السوبر أدمن</strong>
+    <span id="super-who" class="super-who" dir="ltr"></span>
+    <button id="super-key" type="button" class="super-ghost">مفتاح الأمان</button>
+    <button id="super-logout" type="button" class="super-ghost">خروج</button>
+  </header>
+  <nav id="super-tabs" class="super-tabs" role="tablist" aria-label="أقسام البوابة"></nav>
+  <section id="super-view" class="super-view" role="tabpanel" tabindex="-1">
+    <p id="super-empty" class="super-empty">لا أقسام بعد. تُضاف الأقسام عبر <code dir="ltr">SuperPortal.registerTab</code>.</p>
+  </section>
+</div>
+
+<script type="module" src="/super.js"></script>
+<!-- tabs: platform -->
+<script type="module" src="/super-emergency.js"></script>
+<script type="module" src="/super-infrastructure.js"></script>
+<script type="module" src="/super-reviews.js"></script>
+<script type="module" src="/super-requests.js"></script>
+<script type="module" src="/super-payments.js"></script>
+<script type="module" src="/super-accounts.js"></script>
+<script type="module" src="/super-coupons.js"></script>
+<script type="module" src="/super-tiers.js"></script>
+<script type="module" src="/super-examples.js"></script>
+<script type="module" src="/super-audit.js"></script>
+<script type="module" src="/super-keys.js"></script>
+<!-- /tabs: platform -->
+<!-- tabs: data -->
+<script type="module" src="/super-data.js"></script>
+<!-- tabs: billing -->
+<script type="module" src="/super-billing.js"></script>
+</body>
+</html>
