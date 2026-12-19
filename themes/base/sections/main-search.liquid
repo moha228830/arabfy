@@ -1,0 +1,38 @@
+<section class="container">
+  <header class="page-head">
+    <h1 class="page-head__title">{{ 'search.title' | t }}</h1>
+    <form class="search-form" action="{{ routes.search_url }}" method="get" role="search" aria-label="{{ 'search.label' | t }}">
+      <label for="search-q-{{ section.id }}">{{ 'search.label' | t }}</label>
+      <div class="search-form__row">
+        <input id="search-q-{{ section.id }}" type="search" name="q" value="{{ search.terms }}">
+        <button class="button" type="submit">{{ 'search.submit' | t }}</button>
+      </div>
+    </form>
+  </header>
+  {%- if search.terms != blank -%}
+    {%- paginate search.results by 12 -%}
+      <p class="muted" role="status">{{ search.results_count }} {{ 'search.results_count' | t }}</p>
+      {%- if search.results_count > 0 -%}
+        <ul class="grid" role="list">
+          {%- for product in search.results -%}
+            <li>{% render 'product-card', product: product, collection: false %}</li>
+          {%- endfor -%}
+        </ul>
+      {%- else -%}
+        <p class="notice">{{ 'search.no_results' | t }}</p>
+      {%- endif -%}
+      {%- if paginate.pages > 1 -%}
+        <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
+      {%- endif -%}
+    {%- endpaginate -%}
+  {%- else -%}
+    <p class="notice">{{ 'search.prompt' | t }}</p>
+  {%- endif -%}
+</section>
+
+{% schema %}
+{
+  "name": "Search",
+  "settings": []
+}
+{% endschema %}

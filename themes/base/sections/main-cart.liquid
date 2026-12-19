@@ -1,0 +1,46 @@
+<section class="container cart">
+  <header class="page-head">
+    <h1 class="page-head__title">{{ 'cart.title' | t }}</h1>
+  </header>
+  {%- if cart.item_count > 0 -%}
+    {% form 'cart_update' %}
+      <ul class="cart__items" role="list">
+        {%- for item in cart.items -%}
+          <li class="cart__item">
+            {%- if item.image -%}
+              <div class="cart__image">{{ item.image | image_url: width: 160 | img_tag: item.image.alt }}</div>
+            {%- endif -%}
+            <div class="cart__details">
+              <a class="cart__name" href="{{ item.url }}">{{ item.title }}</a>
+              {%- if item.variant_title != blank -%}<p class="muted">{{ item.variant_title }}</p>{%- endif -%}
+              <p>{{ item.price | money }}</p>
+            </div>
+            <div class="field cart__quantity">
+              <label for="cart-qty-{{ forloop.index }}">{{ 'cart.quantity' | t }}</label>
+              <input id="cart-qty-{{ forloop.index }}" type="number" name="updates[]" value="{{ item.quantity }}" min="0" max="99" inputmode="numeric">
+            </div>
+            <p class="cart__line-total">{{ item.line_price | money }}</p>
+          </li>
+        {%- endfor -%}
+      </ul>
+      <p class="muted">{{ 'cart.remove_hint' | t }}</p>
+      <button class="button button--ghost" type="submit">{{ 'cart.update' | t }}</button>
+    {% endform %}
+  {%- else -%}
+    <p class="notice">{{ 'cart.empty' | t }}</p>
+    <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'general.continue_shopping' | t }}</a>
+  {%- endif -%}
+  <div class="cart__summary">
+    <p class="cart__subtotal"><span>{{ 'cart.subtotal' | t }}</span> <strong>{{ cart.total_price | money }}</strong></p>
+    {% form 'checkout' %}
+      <button class="button button--block" type="submit"{% if cart.item_count == 0 %} disabled{% endif %}>{{ 'cart.checkout' | t }}</button>
+    {% endform %}
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Cart",
+  "settings": []
+}
+{% endschema %}
