@@ -1,0 +1,19 @@
+{%- comment -%} Usage: {% render 'product-card', product: product, collection: collection %} (collection is optional) {%- endcomment -%}
+{%- assign card_url = product.url -%}
+{%- if collection -%}{%- assign card_url = product.url | within: collection -%}{%- endif -%}
+<article class="card">
+  <a class="card__link" href="{{ card_url }}">
+    <div class="card__media">
+      {%- if product.featured_image -%}
+        {{ product.featured_image | image_url: width: 480 | img_tag: product.featured_image.alt }}
+      {%- endif -%}
+      {%- unless product.available -%}<span class="badge">{{ 'product.sold_out' | t }}</span>{%- endunless -%}
+    </div>
+    <p class="card__title">{{ product.title }}</p>
+    {%- if product.price_min != product.price_max -%}
+      {% render 'price', price: product.price_min, compare: false, from: true %}
+    {%- else -%}
+      {% render 'price', price: product.price, compare: product.compare_at_price, from: false %}
+    {%- endif -%}
+  </a>
+</article>

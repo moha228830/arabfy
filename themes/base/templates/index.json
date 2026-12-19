@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "hero": { "type": "hero", "settings": {} },
+    "perfumes": { "type": "featured-collection", "settings": { "collection": "perfumes", "count": 4 } },
+    "about": { "type": "image-with-text", "settings": { "image_position": "start" } },
+    "gifts": { "type": "product-grid", "settings": { "collection": "gifts" } },
+    "branches": { "type": "content-list", "settings": { "content_type": "branches" } },
+    "faq": { "type": "faq", "settings": { "content_type": "faq" } }
+  },
+  "order": ["hero", "perfumes", "about", "gifts", "branches", "faq"]
+}
