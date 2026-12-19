@@ -1,0 +1,109 @@
+// What the gate's browser can reach (spec §11.5 b7): the page under test, its
+// theme assets and the sample media, all served from memory on one fixed
+// origin. Every other request is aborted and recorded as a violation: the
+// browser has no way out even if the container around it had one.
+import { readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import type { BrowserContext, Route } from 'playwright';
+import type { BrowserRun } from '../../application/gate/types.ts';
+import { GATE_CSP, GATE_ORIGIN } from './csp.ts';
+
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.woff2': 'font/woff2',
+};
+
+const contentType = (path: string): string => CONTENT_TYPES[path.slice(path.lastIndexOf('.')).toLowerCase()] ?? 'application/octet-stream';
+
+export interface ServeState {
+  /** Requests that tried to leave the gate origin. */
+  readonly violations: string[];
+}
+
+export interface ServeOptions {
+  readonly run: BrowserRun;
+  readonly mediaDir: string;
+  readonly path: string;
+  readonly html: string;
+}
+
+const DOCUMENT_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': GATE_CSP, 'x-content-type-options': 'nosniff' };
+
+function decoded(path: string): string | undefined {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return undefined;
+  }
+}
+
+async function asset(options: ServeOptions, pathname: string): Promise<{ body: Buffer | string; type: string } | undefined> {
+  const prefix = options.run.assetPrefix;
+  const name = pathname.startsWith(prefix) ? decoded(pathname.slice(prefix.length)) : undefined;
+  if (name === undefined || name === '' || name.includes('..') || name.includes('/')) return undefined;
+  const path = `assets/${name}`;
+  const text = Object.hasOwn(options.run.files, path) ? options.run.files[path] : undefined;
+  if (text !== undefined) return { body: text, type: contentType(path) };
+  const bytes = await options.run.readBinary(path);
+  return bytes === undefined ? undefined : { body: Buffer.from(bytes), type: contentType(path) };
+}
+
+async function sampleMedia(options: ServeOptions, pathname: string): Promise<Buffer | undefined> {
+  const name = decoded(pathname.slice('/sample-media/'.length));
+  if (name === undefined || !/^[a-z0-9-]+\.png$/u.test(name)) return undefined;
+  try {
+    return await readFile(join(options.mediaDir, basename(name)));
+  } catch {
+    return undefined;
+  }
+}
+
+async function answer(route: Route, state: ServeState, options: ServeOptions): Promise<void> {
+  const request = route.request();
+  const url = new URL(request.url());
+  if (url.origin !== GATE_ORIGIN) {
+    state.violations.push(`${request.method()} ${request.url().slice(0, 200)} (${request.resourceType()})`);
+    await route.abort('blockedbyclient');
+    return;
+  }
+  if (request.method() === 'POST') {
+    await route.fulfill({ status: 200, headers: DOCUMENT_HEADERS, body: '<!doctype html><title>received</title>' });
+    return;
+  }
+  if (request.isNavigationRequest() && `${url.pathname}${url.search}` === options.path) {
+    await route.fulfill({ status: 200, headers: DOCUMENT_HEADERS, body: options.html });
+    return;
+  }
+  if (url.pathname.startsWith('/sample-media/')) {
+    const body = await sampleMedia(options, url.pathname);
+    if (body !== undefined) {
+      await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body });
+      return;
+    }
+  } else {
+    const found = await asset(options, url.pathname);
+    if (found !== undefined) {
+      await route.fulfill({ status: 200, headers: { 'content-type': found.type, 'x-content-type-options': 'nosniff' }, body: found.body });
+      return;
+    }
+  }
+  await route.fulfill({ status: 404, headers: { 'content-type': 'text/plain' }, body: 'not found' });
+}
+
+export async function serveGate(context: BrowserContext, options: ServeOptions): Promise<ServeState> {
+  const state: ServeState = { violations: [] };
+  await context.route('**/*', async (route) => {
+    try {
+      await answer(route, state, options);
+    } catch {
+      await route.abort('failed').catch(() => undefined);
+    }
+  });
+  return state;
+}
