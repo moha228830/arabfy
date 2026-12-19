@@ -59,7 +59,20 @@ describe('TEN-3: isolation coverage', () => {
                              WHERE a.attrelid = c.oid AND a.attname = 'store_id' AND NOT a.attisdropped)
           ORDER BY 1`,
       );
-      expect(platformTables.rows.map((r) => r.relname)).toEqual(['schema_migrations', 'stores', 'usage_limits']);
+      expect(platformTables.rows.map((r) => r.relname)).toEqual([
+        'account_audit_log',
+        'accounts',
+        'auth_attempts',
+        'email_confirmations',
+        'identity_settings',
+        'recovery_codes',
+        'schema_migrations',
+        'sessions',
+        'signup_allowlist',
+        'stores',
+        'stream_tickets',
+        'usage_limits',
+      ]);
     } finally {
       await fresh.drop();
     }
