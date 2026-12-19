@@ -1,0 +1,12 @@
+<section class="container container--narrow not-found">
+  <h1 class="page-head__title">{{ 'not_found.title' | t }}</h1>
+  <p class="muted">{{ 'not_found.text' | t }}</p>
+  <a class="button" href="{{ routes.root_url }}">{{ 'not_found.back_home' | t }}</a>
+</section>
+
+{% schema %}
+{
+  "name": "Not found",
+  "settings": []
+}
+{% endschema %}

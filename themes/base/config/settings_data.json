@@ -1,0 +1,27 @@
+{
+  "current": {
+    "color_background": "#ffffff",
+    "color_surface": "#f6f2ec",
+    "color_text": "#1b1b1b",
+    "color_muted": "#5c5650",
+    "color_primary": "#5b2a3c",
+    "color_on_primary": "#ffffff",
+    "color_accent": "#a1281b",
+    "color_border": "#d9d2c7",
+    "font_body": "sans",
+    "font_heading": "serif",
+    "logo": "",
+    "logo_height": 40,
+    "sections": {
+      "header": {
+        "settings": {}
+      },
+      "footer": {
+        "settings": {
+          "about_url": "/pages/about",
+          "shipping_url": "/pages/shipping"
+        }
+      }
+    }
+  }
+}
