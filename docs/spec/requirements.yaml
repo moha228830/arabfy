@@ -534,10 +534,10 @@
     - test/studio/injection.test.ts
 
 - id: BLD-13
-  milestone: m2
-  text: "**إنذار الاعتمادية:** 10 أوصاف × 3 مرات بمعرّف نموذج محدّد. كل مهمة تنتهي بحالة نهائية صادقة، و27 من 30 على الأقل `succeeded`"
+  milestone: m8
+  text: "نسبة نجاح مهام البناء تُحسب من آخر 200 مهمة حقيقية، وتنبيه إذا نزلت عن 90% (القسم 18)"
   tests:
-    - test/studio/reliability.e2e.ts
+    - test/studio/success-rate.test.ts
 
 - id: BLD-14
   milestone: m2
@@ -712,6 +712,48 @@
   text: "لا حدث في `outbox` فيه جوال أو اسم أو عنوان"
   tests:
     - test/kernel/outbox-pii.test.ts
+
+- id: PLT-1
+  milestone: m3
+  text: "كل مسار في لوحة المتجر يمرّ بـ `/v1`، ولا مسار للوحة خارجها"
+  tests:
+    - test/platform/panel-uses-v1.test.ts
+
+- id: PLT-2
+  milestone: m3
+  text: "كل حالة استخدام تُنادى بلا فاعل تُرفض، وكل سطر تدقيق يحمل نوع الفاعل ومعرّفه"
+  tests:
+    - test/platform/actor.test.ts
+
+- id: PLT-3
+  milestone: m3
+  text: "جدول الصلاحيات مولَّد لكل نوع فاعل، والنوع `app` بلا نطاقات لا يصل إلى أي مسار"
+  tests:
+    - test/platform/scopes.test.ts
+
+- id: PLT-4
+  milestone: m3
+  text: "كل حدث يُكتب في `outbox` يطابق مخطط نوعه وإصداره المحفوظ، وحدث بلا مخطط يُفشل البناء"
+  tests:
+    - test/kernel/event-schemas.test.ts
+
+- id: PLT-5
+  milestone: m4
+  text: "قسم فيه كتلة `@app` يُعرض بلا خطأ وبلا مخرجات، ويجتاز البوابة"
+  tests:
+    - test/themes/app-blocks.test.ts
+
+- id: PLT-6
+  milestone: m5
+  text: "كل طلب يُكتب بقناة، وطلب بلا قناة يرفضه قيد في قاعدة البيانات"
+  tests:
+    - test/orders/channel.test.ts
+
+- id: PLT-7
+  milestone: m4
+  text: "المخزون يُقرأ ويُخصم لكل موقع، ومتجر جديد يُنشأ بموقع افتراضي واحد"
+  tests:
+    - test/catalog/locations.test.ts
 
 - id: SEC-1
   milestone: m8
