@@ -59,8 +59,10 @@ function judge(from: Place, to: Place, toPath: string): string | undefined {
     return 'kernel must not import from modules or main.ts';
   }
   if (to.kind === 'main' && from.kind !== 'main') return 'nothing imports main.ts';
+  // main.ts is the composition root (spec 5): it builds every module's infra and routes, so it may import any layer.
+  if (from.kind === 'main') return undefined;
   if (to.kind === 'layer' || to.kind === 'stray' || to.kind === 'module-index') {
-    const sameModule = from.kind !== 'kernel' && from.kind !== 'main' && from.kind !== 'other' && from.module === to.module;
+    const sameModule = from.kind !== 'kernel' && from.kind !== 'other' && from.module === to.module;
     if (!sameModule) {
       return to.kind === 'module-index' ? undefined : `reaches inside module ${to.module}; import modules/${to.module}/index.ts instead (${toPath})`;
     }

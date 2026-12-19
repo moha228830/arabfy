@@ -8,6 +8,7 @@ import { currentStoreId, type Tx } from '../db/index.ts';
 import { AppError } from '../errors.ts';
 import { newId } from '../ids.ts';
 import { validateEvent, type EventPayload, type NewEvent } from './envelope.ts';
+import { defaultEventSchemas } from './schemas.ts';
 
 /** Appends the event and returns its id. */
 export async function appendEvent<P extends EventPayload>(
@@ -18,6 +19,8 @@ export async function appendEvent<P extends EventPayload>(
   const storeId = currentStoreId();
   if (storeId === undefined) throw new AppError('internal', 'events.outside_store');
   const payload = validateEvent(event);
+  // The event is a public contract: it must match the stored schema of its type (PLT-4).
+  defaultEventSchemas().check(event.type, payload);
   const id = newId();
   const now = clock.now();
   // writer_xid takes its default, pg_current_xact_id(): the id of THIS transaction.

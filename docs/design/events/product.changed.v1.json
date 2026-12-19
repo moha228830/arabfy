@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "product.changed",
+  "x-version": 1,
+  "description": "A product or one of its variants changed. The entity is the product; read the details through the catalog.",
+  "type": "object",
+  "properties": {
+    "change": { "type": "string", "enum": ["created", "updated", "deleted"] },
+    "variantIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 100 }
+  }
+}

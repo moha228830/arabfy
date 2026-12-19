@@ -1,0 +1,128 @@
+// The program's settings, read from the environment once at start and checked
+// with zod (spec 5, 12.3). A bad value stops the program before it opens a port.
+// Secrets (provider keys, database passwords) are read here or by the database
+// kernel from the environment; they never have a default.
+import { z } from 'zod';
+import { checkBindings, type ListenerPlan } from './kernel/http/binding.ts';
+import { parseTrustProxy } from './kernel/http/trust-proxy.ts';
+import type { UrlConfig } from './kernel/http/urls.ts';
+
+const port = z.coerce.number().int().min(0).max(65_535);
+const usd = z.coerce.number().positive().max(1_000_000);
+const text = z.string().trim().min(1);
+
+const Env = z.object({
+  PLATFORM_DOMAIN: text.default('arabfy.localhost'),
+  STORES_DOMAIN: text.default('stores.localhost'),
+  PUBLIC_SCHEME: z.enum(['http', 'https']).default('https'),
+  PUBLIC_PORT: port.optional(),
+  /** The program's address on the core network, or loopback. Never a wildcard. */
+  CORE_ADDRESS: text.default('127.0.0.1'),
+  /** The program's address on the workshop network. Only the relay and the tool door bind it. */
+  WORKSHOP_ADDRESS: text.default('127.0.0.1'),
+  APP_PORT: port.default(8080),
+  STOREFRONT_PORT: port.default(8081),
+  RELAY_PORT: port.default(8090),
+  TOOLS_PORT: port.default(8091),
+  OPENROUTER_API_KEY: text.optional(),
+  OPENROUTER_MODEL: text.optional(),
+  OPENROUTER_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
+  FAL_API_KEY: text.optional(),
+  JOB_CAP_USD: usd.default(2),
+  ACCOUNT_MONTHLY_CAP_USD: usd.default(100),
+  PLATFORM_DAILY_CAP_USD: usd.default(1000),
+  /** Serve the sample store's pictures (development only). */
+  SAMPLE_MEDIA: z.enum(['0', '1']).default('0'),
+  /** How confirmation mail leaves the program. Only 'log' exists until the mail provider lands (m7). */
+  MAIL_TRANSPORT: z.enum(['log']).default('log'),
+  /** Off by default. Otherwise the reverse proxies' addresses or CIDRs, comma-separated; never "true" or a network of everyone. */
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      try {
+        return parseTrustProxy(value);
+      } catch (error) {
+        ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'invalid' });
+        return z.NEVER;
+      }
+    }),
+});
+
+export interface StudioConfig {
+  readonly openrouterApiKey: string;
+  readonly openrouterModel: string;
+  readonly openrouterBaseUrl: string;
+  readonly falApiKey: string;
+  readonly capsUsd: { readonly job: number; readonly accountMonthly: number; readonly platformDaily: number };
+}
+
+export interface AppConfig {
+  readonly urls: UrlConfig;
+  readonly coreAddress: string;
+  readonly workshopAddress: string;
+  readonly ports: { readonly app: number; readonly storefront: number; readonly relay: number; readonly tools: number };
+  /** Present only when the keys of the relay and the image provider are all given. */
+  readonly studio: StudioConfig | undefined;
+  readonly sampleMedia: boolean;
+  readonly mail: { readonly transport: 'log' };
+  /** The proxies whose X-Forwarded-For is believed, so request.ip is the client; undefined = none. */
+  readonly trustProxy: readonly string[] | undefined;
+}
+
+function studioOf(env: z.infer<typeof Env>): StudioConfig | undefined {
+  const given = [env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL, env.FAL_API_KEY];
+  if (given.every((v) => v === undefined)) return undefined;
+  const [key, model, fal] = given;
+  if (key === undefined || model === undefined || fal === undefined) {
+    throw new Error('the studio needs OPENROUTER_API_KEY, OPENROUTER_MODEL and FAL_API_KEY together; some are missing');
+  }
+  return {
+    openrouterApiKey: key,
+    openrouterModel: model,
+    openrouterBaseUrl: env.OPENROUTER_BASE_URL,
+    falApiKey: fal,
+    capsUsd: { job: env.JOB_CAP_USD, accountMonthly: env.ACCOUNT_MONTHLY_CAP_USD, platformDaily: env.PLATFORM_DAILY_CAP_USD },
+  };
+}
+
+/** Every listener the program will open. The relay and the tool door exist only with the studio. */
+export function listenerPlans(config: AppConfig): ListenerPlan[] {
+  const plans: ListenerPlan[] = [
+    { name: 'app', role: 'core', host: config.coreAddress, port: config.ports.app },
+    { name: 'storefront', role: 'core', host: config.coreAddress, port: config.ports.storefront },
+  ];
+  if (config.studio !== undefined) {
+    plans.push(
+      { name: 'relay', role: 'workshop', host: config.workshopAddress, port: config.ports.relay },
+      { name: 'tools', role: 'workshop', host: config.workshopAddress, port: config.ports.tools },
+    );
+  }
+  return plans;
+}
+
+export function loadConfig(env: Readonly<Record<string, string | undefined>>): AppConfig {
+  const parsed = Env.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(`invalid configuration: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  }
+  const e = parsed.data;
+  const config: AppConfig = {
+    urls: { scheme: e.PUBLIC_SCHEME, platformDomain: e.PLATFORM_DOMAIN, storesDomain: e.STORES_DOMAIN, ...(e.PUBLIC_PORT === undefined ? {} : { port: e.PUBLIC_PORT }) },
+    coreAddress: e.CORE_ADDRESS,
+    workshopAddress: e.WORKSHOP_ADDRESS,
+    ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT },
+    studio: studioOf(e),
+    sampleMedia: e.SAMPLE_MEDIA === '1',
+    mail: { transport: e.MAIL_TRANSPORT },
+    trustProxy: e.TRUST_PROXY,
+  };
+  const plans = listenerPlans(config);
+  checkBindings(plans, config);
+  const seen = new Set<number>();
+  for (const plan of plans) {
+    if (plan.port !== 0 && seen.has(plan.port)) throw new Error(`invalid configuration: two listeners on port ${String(plan.port)}`);
+    seen.add(plan.port);
+  }
+  return config;
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "theme.published",
+  "x-version": 1,
+  "description": "A theme version was published. The entity is the theme version.",
+  "type": "object",
+  "properties": {
+    "versionId": { "type": "string", "format": "uuid" },
+    "previousVersionId": { "type": ["string", "null"], "format": "uuid" }
+  }
+}
