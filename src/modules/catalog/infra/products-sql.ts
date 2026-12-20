@@ -1,0 +1,180 @@
+// The product statements of the catalog on Postgres: products, options,
+// variants, handles. Everything runs on the store's transaction, so row level
+// security is on and the store id in each statement is the same one it checks.
+import { sql, type RawBuilder } from 'kysely';
+import type { Tx } from '../../../kernel/db/index.ts';
+import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { OptionDef, ProductView } from '../domain/model.ts';
+import { isUuid } from '../domain/stock.ts';
+import type { CatalogTransaction, HandleLookup, ProductFilter, ProductPatch, VariantPatch } from '../application/ports.ts';
+import { toCurrency, toProduct, toSummary, type ImageRow, type OptionRow, type ProductRow, type SummaryRow, type VariantRow } from './rows.ts';
+
+type ProductMethods = Pick<
+  CatalogTransaction,
+  | 'currency'
+  | 'product'
+  | 'products'
+  | 'handleInUse'
+  | 'lookupHandle'
+  | 'insertProduct'
+  | 'updateProduct'
+  | 'replaceOptions'
+  | 'insertVariants'
+  | 'positionVariants'
+  | 'updateVariant'
+  | 'deleteVariants'
+>;
+
+const PRODUCT_COLUMNS = sql`id, handle, status, title_ar, title_en, description_ar, description_en,
+  seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, version, created_at, updated_at`;
+
+function setClauses(patch: ProductPatch): RawBuilder<unknown>[] {
+  const set: RawBuilder<unknown>[] = [];
+  if (patch.handle !== undefined) set.push(sql`handle = ${patch.handle}`);
+  if (patch.status !== undefined) set.push(sql`status = ${patch.status}`);
+  if (patch.titleAr !== undefined) set.push(sql`title_ar = ${patch.titleAr}`);
+  if (patch.titleEn !== undefined) set.push(sql`title_en = ${patch.titleEn}`);
+  if (patch.descriptionAr !== undefined) set.push(sql`description_ar = ${patch.descriptionAr}`);
+  if (patch.descriptionEn !== undefined) set.push(sql`description_en = ${patch.descriptionEn}`);
+  if (patch.seoTitleAr !== undefined) set.push(sql`seo_title_ar = ${patch.seoTitleAr}`);
+  if (patch.seoTitleEn !== undefined) set.push(sql`seo_title_en = ${patch.seoTitleEn}`);
+  if (patch.seoDescriptionAr !== undefined) set.push(sql`seo_description_ar = ${patch.seoDescriptionAr}`);
+  if (patch.seoDescriptionEn !== undefined) set.push(sql`seo_description_en = ${patch.seoDescriptionEn}`);
+  return set;
+}
+
+function variantClauses(patch: VariantPatch): RawBuilder<unknown>[] {
+  const set: RawBuilder<unknown>[] = [];
+  if (patch.titleAr !== undefined) set.push(sql`title_ar = ${patch.titleAr}`);
+  if (patch.titleEn !== undefined) set.push(sql`title_en = ${patch.titleEn}`);
+  if (patch.priceMinor !== undefined) set.push(sql`price_amount = ${patch.priceMinor.toString()}::bigint`);
+  if (patch.compareAtMinor !== undefined) set.push(sql`compare_at_amount = ${patch.compareAtMinor === null ? null : patch.compareAtMinor.toString()}::bigint`);
+  if (patch.sku !== undefined) set.push(sql`sku = ${patch.sku}`);
+  return set;
+}
+
+export function productMethods(tx: Tx, storeId: string): ProductMethods {
+  let currency: CurrencyCode | undefined;
+
+  const readCurrency = async (): Promise<CurrencyCode> => {
+    if (currency !== undefined) return currency;
+    const r = await sql<{ currency: string }>`SELECT currency FROM current_store()`.execute(tx);
+    currency = toCurrency(r.rows[0]?.currency ?? '');
+    return currency;
+  };
+
+  return {
+    currency: readCurrency,
+
+    async product(id): Promise<ProductView | undefined> {
+      if (!isUuid(id)) return undefined;
+      const found = await sql<ProductRow>`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE store_id = ${storeId} AND id = ${id}`.execute(tx);
+      const row = found.rows[0];
+      if (row === undefined) return undefined;
+      const options = await sql<OptionRow>`
+        SELECT name_ar, name_en, values_ar, values_en FROM catalog_product_options
+        WHERE store_id = ${storeId} AND product_id = ${id} ORDER BY position`.execute(tx);
+      const variants = await sql<VariantRow>`
+        SELECT id, position, title_ar, title_en, option_values_ar, option_values_en, price_amount, compare_at_amount, sku, available
+        FROM catalog_variants WHERE store_id = ${storeId} AND product_id = ${id} ORDER BY position, id`.execute(tx);
+      const images = await sql<ImageRow>`
+        SELECT id, media_id, position, src, alt_ar, alt_en, width, height
+        FROM catalog_product_images WHERE store_id = ${storeId} AND product_id = ${id} ORDER BY position, id`.execute(tx);
+      return toProduct(row, options.rows, variants.rows, images.rows, await readCurrency());
+    },
+
+    async products(filter: ProductFilter) {
+      const where = sql`store_id = ${storeId} ${filter.status === undefined ? sql`` : sql`AND status = ${filter.status}`}`;
+      const rows = await sql<SummaryRow>`
+        SELECT id, handle, status, title_ar, title_en, variant_count, version, created_at FROM catalog_products
+        WHERE ${where}
+        ORDER BY created_at DESC, id DESC LIMIT ${filter.limit} OFFSET ${filter.offset}`.execute(tx);
+      const counted = await sql<{ n: number }>`SELECT count(*)::int AS n FROM catalog_products WHERE ${where}`.execute(tx);
+      return { items: rows.rows.map(toSummary), total: counted.rows[0]?.n ?? 0 };
+    },
+
+    async handleInUse(handle) {
+      const r = await sql`SELECT 1 FROM catalog_products WHERE store_id = ${storeId} AND handle = ${handle}`.execute(tx);
+      return (r.rows.length) > 0;
+    },
+
+    async lookupHandle(handle): Promise<HandleLookup> {
+      const live = await sql<{ id: string }>`SELECT id FROM catalog_products WHERE store_id = ${storeId} AND handle = ${handle}`.execute(tx);
+      const product = live.rows[0];
+      if (product !== undefined) return { kind: 'product', id: product.id };
+      const moved = await sql<{ handle: string }>`
+        SELECT p.handle FROM catalog_product_redirects r
+        JOIN catalog_products p ON p.store_id = r.store_id AND p.id = r.product_id
+        WHERE r.store_id = ${storeId} AND r.old_handle = ${handle}`.execute(tx);
+      const target = moved.rows[0];
+      return target === undefined ? { kind: 'none' } : { kind: 'redirect', handle: target.handle };
+    },
+
+    async insertProduct(p) {
+      await sql`
+        INSERT INTO catalog_products (store_id, id, handle, status, title_ar, title_en, description_ar, description_en,
+          seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, created_at, updated_at)
+        VALUES (${storeId}, ${p.id}, ${p.handle}, 'draft', ${p.titleAr}, ${p.titleEn}, ${p.descriptionAr}, ${p.descriptionEn},
+          ${p.seoTitleAr}, ${p.seoTitleEn}, ${p.seoDescriptionAr}, ${p.seoDescriptionEn}, ${p.at}, ${p.at})`.execute(tx);
+    },
+
+    async updateProduct(id, patch, at) {
+      const set = [sql`version = version + 1`, sql`updated_at = ${at}`, ...setClauses(patch)];
+      const r = await sql<{ version: number }>`
+        UPDATE catalog_products SET ${sql.join(set)} WHERE store_id = ${storeId} AND id = ${id} RETURNING version`.execute(tx);
+      return r.rows[0]?.version ?? 0;
+    },
+
+    async replaceOptions(productId, options: readonly OptionDef[]) {
+      await sql`DELETE FROM catalog_product_options WHERE store_id = ${storeId} AND product_id = ${productId}`.execute(tx);
+      for (const [position, option] of options.entries()) {
+        await sql`
+          INSERT INTO catalog_product_options (store_id, product_id, position, name_ar, name_en, values_ar, values_en)
+          VALUES (${storeId}, ${productId}, ${position}, ${option.nameAr}, ${option.nameEn}, ${[...option.valuesAr]}::text[], ${[...option.valuesEn]}::text[])`.execute(tx);
+      }
+      await sql`
+        UPDATE catalog_products SET option_names_ar = ${options.map((o) => o.nameAr)}::text[], option_names_en = ${options.map((o) => o.nameEn)}::text[]
+        WHERE store_id = ${storeId} AND id = ${productId}`.execute(tx);
+    },
+
+    async insertVariants(productId, variants) {
+      if (variants.length === 0) return;
+      const wire = JSON.stringify(variants.map((v) => ({
+        id: v.id,
+        position: v.position,
+        titleAr: v.titleAr,
+        titleEn: v.titleEn,
+        valuesAr: v.optionValuesAr,
+        valuesEn: v.optionValuesEn,
+        price: v.priceMinor.toString(),
+        compareAt: v.compareAtMinor === null ? null : v.compareAtMinor.toString(),
+      })));
+      await sql`
+        INSERT INTO catalog_variants (store_id, id, product_id, position, title_ar, title_en, option_values_ar, option_values_en, price_amount, compare_at_amount)
+        SELECT ${storeId}, (t.v->>'id')::uuid, ${productId}, (t.v->>'position')::integer, t.v->>'titleAr', t.v->>'titleEn',
+               ARRAY(SELECT jsonb_array_elements_text(t.v->'valuesAr')), ARRAY(SELECT jsonb_array_elements_text(t.v->'valuesEn')),
+               (t.v->>'price')::bigint, (t.v->>'compareAt')::bigint
+        FROM jsonb_array_elements(${wire}::jsonb) WITH ORDINALITY AS t (v, n)
+        ORDER BY t.n`.execute(tx);
+    },
+
+    async positionVariants(positions) {
+      if (positions.length === 0) return;
+      await sql`
+        UPDATE catalog_variants v SET position = t.position
+        FROM unnest(${positions.map((p) => p.id)}::uuid[], ${positions.map((p) => p.position)}::integer[]) AS t (id, position)
+        WHERE v.store_id = ${storeId} AND v.id = t.id`.execute(tx);
+    },
+
+    async updateVariant(variantId, patch) {
+      const set = variantClauses(patch);
+      if (set.length === 0) return;
+      await sql`UPDATE catalog_variants SET ${sql.join(set)} WHERE store_id = ${storeId} AND id = ${variantId}`.execute(tx);
+    },
+
+    async deleteVariants(variantIds) {
+      if (variantIds.length === 0) return;
+      await sql`DELETE FROM catalog_variants WHERE store_id = ${storeId} AND id = ANY(${[...variantIds]}::uuid[])`.execute(tx);
+    },
+  };
+}

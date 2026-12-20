@@ -6,6 +6,8 @@
   "type": "object",
   "properties": {
     "change": { "type": "string", "enum": ["created", "updated", "deleted"] },
-    "variantIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 100 }
+    "variantIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 100 },
+    "status": { "type": "string", "enum": ["draft", "active", "archived"] },
+    "published": { "type": "boolean" }
   }
 }
