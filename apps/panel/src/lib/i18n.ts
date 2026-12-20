@@ -1,0 +1,47 @@
+// The panel's words, Arabic and English (spec 16, UI-1). Every sentence lives in strings/ with both
+// languages beside each other; this file joins the catalogues, refuses a key written twice, and
+// answers `t(lang, key, gaps)`.
+import { CATALOG } from '../strings/catalog.ts';
+import { COMMON, type Sentence } from '../strings/common.ts';
+import { CONTENT } from '../strings/content.ts';
+import type { Lang } from './lang.ts';
+
+function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[]): void {
+  const seen = new Set<string>();
+  for (const part of parts) {
+    for (const key of Object.keys(part)) {
+      if (seen.has(key)) throw new Error(`the key ${key} is written in two catalogues`);
+      seen.add(key);
+    }
+  }
+}
+
+type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT;
+
+/** The two catalogues are typed apart and joined here, so `MessageKey` is every key of every screen. */
+export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT };
+assertDistinct(COMMON, CATALOG, CONTENT);
+
+export type MessageKey = keyof Catalogue;
+export type { Lang };
+
+/** A sentence of the interface, with its `{gaps}` filled. */
+export function t(lang: Lang, key: MessageKey, gaps: Readonly<Record<string, string | number>> = {}): string {
+  return MESSAGES[key][lang].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, name: string) => String(gaps[name] ?? whole));
+}
+
+/** A merchant's own text in two languages: the one of the interface when it is written, else the other. */
+export function pick(lang: Lang, ar: string, en: string): string {
+  const [first, second] = lang === 'ar' ? [ar, en] : [en, ar];
+  return first.trim() !== '' ? first : second.trim() !== '' ? second : '';
+}
+
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.hasOwn(MESSAGES, key);
+}
+
+/** The sentence for a word the server or a stored value names (a status, a field type), or the word itself when the catalogue lacks it. */
+export function named(lang: Lang, prefix: string, name: string): string {
+  const key = `${prefix}${name}`;
+  return isMessageKey(key) ? t(lang, key) : name;
+}

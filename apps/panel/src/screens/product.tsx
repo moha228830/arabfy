@@ -1,0 +1,81 @@
+// One product (spec 13.4): its text, options, variants and stock, and the button that publishes it. A new
+// product is only the text; the rest appears once it exists.
+import { useState, type ReactElement } from 'react';
+import type { Product } from '../api/schemas.ts';
+import { pick } from '../lib/i18n.ts';
+import { hashOf } from '../lib/router.ts';
+import { usePanel, useStore } from '../ui/context.tsx';
+import { ErrorNotice, Loaded, PageHead, StatusPill } from '../ui/parts.tsx';
+import { useAction } from '../ui/use-action.ts';
+import { useLoad } from '../ui/use-load.ts';
+import { OptionsEditor } from './options-editor.tsx';
+import { ProductDetails } from './product-details.tsx';
+import { ProductImages } from './product-images.tsx';
+import { StockPanel } from './stock.tsx';
+import { VariantsPanel } from './variants.tsx';
+
+export function ProductScreen({ productId }: { readonly productId: string | undefined }): ReactElement {
+  const { tr } = usePanel();
+  const store = useStore();
+  const back = (
+    <a className="btn" href={hashOf({ screen: 'products', storeId: store.id })}>
+      {tr('product.back')}
+    </a>
+  );
+  if (productId === undefined) {
+    return (
+      <>
+        <PageHead title={tr('product.new.title')}>{back}</PageHead>
+        <ProductDetails product={undefined} onSaved={() => undefined} />
+      </>
+    );
+  }
+  return <Existing productId={productId} back={back} />;
+}
+
+function Existing({ productId, back }: { readonly productId: string; readonly back: ReactElement }): ReactElement {
+  const { api } = usePanel();
+  const store = useStore();
+  const loader = useLoad<Product>(() => api.products.get(store.id, productId), `${store.id}|${productId}`);
+  return <Loaded loader={loader}>{(product) => <Body product={product} back={back} onChange={loader.set} />}</Loaded>;
+}
+
+function Body({ product, back, onChange }: { readonly product: Product; readonly back: ReactElement; readonly onChange: (product: Product) => void }): ReactElement {
+  const { api, lang, tr, notify } = usePanel();
+  const store = useStore();
+  const [version, setVersion] = useState(0);
+  const action = useAction();
+  const title = pick(lang, product.titleAr, product.titleEn);
+
+  async function move(kind: 'publish' | 'archive'): Promise<void> {
+    const moved = await action.run(() => (kind === 'publish' ? api.products.publish(store.id, product.id) : api.products.archive(store.id, product.id)));
+    if (moved === undefined) return;
+    notify(tr(kind === 'publish' ? 'product.published' : 'product.archived'));
+    onChange(moved);
+  }
+
+  return (
+    <>
+      <PageHead title={title}>
+        <StatusPill status={product.status} />
+        {product.status === 'active' ? null : (
+          <button type="button" className="primary" disabled={action.busy} onClick={() => void move('publish')}>
+            {tr('product.publish')}
+          </button>
+        )}
+        {product.status === 'archived' ? null : (
+          <button type="button" className="bordered" disabled={action.busy} onClick={() => void move('archive')}>
+            {tr('product.archive')}
+          </button>
+        )}
+        {back}
+      </PageHead>
+      <ErrorNotice error={action.error} />
+      <ProductDetails key={`details-${String(product.version)}-${String(version)}`} product={product} onSaved={(saved) => { setVersion((n) => n + 1); onChange(saved); }} />
+      <ProductImages key={`images-${product.id}`} product={product} />
+      <OptionsEditor key={`options-${String(product.version)}`} product={product} onSaved={onChange} />
+      <VariantsPanel key={`variants-${String(product.variants.length)}-${String(product.version)}`} product={product} onSaved={onChange} />
+      <StockPanel product={product} />
+    </>
+  );
+}
