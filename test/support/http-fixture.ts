@@ -6,10 +6,16 @@ import { randomUUID } from 'node:crypto';
 import { SCOPES, type Actor, type ActorKind, type Principal, type Scope } from '../../src/kernel/actor.ts';
 import type { SessionAuthenticator, StoreActorResolver } from '../../src/kernel/http/auth.ts';
 import type { AuditEntry, AuditLog } from '../../src/kernel/http/audit.ts';
+import { createAdminSessionGuard } from '../../src/kernel/http/admin-session.ts';
+import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
 import type { DeclaredRoute, RoutePlugin } from '../../src/kernel/http/routes.ts';
 import { createHttpServer, type HttpServer, type HttpServerOptions } from '../../src/kernel/http/server.ts';
 import { MODULE_ROUTE_PLUGINS } from './module-routes.ts';
+
+/** The admin host of the fixture: a route declared with the admin cookie answers only there, and no session is ever known. */
+export const FIXTURE_URLS: UrlConfig = { scheme: 'https', platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost' };
+export const FIXTURE_ADMIN_HOST = 'admin.arabfy.localhost';
 
 export class FakeAuthenticator implements SessionAuthenticator {
   private readonly sessions = new Map<string, Principal>();
@@ -131,6 +137,7 @@ export async function createFixture(options: FixtureOptions = {}): Promise<Fixtu
     storeActors: actors,
     audit,
     messages: createMessageCatalog(KERNEL_MESSAGES),
+    adminSessions: createAdminSessionGuard({ sessions: { find: () => Promise.resolve(undefined) }, hosts: FIXTURE_URLS, urls: FIXTURE_URLS }),
     ...options.server,
   });
   options.prepare?.(server.app);

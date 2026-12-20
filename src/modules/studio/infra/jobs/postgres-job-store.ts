@@ -5,17 +5,31 @@
 // revocation) are the database's; this file only says which row to move.
 import { sql, type RawBuilder } from 'kysely';
 import type { Database, Tx } from '../../../../kernel/db/index.ts';
-import type { Checker } from '../../domain/job.ts';
-import type { DueAction, DueJob, JobStore, JobTransaction } from '../../application/jobs/ports.ts';
+import { appendEvent } from '../../../../kernel/events/append.ts';
+import { TERMINAL_STATES, type Checker, type JobState } from '../../domain/job.ts';
+import type { DueAction, DueJob, JobRecord, JobStore, JobTransaction } from '../../application/jobs/ports.ts';
 import { ACTIVE_STATES_SQL, LEASED_STATES_SQL, dueAction, dueCondition } from './due.ts';
 import { JOB_COLUMNS, toEventKind, toJobRecord, toJobState, toPayload, toScopes, type JobRow } from './rows.ts';
 import { DUE_ACTIONS } from '../../application/jobs/ports.ts';
+
+/** What the event says of an end: done, failed (a time-out is a failure to the merchant) or cancelled. */
+function outcomeOf(state: JobState): 'done' | 'failed' | 'cancelled' {
+  if (state === 'succeeded') return 'done';
+  return state === 'cancelled' ? 'cancelled' : 'failed';
+}
 
 function jobTransaction(tx: Tx, storeId: string): JobTransaction {
   const returning = async (query: RawBuilder<JobRow>) => {
     const r = await query.execute(tx);
     const row = r.rows[0];
     return row === undefined ? undefined : toJobRecord(row);
+  };
+
+  // The end of a job is announced in the transaction that makes it, once: only a move out of an active state gets here, and none leaves an end state.
+  const announceEnd = async (job: JobRecord, at: Date): Promise<void> => {
+    if (!TERMINAL_STATES.includes(job.state)) return;
+    const event = { type: 'studio.job_finished', entityType: 'build_job', entityId: job.id, entityVersion: 1, payload: { outcome: outcomeOf(job.state), kind: job.kind } };
+    await appendEvent(tx, event, { now: () => at });
   };
 
   return {
@@ -43,9 +57,9 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
       return r.rows.map((row) => toJobRecord(row));
     },
 
-    transition(c) {
+    async transition(c) {
       const owner = c.owner === undefined ? sql`` : sql`AND lease_owner = ${c.owner}`;
-      return returning(sql<JobRow>`
+      const moved = await returning(sql<JobRow>`
         UPDATE build_jobs SET
           state = ${c.to},
           last_reason = ${c.reason},
@@ -57,6 +71,8 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
           result_theme_version_id = coalesce(${c.resultThemeVersionId ?? null}::uuid, result_theme_version_id)
         WHERE store_id = ${storeId} AND id = ${c.jobId} AND state = ${c.from} ${owner}
         RETURNING ${JOB_COLUMNS}`);
+      if (moved !== undefined) await announceEnd(moved, c.at);
+      return moved;
     },
 
     claimOrphan: (jobId, owner, at) =>
@@ -155,7 +171,11 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
       return row === undefined ? undefined : { jobId: row.job_id, accountId: row.account_id, scopes: toScopes(row.scopes) };
     },
 
-    sweep: (due, now) => returning(sweepQuery(storeId, due, now)),
+    async sweep(due, now) {
+      const moved = await returning(sweepQuery(storeId, due, now));
+      if (moved !== undefined) await announceEnd(moved, now);
+      return moved;
+    },
   };
 }
 

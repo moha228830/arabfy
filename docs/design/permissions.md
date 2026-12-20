@@ -63,10 +63,17 @@
 | `GET /v1/stores/:storeId/coupons/:couponId` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/delivery-zones` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/delivery-zones/:zoneId` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/export/orders` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/export/products` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/export/shoppers` (`read_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/inventory/locations` (`read_inventory`) | مسموح | مسموح | مسموح | ممنوع | ممنوع | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/inventory/variants/:variantId` (`read_inventory`) | مسموح | مسموح | مسموح | ممنوع | ممنوع | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/media` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/members` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `GET /v1/stores/:storeId/notifications` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/plan` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/policies` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/policies/:kind` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/blocklist` (`read_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders/:orderId` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
@@ -95,6 +102,7 @@
 | `POST /v1/stores/:storeId/inventory/reservations/:orderId/release` (`write_inventory`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/media` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/members` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/notifications/read` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/reopen` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/blocklist` (`write_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/cancel` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
@@ -110,6 +118,7 @@
 | `POST /v1/stores/:storeId/sales/orders/:orderId/ship` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/uncollect` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/undeliver` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/sales/shoppers/erase` (`write_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/theme-media` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/collections/:collectionId/products` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/products/:productId/handle` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
@@ -122,6 +131,7 @@
 | `PUT /v1/stores/:storeId/delivery-zones/:zoneId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/inventory/variants/:variantId/levels` (`write_inventory`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/members/:accountId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PUT /v1/stores/:storeId/policies/:kind` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/sales/settings` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/starred` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/subdomain` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
@@ -156,8 +166,23 @@
 | `GET /api/sanono/:id` | أي أحد بلا جلسة |
 | `GET /api/service-requests/mine` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/stacks` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /legal/:kind` | أي أحد بلا جلسة |
+| `GET /legal/:lang/:kind` | أي أحد بلا جلسة |
 | `GET /v1/account` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/account/email` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /v1/account/stores/:storeId/admin-access` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /v1/admin/allowlist` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/audit` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/health` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/jobs` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/me` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/metrics/product` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/plans` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/requests` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/stores` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/stores/:storeId` | مدير المنصة من لوحة المدير |
+| `GET /v1/admin/usage` | مدير المنصة من لوحة المدير |
+| `GET /v1/impersonation` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/stores` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /api/account/email/start` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /api/account/email/verify` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
@@ -186,6 +211,19 @@
 | `POST /v1/account/logout` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/password` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/recovery-codes` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /v1/admin/allowlist` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/allowlist/remove` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/login` | أي أحد بلا جلسة |
+| `POST /v1/admin/logout` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/requests/:requestId/status` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/stores/:storeId/approve` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/stores/:storeId/enter` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/stores/:storeId/leave` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/stores/:storeId/reinstate` | مدير المنصة من لوحة المدير |
+| `POST /v1/admin/stores/:storeId/suspend` | مدير المنصة من لوحة المدير |
 | `POST /v1/stores` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `PUT /api/projects/:id/launch` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `PUT /api/projects/:id/tier` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `PUT /v1/admin/account-plan` | مدير المنصة من لوحة المدير |
+| `PUT /v1/admin/cap` | مدير المنصة من لوحة المدير |
+| `PUT /v1/admin/signup-mode` | مدير المنصة من لوحة المدير |

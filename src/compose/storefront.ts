@@ -1,7 +1,7 @@
 // The storefront's listener: the stores' host (spec 11): store pages, theme files, the media host,
 // the shopper's forms, cart and checkout pages, and the platform's own fonts.
 import { fileURLToPath } from 'node:url';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyPluginAsync } from 'fastify';
 import type { AppConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
@@ -33,7 +33,7 @@ const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', im
 /** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
 const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages): FastifyInstance {
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, extra: readonly FastifyPluginAsync[] = []): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const storefront = createStorefront({
@@ -52,6 +52,8 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
   // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
+  // What other modules add to the store host (the stores' policy pages): static routes, so they win over the storefront's wildcard.
+  for (const plugin of extra) void app.register(plugin);
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
   void app.register(storefrontCartRoutes({ checkout: cart, urls: config.urls }));
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.

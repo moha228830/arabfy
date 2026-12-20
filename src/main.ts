@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, type AppConfig } from './config.ts';
+import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
+import { composeM7 } from './compose/m7.ts';
 import { catalogMedia, composePlatform, type PlatformServices } from './compose/platform.ts';
 import { logLine } from './compose/log.ts';
 import { storefrontServer } from './compose/storefront.ts';
@@ -84,6 +86,8 @@ export interface ApplicationOptions {
   readonly extraMessages?: Readonly<Record<Language, Dictionary>>;
   /** Stand-ins for the studio's engine, workshop, browser and extraction, for a test; the program refuses them in production. */
   readonly studio?: StudioOptions;
+  /** How often the outbox dispatcher, the notifications worker and the retention pass run; a test gives short waits. */
+  readonly background?: Partial<BackgroundIntervals>;
 }
 
 export interface Application {
@@ -109,9 +113,13 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // Orders take THIS hold into their order transaction (`priceAndHold` / `releaseHold`): it is returned in `Application`.
   const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock });
   // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
-  // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is a later wave.
+  // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
   const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: checkoutHold, clock: systemClock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
+  // What runs on timers once the doors are open: the outbox dispatcher and its consumers, the mail worker, the expiry of
+  // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
+  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, intervals: options.background });
+  const m7 = composeM7({ config, db, services, background });
   const media = createMediaService({
     repository: mediaRepository,
     blobs: createDiskBlobStore(config.mediaDir),
@@ -124,19 +132,19 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio });
+      : composeStudio({ config, studio: config.studio, db, renderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel });
 
   const server: HttpServer = createHttpServer({
-    // On the merchant surface every session is an ordinary account, whatever flag it carries.
-    authenticator: services.identity.authenticator,
-    storeActors: services.stores,
+    // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
+    // the entry token of a platform admin inside a store (30 minutes, audited) and the admin host's cookie guard.
+    ...m7.server,
     audit: createPostgresAudit({ db, clock: systemClock }),
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
-  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }),
+  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls)] }),
@@ -153,7 +161,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.storefront),
     relay: studio?.relay,
     tools: studio?.tools,
   };
@@ -170,6 +178,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   for (const bound of listeners.addresses()) logLine('listening', { ...bound });
   // The worker takes jobs only now that the doors it builds through are open.
   await studio?.begin();
+  background.begin();
 
   return {
     listeners,
@@ -178,6 +187,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     async stop() {
       // The jobs running finish or end first: their doors are still open while they do.
       await studio?.halt();
+      await background.halt();
       await listeners.close();
       await Promise.allSettled([studio?.close(), renderer.close(), db.close()]);
     },

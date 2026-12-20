@@ -3,12 +3,12 @@
 
 export type Locale = 'ar' | 'en';
 
-export const MAIL_KINDS = ['new_order', 'reminder_1h', 'reminder_12h', 'order_confirmed', 'order_updated'] as const;
+export const MAIL_KINDS = ['new_order', 'reminder_1h', 'reminder_12h', 'order_confirmed', 'order_updated', 'plan_allowance'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
 export type MailRecipient = 'merchant' | 'shopper';
 
-export const PANEL_KINDS = ['new_order', 'build_result', 'low_stock', 'overdue_order'] as const;
+export const PANEL_KINDS = ['new_order', 'build_result', 'low_stock', 'overdue_order', 'plan_allowance'] as const;
 export type PanelKind = (typeof PANEL_KINDS)[number];
 
 /** What a template needs. Never a name, a phone or an address: a mail row is read by many tools. */
@@ -17,6 +17,10 @@ export interface MailParams {
   readonly total?: string;
   readonly status?: string;
   readonly storeName?: string;
+  /** plan_allowance: 80 or 100 (percent of the monthly order allowance), the orders counted and the allowance. */
+  readonly threshold?: number;
+  readonly used?: number;
+  readonly allowance?: number;
 }
 
 /** What a panel notice needs, as plain values. The sentence is made when it is listed. */
@@ -26,6 +30,9 @@ export interface PanelParams {
   readonly jobKind?: string;
   readonly available?: number;
   readonly threshold?: number;
+  /** plan_allowance: the percentage reached, the orders counted and the allowance. */
+  readonly used?: number;
+  readonly allowance?: number;
 }
 
 /** What an order mail says about the order, read from the orders module when the mail is made. */

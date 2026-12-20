@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PLATFORM_ADMIN_STORE_SCOPES } from '../../src/kernel/permissions.ts';
 import { ENTRY_MS } from '../../src/modules/admin/index.ts';
+import { forceStatus } from '../stores/kit.ts';
 import { MINUTE, SECOND, code, createAdminRig, merchantStore, signInAdmin, type AdminRig, type SignedIn } from './kit.ts';
 
 let rig: AdminRig;
@@ -62,6 +63,16 @@ describe('UI-9: what an entry asks for', () => {
     clock().advance(60 * SECOND);
     await expect(rig.admin.enterStore(admin.account.principal, '99999999-9999-4999-8999-999999999999', { reason: 'فحص الطلب', code: code(admin.secret, rig) })).rejects.toMatchObject({ code: 'store.not_found' });
     await expect(rig.admin.enterStore(admin.account.principal, 'not-an-id', { reason: 'فحص الطلب', code: '123456' })).rejects.toMatchObject({ code: 'store.not_found' });
+  });
+});
+
+describe('UI-9: a deleted store', () => {
+  it('cannot be entered: it answers like a store that is not there, and no entry is made', async () => {
+    const { store } = await merchantStore(rig);
+    await forceStatus(rig.stores, store.id, 'deleted');
+    clock().advance(60 * SECOND);
+    await expect(rig.admin.enterStore(admin.account.principal, store.id, { reason: 'فحص الطلب', code: code(admin.secret, rig) })).rejects.toMatchObject({ kind: 'not_found', code: 'store.not_found' });
+    expect((await rig.stores.td.admin.query('SELECT count(*)::int AS n FROM admin_impersonations WHERE store_id = $1', [store.id])).rows).toEqual([{ n: 0 }]);
   });
 });
 

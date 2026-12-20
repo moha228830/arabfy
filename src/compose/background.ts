@@ -1,0 +1,138 @@
+// What the program does on its own, on timers (spec 14, 15): the outbox dispatcher that delivers every
+// announced event to its consumers, the notifications worker that sends mail and writes reminders, and
+// the daily retention pass that erases stores closed for 31 days. The two sweeps that end what nobody answered
+// (orders past their confirmation time, carts idle for 30 days) run here as well. Each is safe beside a second copy of
+// itself on another process: the dispatcher claims an event with FOR UPDATE SKIP LOCKED, the worker locks
+// the mail it sends, and retention is idempotent (a store already purged is not listed again).
+//
+// A timer never overlaps itself: the next wait starts after the run ends. `stop` clears the timers and
+// waits for the run in flight, so the database is not closed under it.
+import { join } from 'node:path';
+import type { AppConfig } from '../config.ts';
+import type { Clock } from '../kernel/clock.ts';
+import type { Database } from '../kernel/db/index.ts';
+import { createDispatcher, type Dispatcher } from '../kernel/events/index.ts';
+import { createRetention, type Retention } from '../modules/admin/index.ts';
+import { createDiskFileEraser } from '../modules/admin/infra/disk-file-eraser.ts';
+import { createPostgresPurge } from '../modules/admin/infra/postgres-purge.ts';
+import { createFunnelConsumer } from '../modules/metrics/index.ts';
+import { createPostgresFunnelRecorder, insertFunnelEvent } from '../modules/metrics/infra/postgres-funnel.ts';
+import type { FunnelRecorder } from '../modules/metrics/index.ts';
+import type { Mailer } from '../modules/notifications/index.ts';
+import { createLogMailer } from '../modules/notifications/infra/log-mailer.ts';
+import { createPostgresNotifications, type Notifications } from '../modules/notifications/infra/create-notifications.ts';
+import type { CheckoutService } from '../modules/checkout/index.ts';
+import type { OrdersService } from '../modules/orders/index.ts';
+import type { StoresService } from '../modules/stores/index.ts';
+import { logLine } from './log.ts';
+
+/** How often each background job runs, in milliseconds. A test gives short ones; the program uses the defaults. */
+export interface BackgroundIntervals {
+  /** The outbox dispatcher: every announced event reaches its consumers within about this long. */
+  readonly dispatchMs: number;
+  /** The notifications worker: reminders, then the mail that is due. */
+  readonly workerMs: number;
+  /** The expiry of orders the merchant did not answer in time. */
+  readonly expireMs: number;
+  /** The retention pass (and the sweep of idle carts, which is as slow). */
+  readonly retentionMs: number;
+  /** The wait before the first retention pass after start. */
+  readonly retentionFirstMs: number;
+}
+
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+
+export interface Background {
+  readonly dispatcher: Dispatcher;
+  readonly notifications: Notifications;
+  readonly retention: Retention;
+  /** Writes funnel events the outbox does not carry (spec 18); ids and a time only. */
+  readonly funnel: FunnelRecorder;
+  /** Starts the timers; call after the listeners are open. */
+  begin(): void;
+  /** Clears the timers and waits for the runs in flight. */
+  halt(): Promise<void>;
+}
+
+export interface BackgroundInput {
+  readonly config: AppConfig;
+  readonly db: Database;
+  readonly clock: Clock;
+  readonly stores: Pick<StoresService, 'deleteClosedStores'>;
+  readonly orders: Pick<OrdersService, 'expireDue'>;
+  readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'>;
+  readonly intervals?: Partial<BackgroundIntervals> | undefined;
+}
+
+/** The mail leaves the way the settings say: only `log` exists until the provider is chosen. */
+export function notificationMailer(config: AppConfig): Mailer {
+  const transports: Readonly<Record<AppConfig['mail']['transport'], () => Mailer>> = { log: () => createLogMailer(logLine) };
+  return transports[config.mail.transport]();
+}
+
+interface Repeating {
+  start(): void;
+  stop(): Promise<void>;
+}
+
+function repeating(name: string, task: () => Promise<unknown>, firstMs: number, everyMs: number): Repeating {
+  let timer: NodeJS.Timeout | undefined;
+  let inFlight: Promise<void> = Promise.resolve();
+  let stopped = true;
+  const schedule = (afterMs: number): void => {
+    if (stopped) return;
+    timer = setTimeout(() => {
+      inFlight = task().then(
+        () => undefined,
+        (error: unknown) => logLine(`${name}.failed`, { error: error instanceof Error ? error.name : 'unknown' }),
+      );
+      void inFlight.then(() => schedule(everyMs));
+    }, afterMs);
+    timer.unref();
+  };
+  return {
+    start() {
+      stopped = false;
+      schedule(firstMs);
+    },
+    async stop() {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+      await inFlight;
+    },
+  };
+}
+
+export function composeBackground(input: BackgroundInput): Background {
+  const { config, db, clock } = input;
+  const intervals = { ...DEFAULT_INTERVALS, ...input.intervals };
+  const notifications = createPostgresNotifications({ db, mailer: notificationMailer(config), clock, log: logLine });
+  const dispatcher = createDispatcher({ db, clock });
+  dispatcher.register(notifications.consumer);
+  dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
+  const retention = createRetention({
+    stores: input.stores,
+    purge: createPostgresPurge(db),
+    files: createDiskFileEraser({ blobRoot: config.mediaDir, derivativeRoot: join(config.mediaDir, 'derived') }),
+    clock,
+  });
+  const jobs = [
+    repeating('outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs),
+    repeating('notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs),
+    repeating('expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs),
+    repeating('retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs),
+    repeating('carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs),
+  ];
+  return {
+    dispatcher,
+    notifications,
+    retention,
+    funnel: createPostgresFunnelRecorder(db),
+    begin() {
+      for (const job of jobs) job.start();
+    },
+    async halt() {
+      await Promise.all(jobs.map((job) => job.stop()));
+    },
+  };
+}

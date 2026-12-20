@@ -187,3 +187,41 @@ describe('the entry over HTTP', () => {
     expect((await fx.server.app.inject({ method: 'GET', url: '/v1/impersonation', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(401);
   });
 });
+
+describe('TEN-5: an id that is not there, or is not the caller\'s', () => {
+  const NOBODY = '99999999-9999-4999-8999-999999999999';
+
+  it('is answered like a store that does not exist, by every admin route that names a store or a request', async () => {
+    const { headers, secret } = await signedIn();
+    rig.stores.clock.advance(60_000);
+    const asks: readonly (readonly [string, 'GET' | 'POST', string, object | undefined, string])[] = [
+      ['GET /v1/admin/stores/:storeId', 'GET', `/v1/admin/stores/${NOBODY}`, undefined, 'store.not_found'],
+      ['POST /v1/admin/stores/:storeId/approve', 'POST', `/v1/admin/stores/${NOBODY}/approve`, {}, 'store.not_found'],
+      ['POST /v1/admin/stores/:storeId/suspend', 'POST', `/v1/admin/stores/${NOBODY}/suspend`, { reason: 'abuse reported' }, 'store.not_found'],
+      ['POST /v1/admin/stores/:storeId/reinstate', 'POST', `/v1/admin/stores/${NOBODY}/reinstate`, {}, 'store.not_found'],
+      ['POST /v1/admin/stores/:storeId/enter', 'POST', `/v1/admin/stores/${NOBODY}/enter`, { reason: 'checking an order', code: code(secret, rig) }, 'store.not_found'],
+      ['POST /v1/admin/requests/:requestId/status', 'POST', `/v1/admin/requests/${NOBODY}/status`, { status: 'closed' }, 'admin.request_not_found'],
+    ];
+    for (const [key, method, url, payload, expected] of asks) {
+      const response = await fx.server.app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload }) });
+      expect(response.statusCode, key).toBe(404);
+      expect(response.json(), key).toMatchObject({ code: expected });
+    }
+  });
+
+  it('POST /v1/admin/stores/:storeId/leave on a store with no entry of this admin ends nothing and says so with 204', async () => {
+    const { headers } = await signedIn();
+    const response = await fx.server.app.inject({ method: 'POST', url: `/v1/admin/stores/${NOBODY}/leave`, headers, payload: {} });
+    expect(response.statusCode).toBe(204);
+  });
+
+  it('GET /v1/account/stores/:storeId/admin-access is the owner\'s alone: another merchant, or no store, gets 404', async () => {
+    const mine = await merchantStore(rig, true);
+    const theirs = await merchantStore(rig, true);
+    bearers.set('mine-token', mine.owner);
+    for (const storeId of [theirs.store.id, NOBODY]) {
+      const response = await fx.server.app.inject({ method: 'GET', url: `/v1/account/stores/${storeId}/admin-access`, headers: { authorization: 'Bearer mine-token' } });
+      expect(response.statusCode, storeId).toBe(404);
+    }
+  });
+});

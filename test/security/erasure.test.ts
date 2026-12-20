@@ -4,6 +4,8 @@
 // is the only door: the application role cannot rewrite those columns itself.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
+import { createExportService } from '../../src/modules/export/index.ts';
+import { createPostgresExport } from '../../src/modules/export/infra/postgres-export.ts';
 import { actorWith, closeRig, completedOrder, countOf, createOrdersRig, freshPhone, makeVariant, normalised, otherShop, place, type OrdersRig } from '../orders/kit.ts';
 
 let rig: OrdersRig;
@@ -86,6 +88,30 @@ describe('SEC-10: erasing a shopper', () => {
     // The panel still lists the erased orders, with their amounts.
     const listed = await rig.orders.listOrders(rig.owner, { limit: 100, offset: 0 });
     expect(listed.items.some((o) => o.id === first.orderId)).toBe(true);
+  });
+
+  it('leaves nothing of the shopper in the CSV export, and keeps the amounts', async () => {
+    const exports = createExportService({ repository: createPostgresExport(rig.catalog.stores.td.db) });
+    const phone = freshPhone();
+    const unique = 'نورة الشمري';
+    const placed = await place(rig, { variantId: variant, phone, name: unique, quantity: 3 });
+    const total = (await rig.admin.query<{ number: string; total_minor: string }>('SELECT number::text, total_minor::text FROM orders WHERE id = $1', [placed.orderId])).rows[0];
+    if (total === undefined) throw new Error('no order');
+    const lines = async (kind: 'orders' | 'shoppers'): Promise<string[]> => (await exports.exportCsv(rig.owner, kind)).body.split('\r\n');
+    const orderRow = async (): Promise<string> => (await lines('orders')).find((line) => line.includes(',' + total.total_minor + ',')) ?? '';
+
+    // The scan means something: before the erasure the files hold the shopper.
+    for (const piece of [unique, normalised(phone), ADDRESS_LINE, 'الرياض']) expect(await orderRow(), piece).toContain(piece);
+    expect((await lines('shoppers')).join('\n')).toContain(unique);
+
+    await rig.orders.eraseShopper(rig.owner, { phone });
+    const everything = [...(await lines('orders')), ...(await lines('shoppers'))].join('\n');
+    for (const piece of [unique, normalised(phone), phone]) expect(everything, piece).not.toContain(piece);
+    // The order is still a row of the file, with its amount and without its address.
+    const row = await orderRow();
+    expect(row).toContain(total.total_minor);
+    expect(row.startsWith(total.number + ',')).toBe(true);
+    for (const piece of [ADDRESS_LINE, 'الرياض']) expect(row, piece).not.toContain(piece);
   });
 
   it('is recorded in the audit log without any detail of the shopper', async () => {

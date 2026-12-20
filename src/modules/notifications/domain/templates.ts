@@ -30,6 +30,10 @@ const TEMPLATES: Readonly<Record<Locale, Readonly<Record<MailKind, Template>>>> 
       subject: 'تحديث على طلبك رقم {number} من {storeName}',
       text: 'تغيّرت حالة طلبك رقم {number} إلى: {status}.',
     },
+    plan_allowance: {
+      subject: 'متجرك {storeName} وصل إلى {threshold}% من حد الطلبات الشهري',
+      text: 'استقبل متجرك {used} طلبًا من أصل {allowance} في باقتك هذا الشهر، أي {threshold}% من الحد. لن نرفض أي طلب من عملائك، لكن يمكنك ترقية باقتك من لوحة التحكم.',
+    },
   },
   en: {
     new_order: {
@@ -51,6 +55,10 @@ const TEMPLATES: Readonly<Record<Locale, Readonly<Record<MailKind, Template>>>> 
     order_updated: {
       subject: 'An update on your order {number} at {storeName}',
       text: 'The status of your order {number} is now: {status}.',
+    },
+    plan_allowance: {
+      subject: 'Your store {storeName} has used {threshold}% of its monthly order allowance',
+      text: 'Your store received {used} of the {allowance} orders your plan allows this month, which is {threshold}% of the limit. We will never turn away a shopper, but you can upgrade your plan from the dashboard.',
     },
   },
 };
@@ -92,6 +100,9 @@ export function renderMail(kind: MailKind, locale: Locale, params: MailParams): 
   if (params.number !== undefined) values.number = String(params.number);
   if (params.total !== undefined) values.total = params.total;
   if (params.storeName !== undefined) values.storeName = params.storeName;
+  if (params.threshold !== undefined) values.threshold = String(params.threshold);
+  if (params.used !== undefined) values.used = String(params.used);
+  if (params.allowance !== undefined) values.allowance = String(params.allowance);
   if (params.status !== undefined) values.status = STATUS_WORDS[locale][params.status] ?? params.status;
   return { subject: fill(template.subject, values), text: fill(template.text, values) };
 }
