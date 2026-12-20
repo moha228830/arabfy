@@ -5,6 +5,7 @@ import type { StoreSummary } from '../api/schemas.ts';
 import type { MessageKey } from '../lib/i18n.ts';
 import { hashOf, type Route } from '../lib/router.ts';
 import { usePanel } from './context.tsx';
+import { EntryBanner } from './entry-banner.tsx';
 
 const LANGUAGE_NAMES = { ar: 'العربية', en: 'English' } as const;
 
@@ -41,6 +42,7 @@ export function Shell({ route, store, email, toast, children }: { readonly route
       <a className="skip" href="#main">
         {tr('app.skip')}
       </a>
+      <EntryBanner />
       <header className="topbar">
         <a className="brand" href={hashOf({ screen: 'stores' })}>
           <span className="brand-mark" aria-hidden="true">

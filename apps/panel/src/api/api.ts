@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import type { Http } from './http.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
-import { Account, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
+import { Account, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
 
 const e = encodeURIComponent;
 const List = <T extends z.ZodType>(item: T) => z.array(item);
@@ -152,6 +152,7 @@ export function createApi(http: Http) {
   return {
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
+      adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),
     },
     stores: {
       list: () => http.json('GET', '/v1/stores', { schema: List(StoreSummary) }),

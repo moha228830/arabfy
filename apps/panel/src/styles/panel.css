@@ -186,3 +186,9 @@ td .pill + .pill, td a + .pill { margin-inline-start: var(--s1); }
   main { max-inline-size: none; padding: 0; }
   .card, .table-wrap { box-shadow: none; }
 }
+
+/* The platform team's entry (UI-9): a band above everything, for as long as the entry token is held. */
+.entry-banner { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; padding: var(--s2) var(--s4); background: var(--danger); color: #fff; position: sticky; inset-block-start: 0; z-index: 20; font-size: var(--t-ui); }
+.entry-banner[data-entry='ended'] { background: var(--night); color: var(--night-ink); }
+.entry-banner button { color: inherit; border-color: currentcolor; }
+.topbar { inset-block-start: 0; }

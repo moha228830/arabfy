@@ -6,6 +6,7 @@ import { contextOf, type OrdersDeps } from './context.ts';
 import { placeOrder, type PlaceOrderInput } from './place.ts';
 import { collectionList, getOrder, listOrders, orderHistory, orderSheet, whatsappLink, type ListOrdersInput } from './queries.ts';
 import { blockPhone, getSettings, listBlocked, unblockPhone, updateSettings, type SettingsPatch } from './settings.ts';
+import { eraseShopper } from './erasure.ts';
 import { trackOrder, type TrackOrderInput } from './shopper.ts';
 
 export function createOrdersService(deps: OrdersDeps) {
@@ -32,6 +33,8 @@ export function createOrdersService(deps: OrdersDeps) {
     listBlocked: (actor: Actor | undefined) => listBlocked(ctx, actor),
     blockPhone: (actor: Actor | undefined, input: { readonly phone: string; readonly reason?: string | undefined }) => blockPhone(ctx, actor, input),
     unblockPhone: (actor: Actor | undefined, entryId: string) => unblockPhone(ctx, actor, entryId),
+    /** Spec 17 (SEC-10): replaces a shopper's name, phone, e-mail and address in their orders; the amounts stay. */
+    eraseShopper: (actor: Actor | undefined, input: { readonly phone: string }) => eraseShopper(ctx, actor, input),
   };
 }
 

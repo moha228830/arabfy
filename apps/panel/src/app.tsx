@@ -7,7 +7,7 @@ import { createHttp } from './api/http.ts';
 import { assertNever } from './lib/never.ts';
 import type { StoreSummary } from './api/schemas.ts';
 import { t, type Lang } from './lib/i18n.ts';
-import { readLanguage, readToken, writeLanguage, applyDocumentLanguage } from './lib/session.ts';
+import { readEntryToken, readLanguage, readToken, writeLanguage, applyDocumentLanguage } from './lib/session.ts';
 import { useRoute } from './lib/use-route.ts';
 import type { Route } from './lib/router.ts';
 import { HomeScreen, NotFoundScreen, SignInScreen, SoonScreen, StoresScreen } from './screens/basic.tsx';
@@ -91,7 +91,7 @@ export function App(): ReactElement {
       createApi(
         createHttp({
           fetch: (input, init) => globalThis.fetch(input, init),
-          token: () => readToken(globalThis.localStorage),
+          token: () => readEntryToken(globalThis.sessionStorage) ?? readToken(globalThis.localStorage),
           language: () => langRef.current,
           onUnauthorized: () => setExpired(true),
         }),
@@ -114,7 +114,7 @@ export function App(): ReactElement {
     document.title = `${t(lang, 'brand.name')} — ${t(lang, 'brand.panel')}`;
   }, [lang]);
 
-  const signedIn = readToken(globalThis.localStorage) !== undefined;
+  const signedIn = (readEntryToken(globalThis.sessionStorage) ?? readToken(globalThis.localStorage)) !== undefined;
   const stores = useLoad<readonly StoreSummary[]>(() => (signedIn ? api.stores.list() : Promise.resolve([])), `stores:${String(signedIn)}`);
   const account = useLoad(() => (signedIn ? api.account.me() : Promise.reject(new Error('no session'))), `account:${String(signedIn)}`);
   const email = account.load.state === 'ready' ? account.load.data.email : undefined;

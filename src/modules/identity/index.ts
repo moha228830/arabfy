@@ -13,6 +13,7 @@ export type {
   PasswordHasher,
 } from './application/ports.ts';
 export type { AccountView } from './application/account.ts';
+export type { AdminPasswordInput, AdminPasswordResult } from './application/admin-login.ts';
 export type { RegisterInput, RegisterResult } from './application/register.ts';
 export type { LoginInput, LoginResult } from './application/login.ts';
 export type { RecoverInput, RecoverResult, RegenerateInput } from './application/recovery.ts';

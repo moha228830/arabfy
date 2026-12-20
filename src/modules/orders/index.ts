@@ -12,6 +12,7 @@ export { MERCHANT_ACTIONS } from './application/actions.ts';
 export type { ListOrdersInput } from './application/queries.ts';
 export type { SettingsPatch } from './application/settings.ts';
 export type { TrackOrderInput } from './application/shopper.ts';
+export type { ErasureResult } from './application/erasure.ts';
 export { ACTIONS, TRANSITIONS, actionsFrom, applyTransition, derive, invariantProblems, transitionFor } from './domain/machines.ts';
 export type { FulfilmentStatus, OrderAction, OrderState, OrderStatus, PaymentStatus, Transition } from './domain/machines.ts';
 export { CHANNELS } from './domain/types.ts';

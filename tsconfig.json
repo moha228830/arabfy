@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "tools", "apps/panel", "vitest.config.ts"]
+  "include": ["src", "test", "tools", "apps/panel", "apps/admin", "vitest.config.ts"]
 }
