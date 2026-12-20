@@ -3,7 +3,9 @@
 // language links and, for a store that is not open to search engines, noindex.
 // Structured product data and the icon come later; the theme places this
 // string with `{{ content_for_header }}`.
-import { storeOrigin, type UrlConfig } from '../../../../kernel/http/urls.ts';
+import { storeOrigin, mediaOrigin, type UrlConfig } from '../../../../kernel/http/urls.ts';
+import { isCurrencyCode } from '../../../../kernel/money/currencies.ts';
+import { formatMoney, money } from '../../../../kernel/money/money.ts';
 import type { Locale } from '../../domain/contract.ts';
 
 export interface HeadSubject {
@@ -12,6 +14,8 @@ export interface HeadSubject {
   /** A path on the store, or an address on the platform's media host. */
   readonly imageSrc: string | undefined;
   readonly kind: 'product' | 'website';
+  /** A product's lowest price, in minor units as digits, and the currency (the `product:price` tags; none for anything else). */
+  readonly price?: { readonly amount: string; readonly currency: string } | undefined;
 }
 
 export interface HeadInput {
@@ -40,10 +44,25 @@ export function plainDescription(text: string): string {
 }
 
 /** An absolute image address, or undefined when the image would come from outside the platform. */
-function imageAddress(src: string | undefined, origin: string): string | undefined {
+function imageAddress(src: string | undefined, origin: string, media: string): string | undefined {
   if (src === undefined || src === '') return undefined;
   if (src.startsWith('/') && !src.startsWith('//') && !src.includes('\\')) return `${origin}${src}`;
-  return undefined;
+  try {
+    const address = new URL(src);
+    // The platform's own media host and no other: a link preview must not load a picture from anywhere else.
+    return address.origin === media && address.username === '' && address.password === '' ? address.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The `product:price` pair, or nothing when the price is not whole minor units of a currency the platform knows. */
+function priceTags(price: HeadSubject['price']): string[] {
+  if (price === undefined || !/^[0-9]{1,18}$/u.test(price.amount) || !isCurrencyCode(price.currency)) return [];
+  return [
+    meta('property', 'product:price:amount', formatMoney(money(BigInt(price.amount), price.currency))),
+    meta('property', 'product:price:currency', price.currency),
+  ];
 }
 
 function meta(attribute: 'name' | 'property', key: string, value: string): string {
@@ -57,7 +76,7 @@ export function buildContentForHeader(input: HeadInput): string {
   const title = subject === undefined || subject.title === '' ? input.shopName : `${subject.title} | ${input.shopName}`;
   const pageTitle = subject?.title === undefined || subject.title === '' ? input.shopName : subject.title;
   const description = subject === undefined ? '' : plainDescription(subject.description);
-  const image = imageAddress(subject?.imageSrc, origin);
+  const image = imageAddress(subject?.imageSrc, origin, mediaOrigin(input.urls));
   const href = escapeHtml(url);
 
   const lines = [`<title>${escapeHtml(title)}</title>`];
@@ -74,5 +93,11 @@ export function buildContentForHeader(input: HeadInput): string {
   lines.push(meta('property', 'og:site_name', input.shopName));
   lines.push(meta('property', 'og:locale', OG_LOCALE[input.locale]));
   if (image !== undefined) lines.push(meta('property', 'og:image', image));
+  if (subject?.kind === 'product') lines.push(...priceTags(subject.price));
+  // The same facts for the readers of Twitter's card: a large card when there is a picture to show.
+  lines.push(meta('name', 'twitter:card', image === undefined ? 'summary' : 'summary_large_image'));
+  lines.push(meta('name', 'twitter:title', pageTitle));
+  if (description !== '') lines.push(meta('name', 'twitter:description', description));
+  if (image !== undefined) lines.push(meta('name', 'twitter:image', image));
   return lines.join('\n    ');
 }

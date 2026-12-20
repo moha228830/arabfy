@@ -3,17 +3,14 @@
 // transaction on the application role's pool, so a page costs no extra
 // connection. The theme's data is loaded separately by the render worker.
 import { sql } from 'kysely';
-import type { Database } from '../../../../kernel/db/index.ts';
+import type { Database, Tx } from '../../../../kernel/db/index.ts';
 import type { HeadFacts, HeadSource, SubjectFacts } from '../../application/storefront/index.ts';
+import type { HandleSubject } from '../../application/storefront/routes.ts';
 import { LOCALES, type Locale } from '../../domain/contract.ts';
 import { safeText } from '../data/locale-text.ts';
+import { collectionSubject, pageSubject, productSubject } from './head-subjects.ts';
 
 const HANDLE_MAX = 255;
-/** The collection every store has: all its products (docs/spec/theme-liquid.md). */
-const ALL_PRODUCTS = {
-  title: { ar: 'كل المنتجات', en: 'All products' },
-  description: { ar: '', en: '' },
-};
 
 function isLocale(value: string): value is Locale {
   return LOCALES.some((locale) => locale === value);
@@ -36,6 +33,11 @@ function shopFacts(row: ProfileRow): HeadFacts['shop'] {
   };
 }
 
+function subjectOf(tx: Tx, kind: HandleSubject, handle: string): Promise<SubjectFacts> {
+  if (kind === 'product') return productSubject(tx, handle);
+  return kind === 'collection' ? collectionSubject(tx, handle) : pageSubject(tx, handle);
+}
+
 export function createPostgresHeadSource(db: Database): HeadSource {
   return {
     load: (storeId, ask, options) =>
@@ -56,57 +58,7 @@ export function createPostgresHeadSource(db: Database): HeadSource {
         const handle = safeText(ask.handle, HANDLE_MAX);
         if (handle === undefined) return { shop, subject: { status: 'missing' }, publishedVersionId };
 
-        let subject: SubjectFacts;
-        if (ask.kind === 'product') {
-          const r = await sql<{ title_ar: string; title_en: string; description_ar: string; description_en: string; image: string | null }>`
-            SELECT p.title_ar, p.title_en, p.description_ar, p.description_en,
-                   (SELECT i.src FROM pub_catalog_product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image
-            FROM pub_catalog_products p WHERE p.handle = ${handle}`.execute(tx);
-          const p = r.rows[0];
-          subject =
-            p === undefined
-              ? { status: 'missing' }
-              : {
-                  status: 'found',
-                  title: { ar: p.title_ar, en: p.title_en },
-                  description: { ar: p.description_ar, en: p.description_en },
-                  imageSrc: p.image ?? undefined,
-                  template: undefined,
-                };
-        } else if (ask.kind === 'collection') {
-          if (handle === 'all') {
-            subject = { status: 'found', ...ALL_PRODUCTS, imageSrc: undefined, template: undefined };
-          } else {
-            const r = await sql<{ title_ar: string; title_en: string; description_ar: string; description_en: string; image_src: string | null }>`
-              SELECT title_ar, title_en, description_ar, description_en, image_src
-              FROM pub_catalog_collections WHERE handle = ${handle}`.execute(tx);
-            const c = r.rows[0];
-            subject =
-              c === undefined
-                ? { status: 'missing' }
-                : {
-                    status: 'found',
-                    title: { ar: c.title_ar, en: c.title_en },
-                    description: { ar: c.description_ar, en: c.description_en },
-                    imageSrc: c.image_src ?? undefined,
-                    template: undefined,
-                  };
-          }
-        } else {
-          const r = await sql<{ title_ar: string; title_en: string; body_ar: string; body_en: string; template: string }>`
-            SELECT title_ar, title_en, body_ar, body_en, template FROM pub_content_pages WHERE handle = ${handle}`.execute(tx);
-          const p = r.rows[0];
-          subject =
-            p === undefined
-              ? { status: 'missing' }
-              : {
-                  status: 'found',
-                  title: { ar: p.title_ar, en: p.title_en },
-                  description: { ar: p.body_ar, en: p.body_en },
-                  imageSrc: undefined,
-                  template: p.template,
-                };
-        }
+        const subject = await subjectOf(tx, ask.kind, handle);
         return { shop, subject, publishedVersionId };
       }),
   };

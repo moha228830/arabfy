@@ -32,11 +32,17 @@ export type SubjectFacts =
   | { readonly status: 'none' }
   /** It names one that is not published (or not there). */
   | { readonly status: 'missing' }
+  /** It names a product whose handle was changed: the handle it has now (CAT-7). */
+  | { readonly status: 'moved'; readonly handle: string }
   | {
       readonly status: 'found';
       readonly title: LocalizedText;
       readonly description: LocalizedText;
+      /** What the merchant wrote for search engines (spec 9.1); an empty text means "none, use the plain one". */
+      readonly seo: { readonly title: LocalizedText; readonly description: LocalizedText } | undefined;
       readonly imageSrc: string | undefined;
+      /** A product's lowest price: minor units as a whole number in text, and the store's currency. */
+      readonly price: { readonly amount: string; readonly currency: string } | undefined;
       /** A page's own template name (`page`, `page.about`). */
       readonly template: string | undefined;
     };

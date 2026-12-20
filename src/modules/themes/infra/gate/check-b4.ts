@@ -2,7 +2,7 @@
 // the right shape, setting types are the contract's, ids are unique, and every
 // setting a template reads (`section.settings.x`, `block.settings.x`,
 // `settings.x`) or a template file sets is defined.
-import { SETTING_TYPES } from '../../domain/contract.ts';
+import { APP_BLOCK_TYPE, SETTING_TYPES } from '../../domain/contract.ts';
 import { z } from 'zod';
 import type { GateProblem } from '../../domain/gate-types.ts';
 import type { GateTheme } from '../../application/gate/types.ts';
@@ -88,6 +88,16 @@ function checkDefs(file: string, owner: string, defs: readonly SettingDef[], out
   }
 }
 
+/** A name that begins with `@` is the engine's (spec 15.1): only `@app`, and it brings no settings, because the app brings them. */
+function reservedBlock(file: string, block: SectionSchema['blocks'][number], out: GateProblem[]): void {
+  if (!block.type.startsWith('@')) return;
+  if (block.type !== APP_BLOCK_TYPE) {
+    out.push(problem('b4.block_type_reserved', file, `the block type "${block.type}" begins with @, which is kept for the engine; the only one it knows is "${APP_BLOCK_TYPE}".`, `نوع الكتلة "${block.type}" يبدأ بـ @ وهو محجوز للمحرّك، والمعروف منه "${APP_BLOCK_TYPE}" فقط.`));
+  } else if (block.settings.length > 0) {
+    out.push(problem('b4.block_type_reserved', file, `the block type "${APP_BLOCK_TYPE}" is filled by an app and takes no settings from the theme.`, `نوع الكتلة "${APP_BLOCK_TYPE}" يملؤه تطبيق، ولا يأخذ إعدادات من الثيم.`));
+  }
+}
+
 function themeSettingIds(model: ThemeModel, out: GateProblem[]): ReadonlySet<string> | undefined {
   const path = 'config/settings_schema.json';
   const raw = jsonOf(model, path);
@@ -144,6 +154,7 @@ export function checkSchemas(theme: GateTheme): GateProblem[] {
       for (const block of schema.blocks) {
         if (blockTypes.has(block.type)) out.push(problem('b4.setting_duplicate', file.path, `the block type "${block.type}" is declared twice.`, `نوع الكتلة "${block.type}" معرَّف مرتين.`));
         blockTypes.add(block.type);
+        reservedBlock(file.path, block, out);
         checkDefs(file.path, `block "${block.type}"`, block.settings, out);
       }
     }

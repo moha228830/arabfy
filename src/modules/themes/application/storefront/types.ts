@@ -56,6 +56,8 @@ export interface PageResponse {
   readonly noindex: boolean;
   readonly etag: string | undefined;
   readonly retryAfterSeconds: number | undefined;
+  /** Where a permanent redirect (301) points: a path on the same host, so a preview address stays a preview address. */
+  readonly location: string | undefined;
   /** Set for an engine-written page. */
   readonly engine: EnginePageKind | undefined;
 }

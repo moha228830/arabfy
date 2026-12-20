@@ -29,6 +29,7 @@ export function engineResponse(kind: EnginePageKind, preview: boolean, retryAfte
     noindex: true,
     etag: undefined,
     retryAfterSeconds,
+    location: undefined,
     engine: kind,
   };
 }
@@ -48,6 +49,8 @@ export async function resolveTarget(deps: StorefrontDeps, hostHeader: string | u
     const store = await deps.stores.resolve(host.subdomain);
     if (store === undefined) return refused;
     if (store.status !== 'active' && store.status !== 'pending_review') return refused;
+    // A store awaiting approval is not shown to the public; its owner sees it through a preview link (SEC-11).
+    if (store.status === 'pending_review' && !preview) return refused;
 
     let previewVersionId: string | undefined;
     if (host.kind === 'preview') {
@@ -63,4 +66,23 @@ export async function resolveTarget(deps: StorefrontDeps, hostHeader: string | u
     if (isAppError(error) && error.kind === 'unavailable') return { ok: false, response: engineResponse('unavailable', preview, RETRY_AFTER_SECONDS) };
     throw error;
   }
+}
+
+/**
+ * A permanent redirect to a path on the same host (CAT-7). It is asked about again every time, never kept for
+ * good: the product may take its old handle back, and a browser that kept the redirect would send the visitor away from it.
+ */
+export function redirectResponse(target: Target, location: string): PageResponse {
+  return {
+    kind: 'page',
+    status: 301,
+    html: '',
+    cache: target.preview ? 'none' : 'revalidate',
+    preview: target.preview,
+    noindex: target.preview || target.pendingReview,
+    etag: undefined,
+    retryAfterSeconds: undefined,
+    location,
+    engine: undefined,
+  };
 }

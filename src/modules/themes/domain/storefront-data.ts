@@ -79,6 +79,8 @@ export type FieldValue =
   | { readonly kind: 'product'; readonly handle: string }
   | { readonly kind: 'collection'; readonly handle: string }
   | { readonly kind: 'entry'; readonly type: string; readonly id: string }
+  /** A list field (§9.4): its published items, in order. */
+  | readonly FieldValue[]
   | undefined;
 
 export interface ContentEntryView {

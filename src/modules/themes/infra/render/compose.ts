@@ -1,7 +1,7 @@
 // Page composition (spec §11.1, docs/spec/theme-liquid.md): the template's
 // sections in order, each in its wrapper, then the layout around them.
 import { Context } from 'liquidjs';
-import { LIMITS } from '../../domain/contract.ts';
+import { APP_BLOCK_TYPE, LIMITS } from '../../domain/contract.ts';
 import { RenderAbort, liquidAbort } from './errors.ts';
 import type { ThemeEngine } from './engine.ts';
 import { registerEnv, type RenderEnv } from './env.ts';
@@ -18,11 +18,13 @@ interface SectionSpec {
 function blockObjects(spec: SectionSpec, schema: ReturnType<ThemeEngine['section']>['schema']): Obj[] {
   const { instance } = spec;
   const order = instance.block_order ?? Object.keys(instance.blocks);
-  return order.map((blockId) => {
+  return order.flatMap((blockId) => {
     const block = Object.hasOwn(instance.blocks, blockId) ? instance.blocks[blockId] : undefined;
     if (block === undefined) throw liquidAbort(`${spec.file}: block_order names the unknown block "${blockId}" in section "${spec.id}"`, spec.file);
+    // The place an app fills later (spec 15.1) is nothing in this version: no theme can draw it, count it or trip over it.
+    if (block.type === APP_BLOCK_TYPE) return [];
     const defs = schema.blocks.find((b) => b.type === block.type)?.settings ?? [];
-    return { id: blockId, type: block.type, settings: resolveSettings(defs, block.settings, spec.file) };
+    return [{ id: blockId, type: block.type, settings: resolveSettings(defs, block.settings, spec.file) }];
   });
 }
 

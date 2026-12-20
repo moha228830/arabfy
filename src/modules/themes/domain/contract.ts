@@ -71,6 +71,14 @@ export const SETTING_TYPES = [
   'image_picker', 'url', 'product', 'collection', 'content_type',
 ] as const;
 
+/**
+ * Block types the engine keeps for itself (§15.1). `@app` is the place an app fills later: a section schema may
+ * list it, a template may place it, and in this version the engine renders it as nothing. A theme declares it with
+ * no settings of its own, and no other type may begin with `@`.
+ */
+export const APP_BLOCK_TYPE = '@app';
+export const RESERVED_BLOCK_TYPES = [APP_BLOCK_TYPE] as const;
+
 /** `{% form '<type>' %}` types the engine implements (§11.3). */
 export const FORM_TYPES = ['cart_add', 'cart_update', 'checkout', 'contact', 'newsletter'] as const;
 export type FormType = (typeof FORM_TYPES)[number];
