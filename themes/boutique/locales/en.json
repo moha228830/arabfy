@@ -79,7 +79,9 @@
     "email_us": "Email us",
     "whatsapp": "WhatsApp",
     "rights": "All rights reserved.",
-    "hours": "Opening hours"
+    "hours": "Opening hours",
+    "returns": "Return policy",
+    "privacy": "Privacy policy"
   },
   "whatsapp": {
     "order": "Order on WhatsApp",
