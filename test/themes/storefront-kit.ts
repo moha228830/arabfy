@@ -9,7 +9,7 @@ import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fast
 import { createFixedClock, type FixedClock } from '../../src/kernel/clock.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { createPreviewTokens, type PreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
-import { createStorefront, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPageCache, createStorefront, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
 import type { RenderRequest, RenderResult, Renderer, ThemeSource } from '../../src/modules/themes/domain/render-types.ts';
 import { createPostgresPreviewTokenStore } from '../../src/modules/themes/infra/postgres-preview-tokens.ts';
 import { createRenderPool, type RenderPool } from '../../src/modules/themes/infra/render/index.ts';
@@ -56,6 +56,8 @@ export interface HarnessOptions {
   readonly renderTimeoutMs?: number;
   readonly sampleMedia?: boolean;
   readonly cacheBytes?: number;
+  /** Keep rendered pages in the page cache (spec 11.6), with room for this many bytes. Off by default: most tests count renders. */
+  readonly pageCacheBytes?: number;
   /** An existing test database to serve from (its owner drops it); the harness makes and drops its own otherwise. */
   readonly database?: TestDatabase;
 }
@@ -108,7 +110,14 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(td.db), clock });
   const ports = createPostgresStorefrontPorts(td.db, options.cacheBytes === undefined ? {} : { cacheBytes: options.cacheBytes });
   const log: StorefrontLog = { error: (event, fields) => void calls.logged.push({ event, fields }) };
-  const storefront = createStorefront({ urls: URLS, ...ports, previews, renderer, log });
+  const storefront = createStorefront({
+    urls: URLS,
+    ...ports,
+    previews,
+    renderer,
+    log,
+    ...(options.pageCacheBytes === undefined ? {} : { cache: createPageCache({ maxBytes: options.pageCacheBytes }) }),
+  });
 
   const app = Fastify({ logger: false });
   await app.register(

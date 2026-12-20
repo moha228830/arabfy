@@ -11,6 +11,7 @@ import type { ThemeSource } from '../../domain/render-types.ts';
 import type { EnginePageKind } from './engine-pages.ts';
 import { buildContentForHeader, type HeadSubject } from './head.ts';
 import type { HeadFacts, LocalizedText } from './ports.ts';
+import { pageCacheKey } from './page-cache.ts';
 import { matchRoute } from './routes.ts';
 import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
 import type { PageRequest, PageResponse, StorefrontDeps } from './types.ts';
@@ -116,6 +117,22 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   if (facts === undefined || versionId === undefined) return engineResponse('not_found', target.preview);
   // An old product address goes to the new one, before any file of the theme is read (CAT-7).
   if (route.subject === 'product' && facts.subject.status === 'moved') return redirectResponse(target, `/products/${encodeURIComponent(facts.subject.handle)}`);
+  // A page already rendered for this very request, under this very revision, is the page (spec 11.6).
+  // Previews are never kept, and a search page is asked about something new nearly every time.
+  const key =
+    deps.cache === undefined || target.preview || route.template === 'search'
+      ? undefined
+      : pageCacheKey({
+          storeId: target.storeId,
+          revision: facts.revision,
+          versionId,
+          subdomain: target.subdomain,
+          locale: facts.shop.primaryLocale,
+          path: route.path,
+          query: route.query,
+        });
+  const kept = key === undefined ? undefined : deps.cache?.get(key);
+  if (kept !== undefined) return kept;
   const files = await deps.themes.files(target.storeId, versionId);
   // The version is gone (a preview of a deleted draft).
   if (files === undefined) return engineResponse('not_found', target.preview);
@@ -149,7 +166,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   }
 
   const status = chosen.template === '404' ? 404 : 200;
-  return {
+  const page: PageResponse = {
     kind: 'page',
     status,
     html: result.html,
@@ -161,6 +178,9 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     location: undefined,
     engine: undefined,
   };
+  // Only a page that is there is kept: a crawler asking for a thousand paths that are not would push every real page out.
+  if (key !== undefined && status === 200) deps.cache?.set(key, page);
+  return page;
 }
 
 export async function servePage(deps: StorefrontDeps, request: PageRequest): Promise<PageResponse> {

@@ -48,6 +48,11 @@ export type SubjectFacts =
     };
 
 export interface HeadFacts {
+  /**
+   * The store's page revision (spec 11.6), read FIRST in the head's transaction, before any of the data a
+   * page shows. A page is kept under this number, so it must never be newer than the data under it.
+   */
+  readonly revision: number;
   readonly shop: {
     readonly name: LocalizedText;
     readonly primaryLocale: Locale;
