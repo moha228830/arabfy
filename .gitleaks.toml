@@ -1,0 +1,8 @@
+# gitleaks config: the default rules, plus sample values in tests that are not secrets.
+# Allowed by value, not by commit, so a rebase does not bring them back.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Sample values in tests"
+regexes = ['''header-key-0123456789''']
