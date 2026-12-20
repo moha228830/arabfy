@@ -1,6 +1,7 @@
 // The storefront over HTTP (spec 11.3, 11.6, 11.7): routes and their statuses,
 // the headers every response carries, stores that are not open, render
 // failures, and the assets of a theme version.
+import { SHARED_PAGE_CACHE } from '../../src/kernel/http/shared-cache.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RenderFailure, RenderResult } from '../../src/modules/themes/domain/render-types.ts';
 import { seedCollection, seedPage, seedProduct, seedStore, seedVersion, type SeededStore } from './db-seed.ts';
@@ -136,11 +137,11 @@ describe('headers', () => {
     },
   );
 
-  it('browse pages revalidate, and carry an ETag', async () => {
+  it('browse pages are kept by a shared cache for a minute, ask the browser to revalidate, and carry an ETag', async () => {
     const res = await h.get(storeHost('alpha-shop'), '/products/oud');
-    expect(res.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+    expect(res.headers['cache-control']).toBe(SHARED_PAGE_CACHE);
     expect(res.headers['etag']).toMatch(/^W\/"[0-9a-f]+"$/);
-    expect(res.headers['referrer-policy']).toBeUndefined();
+    expect(res.headers['referrer-policy']).toBe('no-referrer');
     expect(res.headers['x-robots-tag']).toBeUndefined();
   });
 
@@ -151,7 +152,7 @@ describe('headers', () => {
     expect(again.statusCode).toBe(304);
     expect(again.body).toBe('');
     expect(again.headers['etag']).toBe(etag);
-    expect(again.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+    expect(again.headers['cache-control']).toBe(SHARED_PAGE_CACHE);
     const other = await h.get(storeHost('alpha-shop'), '/products/oud', { 'if-none-match': 'W/"nothing"' });
     expect(other.statusCode).toBe(200);
   });
@@ -274,7 +275,7 @@ describe('when the render fails', () => {
   it.each(FAILURES)('$failure.kind gives an engine page with status $status, and a log line', async ({ failure, status }) => {
     forced = failure;
     try {
-      const logged = h.calls.logged.length;
+      const before = h.calls.logged.length;
       const res = await h.get(storeHost('alpha-shop'), '/products/oud');
       expect(res.statusCode).toBe(status);
       expect(isEnginePage(res.body)).toBe(true);
@@ -283,10 +284,13 @@ describe('when the render fails', () => {
       expect(res.headers['etag']).toBeUndefined();
       expect(res.headers['content-security-policy']).toBe(CSP);
       if (status === 503) expect(res.headers['retry-after']).toBeDefined();
-      expect(h.calls.logged).toHaveLength(logged + 1);
+      expect(h.calls.logged).toHaveLength(before + 1);
       const entry = h.calls.logged.at(-1);
       expect(entry?.event).toBe('storefront.render_failed');
-      expect(entry?.fields).toMatchObject({ storeId: alpha.id, versionId: alpha.versionId, template: 'product', failure });
+      // A database failure is logged as what it is, never with its words: they repeat the values of the statement (SEC-1).
+      const kept = failure.kind === 'data' ? { kind: 'data', transient: false } : failure;
+      expect(entry?.fields).toMatchObject({ storeId: alpha.id, versionId: alpha.versionId, template: 'product', failure: kept });
+      if (failure.kind === 'data') expect(JSON.stringify(entry?.fields)).not.toContain('secret database detail');
     } finally {
       forced = undefined;
     }

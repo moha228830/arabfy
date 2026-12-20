@@ -14,11 +14,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, type AppConfig } from './config.ts';
+import { healthRoutes } from './compose/health.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
 import { catalogMedia, composePlatform, type PlatformServices } from './compose/platform.ts';
 import { logLine } from './compose/log.ts';
+import { APP_IP_RULES, fairUseOf } from './compose/fair-use.ts';
 import { storefrontServer } from './compose/storefront.ts';
+import { installRouteLimits } from './kernel/http/route-limits.ts';
 import { systemClock } from './kernel/clock.ts';
 import { createDatabase } from './kernel/db/index.ts';
 import { createPostgresAudit } from './kernel/http/postgres-audit.ts';
@@ -144,7 +147,9 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
-  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...m7.plugins,
+  // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
+  installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls)] }),
@@ -189,6 +194,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
       await studio?.halt();
       await background.halt();
       await listeners.close();
+      await fairUseOf(db).stop();
       await Promise.allSettled([studio?.close(), renderer.close(), db.close()]);
     },
   };

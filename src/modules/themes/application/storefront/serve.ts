@@ -5,6 +5,7 @@
 // and the query, and a hit skips straight to `respond`.
 import { createHash } from 'node:crypto';
 import { isAppError } from '../../../../kernel/errors.ts';
+import { classifyHost, normalizeHostHeader } from '../../../../kernel/http/hosts.ts';
 import { LIMITS, type Locale } from '../../domain/contract.ts';
 import type { CartSnapshot, RenderFailure } from '../../domain/render-types.ts';
 import type { ThemeSource } from '../../domain/render-types.ts';
@@ -33,6 +34,12 @@ function choose(locale: Locale, seo: LocalizedText | undefined, plain: Localized
 function weakEtag(versionId: string, html: string): string {
   const hash = createHash('sha256').update(versionId).update('\0').update(html).digest('hex').slice(0, 24);
   return `W/"${hash}"`;
+}
+
+/** A render failure as the log keeps it: what failed, not the words of a database error (they repeat the values it was given, SEC-1). */
+function failureOfLog(failure: RenderFailure): Record<string, unknown> {
+  if (failure.kind === 'data') return { kind: 'data', transient: failure.transient === true };
+  return { ...failure };
 }
 
 /**
@@ -158,7 +165,11 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
           query: route.query,
         });
   const kept = key === undefined ? undefined : deps.cache?.get(key);
-  if (kept !== undefined) return kept;
+  if (kept !== undefined) {
+    // A page the cache answers is not counted against the store's cap (spec 16).
+    deps.admission?.leave(target.subdomain);
+    return kept;
+  }
   const files = await deps.themes.files(target.storeId, versionId);
   // The version is gone (a preview of a deleted draft).
   if (files === undefined) return engineResponse('not_found', target.preview);
@@ -184,7 +195,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
       versionId,
       template: chosen.template,
       path: route.path,
-      failure: result.failure,
+      failure: failureOfLog(result.failure),
       // Why the visitor got a 503 or a 500, in one word for whoever reads the log.
       reason: kind === 'unavailable' ? (result.failure.kind === 'timeout' ? 'render_timeout' : 'data_unavailable') : 'render_error',
       ms: result.ms,
@@ -210,8 +221,19 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   return page;
 }
 
+/** The store address a request is for, when it is one the cap counts. */
+function capped(deps: StorefrontDeps, hostHeader: string | undefined): { readonly subdomain: string; readonly preview: boolean } | undefined {
+  if (deps.admission === undefined) return undefined;
+  const host = classifyHost(normalizeHostHeader(hostHeader), deps.urls);
+  return host.kind === 'store' || host.kind === 'preview' ? { subdomain: host.subdomain, preview: host.kind === 'preview' } : undefined;
+}
+
 export async function servePage(deps: StorefrontDeps, request: PageRequest): Promise<PageResponse> {
   const started = performance.now();
+  // A store over its cap is refused before anything is read for it (spec 16): the refusal costs no database.
+  const counted = capped(deps, request.host);
+  const wait = counted === undefined ? undefined : deps.admission?.enter(counted.subdomain);
+  if (wait !== undefined) return engineResponse('unavailable', counted?.preview === true, wait);
   const resolved = await resolveTarget(deps, request.host, request.serviceWorkerFetch);
   if (!resolved.ok) return resolved.response;
   const { target } = resolved;
@@ -227,7 +249,8 @@ export async function servePage(deps: StorefrontDeps, request: PageRequest): Pro
   try {
     return shed() ?? (await renderPage(deps, target, request, shed));
   } catch (error) {
-    deps.log.error('storefront.failed', { storeId: target.storeId, error: error instanceof Error ? error.message : String(error) });
+    // What kind of error, never its words: a database error repeats the values of the statement (SEC-1).
+    deps.log.error('storefront.failed', { storeId: target.storeId, error: error instanceof Error ? error.name : typeof error });
     const unavailable = isAppError(error) && error.kind === 'unavailable';
     return engineResponse(unavailable ? 'unavailable' : 'error', target.preview, unavailable ? RETRY_AFTER_SECONDS : undefined);
   }

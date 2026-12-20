@@ -17,6 +17,11 @@ export function perfPaths(products: number = PRODUCTS): Target['paths'] {
   };
 }
 
+/** Product pages only, each request a different one, so nothing a cache could keep answers it. */
+export function productPaths(products: number = PRODUCTS): Target['paths'] {
+  return (n) => ({ kind: 'product', path: `/products/product-${1 + ((n * 7) % products)}` });
+}
+
 export function machineInfo(): Record<string, unknown> {
   return {
     cpuModel: cpus()[0]?.model ?? 'unknown',

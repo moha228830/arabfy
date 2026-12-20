@@ -11,7 +11,6 @@ import type { Principal } from '../kernel/actor.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createPostgresAudit } from '../kernel/http/postgres-audit.ts';
 import type { CatalogService } from '../modules/catalog/index.ts';
-import { createHitCounter } from '../modules/compat/application/rate-window.ts';
 import type { StartDeps } from '../modules/compat/application/start-ports.ts';
 import type { CompatStudio } from '../modules/compat/index.ts';
 import { createPostgresOperations, createPostgresRequests } from '../modules/compat/infra/postgres-requests.ts';
@@ -27,6 +26,7 @@ import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
 import { createStudioUploads } from '../studio-uploads.ts';
 import { withRollbackRecorded } from './funnel-hooks.ts';
+import { fairUseOf } from './fair-use.ts';
 import { logLine } from './log.ts';
 import { studioServers } from './studio.ts';
 
@@ -98,7 +98,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     media: input.media,
     operations: createPostgresOperations(db),
     requests: createPostgresRequests(db),
-    hits: createHitCounter(systemClock),
+    hits: fairUseOf(db).counter,
     authenticator: input.authenticator,
     sourceSalt: config.sourceSalt,
     newId: randomUUID,

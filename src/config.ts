@@ -29,7 +29,7 @@ const Env = z.object({
   OPENROUTER_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
   FAL_API_KEY: text.optional(),
   JOB_CAP_USD: usd.default(2),
-  ACCOUNT_MONTHLY_CAP_USD: usd.default(100),
+  ACCOUNT_MONTHLY_CAP_USD: usd.default(60),
   PLATFORM_DAILY_CAP_USD: usd.default(1000),
   /** Settings that read differently in production. Only `production` changes anything. */
   NODE_ENV: z.string().optional(),
@@ -42,6 +42,8 @@ const Env = z.object({
   /** How confirmation mail leaves the program. Only 'log' exists until the mail provider lands (m7). */
   MAIL_TRANSPORT: z.enum(['log']).default('log'),
   /** Off by default. Otherwise the reverse proxies' addresses or CIDRs, comma-separated; never "true" or a network of everyone. */
+  /** How many pages one store may have rendered per second before ITS visitors are told to wait (spec 16, fair use). Pages the page cache answers are not counted. */
+  STORE_RENDERS_PER_SECOND: z.coerce.number().int().min(1).max(100_000).default(60),
   TRUST_PROXY: z
     .string()
     .optional()
@@ -77,6 +79,8 @@ export interface AppConfig {
   readonly trustProxy: readonly string[] | undefined;
   /** The secret salt of the hash that tells one requester of a service from another. */
   readonly sourceSalt: string;
+  /** The fair-use caps (spec 16): one number for every store, whatever its plan. */
+  readonly fairUse: { readonly storeRendersPerSecond: number };
 }
 
 /** A development default is public knowledge, so production refuses to start on it. */
@@ -136,6 +140,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     mail: { transport: e.MAIL_TRANSPORT },
     trustProxy: e.TRUST_PROXY,
     sourceSalt: sourceSaltOf(e),
+    fairUse: { storeRendersPerSecond: e.STORE_RENDERS_PER_SECOND },
   };
   const plans = listenerPlans(config);
   checkBindings(plans, config);

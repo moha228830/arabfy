@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Principal } from '../../src/kernel/actor.ts';
 import { createFixedClock } from '../../src/kernel/clock.ts';
-import { createHitCounter } from '../../src/modules/compat/application/rate-window.ts';
+import { createSharedCounter } from '../../src/kernel/fair-use.ts';
 import type {
   NewUpload,
   ServiceRequestRow,
@@ -144,7 +144,7 @@ export function createStartFakes(
         return Promise.resolve(upload !== undefined && upload.kind === kind && !taken(id) ? stored(upload) : undefined);
       },
     },
-    hits: createHitCounter(createFixedClock(NOW)),
+    hits: createSharedCounter({ clock: createFixedClock(NOW) }),
     authenticator,
     sourceSalt: 'test-salt',
     newId: () => randomUUID(),

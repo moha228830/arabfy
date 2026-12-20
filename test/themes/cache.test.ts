@@ -2,6 +2,7 @@
 // The page cache is keyed by the store's revision, and the database moves the
 // revision with the change, so no writer can leave a stale page behind. The
 // database half (every change that alters a page) is revision-triggers.test.ts.
+import { SHARED_PAGE_CACHE } from '../../src/kernel/http/shared-cache.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedProduct } from './db-seed.ts';
 import { revisionOf, runAsApp } from './revision-kit.ts';
@@ -93,7 +94,7 @@ describe('THM-6: a changed price shows on the next page', () => {
     await h.get(host, '/products/oud');
     const hit = await h.get(host, '/products/oud');
     expect(hit.headers['set-cookie']).toBeUndefined();
-    expect(hit.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+    expect(hit.headers['cache-control']).toBe(SHARED_PAGE_CACHE);
     expect(hit.headers['etag']).toBeDefined();
   });
 });

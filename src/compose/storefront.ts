@@ -6,6 +6,8 @@ import type { AppConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { mergeMessages } from '../kernel/http/merge-messages.ts';
+import { installRouteLimits } from '../kernel/http/route-limits.ts';
+import { installSharedCacheGuard } from '../kernel/http/shared-cache.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../kernel/http/messages.ts';
 import { CATALOG_MESSAGES } from '../modules/catalog/http/messages.ts';
 import { CHECKOUT_MESSAGES } from '../modules/checkout/http/messages.ts';
@@ -27,6 +29,7 @@ import { createPostgresPreviewTokenStore } from '../modules/themes/infra/postgre
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createPostgresStorefrontPorts, createSampleMedia } from '../modules/themes/infra/storefront/index.ts';
 import { createCartReader } from '../storefront-cart.ts';
+import { fairUseOf, storeAdmission, STOREFRONT_IP_RULES } from './fair-use.ts';
 import { logLine } from './log.ts';
 
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
@@ -36,8 +39,10 @@ const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
 export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, extra: readonly FastifyPluginAsync[] = []): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
+  const fair = fairUseOf(db).counter;
   const storefront = createStorefront({
     urls: config.urls,
+    admission: storeAdmission(fair, config.fairUse.storeRendersPerSecond),
     ...ports,
     previews,
     renderer,
@@ -47,6 +52,10 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   });
   // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
   const app = Fastify({ logger: false, ...(config.trustProxy === undefined ? {} : { trustProxy: [...config.trustProxy] }) });
+  // What a shared cache in front of the stores may keep (SCL-2): a response with a cookie, or none that says, is private. Before any plugin: its hook runs first.
+  installSharedCacheGuard(app);
+  // The per-address caps on search, the cart, the checkout, tracking and the forms (spec 16), before any body is read.
+  installRouteLimits(app, { counter: fair, rules: STOREFRONT_IP_RULES });
   // The media host (media.<stores domain>) is answered first; every other host goes on to the storefront.
   // A store whose pages are not shown does not show its files (SEC-11): the stores module says what its status is.
   installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });

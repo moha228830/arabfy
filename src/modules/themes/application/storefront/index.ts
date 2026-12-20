@@ -36,6 +36,7 @@ export type {
   PageCache,
   PageRequest,
   PageResponse,
+  StoreAdmission,
   Storefront,
   StorefrontDeps,
 } from './types.ts';

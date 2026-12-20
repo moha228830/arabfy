@@ -74,10 +74,10 @@ async function seedCatalog(admin: pg.Pool, storeId: string): Promise<void> {
 }
 
 /** Creates the store, publishes the base theme on it and fills the catalogue. Returns the store id and the published version id. */
-export async function seedPerfStore(admin: pg.Pool): Promise<{ readonly storeId: string; readonly versionId: string }> {
+export async function seedPerfStore(admin: pg.Pool, subdomain: string = PERF_SUBDOMAIN): Promise<{ readonly storeId: string; readonly versionId: string }> {
   const storeId = randomUUID();
   const versionId = randomUUID();
-  await admin.query('INSERT INTO stores (id, subdomain, status) VALUES ($1, $2, $3)', [storeId, PERF_SUBDOMAIN, 'active']);
+  await admin.query('INSERT INTO stores (id, subdomain, status) VALUES ($1, $2, $3)', [storeId, subdomain, 'active']);
   await admin.query(
     `INSERT INTO store_profile (store_id, name_ar, name_en, currency, locales, primary_locale)
      VALUES ($1, 'متجر القياس', 'Perf Shop', 'QAR', ARRAY['ar','en'], 'ar')`,

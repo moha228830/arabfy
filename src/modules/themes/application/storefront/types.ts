@@ -18,8 +18,22 @@ export interface StorefrontDeps {
   /** Rendered store pages (spec 11.6). Without one every request renders. */
   readonly cache?: PageCache;
   readonly log: StorefrontLog;
+  /** How hard one store may work the renderer (spec 16, fair use). Without one every store may render as much as it is asked. */
+  readonly admission?: StoreAdmission;
   /** How long a request may have waited, in total, before it is answered 503 instead of rendered. Default: the render timeout. */
   readonly waitBudgetMs?: number;
+}
+
+/**
+ * The per-store cap on pages being rendered (spec 16, fair use), by the store's subdomain. `enter` is asked first of all,
+ * before any database is: it counts the request and answers undefined while the store is under its cap, otherwise the
+ * seconds it must wait, which the visitor is told as a 503 with Retry-After for THIS store only. Counting up front is
+ * what keeps a flood from piling up in the database before it is counted. `leave` takes the count back when the page
+ * turned out to cost nothing (the page cache answered it): a page the cache answers is not counted (spec 16).
+ */
+export interface StoreAdmission {
+  enter(subdomain: string): number | undefined;
+  leave(subdomain: string): void;
 }
 
 export interface PageRequest {

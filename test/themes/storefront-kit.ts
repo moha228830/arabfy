@@ -13,7 +13,7 @@ import { createCheckoutService, type CheckoutService } from '../../src/modules/c
 import { createCartReader } from '../../src/storefront-cart.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { createPreviewTokens, type PreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
-import { createPageCache, createStorefront, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPageCache, createStorefront, type StoreAdmission, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
 import type { RenderRequest, RenderResult, Renderer, ThemeSource } from '../../src/modules/themes/domain/render-types.ts';
 import { createPostgresPreviewTokenStore } from '../../src/modules/themes/infra/postgres-preview-tokens.ts';
 import { createRenderPool, type RenderPool } from '../../src/modules/themes/infra/render/index.ts';
@@ -60,6 +60,8 @@ export interface HarnessOptions {
   readonly renderTimeoutMs?: number;
   readonly sampleMedia?: boolean;
   readonly cacheBytes?: number;
+  /** The per-store cap on rendered pages (spec 16). Off by default. */
+  readonly admission?: StoreAdmission;
   /** Keep rendered pages in the page cache (spec 11.6), with room for this many bytes. Off by default: most tests count renders. */
   readonly pageCacheBytes?: number;
   /** Wire the real cart: the checkout service behind the storefront's cart reader, and the cart's own doors (/cart/add ...). */
@@ -126,6 +128,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     previews,
     renderer,
     log,
+    ...(options.admission === undefined ? {} : { admission: options.admission }),
     ...(options.pageCacheBytes === undefined ? {} : { cache: createPageCache({ maxBytes: options.pageCacheBytes }) }),
   });
 
