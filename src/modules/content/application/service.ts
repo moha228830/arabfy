@@ -1,0 +1,53 @@
+// The content module's use cases, wired to one repository, one clock and the
+// mail to the store. The panel routes, the storefront's form door and the other
+// modules call these and nothing deeper.
+import type { Actor } from '../../../kernel/actor.ts';
+import type { FormDescription } from '../domain/form-description.ts';
+import { contextOf, type ContentDeps } from './context.ts';
+import { createEntry, deleteEntry, getEntry, listEntries, updateEntry, type EntryListQuery, type EntryPage, type EntryView, type NewEntryInput } from './entries.ts';
+import { deleteSubmission, listSubmissions, submitForm, type FormRequest, type SubmissionAccepted, type SubmissionPage } from './submissions.ts';
+import { createType, deleteType, describeTypeForm, getType, listTypes, updateType, type CreateTypeInput, type TypeInput, type TypeView } from './types.ts';
+
+export interface ContentService {
+  listTypes(actor: Actor | undefined): Promise<readonly TypeView[]>;
+  getType(actor: Actor | undefined, handle: string): Promise<TypeView>;
+  createType(actor: Actor | undefined, input: CreateTypeInput): Promise<TypeView>;
+  updateType(actor: Actor | undefined, handle: string, input: TypeInput): Promise<TypeView>;
+  deleteType(actor: Actor | undefined, handle: string): Promise<void>;
+  /** The edit form of a type, as the panel draws it (CNT-1). */
+  describeForm(actor: Actor | undefined, handle: string): Promise<FormDescription>;
+
+  listEntries(actor: Actor | undefined, handle: string, query: EntryListQuery): Promise<EntryPage>;
+  getEntry(actor: Actor | undefined, handle: string, id: string): Promise<EntryView>;
+  createEntry(actor: Actor | undefined, handle: string, input: NewEntryInput): Promise<EntryView>;
+  updateEntry(actor: Actor | undefined, handle: string, id: string, input: NewEntryInput): Promise<EntryView>;
+  deleteEntry(actor: Actor | undefined, handle: string, id: string): Promise<void>;
+
+  listSubmissions(actor: Actor | undefined, query: { readonly page?: number | undefined; readonly pageSize?: number | undefined }): Promise<SubmissionPage>;
+  deleteSubmission(actor: Actor | undefined, id: string): Promise<void>;
+}
+
+/** The storefront's door for the forms of spec 9.5: a visitor, no actor. */
+export interface FormIntake {
+  submit(request: FormRequest): Promise<SubmissionAccepted>;
+}
+
+export function createContentService(deps: ContentDeps): ContentService & FormIntake {
+  const ctx = contextOf(deps);
+  return {
+    listTypes: (actor) => listTypes(ctx, actor),
+    getType: (actor, handle) => getType(ctx, actor, handle),
+    createType: (actor, input) => createType(ctx, actor, input),
+    updateType: (actor, handle, input) => updateType(ctx, actor, handle, input),
+    deleteType: (actor, handle) => deleteType(ctx, actor, handle),
+    describeForm: (actor, handle) => describeTypeForm(ctx, actor, handle),
+    listEntries: (actor, handle, query) => listEntries(ctx, actor, handle, query),
+    getEntry: (actor, handle, id) => getEntry(ctx, actor, handle, id),
+    createEntry: (actor, handle, input) => createEntry(ctx, actor, handle, input),
+    updateEntry: (actor, handle, id, input) => updateEntry(ctx, actor, handle, id, input),
+    deleteEntry: (actor, handle, id) => deleteEntry(ctx, actor, handle, id),
+    listSubmissions: (actor, query) => listSubmissions(ctx, actor, query),
+    deleteSubmission: (actor, id) => deleteSubmission(ctx, actor, id),
+    submit: (request) => submitForm(ctx, request),
+  };
+}
