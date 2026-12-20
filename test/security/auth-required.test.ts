@@ -7,6 +7,8 @@ import { STORE_A, createFixture, materialize, type Fixture } from '../support/ht
 let fx: Fixture;
 
 const protectedRoutes = (fixture: Fixture) => fixture.routes().filter((r) => r.access.kind !== 'public');
+// Public to the session check, but opened by a credential of their own (spec 8): the live stream takes a one-use ticket.
+const OWN_CREDENTIAL = new Set(['GET /api/projects/:id/events']);
 
 beforeAll(async () => {
   fx = await createFixture();
@@ -65,10 +67,22 @@ describe('a route that is not public', () => {
   });
 
   it('is open to public routes without one', async () => {
-    for (const route of fx.routes().filter((r) => r.access.kind === 'public')) {
-      // Open means the request reaches the handler: an empty body may be refused as invalid (400), never as unsigned (401).
+    for (const route of fx.routes().filter((r) => r.access.kind === 'public' && !OWN_CREDENTIAL.has(r.key))) {
+      // Open means the request reaches the handler: an empty body may be refused as invalid (400), an id nobody
+      // made as unknown (404), or accepted for later (202); never as unsigned (401/403), and the handler never fails (5xx).
       const status = (await request(route.method, materialize(route, STORE_A), {})).statusCode;
-      expect([200, 201, 204, 400], `${route.key}: ${String(status)}`).toContain(status);
+      expect(status === 401 || status === 403 || status >= 500, `${route.key}: ${String(status)}`).toBe(false);
+    }
+  });
+
+  it('refuses a public route that carries its own credential when that credential is missing or forged', async () => {
+    const routes = fx.routes().filter((r) => OWN_CREDENTIAL.has(r.key));
+    expect(routes.map((r) => r.key).toSorted()).toEqual([...OWN_CREDENTIAL].toSorted());
+    for (const route of routes) {
+      for (const query of ['', '?ticket=tk_never_issued']) {
+        const status = (await request(route.method, `${materialize(route, STORE_A)}${query}`, {})).statusCode;
+        expect(status, `${route.key}${query}`).toBe(401);
+      }
     }
   });
 });
