@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "plan.allowance_reached",
+  "x-version": 1,
+  "description": "A store used 80% or 100% of its monthly order allowance. Written once per threshold and cycle, by the database, in the transaction of the order that crossed it. The entity is the cycle's allowance record (entity version 1 for 80%, 2 for 100%). Ids, counts and a time only.",
+  "type": "object",
+  "required": ["threshold", "used", "allowance", "cycleStart"],
+  "properties": {
+    "threshold": { "type": "integer", "enum": [80, 100] },
+    "used": { "type": "integer", "minimum": 1 },
+    "allowance": { "type": "integer", "minimum": 1 },
+    "cycleStart": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+  }
+}
