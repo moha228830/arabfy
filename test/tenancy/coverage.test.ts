@@ -52,6 +52,12 @@ describe('TEN-3: isolation coverage', () => {
       expect(await isolationProblems(fresh.admin)).toEqual([]);
       // A table without store_id escapes row level security entirely, so every
       // such table must be named here on purpose. New tenant tables need no edit.
+      // plans and account_plans (0025): the three plans and the plan each account is on. An account has a plan before it has a store,
+      // and every store reads the same plans; the app role reads them through plan_of_store, and only the platform admin's use case writes account_plans.
+      // funnel_events (0027): product metrics of spec 18, ids only, written by every store's events and read only by the platform admin,
+      // so it belongs to no store; the app role may only insert (and read the id column).
+      // admin_mfa, admin_recovery_codes and admin_sessions (0026): the platform team's own sign-in, per account and never per
+      // store; the app role alone writes them and the platform role has no grant at all, so no store's role can read one.
       // service_requests, service_uploads and starter_operations (0021): made by a visitor or an account
       // before any store is in question, read back only by the account that made them and platform admins.
       const platformTables = await fresh.admin.query<{ relname: string }>(
@@ -63,11 +69,17 @@ describe('TEN-3: isolation coverage', () => {
       );
       expect(platformTables.rows.map((r) => r.relname)).toEqual([
         'account_audit_log',
+        'account_plans',
         'accounts',
+        'admin_mfa',
+        'admin_recovery_codes',
+        'admin_sessions',
         'auth_attempts',
         'email_confirmations',
+        'funnel_events',
         'identity_settings',
         'order_transitions',
+        'plans',
         'recovery_codes',
         'schema_migrations',
         'service_requests',

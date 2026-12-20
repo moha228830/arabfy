@@ -18,6 +18,7 @@ test-results/
 .nobel-web/
 /var/
 /apps/panel/dist/
+/apps/admin/dist/
 # Screenshots written by browser test runs
 /test/web/__diff__/
 /test/panel/__shots__/

@@ -5,7 +5,7 @@ import type { OrdersTransaction } from '../application/ports.ts';
 import type { TrackingView } from '../domain/types.ts';
 import { fulfilmentStatus, orderStatus, paymentMethod, paymentStatus } from './rows.ts';
 
-type ShopperMethods = Pick<OrdersTransaction, 'blocked' | 'block' | 'unblock' | 'track'>;
+type ShopperMethods = Pick<OrdersTransaction, 'blocked' | 'block' | 'unblock' | 'track' | 'eraseShopper'>;
 
 interface BlockRow {
   readonly id: string;
@@ -14,6 +14,7 @@ interface BlockRow {
   readonly created_at: Date;
 }
 
+const isId = (value: string): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value);
 const entryOf = (row: BlockRow) => ({ id: row.id, phone: row.phone, reason: row.reason, createdAt: row.created_at });
 
 export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: string; readonly id: string }, at: Date): ShopperMethods {
@@ -32,6 +33,18 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
       const row = r.rows[0];
       if (row === undefined) throw new Error('the block was not written');
       return entryOf(row);
+    },
+
+    async eraseShopper(input) {
+      // The function of migration 0026 is the only door to those columns; it counts the orders it reached.
+      const r = await sql<{ erased: number }>`SELECT erase_shopper(${storeId}::uuid, ${input.phone}) AS erased`.execute(tx);
+      const erased = r.rows[0]?.erased ?? 0;
+      // The line holds the count and who asked: never the number, never a name.
+      await sql`
+        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, details, created_at)
+        VALUES (${storeId}, ${input.auditId}, ${isId(input.who.id) ? input.who.id : null}, ${input.who.kind}, 'customer.erased', 'customer',
+                ${JSON.stringify({ orders: erased })}::jsonb, ${at}::timestamptz)`.execute(tx);
+      return erased;
     },
 
     async unblock(id) {

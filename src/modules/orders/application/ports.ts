@@ -106,6 +106,8 @@ export interface OrdersTransaction {
   blocked(): Promise<readonly BlockedPhone[]>;
   block(input: { id: string; phone: string; reason: string }): Promise<BlockedPhone>;
   unblock(id: string): Promise<boolean>;
+  /** Replaces the shopper's details in every order of this number, and records that it was done; answers how many orders. */
+  eraseShopper(input: { phone: string; auditId: string; who: Who }): Promise<number>;
 
   /** Looks an order up for the tracking page. A miss is recorded, and too many misses from one source are `limited`. */
   track(input: { token: string } | { number: number; phone: string }, ip: string, limit: { readonly misses: number; readonly windowMs: number }): Promise<TrackingLookup>;

@@ -12,6 +12,7 @@ import { mediaRoutes, type MediaApi } from '../../src/modules/media/http/media-r
 import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-routes.ts';
 import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
 import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
+import { NOTIFICATIONS_ROUTE_PLUGINS } from './notifications-routes.ts';
 import { COMPAT_ROUTE_PLUGINS } from './compat-routes.ts';
 import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
 import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
@@ -134,5 +135,6 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...CONTENT_ROUTE_PLUGINS,
   ...CHECKOUT_ROUTE_PLUGINS,
   ...ORDERS_ROUTE_PLUGINS,
+  ...NOTIFICATIONS_ROUTE_PLUGINS,
   ...COMPAT_ROUTE_PLUGINS,
 ];

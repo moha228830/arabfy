@@ -10,7 +10,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build:panel": "vite build --config apps/panel/vite.config.ts",
-    "lint": "oxlint --type-aware --deny-warnings src test tools apps/panel",
+    "build:admin": "vite build --config apps/admin/vite.config.ts",
+    "admin:promote": "node src/modules/admin/infra/promote-cli.ts",
+    "lint": "oxlint --type-aware --deny-warnings src test tools apps/panel apps/admin",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "db:migrate": "node src/kernel/db/migrate-cli.ts",

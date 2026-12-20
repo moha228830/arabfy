@@ -19,6 +19,7 @@ import {
   type ConfirmEmailInput,
   type EmailConfirmationStatus,
 } from './email-confirmation.ts';
+import { verifyPlatformAdmin, type AdminPasswordInput, type AdminPasswordResult } from './admin-login.ts';
 import { isEmailConfirmed, platformAdminOf } from './platform-admin.ts';
 import { login, type LoginInput, type LoginResult } from './login.ts';
 import { changePassword, type ChangePasswordInput } from './password.ts';
@@ -42,6 +43,8 @@ export interface Identity {
    * now, or undefined. The only way to a platform_admin Principal.
    */
   platformAdminOf(accountId: string): Promise<Principal | undefined>;
+  /** The admin host's password step, with the second step inside the attempt budget (spec 8). */
+  verifyPlatformAdmin(input: AdminPasswordInput): Promise<AdminPasswordResult>;
   /** Whether the account's address is proved: what the stores module asks before a store is approved (spec 8). */
   isEmailConfirmed(accountId: string): Promise<boolean>;
 
@@ -78,6 +81,7 @@ export function createIdentity(ctx: IdentityContext): Identity {
   return {
     authenticator: createSessionAuthenticator(ctx),
     platformAdminOf: (accountId) => platformAdminOf(ctx, accountId),
+    verifyPlatformAdmin: (input) => verifyPlatformAdmin(ctx, input),
     isEmailConfirmed: (accountId) => isEmailConfirmed(ctx, accountId),
     register: (input) => register(ctx, input),
     login: (input) => login(ctx, input),

@@ -3,13 +3,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app.tsx';
-import { applyDocumentLanguage, readLanguage } from './lib/session.ts';
+import { applyDocumentLanguage, captureEntryFragment, readLanguage } from './lib/session.ts';
 import './styles/tokens.css';
 import './styles/panel.css';
 
 // Light only for now, as the page is (#212): set before anything paints, so a dark system never flashes.
 document.documentElement.setAttribute('data-theme', 'light');
 applyDocumentLanguage(document, readLanguage(globalThis.localStorage));
+captureEntryFragment(globalThis.location, globalThis.sessionStorage, globalThis.history);
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('the panel page has no #root');
