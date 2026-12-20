@@ -12,6 +12,7 @@ import type { Jobs } from '../../src/modules/studio/application/jobs/service.ts'
 import type { JobRecord } from '../../src/modules/studio/application/jobs/ports.ts';
 import { createAbortRegistry, type AbortRegistry } from '../../src/modules/studio/application/relay/index.ts';
 import type { BuildEngine } from '../../src/modules/studio/domain/engine.ts';
+import type { JobScope } from '../../src/modules/studio/domain/usage.ts';
 
 import { createDockerApi } from '../../src/modules/studio/infra/workshop/docker-api.ts';
 import { createDockerWorkshopProvider, type DockerWorkshopProvider } from '../../src/modules/studio/infra/workshop/provider.ts';
@@ -53,7 +54,7 @@ export interface RunnerKit {
   /** A store with a profile, so the gate can check the theme against its data. */
   store(name: string): Promise<string>;
   /** A queued job, claimed by the runner's owner. */
-  claimed(storeId: string, request?: string, kind?: 'build' | 'edit'): Promise<{ readonly job: JobRecord; readonly token: string }>;
+  claimed(storeId: string, request?: string, kind?: 'build' | 'edit' | 'import', scopes?: readonly JobScope[]): Promise<{ readonly job: JobRecord; readonly token: string }>;
   close(): Promise<void>;
 }
 
@@ -125,8 +126,8 @@ export async function createRunnerKit(options: KitOptions = {}): Promise<RunnerK
       });
     },
     store: async (name) => (await seedStore(h.td, `${name}-${randomBytes(3).toString('hex')}`)).id,
-    async claimed(storeId, request = 'متجر لبيع القهوة', kind = 'build') {
-      const { job, token } = await startJob(h, storeId, { request, kind });
+    async claimed(storeId, request = 'متجر لبيع القهوة', kind = 'build', scopes) {
+      const { job, token } = await startJob(h, storeId, { request, kind, ...(scopes === undefined ? {} : { scopes: [...scopes] }) });
       const taken = await h.jobs.claimJob({ storeId, jobId: job.id, owner: OWNER });
       if (taken === undefined) throw new Error('the job could not be claimed');
       return { job: taken, token };

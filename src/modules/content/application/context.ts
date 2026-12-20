@@ -1,6 +1,6 @@
 // What every content use case shares: the repository, the clock, ids, the mail
 // to the store and the store directory. All can be replaced in a test.
-import { requireScope, type Actor, type Scope } from '../../../kernel/actor.ts';
+import { refuseAi, requireScope, type Actor, type Scope } from '../../../kernel/actor.ts';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { newId } from '../../../kernel/ids.ts';
 import { FORM_LIMITS } from '../domain/forms.ts';
@@ -48,7 +48,11 @@ export function contextOf(deps: ContentDeps): ContentContext {
   };
 }
 
-/** The guard every panel use case calls first: the actor holds the scope in its own store. */
-export function guard(actor: Actor | undefined, scope: Scope): Actor {
+/**
+ * The guard every panel use case calls first: the actor holds the scope in its own store. An AI job is refused
+ * unless the use case opts it in with `{ ai: true }` (spec 12.5): what the AI may do is a short list, not what is left over.
+ */
+export function guard(actor: Actor | undefined, scope: Scope, options: { readonly ai?: true } = {}): Actor {
+  if (actor !== undefined && options.ai !== true) refuseAi(actor);
   return requireScope(actor, actor?.storeId ?? '', scope);
 }

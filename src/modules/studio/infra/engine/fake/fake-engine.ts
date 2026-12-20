@@ -16,6 +16,8 @@ export type FakeStep =
   | { readonly do: 'exec'; readonly argv: readonly string[] }
   | { readonly do: 'say'; readonly text: string }
   | { readonly do: 'tool'; readonly name: string }
+  /** Calls the tool door with the job's token, as the workshop's tool client would, and records the answer in `calls`. */
+  | { readonly do: 'call'; readonly tool: string; readonly body: unknown }
   /** Waits, ending early on the signal. */
   | { readonly do: 'wait'; readonly ms: number }
   /** Asks the merchant: the run ends here with the question. */
@@ -25,9 +27,23 @@ export type FakeStep =
 
 export type FakeScript = readonly FakeStep[] | ((input: EngineRunInput, run: number) => readonly FakeStep[]);
 
+/** What the tool door answered to one `call` step. */
+export interface FakeCall {
+  readonly tool: string;
+  readonly status: number;
+  readonly json: unknown;
+}
+
+export interface FakeEngineOptions {
+  /** Where the tool door is, when the run's own address (inside the workshop network) is not reachable from here. */
+  readonly toolsUrl?: string;
+}
+
 export interface FakeBuildEngine extends BuildEngine {
   /** Every input this engine was run with, in order. */
   readonly runs: readonly EngineRunInput[];
+  /** Every answer the tool door gave to a `call` step, in order, across runs. */
+  readonly calls: readonly FakeCall[];
 }
 
 const CANCELLED: EngineOutcome = { kind: 'failed', cause: 'cancelled', retryable: false, message: 'stopped' };
@@ -51,7 +67,25 @@ function under(root: string, relative: string): string {
   return joined;
 }
 
-async function play(input: EngineRunInput, steps: readonly FakeStep[]): Promise<EngineOutcome> {
+async function callDoor(input: EngineRunInput, tool: string, body: unknown, toolsUrl: string | undefined): Promise<FakeCall> {
+  const base = (toolsUrl ?? input.doors.toolsUrl).replace(/\/+$/u, '');
+  const response = await fetch(`${base}/${tool}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${input.doors.token}` },
+    body: JSON.stringify(body),
+    signal: input.signal,
+  });
+  const raw = await response.text();
+  let json: unknown = raw;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    // Not JSON: the text is the answer.
+  }
+  return { tool, status: response.status, json };
+}
+
+async function play(input: EngineRunInput, steps: readonly FakeStep[], options: FakeEngineOptions, calls: FakeCall[]): Promise<EngineOutcome> {
   for (const step of steps) {
     if (input.signal.aborted) return CANCELLED;
     switch (step.do) {
@@ -68,6 +102,9 @@ async function play(input: EngineRunInput, steps: readonly FakeStep[]): Promise<
       case 'tool':
         input.onEvent({ kind: 'tool', name: step.name });
         break;
+      case 'call':
+        calls.push(await callDoor(input, step.tool, step.body, options.toolsUrl));
+        break;
       case 'wait':
         await sleep(step.ms, input.signal);
         if (input.signal.aborted) return CANCELLED;
@@ -83,16 +120,18 @@ async function play(input: EngineRunInput, steps: readonly FakeStep[]): Promise<
   return input.signal.aborted ? CANCELLED : { kind: 'finished', summary: 'done' };
 }
 
-export function createFakeBuildEngine(script: FakeScript): FakeBuildEngine {
+export function createFakeBuildEngine(script: FakeScript, options: FakeEngineOptions = {}): FakeBuildEngine {
   const runs: EngineRunInput[] = [];
+  const calls: FakeCall[] = [];
   return {
     name: 'fake',
     runs,
+    calls,
     async run(input) {
       const run = runs.length;
       runs.push(input);
       try {
-        return await play(input, typeof script === 'function' ? script(input, run) : script);
+        return await play(input, typeof script === 'function' ? script(input, run) : script, options, calls);
       } catch (error) {
         // The port never throws for an expected failure.
         return { kind: 'failed', cause: 'engine', retryable: false, message: error instanceof Error ? error.message : String(error) };

@@ -1,7 +1,7 @@
 // Products: create, update, publish, archive, change the handle, read and list
 // (spec 9.1). Each takes the actor, checks its scope, and changes the product
 // and its event together in one transaction.
-import type { Actor } from '../../../kernel/actor.ts';
+import { markerOf, requireOwnDraft, type Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { HandleResolution, ProductPage, ProductStatus, ProductView } from '../domain/model.ts';
 import { isProductStatus } from '../domain/model.ts';
@@ -59,7 +59,7 @@ export async function createProduct(ctx: CatalogContext, actor: Actor | undefine
   requireTitles(titleAr, titleEn);
   const texts = textsOf(input);
   const at = ctx.clock.now();
-  return asActor(ctx, actor, 'write_products', async (tx) => {
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     const handle = input.handle === undefined ? await freeHandle(ctx, tx, titleEn) : requireHandle(input.handle);
     const id = ctx.newId();
     await tx.insertProduct({
@@ -74,24 +74,26 @@ export async function createProduct(ctx: CatalogContext, actor: Actor | undefine
       seoDescriptionAr: texts.seoDescriptionAr ?? '',
       seoDescriptionEn: texts.seoDescriptionEn ?? '',
       at,
+      createdByJob: markerOf(by),
     });
     const created = await productOf(tx, id);
     await announceProduct(tx, created, 'created');
     return created;
-  });
+  }, { ai: true });
 }
 
 export async function updateProduct(ctx: CatalogContext, actor: Actor | undefined, productId: string, input: UpdateProductInput): Promise<ProductView> {
   const patch = textsOf(input);
   const at = ctx.clock.now();
-  return asActor(ctx, actor, 'write_products', async (tx) => {
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     const current = await productOf(tx, productId);
+    requireOwnDraft(by, current);
     requireTitles(patch.titleAr ?? current.titleAr, patch.titleEn ?? current.titleEn);
     await tx.updateProduct(productId, patch, at);
     const updated = await productOf(tx, productId);
     await announceProduct(tx, updated, 'updated');
     return updated;
-  });
+  }, { ai: true });
 }
 
 async function moveStatus(ctx: CatalogContext, actor: Actor | undefined, productId: string, to: ProductStatus): Promise<ProductView> {
@@ -108,7 +110,7 @@ async function moveStatus(ctx: CatalogContext, actor: Actor | undefined, product
 }
 
 /** Without a variant a product has no price and cannot be bought; with stale variants it would show wrong choices. */
-function assertSellable(product: ProductView): void {
+export function assertSellable(product: ProductView): void {
   if (product.variants.length === 0) throw new AppError('conflict', 'catalog.product_needs_variant');
   const wanted = new Set(combinationsOf(product.options).map((c) => c.key));
   const have = new Set(product.variants.map((v) => combinationKey(v.optionValuesAr, v.optionValuesEn)));

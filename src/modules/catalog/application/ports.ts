@@ -26,6 +26,8 @@ export interface NewProduct {
   readonly seoDescriptionAr: string;
   readonly seoDescriptionEn: string;
   readonly at: Date;
+  /** The AI job that made the product; none for a person's. */
+  readonly createdByJob?: string | undefined;
 }
 
 /** The columns a change may name; a field left out is left alone. */
@@ -80,9 +82,10 @@ export interface NewCollection {
   readonly titleEn: string;
   readonly descriptionAr: string;
   readonly descriptionEn: string;
+  readonly createdByJob?: string | undefined;
 }
 
-export type CollectionPatch = Partial<Omit<NewCollection, 'id'>>;
+export type CollectionPatch = Partial<Omit<NewCollection, 'id' | 'createdByJob'>>;
 
 /** The level of one variant at one location after a stock change, with what the events need. */
 export interface LevelChange {
@@ -149,6 +152,10 @@ export interface CatalogTransaction {
   /** One page, and how many products the filter matches in all. */
   products(filter: ProductFilter): Promise<{ readonly items: readonly ProductSummary[]; readonly total: number }>;
   handleInUse(handle: string): Promise<boolean>;
+  /** The products an AI job made, oldest first. */
+  jobProductIds(jobId: string): Promise<readonly string[]>;
+  /** The collections an AI job made, oldest first. */
+  jobCollectionIds(jobId: string): Promise<readonly string[]>;
   lookupHandle(handle: string): Promise<HandleLookup>;
   insertProduct(product: NewProduct): Promise<void>;
   /** Applies the patch, raises the version by one, returns the new version. */

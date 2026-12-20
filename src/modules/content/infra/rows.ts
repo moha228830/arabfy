@@ -3,7 +3,12 @@
 import { AppError } from '../../../kernel/errors.ts';
 import { isFieldType, isItemType, type FieldDef } from '../domain/field-defs.ts';
 import { isFormKind } from '../domain/forms.ts';
-import { ENTRY_STATUSES, type EntryRecord, type EntryStatus, type MailStatus, type SubmissionRecord, type TypeRecord } from '../application/ports.ts';
+import { ENTRY_STATUSES, type EntryRecord, type EntryStatus, type MailStatus, type PageRecord, type SubmissionRecord, type TypeRecord } from '../application/ports.ts';
+
+/** The marker of a row an AI job made, present only on such a row. */
+function marker(job: string | null): { readonly createdByJob?: string } {
+  return job === null ? {} : { createdByJob: job };
+}
 
 function corrupt(what: string): AppError {
   return new AppError('internal', 'content.unreadable_row', { details: { what } });
@@ -51,10 +56,11 @@ export interface TypeRow {
   readonly field_defs: unknown;
   readonly entry_count: number;
   readonly created_at: Date;
+  readonly created_by_job: string | null;
 }
 
 export function toTypeRecord(row: TypeRow): TypeRecord {
-  return { id: row.id, handle: row.handle, nameAr: row.name_ar, nameEn: row.name_en, fields: readDefs(row.field_defs), entryCount: row.entry_count, createdAt: row.created_at };
+  return { id: row.id, handle: row.handle, nameAr: row.name_ar, nameEn: row.name_en, fields: readDefs(row.field_defs), entryCount: row.entry_count, createdAt: row.created_at, ...marker(row.created_by_job) };
 }
 
 export interface EntryRow {
@@ -65,6 +71,7 @@ export interface EntryRow {
   readonly field_values: unknown;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly created_by_job: string | null;
 }
 
 function toStatus(value: string): EntryStatus {
@@ -82,6 +89,37 @@ export function toEntryRecord(row: EntryRow): EntryRecord {
     values: isRecord(row.field_values) ? row.field_values : {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ...marker(row.created_by_job),
+  };
+}
+
+export interface PageRow {
+  readonly id: string;
+  readonly handle: string;
+  readonly status: string;
+  readonly title_ar: string;
+  readonly title_en: string;
+  readonly body_ar: string;
+  readonly body_en: string;
+  readonly template: string;
+  readonly created_at: Date;
+  readonly updated_at: Date;
+  readonly created_by_job: string | null;
+}
+
+export function toPageRecord(row: PageRow): PageRecord {
+  return {
+    id: row.id,
+    handle: row.handle,
+    status: toStatus(row.status),
+    titleAr: row.title_ar,
+    titleEn: row.title_en,
+    bodyAr: row.body_ar,
+    bodyEn: row.body_en,
+    template: row.template,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ...marker(row.created_by_job),
   };
 }
 

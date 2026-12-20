@@ -12,6 +12,7 @@ import type {
   SearchHit,
   StockView,
 } from '../domain/model.ts';
+import { reviewJobDrafts, type DraftReport } from './drafts.ts';
 import { createCollection, listCollections, setCollectionProducts, updateCollection, type CollectionInput } from './collections.ts';
 import { contextOf, type CatalogDeps } from './context.ts';
 import {
@@ -70,6 +71,8 @@ export interface CatalogService {
   untrackStock(actor: Actor | undefined, variantId: string): Promise<StockView>;
   reserveStock(actor: Actor | undefined, input: ReserveInput): Promise<readonly Taken[]>;
   releaseStock(actor: Actor | undefined, input: { readonly orderId: string }): Promise<readonly Taken[]>;
+  /** What an AI job made, judged as publishing would judge it (the studio's data check). */
+  reviewJobDrafts(actor: Actor | undefined, jobId: string): Promise<DraftReport>;
 }
 
 export function createCatalogService(deps: CatalogDeps): CatalogService {
@@ -101,5 +104,6 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     untrackStock: (actor, variantId) => untrackStock(ctx, actor, variantId),
     reserveStock: (actor, input) => reserveStock(ctx, actor, input),
     releaseStock: (actor, input) => releaseStock(ctx, actor, input),
+    reviewJobDrafts: (actor, jobId) => reviewJobDrafts(ctx, actor, jobId),
   };
 }

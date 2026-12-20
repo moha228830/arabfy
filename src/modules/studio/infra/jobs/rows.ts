@@ -9,7 +9,7 @@ import { EVENT_KINDS, TRANSITION_REASONS, type EventKind, type EventPayload, typ
 export const JOB_COLUMNS = sql.raw(
   `store_id, id, account_id, kind, state, request, failure_reason, last_reason, attempt, repair_count,
    model_requests, theme_changed, data_changed, base_theme_version_id, result_theme_version_id,
-   lease_owner, heartbeat_at, created_at, state_since, work_ms, work_started_at`,
+   lease_owner, heartbeat_at, created_at, state_since, work_ms, work_started_at, summary`,
 );
 
 export interface JobRow {
@@ -35,6 +35,7 @@ export interface JobRow {
   /** bigint comes back from pg as a string. */
   readonly work_ms: string;
   readonly work_started_at: Date | null;
+  readonly summary: string | null;
 }
 
 function known<T extends string>(all: readonly T[], value: string, what: string): T {
@@ -87,5 +88,6 @@ export function toJobRecord(row: JobRow): JobRecord {
     stateSince: row.state_since,
     workMs: Number(row.work_ms),
     workStartedAt: row.work_started_at ?? undefined,
+    summary: row.summary ?? undefined,
   };
 }

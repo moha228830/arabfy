@@ -112,3 +112,22 @@ export interface AuditActor {
 export function auditActorOf(who: Actor | Principal): AuditActor {
   return { actorKind: who.kind, actorId: who.id };
 }
+
+/**
+ * Whom an AI job may stand in for (spec 12.5). A use case that lets the AI in says so by name;
+ * every other use case refuses an `ai_job` actor, so a new use case is closed to the AI until someone opens it.
+ */
+export function refuseAi(actor: Actor): void {
+  if (actor.kind === 'ai_job') throw new AppError('forbidden', 'actor.ai_not_allowed');
+}
+
+/** What the AI may change: a draft that this very job made. Everyone else's rows, and published ones, are not its to change. */
+export function requireOwnDraft(actor: Actor, row: { readonly status?: string; readonly createdByJob?: string | undefined }): void {
+  if (actor.kind !== 'ai_job') return;
+  if (row.createdByJob !== actor.id || (row.status !== undefined && row.status !== 'draft')) throw new AppError('forbidden', 'actor.not_own_draft');
+}
+
+/** The job a row is marked with when this actor makes it: the AI's own job, or none for a person. */
+export function markerOf(actor: Actor): string | undefined {
+  return actor.kind === 'ai_job' ? actor.id : undefined;
+}

@@ -56,6 +56,8 @@ export interface JobRecord {
   /** Work time used before the current stretch, in milliseconds. */
   readonly workMs: number;
   readonly workStartedAt: Date | undefined;
+  /** What the engine said it did, kept so a later job can start from it (spec 12.2 rule 9). Not a verdict: only the checkers say a job is done. */
+  readonly summary: string | undefined;
 }
 
 export interface JobEventRecord {
@@ -123,6 +125,8 @@ export interface JobTransaction {
   insertJob(job: NewJob): Promise<boolean>;
   insertToken(token: NewToken): Promise<void>;
   job(jobId: string): Promise<JobRecord | undefined>;
+  /** The store's jobs, newest first. */
+  recentJobs(limit: number): Promise<readonly JobRecord[]>;
   /** Compare then swap: the job after the move, or undefined when it was not in `from` (or the lease was not the caller's). */
   transition(change: TransitionChange): Promise<JobRecord | undefined>;
   /** Takes the lease of a job a recovery or an answer left without a worker. */
@@ -136,6 +140,10 @@ export interface JobTransaction {
   /** False when this checker already has a result for the round. */
   insertCheck(check: NewCheck): Promise<boolean>;
   markProduced(jobId: string, themeChanged: boolean, dataChanged: boolean): Promise<JobRecord | undefined>;
+  /** Writes what the engine said it did; false when the job is not active any more. */
+  setSummary(jobId: string, summary: string, owner: string): Promise<boolean>;
+  /** The store's succeeded jobs that have a summary, newest first. */
+  recentSucceeded(limit: number): Promise<readonly JobRecord[]>;
   /** Adds one to the job's model requests unless that passes `cap`; the new count, or undefined. */
   countModelRequest(jobId: string, cap: number): Promise<number | undefined>;
   extendTokens(jobId: string, expiresAt: Date): Promise<void>;

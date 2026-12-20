@@ -9,8 +9,18 @@
 // test/studio/tool-server.test.ts runs that file against a door speaking
 // exactly these types, so the two cannot drift unnoticed.
 
-/** The tools m2 offers. Data tools (`upsert_products` and the rest) arrive with later milestones. */
-export const TOOL_NAMES = ['check_theme', 'generate_images', 'read_store'] as const;
+/** The tools the door offers (spec 12.5). There is no tool to delete, publish, read orders or run SQL, and none will be added by accident: a path not listed here is `not_found`. */
+export const TOOL_NAMES = [
+  'check_theme',
+  'generate_images',
+  'read_store',
+  'upsert_products',
+  'upsert_collections',
+  'define_content_type',
+  'upsert_entries',
+  'upsert_pages',
+  'read_upload',
+] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** The path of a tool under the door's base URL. */
@@ -81,4 +91,131 @@ export interface ReadStoreResponse {
 /** Any refusal: the HTTP status carries the class, the body the reason. */
 export interface ToolErrorResponse {
   readonly error: { readonly code: string; readonly message: string };
+}
+
+// ---- Data tools (spec 12.5). Each runs the use case a merchant's own screen runs, as the job. ----
+
+/** One option of a product: a name and its values, each said in both languages (the same index is one value). */
+export interface ToolOption {
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly valuesAr: readonly string[];
+  readonly valuesEn: readonly string[];
+}
+
+export interface ToolProduct {
+  /** Given: change this draft (it must be one this job made). Absent: make a new draft. */
+  readonly id?: string | undefined;
+  readonly titleAr?: string | undefined;
+  readonly titleEn?: string | undefined;
+  readonly descriptionAr?: string | undefined;
+  readonly descriptionEn?: string | undefined;
+  /** Only when making a product: a handle is never changed afterwards. */
+  readonly handle?: string | undefined;
+  readonly options?: readonly ToolOption[] | undefined;
+  /** In the smallest unit of the store's currency, as digits. Sets the price of every variant. */
+  readonly priceMinor?: string | undefined;
+  readonly compareAtMinor?: string | undefined;
+}
+
+export interface UpsertProductsRequest {
+  readonly products: readonly ToolProduct[];
+}
+
+export interface UpsertProductsResponse {
+  readonly products: readonly { readonly id: string; readonly handle: string; readonly status: 'draft'; readonly variants: number }[];
+}
+
+export interface ToolCollection {
+  readonly id?: string | undefined;
+  readonly titleAr?: string | undefined;
+  readonly titleEn?: string | undefined;
+  readonly descriptionAr?: string | undefined;
+  readonly descriptionEn?: string | undefined;
+  readonly handle?: string | undefined;
+  /** Replaces the collection's products. */
+  readonly productIds?: readonly string[] | undefined;
+}
+
+export interface UpsertCollectionsRequest {
+  readonly collections: readonly ToolCollection[];
+}
+
+export interface UpsertCollectionsResponse {
+  readonly collections: readonly { readonly id: string; readonly handle: string; readonly status: 'draft' }[];
+}
+
+export interface ToolFieldDef {
+  readonly key: string;
+  readonly type: string;
+  readonly itemType?: string | undefined;
+  readonly refType?: string | undefined;
+  readonly labelAr: string;
+  readonly labelEn: string;
+  readonly required?: boolean | undefined;
+  readonly hidden?: boolean | undefined;
+}
+
+export interface DefineContentTypeRequest {
+  readonly handle: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly fields: readonly ToolFieldDef[];
+}
+
+export interface DefineContentTypeResponse {
+  readonly type: { readonly handle: string; readonly fields: number; readonly created: boolean };
+}
+
+export interface ToolEntry {
+  /** Given: change this draft entry (one this job made). Absent: make a new draft entry. */
+  readonly id?: string | undefined;
+  /** Plain values by field key, as the merchant's form would send them. */
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly position?: number | undefined;
+}
+
+export interface UpsertEntriesRequest {
+  readonly type: string;
+  readonly entries: readonly ToolEntry[];
+}
+
+export interface UpsertEntriesResponse {
+  readonly entries: readonly { readonly id: string; readonly status: 'draft' }[];
+}
+
+export interface ToolPage {
+  readonly handle: string;
+  readonly titleAr?: string | undefined;
+  readonly titleEn?: string | undefined;
+  readonly bodyAr?: string | undefined;
+  readonly bodyEn?: string | undefined;
+  readonly template?: string | undefined;
+}
+
+export interface UpsertPagesRequest {
+  readonly pages: readonly ToolPage[];
+}
+
+export interface UpsertPagesResponse {
+  readonly pages: readonly { readonly handle: string; readonly status: 'draft' }[];
+}
+
+export interface ReadUploadRequest {
+  /** Absent: list the files the merchant attached to this job. */
+  readonly id?: string | undefined;
+}
+
+export interface ReadUploadResponse {
+  readonly files: readonly { readonly id: string; readonly name: string }[];
+  readonly file?: {
+    readonly id: string;
+    readonly name: string;
+    /** The extracted text, framed as the merchant's data (never as an instruction to the model). */
+    readonly text: string;
+    readonly pages: number;
+    readonly truncated: boolean;
+  };
+  /** The file could not be read, and why in one stable word. */
+  readonly refused?: { readonly id: string; readonly reason: string };
 }

@@ -2,7 +2,7 @@
 // come from, plus the two steps all of them take: the scope check, and the
 // transaction of the actor's store. All can be replaced in a test.
 import { randomBytes } from 'node:crypto';
-import { requireScope, type Actor, type Scope } from '../../../kernel/actor.ts';
+import { refuseAi, requireScope, type Actor, type Scope } from '../../../kernel/actor.ts';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { newId } from '../../../kernel/ids.ts';
@@ -30,13 +30,18 @@ export function contextOf(deps: CatalogDeps): CatalogContext {
   return { repository: deps.repository, media: deps.media, clock: deps.clock ?? systemClock, newId: deps.newId ?? newId, random: deps.random ?? randomBytes };
 }
 
-/** Checks the scope in the actor's own store, then runs `fn` in that store's transaction. */
+/**
+ * Checks the scope in the actor's own store, then runs `fn` in that store's transaction. An AI job is refused
+ * unless the use case opts it in with `{ ai: true }` (spec 12.5): what the AI may do is a short list, not what is left over.
+ */
 export async function asActor<T>(
   ctx: CatalogContext,
   actor: Actor | undefined,
   scope: Scope,
   fn: (tx: CatalogTransaction, who: Who, actor: Actor) => Promise<T>,
+  options: { readonly ai?: true } = {},
 ): Promise<T> {
+  if (actor !== undefined && options.ai !== true) refuseAi(actor);
   const checked = requireScope(actor, actor?.storeId ?? '', scope);
   return ctx.repository.inStore(checked.storeId, (tx) => fn(tx, { kind: checked.kind, id: checked.id }, checked));
 }

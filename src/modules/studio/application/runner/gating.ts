@@ -1,22 +1,33 @@
 // What happens after the engine says it is done (spec 11.5, 12.2): pull the
-// theme out of the workshop, save it as a version, run the full gate on it,
-// record the check, and let the gate alone say whether the job is done. The
-// only way to `succeeded` is the gate's pass, and a stop that got there first
-// wins: the version stays a passed draft and nothing is published.
+// theme out of the workshop, look at what the job made as data, and judge each
+// thing with the checker that fits it. A theme that changed is saved as a version
+// and goes through the full gate; drafts the job made go through the data check; a
+// job that made both needs both. Every verdict is recorded, and the only way to
+// `succeeded` is every needed checker's pass: nothing the model says counts. A stop
+// that got there first wins: a version the gate passed stays a draft, unpublished.
 import { isInfrastructureFailure, type SavedVersion } from '../../../themes/index.ts';
 import { pullTheme } from '../pull/pull-theme.ts';
-import { problemsText } from './failure.ts';
+import { dataProblemsText, problemsText } from './failure.ts';
+import type { DataProblem } from './ports.ts';
 import { alive, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
 import { sameFiles } from './seed.ts';
 
 export type GateStep =
   | { readonly next: 'end'; readonly result: RunResult }
-  /** The gate refused and repairs remain: the engine goes again, told what to fix. */
+  /** A checker refused and repairs remain: the engine goes again, told what to fix. */
   | { readonly next: 'repair'; readonly instructions: string };
 
 const MAX_IGNORED_SHOWN = 50;
+const MAX_PROBLEMS_RECORDED = 100;
 
-/** The first stretch of a job that changed nothing is a failure; a repair that changed nothing is judged by the gate like any other. */
+type Recorded = { readonly ok: boolean; readonly reason?: string };
+
+/** The job left `gating` while a checker ran (a stop, a recovery): nothing here is this run's to finish. */
+function stoppedBy(recorded: Recorded): GateStep {
+  return { next: 'end', result: { outcome: 'stopped', why: recorded.reason === 'not_gating' ? 'cancelled' : 'lease_lost' } };
+}
+
+/** The first stretch of a job that changed nothing is a failure; a repair that changed nothing is judged by the checkers like any other. */
 export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<GateStep> {
   const { deps, storeId, jobId } = ctx;
   const pulled = await pullTheme(ctx.workshop, deps.config.themeRoot, deps.config.pull);
@@ -24,57 +35,76 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
   if (pulled.ignored.length > 0) {
     ctx.sink.push('step', { text: 'ignored files', ignored: pulled.ignored.slice(0, MAX_IGNORED_SHOWN).map((i) => ({ path: i.path, reason: i.reason })) });
   }
-  if (from === 'running' && sameFiles(pulled.files, ctx.seed.files)) {
-    return { next: 'end', result: await failRun(ctx, 'running', 'nothing_changed', 'the theme is the one the run started with') };
+  const themeChanged = !sameFiles(pulled.files, ctx.seed.files);
+  const inspected = deps.data === undefined ? undefined : await deps.data.inspect({ storeId, jobId });
+  alive(ctx);
+  const dataChanged = inspected !== undefined && inspected.drafts > 0;
+  if (from === 'running' && !themeChanged && !dataChanged) {
+    return { next: 'end', result: await failRun(ctx, 'running', 'nothing_changed', 'the job made no theme change and no draft') };
   }
 
   // The lease-checked move comes first: a worker that lost the job writes nothing, not even the note of what it produced.
   await move(ctx, { from, to: 'gating', reason: 'engine_done' });
-  await deps.jobs.markProduced({ storeId, jobId, themeChanged: true });
+  const marked = await deps.jobs.markProduced({ storeId, jobId, themeChanged, dataChanged });
+  // The flags only go up: a repair that put the theme back as it was still has a theme to judge.
+  const judgeTheme = marked?.themeChanged ?? themeChanged;
+  const judgeData = marked?.dataChanged ?? dataChanged;
 
-  let saved: SavedVersion;
-  try {
-    saved = await deps.versions.save({
-      storeId,
-      ...(ctx.seed.versionId === undefined ? {} : { parentId: ctx.seed.versionId }),
-      theme: { files: pulled.files, binaries: pulled.binaries, symlinks: pulled.symlinks, extraTemplates: pulled.extraTemplates },
-    });
-  } catch (error) {
-    alive(ctx);
-    return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the gate could not run: ${error instanceof Error ? error.message : String(error)}`) };
+  let dataProblems: readonly DataProblem[] = [];
+  if (judgeData && inspected !== undefined) {
+    dataProblems = inspected.problems;
+    const passed = dataProblems.length === 0;
+    const result = { passed, drafts: inspected.drafts, problems: dataProblems.slice(0, MAX_PROBLEMS_RECORDED) };
+    const recorded = await deps.jobs.recordCheck({ storeId, jobId, checker: 'data_check', passed, result });
+    if (!recorded.ok) return stoppedBy(recorded);
   }
-  alive(ctx);
 
-  const recorded = await deps.jobs.recordCheck({
-    storeId,
-    jobId,
-    checker: 'theme_gate',
-    passed: saved.status === 'passed',
-    result: saved.result,
-    themeVersionId: saved.versionId,
-  });
-  // The job left `gating` while the gate ran (a stop, a recovery): nothing here is this run's to finish.
-  if (!recorded.ok) return { next: 'end', result: { outcome: 'stopped', why: recorded.reason === 'not_gating' ? 'cancelled' : 'lease_lost' } };
+  let saved: SavedVersion | undefined;
+  if (judgeTheme) {
+    try {
+      saved = await deps.versions.save({
+        storeId,
+        ...(ctx.seed.versionId === undefined ? {} : { parentId: ctx.seed.versionId }),
+        theme: { files: pulled.files, binaries: pulled.binaries, symlinks: pulled.symlinks, extraTemplates: pulled.extraTemplates },
+      });
+    } catch (error) {
+      alive(ctx);
+      return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the gate could not run: ${error instanceof Error ? error.message : String(error)}`) };
+    }
+    alive(ctx);
+    const recorded = await deps.jobs.recordCheck({
+      storeId,
+      jobId,
+      checker: 'theme_gate',
+      passed: saved.status === 'passed',
+      result: saved.result,
+      themeVersionId: saved.versionId,
+    });
+    if (!recorded.ok) return stoppedBy(recorded);
+    // A gate that could not do its work says nothing about the theme: repairing would be asking the engine to fix the renderer.
+    if (saved.status !== 'passed' && isInfrastructureFailure(saved.result)) {
+      return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', "the gate failed for a reason that is not the theme's") };
+    }
+  }
 
-  if (saved.status === 'passed') {
-    const done = await move(ctx, { from: 'gating', to: 'succeeded', reason: 'gate_passed', resultThemeVersionId: saved.versionId });
-    if (!done.ok) return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the gate passed but the job could not be completed: ${done.reason}`) };
+  if ((saved === undefined || saved.status === 'passed') && dataProblems.length === 0) {
+    const done = await move(ctx, { from: 'gating', to: 'succeeded', reason: 'gate_passed', ...(saved === undefined ? {} : { resultThemeVersionId: saved.versionId }) });
+    if (!done.ok) return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the checks passed but the job could not be completed: ${done.reason}`) };
+    if (saved === undefined) return { next: 'end', result: { outcome: 'succeeded_data', drafts: inspected?.drafts ?? 0 } };
     return { next: 'end', result: { outcome: 'succeeded', versionId: saved.versionId, published: await publishFirst(ctx, saved.versionId) } };
   }
 
-  // A gate that could not do its work says nothing about the theme: repairing would be asking the engine to fix the renderer.
-  if (isInfrastructureFailure(saved.result)) {
-    return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', 'the gate failed for a reason that is not the theme\'s') };
-  }
-
   const repair = await move(ctx, { from: 'gating', to: 'repairing', reason: 'gate_failed_repairable' });
-  if (repair.ok) return { next: 'repair', instructions: problemsText(saved.result) };
+  if (repair.ok) {
+    const parts = [...(saved !== undefined && saved.status !== 'passed' ? [problemsText(saved.result)] : []), ...(dataProblems.length > 0 ? [dataProblemsText(dataProblems)] : [])];
+    return { next: 'repair', instructions: parts.join('\n\n') };
+  }
   if (repair.reason === 'repairs_exhausted') {
     ctx.sink.push('step', { text: 'design rejected', failure: 'design_rejected' });
     await move(ctx, { from: 'gating', to: 'failed', reason: 'gate_failed_final', failureReason: 'design_rejected' });
     return { next: 'end', result: { outcome: 'failed', failureReason: 'design_rejected' } };
   }
-  return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the gate refused and the job could not move: ${repair.reason}`) };
+  return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the checks refused and the job could not move: ${repair.reason}`) };
 }
 
 /** A store's first build is published by itself (spec 12.2 rule 8); a store that has a theme keeps it until the merchant publishes. */

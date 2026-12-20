@@ -4,6 +4,7 @@
 // refusal nothing ran: the gate, the image provider and the ledger heard nothing.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { TOOL_SCOPES } from '../../src/modules/studio/application/tools/index.ts';
 import { TOOL_NAMES } from '../../src/modules/studio/domain/tools.ts';
 import { createToolsHarness, type ToolsHarness } from './support/tools-harness.ts';
 
@@ -13,6 +14,12 @@ const BODY: Record<string, unknown> = {
   check_theme: { files: [] },
   generate_images: { images: [{ prompt: 'a lamp', out: 'assets/lamp.jpg', shape: 'square' }] },
   read_store: {},
+  upsert_products: { products: [{ titleEn: 'x' }] },
+  upsert_collections: { collections: [{ titleEn: 'x' }] },
+  define_content_type: { handle: 'menu', nameAr: 'x', nameEn: 'x', fields: [] },
+  upsert_entries: { type: 'menu', entries: [{ values: {} }] },
+  upsert_pages: { pages: [{ handle: 'about', titleEn: 'x' }] },
+  read_upload: {},
 };
 
 let h: ToolsHarness;
@@ -106,8 +113,9 @@ describe('BLD-21: the token at the tool door', () => {
 });
 
 describe('BLD-21: the scope each tool needs', () => {
-  it.each(TOOL_NAMES)('%s needs the theme scope: a job asked for by someone with only catalog is refused with 403, and nothing runs', async (tool) => {
-    const job = await h.newJob({ scopes: ['catalog', 'content'] });
+  it.each(TOOL_NAMES)('%s needs its own scope: a job without it is refused with 403, and nothing runs', async (tool) => {
+    const needed = TOOL_SCOPES[tool];
+    const job = await h.newJob({ scopes: (['theme', 'catalog', 'content'] as const).filter((scope) => scope !== needed) });
     const before = snapshot();
     const res = await h.call(tool, job.token, BODY[tool]);
     expect(res.status).toBe(403);

@@ -10,7 +10,7 @@ type CollectionMethods = Pick<
   'collections' | 'collection' | 'insertCollection' | 'updateCollection' | 'countProducts' | 'setCollectionProducts' | 'search'
 >;
 
-const COLLECTION = sql`c.id, c.handle, c.status, c.title_ar, c.title_en, c.description_ar, c.description_en,
+const COLLECTION = sql`c.id, c.handle, c.status, c.title_ar, c.title_en, c.description_ar, c.description_en, c.created_by_job,
   ARRAY(SELECT cp.product_id FROM catalog_collection_products cp
          WHERE cp.store_id = c.store_id AND cp.collection_id = c.id ORDER BY cp.position, cp.product_id) AS product_ids`;
 
@@ -38,8 +38,8 @@ export function collectionMethods(tx: Tx, storeId: string): CollectionMethods {
 
     async insertCollection(c) {
       await sql`
-        INSERT INTO catalog_collections (store_id, id, handle, status, title_ar, title_en, description_ar, description_en)
-        VALUES (${storeId}, ${c.id}, ${c.handle}, ${c.status}, ${c.titleAr}, ${c.titleEn}, ${c.descriptionAr}, ${c.descriptionEn})`.execute(tx);
+        INSERT INTO catalog_collections (store_id, id, handle, status, title_ar, title_en, description_ar, description_en, created_by_job)
+        VALUES (${storeId}, ${c.id}, ${c.handle}, ${c.status}, ${c.titleAr}, ${c.titleEn}, ${c.descriptionAr}, ${c.descriptionEn}, ${c.createdByJob ?? null}::uuid)`.execute(tx);
     },
 
     async updateCollection(id, patch: CollectionPatch) {

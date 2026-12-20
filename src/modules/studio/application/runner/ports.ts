@@ -19,6 +19,26 @@ export interface StoreFactsSource {
   factsFor(job: JobRecord): Promise<string>;
 }
 
+/** One draft that is not as good as the module that owns it requires: a stable code, and which draft. */
+export interface DataProblem {
+  readonly code: string;
+  readonly entity: string;
+  readonly id: string;
+  readonly label: string;
+  readonly detail?: string;
+}
+
+export interface DataReport {
+  /** The drafts this job made, of every kind: the job produced data when this is more than none. */
+  readonly drafts: number;
+  readonly problems: readonly DataProblem[];
+}
+
+/** The data check (spec 12.2): what a job made as drafts, judged. The checker for a job that made data and no theme. */
+export interface JobDataCheck {
+  inspect(job: { readonly storeId: string; readonly jobId: string }): Promise<DataReport>;
+}
+
 export interface RunnerConfig {
   /** Names this worker as a lease holder. */
   readonly owner: string;
@@ -49,6 +69,8 @@ export interface RunnerDeps {
   readonly baseTheme: () => Promise<ThemeSource>;
   readonly tokens: JobTokenIssuer;
   readonly facts?: StoreFactsSource;
+  /** Absent: a job's product is its theme alone, as before data tools existed. */
+  readonly data?: JobDataCheck;
   readonly active: ActiveRuns;
   readonly config: RunnerConfig;
   /** Aborts the job's requests in flight at the relay (a stop). */

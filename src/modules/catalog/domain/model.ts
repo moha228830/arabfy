@@ -66,6 +66,8 @@ export interface ProductView {
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  /** The AI job that made this product, when one did (spec 12.5). */
+  readonly createdByJob?: string | undefined;
 }
 
 export interface ProductSummary {
@@ -101,6 +103,7 @@ export interface CollectionView {
   readonly descriptionAr: string;
   readonly descriptionEn: string;
   readonly productIds: readonly string[];
+  readonly createdByJob?: string | undefined;
 }
 
 export interface LocationView {

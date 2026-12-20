@@ -16,6 +16,8 @@ export interface TypeRecord {
   /** Every entry of the type, drafts and archived included. */
   readonly entryCount: number;
   readonly createdAt: Date;
+  /** The AI job that made the type, when one did (spec 12.5). */
+  readonly createdByJob?: string | undefined;
 }
 
 export type EntryStatus = 'draft' | 'active' | 'archived';
@@ -29,6 +31,7 @@ export interface EntryRecord {
   readonly values: Readonly<Record<string, unknown>>;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  readonly createdByJob?: string | undefined;
 }
 
 export interface NewEntry {
@@ -37,6 +40,38 @@ export interface NewEntry {
   readonly status: EntryStatus;
   readonly position: number;
   readonly values: Stored;
+  readonly at: Date;
+  readonly createdByJob?: string | undefined;
+}
+
+export type PageStatus = EntryStatus;
+
+export interface PageRecord {
+  readonly id: string;
+  readonly handle: string;
+  readonly status: PageStatus;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly bodyAr: string;
+  readonly bodyEn: string;
+  /** The theme template the page uses: `page`, or a variant such as `page.faq`. */
+  readonly template: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly createdByJob?: string | undefined;
+}
+
+export interface NewPage extends Omit<PageRecord, 'createdAt' | 'updatedAt'> {
+  readonly at: Date;
+}
+
+export interface PageChange {
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly bodyAr: string;
+  readonly bodyEn: string;
+  readonly template: string;
+  readonly status: PageStatus;
   readonly at: Date;
 }
 
@@ -67,6 +102,13 @@ export interface ContentTransaction {
   /** Locks the type's row until the transaction ends: `update` before changing its schema, `share` before writing an entry. */
   lockType(handle: string, mode: 'update' | 'share'): Promise<TypeRecord | undefined>;
   insertType(type: Omit<TypeRecord, 'createdAt' | 'entryCount'> & { readonly at: Date }): Promise<void>;
+  /** The entries an AI job made, oldest first. */
+  jobEntries(jobId: string): Promise<readonly EntryRecord[]>;
+  page(handle: string): Promise<PageRecord | undefined>;
+  insertPage(page: NewPage): Promise<void>;
+  updatePage(id: string, change: PageChange): Promise<void>;
+  /** The pages an AI job made, oldest first. */
+  jobPages(jobId: string): Promise<readonly PageRecord[]>;
   updateType(id: string, change: { readonly nameAr: string; readonly nameEn: string; readonly fields: readonly FieldDef[] }): Promise<void>;
   /** Removes the type and every entry of it. */
   deleteType(id: string): Promise<void>;

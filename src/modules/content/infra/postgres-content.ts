@@ -11,7 +11,7 @@
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { ContentRepository, ContentTransaction } from '../application/ports.ts';
-import { toEntryRecord, toSubmissionRecord, toTypeRecord, translate, type EntryRow, type SubmissionRow, type TypeRow } from './rows.ts';
+import { toEntryRecord, toPageRecord, toSubmissionRecord, toTypeRecord, translate, type EntryRow, type PageRow, type SubmissionRow, type TypeRow } from './rows.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -25,7 +25,7 @@ interface ThemeSourceRow {
 function transaction(tx: Tx, storeId: string): ContentTransaction {
   const typeRows = (handle?: string, lock = sql``) =>
     sql<TypeRow>`
-      SELECT id, handle, name_ar, name_en, field_defs, created_at,
+      SELECT id, handle, name_ar, name_en, field_defs, created_at, created_by_job,
         (SELECT count(*)::int FROM content_entries e WHERE e.type_id = content_types.id) AS entry_count FROM content_types
       ${handle === undefined ? sql`` : sql`WHERE handle = ${handle}`}
       ORDER BY handle ${lock}`.execute(tx);
@@ -47,8 +47,8 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
 
     async insertType(t) {
       await sql`
-        INSERT INTO content_types (store_id, id, handle, name_ar, name_en, field_defs, created_at)
-        VALUES (${storeId}, ${t.id}, ${t.handle}, ${t.nameAr}, ${t.nameEn}, ${JSON.stringify(t.fields)}::jsonb, ${t.at})`.execute(tx);
+        INSERT INTO content_types (store_id, id, handle, name_ar, name_en, field_defs, created_at, created_by_job)
+        VALUES (${storeId}, ${t.id}, ${t.handle}, ${t.nameAr}, ${t.nameEn}, ${JSON.stringify(t.fields)}::jsonb, ${t.at}, ${t.createdByJob ?? null}::uuid)`.execute(tx);
     },
 
     async updateType(id, change) {
@@ -79,7 +79,7 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
       const status = query.status === undefined ? sql`` : sql`AND status = ${query.status}`;
       const counted = await sql<{ n: number }>`SELECT count(*)::int AS n FROM content_entries WHERE type_id = ${typeId} ${status}`.execute(tx);
       const r = await sql<EntryRow>`
-        SELECT id, type_id, status, position, field_values, created_at, updated_at FROM content_entries
+        SELECT id, type_id, status, position, field_values, created_at, updated_at, created_by_job FROM content_entries
         WHERE type_id = ${typeId} ${status}
         ORDER BY position, created_at, id LIMIT ${query.limit} OFFSET ${query.offset}`.execute(tx);
       return { items: r.rows.map(toEntryRecord), total: counted.rows[0]?.n ?? 0 };
@@ -87,7 +87,7 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
 
     async entry(typeId, id) {
       const r = await sql<EntryRow>`
-        SELECT id, type_id, status, position, field_values, created_at, updated_at FROM content_entries
+        SELECT id, type_id, status, position, field_values, created_at, updated_at, created_by_job FROM content_entries
         WHERE type_id = ${typeId} AND id = ${id}`.execute(tx);
       const row = r.rows[0];
       return row === undefined ? undefined : toEntryRecord(row);
@@ -100,8 +100,8 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
 
     async insertEntry(e) {
       await sql`
-        INSERT INTO content_entries (store_id, id, type_id, status, position, field_values, created_at, updated_at)
-        VALUES (${storeId}, ${e.id}, ${e.typeId}, ${e.status}, ${e.position}, ${JSON.stringify(e.values)}::jsonb, ${e.at}, ${e.at})`.execute(tx);
+        INSERT INTO content_entries (store_id, id, type_id, status, position, field_values, created_at, updated_at, created_by_job)
+        VALUES (${storeId}, ${e.id}, ${e.typeId}, ${e.status}, ${e.position}, ${JSON.stringify(e.values)}::jsonb, ${e.at}, ${e.at}, ${e.createdByJob ?? null}::uuid)`.execute(tx);
     },
 
     async updateEntry(id, change) {
@@ -109,6 +109,41 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
         UPDATE content_entries SET status = ${change.status}, position = ${change.position},
           field_values = ${JSON.stringify(change.values)}::jsonb, updated_at = ${change.at}
         WHERE id = ${id}`.execute(tx);
+    },
+
+    async jobEntries(jobId) {
+      const r = await sql<EntryRow>`
+        SELECT id, type_id, status, position, field_values, created_at, updated_at, created_by_job FROM content_entries
+        WHERE created_by_job = ${jobId}::uuid ORDER BY created_at, id`.execute(tx);
+      return r.rows.map(toEntryRecord);
+    },
+
+    async page(handle) {
+      const r = await sql<PageRow>`
+        SELECT id, handle, status, title_ar, title_en, body_ar, body_en, template, created_at, updated_at, created_by_job
+        FROM content_pages WHERE handle = ${handle}`.execute(tx);
+      const row = r.rows[0];
+      return row === undefined ? undefined : toPageRecord(row);
+    },
+
+    async insertPage(p) {
+      await sql`
+        INSERT INTO content_pages (store_id, id, handle, status, title_ar, title_en, body_ar, body_en, template, created_at, updated_at, created_by_job)
+        VALUES (${storeId}, ${p.id}, ${p.handle}, ${p.status}, ${p.titleAr}, ${p.titleEn}, ${p.bodyAr}, ${p.bodyEn}, ${p.template}, ${p.at}, ${p.at}, ${p.createdByJob ?? null}::uuid)`.execute(tx);
+    },
+
+    async updatePage(id, change) {
+      await sql`
+        UPDATE content_pages SET title_ar = ${change.titleAr}, title_en = ${change.titleEn}, body_ar = ${change.bodyAr}, body_en = ${change.bodyEn},
+          template = ${change.template}, status = ${change.status}, updated_at = ${change.at}
+        WHERE id = ${id}`.execute(tx);
+    },
+
+    async jobPages(jobId) {
+      const r = await sql<PageRow>`
+        SELECT id, handle, status, title_ar, title_en, body_ar, body_en, template, created_at, updated_at, created_by_job
+        FROM content_pages WHERE created_by_job = ${jobId}::uuid ORDER BY created_at, id`.execute(tx);
+      return r.rows.map(toPageRecord);
     },
 
     async deleteEntry(id) {
