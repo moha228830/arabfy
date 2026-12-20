@@ -1,0 +1,77 @@
+// The ready themes and the "start from a template" contract (spec 12.1, THM-9).
+//
+// A starter is a theme folder under `themes/<id>/` that the platform ships. Starting
+// from one copies its files into the store as a new theme version, writes the
+// merchant's choices into `config/settings_data.json` through a fixed allow-list
+// (never free text into a template), passes the full gate, and publishes it as
+// the store's first version. No model is involved.
+//
+// Who calls this: the compat module, for `GET /api/sanono` and
+// `POST /api/sanono/:id/start` (spec 13.3). The compat module creates the store
+// first (stores service), then calls `applyStarter`.
+
+/** A colour as `#rrggbb`, lower case. Anything else is refused before it reaches a theme. */
+export type HexColour = `#${string}`;
+
+/** The two languages a store can show. */
+export type StarterLocale = 'ar' | 'en';
+
+export interface StarterSummary {
+  /** The folder name under `themes/`, e.g. `base`. Stable: the page keeps it in links. */
+  readonly id: string;
+  readonly name: { readonly ar: string; readonly en: string };
+  readonly description: { readonly ar: string; readonly en: string };
+  /** The kind of shop it suits, e.g. `restaurant`, `fashion`, `general`. */
+  readonly category: string;
+  /** A path to a preview picture shipped with the theme, served by the platform; absent when the theme has none. */
+  readonly previewPath?: string;
+  /** Every starter is free in the first version (spec 22, decision 8). */
+  readonly priceUnits: 0;
+}
+
+/**
+ * What the merchant chose in the page's form, already validated by the caller.
+ * Fonts are names from the platform font list (`STARTER_FONTS`); a name the list
+ * does not have is refused by the caller, never guessed.
+ */
+export interface StarterChoices {
+  readonly storeName: { readonly ar: string; readonly en?: string };
+  /** `primary` is the brand colour; `secondary` the second colour of the chosen palette. */
+  readonly palette: { readonly primary: HexColour; readonly secondary: HexColour };
+  readonly fonts: { readonly ar: string; readonly en: string };
+  readonly defaultLanguage: StarterLocale;
+  /** The store's WhatsApp number in international form (`+974…`), or absent. */
+  readonly whatsapp?: string;
+  /** Opening hours as plain text, shown escaped. */
+  readonly hours?: { readonly ar: string; readonly en?: string };
+  /** A media id of a logo the caller already uploaded through the media module, or absent. */
+  readonly logoMediaId?: string;
+}
+
+export interface ApplyStarterInput {
+  readonly storeId: string;
+  readonly starterId: string;
+  readonly choices: StarterChoices;
+  /** Who started it, for the audit and the theme version's author. */
+  readonly actor: { readonly kind: 'account'; readonly id: string };
+}
+
+export type ApplyStarterResult =
+  | { readonly ok: true; readonly themeVersionId: string }
+  /** `unknown_starter`; `gate_failed` (a bug in a shipped theme, logged); `store_has_theme` (only a store with no theme yet may start from one). */
+  | { readonly ok: false; readonly reason: 'unknown_starter' | 'gate_failed' | 'store_has_theme' };
+
+export interface Starters {
+  list(): readonly StarterSummary[];
+  applyStarter(input: ApplyStarterInput): Promise<ApplyStarterResult>;
+}
+
+/**
+ * The platform font list: the only font names a starter accepts. Each one is a
+ * font the platform serves itself (no font from another site, spec 11.5).
+ * The themes agent fills the files; the names here are the page's own lists.
+ */
+export const STARTER_FONTS = {
+  ar: ['Tajawal', 'Cairo', 'Almarai', 'IBM Plex Sans Arabic', 'Readex Pro', 'El Messiri'],
+  en: ['Inter', 'Poppins', 'Montserrat', 'Playfair Display', 'Tajawal'],
+} as const;
