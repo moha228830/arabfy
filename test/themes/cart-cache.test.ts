@@ -2,6 +2,7 @@
 // rendered for a request that carries a cart with items is never stored in it and
 // never served from it; /cart is never kept. A request with no cart, or an empty
 // one, keeps using the cache.
+import { SHARED_PAGE_CACHE } from '../../src/kernel/http/shared-cache.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { badgeOf, seedShopWithProduct, Shopper, startCartHarness, type ShopWithProduct } from './cart-kit.ts';
 import type { Harness } from './storefront-kit.ts';
@@ -85,7 +86,7 @@ describe('the page cache and the cart', () => {
   it('says a page rendered for a cart with items is private too, and carries no validator', async () => {
     const other = await seedShopWithProduct(h, 'cartcache5');
     const a = new Shopper(h, other.subdomain);
-    expect((await a.get('/')).headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+    expect((await a.get('/')).headers['cache-control']).toBe(SHARED_PAGE_CACHE);
     await a.add(other.variantId);
     const page = await a.get('/');
     expect(page.headers['cache-control']).toBe('private, no-store');
