@@ -6,10 +6,11 @@ import * as empty from '../application/empty-answers.ts';
 
 const NO_CONTENT_ANSWER = undefined;
 
-export function emptyRoutes(routes: RouteScope): void {
+/** `startWired`: the catalogue, the person's own requests and the error reports have real answers (start-routes.ts). */
+export function emptyRoutes(routes: RouteScope, startWired = false): void {
   // The front door asks before anybody has signed in.
   routes.get('/api/examples', { kind: 'public' }, () => empty.EXAMPLES_ANSWER);
-  routes.get('/api/sanono', { kind: 'public' }, () => empty.SANONO_ANSWER);
+  if (!startWired) routes.get('/api/sanono', { kind: 'public' }, () => empty.SANONO_ANSWER);
   // No answer at all: pricing.js treats an answer it cannot read as «no prices» and leaves the section and the
   // currency pickers hidden. A well-formed empty answer would show the pickers with a single entry.
   routes.get('/api/pricing', { kind: 'public' }, () => NO_CONTENT_ANSWER);
@@ -17,13 +18,10 @@ export function emptyRoutes(routes: RouteScope): void {
   const signedIn = { kind: 'principal' } as const;
   routes.get('/api/stacks', signedIn, () => empty.STACKS_ANSWER);
   routes.get('/api/intake', signedIn, () => empty.INTAKE_ANSWER);
-  routes.get('/api/plans', signedIn, () => empty.PLANS_ANSWER);
-  routes.get('/api/points', signedIn, () => empty.POINTS_ANSWER);
-  routes.get('/api/model-tiers', signedIn, () => empty.MODEL_TIERS_ANSWER);
   routes.get('/api/github', signedIn, () => empty.GITHUB_ANSWER);
   routes.get('/api/integrations', signedIn, () => empty.INTEGRATIONS_ANSWER);
   routes.get('/api/notifications/whatsapp', signedIn, () => empty.WHATSAPP_ANSWER);
-  routes.get('/api/service-requests/mine', signedIn, () => empty.SERVICE_REQUESTS_MINE_ANSWER);
+  if (!startWired) routes.get('/api/service-requests/mine', signedIn, () => empty.SERVICE_REQUESTS_MINE_ANSWER);
 }
 
 /** The page's own error reports (`window.onerror`): taken, logged with the request's trace id, never echoed. */

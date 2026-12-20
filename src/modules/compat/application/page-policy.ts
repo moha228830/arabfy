@@ -6,6 +6,7 @@
 // hash follows, and a hash cannot be forged by anyone who cannot edit the file.
 // Nothing here is a constant copied from the page.
 import { createHash } from 'node:crypto';
+import type { UrlConfig } from '../../../kernel/http/urls.ts';
 
 const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/giu;
 const HANDLER_ATTRIBUTE = /\s(on[a-z]+)\s*=\s*"([^"]*)"/giu;
@@ -68,4 +69,14 @@ export function brandedPage(html: string, brand: string | undefined): string {
   if (brand === undefined) return html;
   if (!/^[a-z0-9-]{1,32}$/u.test(brand)) throw new Error(`not a usable brand name: ${brand}`);
   return html.replace('<html ', `<html data-brand="${brand}" `);
+}
+
+/**
+ * What the page may frame: any one host below the stores' domain, with its scheme and port (a preview
+ * lives at <token>--<store>.<stores domain>). Written the way the browser compares sources.
+ */
+export function previewFrameSource(urls: UrlConfig): string {
+  const defaultPort = urls.scheme === 'https' ? 443 : 80;
+  const port = urls.port === undefined || urls.port === defaultPort ? '' : `:${String(urls.port)}`;
+  return `${urls.scheme}://*.${urls.storesDomain}${port}`;
 }

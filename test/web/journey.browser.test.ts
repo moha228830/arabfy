@@ -187,8 +187,8 @@ describe('UI-10: a merchant’s first visit', () => {
 
   it('had no script error, no console error and no refused request but the editor’s own (m6)', () => {
     expect(problems).toEqual([]);
-    // The editor's three routes (m6), and the two refusals the recovery tests provoke on purpose.
-    const notYet = new Set(['404 POST /api/projects/:id/prompt', '404 GET /api/projects/:id/state', '404 GET /api/projects/:id/events', '401 POST /api/auth/login', '401 POST /api/auth/recover']);
+    // The editor's routes answer 503 while no studio runs in this rig (m6), and the two refusals the recovery tests provoke on purpose.
+    const notYet = new Set(['503 POST /api/projects/:id/prompt', '503 GET /api/projects/:id/state', '401 POST /api/auth/login', '401 POST /api/auth/recover']);
     expect(refused.filter((line) => !notYet.has(line))).toEqual([]);
   });
 });

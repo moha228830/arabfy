@@ -52,6 +52,8 @@ describe('TEN-3: isolation coverage', () => {
       expect(await isolationProblems(fresh.admin)).toEqual([]);
       // A table without store_id escapes row level security entirely, so every
       // such table must be named here on purpose. New tenant tables need no edit.
+      // service_requests, service_uploads and starter_operations (0021): made by a visitor or an account
+      // before any store is in question, read back only by the account that made them and platform admins.
       const platformTables = await fresh.admin.query<{ relname: string }>(
         `SELECT c.relname FROM pg_class c
           WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
@@ -68,8 +70,11 @@ describe('TEN-3: isolation coverage', () => {
         'order_transitions',
         'recovery_codes',
         'schema_migrations',
+        'service_requests',
+        'service_uploads',
         'sessions',
         'signup_allowlist',
+        'starter_operations',
         'stores',
         'stream_tickets',
         'usage_limits',

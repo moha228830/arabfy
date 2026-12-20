@@ -1,10 +1,11 @@
 // A server with only the compatibility routes, over the fakes of fakes.ts.
 import type { Principal } from '../../src/kernel/actor.ts';
 import { createFixedClock } from '../../src/kernel/clock.ts';
-import { compatRoutes } from '../../src/modules/compat/http/routes.ts';
+import { compatRoutes, STREAM_TIMINGS } from '../../src/modules/compat/http/routes.ts';
 import type { CompatDeps } from '../../src/modules/compat/index.ts';
 import { ACCOUNT_A, createFixture, type Fixture } from '../support/http-fixture.ts';
 import { createFakes, NOW, URLS, type Fakes } from './fakes.ts';
+import { createStartFakes } from './start-fakes.ts';
 
 export { CODES, NOW, URLS, createFakes, storeOf } from './fakes.ts';
 export type { Call, Fakes } from './fakes.ts';
@@ -29,7 +30,7 @@ export interface Rig {
 export async function createRig(principal: Principal = ACCOUNT_A): Promise<Rig> {
   const fakes = createFakes();
   const deps: CompatDeps = { identity: fakes.identity, stores: fakes.stores, clock: createFixedClock(NOW), urls: URLS };
-  const fx = await createFixture({ bare: true, extra: [compatRoutes(deps)] });
+  const fx = await createFixture({ bare: true, extra: [compatRoutes(deps, STREAM_TIMINGS, createStartFakes({ authenticate: () => Promise.resolve(undefined) }, []).deps)] });
   const token = fx.login(principal);
   return {
     fx,

@@ -23,10 +23,10 @@ afterAll(async () => {
 const declared = (): Set<string> => new Set(rig.fx.routes().filter((r) => r.surface === 'api').map((r) => r.path));
 const unavailable = (): Set<string> => new Set(UNAVAILABLE.map((u) => u.path));
 
-describe('the 91 routes of compat-routes.md', () => {
+describe('the 92 routes of compat-routes.md', () => {
   it('are all read from the table', () => {
-    expect(PAGE_ROUTES).toHaveLength(91);
-    expect(new Set(PAGE_ROUTES).size).toBe(91);
+    expect(PAGE_ROUTES).toHaveLength(92);
+    expect(new Set(PAGE_ROUTES).size).toBe(92);
   });
 
   it('each is declared or named unavailable', () => {

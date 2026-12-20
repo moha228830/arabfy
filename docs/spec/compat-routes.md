@@ -10,10 +10,10 @@
 
 | العدد | الجواب |
 | --- | --- |
-| 39 | يُنفَّذ |
+| 40 | يُنفَّذ |
 | 46 | فارغ |
 | 6 | يُحسم عند النقل |
-| **91** | **المجموع** |
+| **92** | **المجموع** |
 
 | المسار | الجواب | ملاحظة | يناديه |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@
 | `/api/domains/orders/:id` | فارغ | الاستضافة مركزية والدومين الخاص مؤجّل | infrastructure-center.js، publish-flow.js |
 | `/api/domains/quote` | فارغ | الاستضافة مركزية والدومين الخاص مؤجّل | infrastructure-center.js، publish-flow.js |
 | `/api/domains/search` | فارغ | الاستضافة مركزية والدومين الخاص مؤجّل | infrastructure-center.js، publish-flow.js |
-| `/api/errors/client` | يُنفَّذ | تسجيل خطأ الصفحة | index.html |
+| `/api/errors/client` | يُنفَّذ | تسجيل خطأ الصفحة برقم التتبّع، بحدّ حجم وحدّ لكل عنوان ودون بيانات شخصية | index.html |
 | `/api/examples` | فارغ | الثيمات الجاهزة تُعرض من /api/sanono فقط | index.html |
 | `/api/examples/:id` | فارغ | الثيمات الجاهزة تُعرض من /api/sanono فقط | index.html |
 | `/api/github` | فارغ | لا مشاريع بكود ولا تكاملات | index.html |
@@ -98,7 +98,8 @@
 | `/api/publication-reviews` | فارغ | لا مشاريع بكود ولا تكاملات | publication-reviews.js |
 | `/api/purchase` | فارغ | لا مشاريع بكود ولا تكاملات | index.html |
 | `/api/sanono` | يُنفَّذ | الثيمات الجاهزة والبدء من قالب | index.html |
-| `/api/sanono/:id` | يُنفَّذ | الثيمات الجاهزة والبدء من قالب | index.html |
+| `/api/sanono/:id` | يُنفَّذ | بطاقة ثيم جاهز واحد | index.html |
+| `/api/sanono/:id/start` | يُنفَّذ | البدء من قالب بلا نموذج: متجر ثم الثيم، وحساب الدخول هو حساب Arabfy (لا يُقرأ `owner`) | index.html |
 | `/api/server-monitor/:id` | فارغ | الاستضافة مركزية والدومين الخاص مؤجّل | resource-center.js |
 | `/api/servers` | فارغ | الاستضافة مركزية والدومين الخاص مؤجّل | index.html، infrastructure-center.js، publish-flow.js |
 | `/api/servers/:id` | فارغ | الاستضافة مركزية والدومين الخاص مؤجّل | infrastructure-center.js، publish-flow.js |
