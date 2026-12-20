@@ -11,7 +11,7 @@ import type { StudioConfig } from './config.ts';
 import { systemClock, type Clock } from './kernel/clock.ts';
 import type { Database } from './kernel/db/index.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
-import type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier } from './modules/compat/index.ts';
+import type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier, TierChoices } from './modules/compat/index.ts';
 import { createGateRecheck, createThemePublisher, createThemeVersions, LIMITS, runGate, type ThemeVersions } from './modules/themes/index.ts';
 import { createPreviewTokens } from './modules/themes/application/preview-token.ts';
 import { createPostgresThemeVersions } from './modules/themes/infra/data/postgres-theme-versions.ts';
@@ -34,6 +34,7 @@ import { createPostgresUsageLimits } from './modules/studio/infra/usage/postgres
 import { createPostgresUsageStatement } from './modules/studio/infra/usage/postgres-usage-statement.ts';
 import { createDockerApi } from './modules/studio/infra/workshop/docker-api.ts';
 import { createDockerWorkshopProvider } from './modules/studio/infra/workshop/provider.ts';
+import type { StudioUploads } from './studio-uploads.ts';
 import { listVersions, renewPreviewToken } from './studio-sql.ts';
 import { theme as contract } from './studio-contract.ts';
 
@@ -62,6 +63,8 @@ export interface StudioRuntimeInput {
   readonly clock?: Clock;
   readonly workshopImage?: string;
   readonly seams?: StudioSeams;
+  /** The durable attachments and tier choices (createStudioUploads). Without them both live in memory, lost at a restart. */
+  readonly uploads?: Pick<StudioUploads, 'attachments' | 'tierChoices'>;
   readonly log?: (line: string) => void;
 }
 
@@ -93,6 +96,15 @@ const TIER: ModelTier = {
   costBand: 2,
   vision: false,
 };
+
+function memoryTierChoices(): TierChoices {
+  const chosen = new Map<string, string>();
+  return {
+    get: (storeId) => Promise.resolve(chosen.get(storeId)),
+    set: (storeId, tierId) => Promise.resolve(void chosen.set(storeId, tierId)),
+    many: (storeIds) => Promise.resolve(new Map(storeIds.flatMap((id) => (chosen.has(id) ? [[id, chosen.get(id) ?? ''] as const] : [])))),
+  };
+}
 
 function versionsOf(themes: ThemeVersions, list: CompatVersions['list'], publisher: ReturnType<typeof createThemePublisher>): CompatVersions {
   return {
@@ -165,7 +177,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
   const compat: CompatStudio = {
     jobs,
     stop: (address) => runner.cancel(address),
-    attachments: createAttachmentShelf(),
+    attachments: input.uploads?.attachments ?? createAttachmentShelf(),
     balance: (accountId, now) => balanceOf({ spend: usage, limits, defaults: caps }, accountId, now),
     statement: createPostgresUsageStatement(db),
     spentOnJob: (storeId, jobId) => usage.forJob(storeId, jobId),
@@ -173,6 +185,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     previews,
     tiers: [TIER],
     defaultTierId: TIER_ID,
+    tierChoices: input.uploads?.tierChoices ?? memoryTierChoices(),
     buildFloorUnits: BUILD_FLOOR_UNITS,
     previewIdleMs: seams.previewIdleMs ?? LIMITS.previewTokenTtlMs,
   };

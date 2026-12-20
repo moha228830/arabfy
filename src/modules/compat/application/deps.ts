@@ -24,7 +24,7 @@ export type CompatIdentity = Pick<
 
 export type CompatStores = Pick<
   StoresService,
-  'actorIn' | 'createStore' | 'listMyStores' | 'renameStore' | 'starStore' | 'changeSubdomain' | 'closeStore'
+  'actorIn' | 'createStore' | 'listMyStores' | 'renameStore' | 'updateProfile' | 'starStore' | 'changeSubdomain' | 'closeStore'
 >;
 
 export interface CompatDeps {

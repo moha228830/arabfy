@@ -9,7 +9,7 @@ import { Refusal } from './refusal.ts';
 import * as words from '../domain/studio-messages.ts';
 import { PLANS_ANSWER } from './empty-answers.ts';
 import { studioOf } from './studio-access.ts';
-import type { ModelTier } from './studio-port.ts';
+import type { CompatStudio, ModelTier } from './studio-port.ts';
 
 /** The page counts 1000 units to the dollar; the ledger counts a million micro-dollars. */
 const MICRO_PER_UNIT = 1000n;
@@ -62,16 +62,17 @@ export function readTiers(deps: CompatDeps): { tiers: readonly ModelTier[]; defa
   return { tiers: deps.studio.tiers, defaults: { dsh: defaultTierId, 'dsh-fast': defaultTierId, 'dsh-pro': defaultTierId } };
 }
 
-/** The tier each store asked for. The relay enforces the one model the platform is set to (spec 12.6), so this is a note, not a switch. */
-const chosen = new WeakMap<object, Map<string, string>>();
+/** The tier a store picked, when it is still one the platform offers; otherwise the platform's default. */
+export function tierOf(studio: CompatStudio, picked: string | undefined): string {
+  return picked !== undefined && studio.tiers.some((tier) => tier.id === picked) ? picked : studio.defaultTierId;
+}
 
-export function chooseTier(deps: CompatDeps, storeId: string, raw: unknown): { tierId: string } {
+/** The tier each store asked for, kept per store. The relay enforces the one model the platform is set to (spec 12.6), so this is a note, not a switch. */
+export async function chooseTier(deps: CompatDeps, storeId: string, raw: unknown): Promise<{ tierId: string }> {
   const studio = studioOf(deps);
   const tierId = stringField(bodyOf(raw), 'tierId')?.trim() ?? '';
   if (!studio.tiers.some((tier) => tier.id === tierId)) throw new Refusal(400, words.TIER_UNKNOWN);
-  const held = chosen.get(studio) ?? new Map<string, string>();
-  chosen.set(studio, held);
-  held.set(storeId, tierId);
+  await studio.tierChoices.set(storeId, tierId);
   return { tierId };
 }
 

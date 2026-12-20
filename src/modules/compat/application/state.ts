@@ -7,6 +7,7 @@ import type { Principal } from '../../../kernel/actor.ts';
 import { previewOrigin, storeOrigin } from '../../../kernel/http/urls.ts';
 import * as words from '../domain/studio-messages.ts';
 import type { CompatDeps } from './deps.ts';
+import { tierOf } from './points.ts';
 import { isBusy, messagesOf, openQuestion, requestOf, verdictOf, type JobWithEvents, type ViewMessage } from './job-view.ts';
 import { keeperOf } from './preview-link.ts';
 import { actorOf, studioOf, summaryOf } from './studio-access.ts';
@@ -33,6 +34,8 @@ export interface StateAnswer {
   readonly surfaces: readonly never[];
   readonly accounts: { readonly accounts: readonly never[] };
   readonly connections: readonly never[];
+  /** The tier the store picked, or the platform's default. */
+  readonly tierId: string;
 }
 
 /** The jobs of a store, newest first, each with its events oldest first. */
@@ -90,5 +93,6 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
     surfaces: [],
     accounts: { accounts: [] },
     connections: [],
+    tierId: tierOf(studio, await studio.tierChoices.get(storeId)),
   };
 }

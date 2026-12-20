@@ -3,8 +3,8 @@
 //   1. the theme and the whole form are checked first: a refusal has made nothing;
 //   2. the same operation id from the same account is the same store: it is
 //      answered, not made again;
-//   3. the store is created, the logo kept through the media module, the
-//      starter applied. A failure after the store exists closes it, so the
+//   3. the store is created, its profile written (names, WhatsApp), the logo kept
+//      through the media module, the starter applied. A failure after the store exists closes it, so the
 //      page's list never shows a store with no theme (closed stores are the
 //      page's «archived» and are deleted by the worker after their 30 days);
 //   4. the operation is recorded last. Two requests of one operation that race
@@ -52,6 +52,13 @@ async function build(ctx: StartContext, principal: Principal, themeId: string, f
   try {
     const actor = await ctx.stores.actorIn(principal, store.id);
     if (actor === undefined) throw new Refusal(503, words.START_FAILED);
+    // What the storefront reads about the store itself: both names and the WhatsApp number. The
+    // language and the currency went in with the store; the hours are a setting of the theme.
+    await ctx.stores.updateProfile(actor, {
+      nameAr: form.storeName.ar,
+      ...(form.storeName.en === undefined ? {} : { nameEn: form.storeName.en }),
+      whatsapp: form.whatsapp,
+    });
     const logoMediaId = await keepLogo(ctx, actor, form);
     const applied = await ctx.starters.applyStarter({
       storeId: store.id,

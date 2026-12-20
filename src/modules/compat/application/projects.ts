@@ -8,6 +8,7 @@ import * as words from '../domain/messages.ts';
 import type { CompatDeps } from './deps.ts';
 import { refusalOf, through } from './failures.ts';
 import { bodyOf, idOf, stringField, trimmedField } from './input.ts';
+import { tierOf } from './points.ts';
 import { projectOf, type ProjectView } from './project-view.ts';
 import { Refusal } from './refusal.ts';
 
@@ -32,7 +33,10 @@ async function actorFor(deps: CompatDeps, principal: Principal, rawId: string): 
 
 export async function listProjects(deps: CompatDeps, principal: Principal): Promise<{ projects: ProjectView[] }> {
   const stores = await deps.stores.listMyStores(principal);
-  return { projects: stores.map((store) => projectOf(store, deps.urls)) };
+  const studio = deps.studio;
+  if (studio === undefined) return { projects: stores.map((store) => projectOf(store, deps.urls)) };
+  const picked = await studio.tierChoices.many(stores.map((store) => store.id));
+  return { projects: stores.map((store) => ({ ...projectOf(store, deps.urls), tierId: tierOf(studio, picked.get(store.id)) })) };
 }
 
 function languageOf(body: Record<string, unknown>): string | undefined {
@@ -65,7 +69,9 @@ export async function openProject(deps: CompatDeps, principal: Principal, rawId:
   const stores = await deps.stores.listMyStores(principal);
   const found = stores.find((store) => store.id === idOf(rawId));
   if (found === undefined) throw new Refusal(404, words.PROJECT_NOT_FOUND);
-  return { project: projectOf(found, deps.urls) };
+  const studio = deps.studio;
+  const view = projectOf(found, deps.urls);
+  return { project: studio === undefined ? view : { ...view, tierId: tierOf(studio, await studio.tierChoices.get(found.id)) } };
 }
 
 export async function renameProject(deps: CompatDeps, principal: Principal, rawId: string, raw: unknown): Promise<{ project: ProjectView }> {
