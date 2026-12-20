@@ -1,0 +1,18 @@
+// The checkout module's public surface (spec 5.2): the use cases of the cart, the
+// coupons, the delivery zones and the cash-on-delivery fee, and the `CheckoutHold`
+// the orders module calls on its own transaction (spec 10.2). Postgres lives in
+// infra/ and is built in the composition root.
+export { createCheckoutHold } from './application/hold.ts';
+export type { HoldDeps } from './application/hold.ts';
+export { createCheckoutService } from './application/service.ts';
+export type { CheckoutService, MerchantCheckout, StorefrontCheckout } from './application/service.ts';
+export type { CheckoutDeps } from './application/context.ts';
+export type { CheckoutRepository, CheckoutTx, HoldData, HoldDataFactory, StoreDirectory } from './application/ports.ts';
+export type { AddInput, CartLineView, CartNotice, CartRequest, CartResult, CartView, ChangeInput, UpdateInput } from './application/cart.ts';
+export type { CheckoutSettingsView, CouponView, Page, PageInput, SettingsInput, ZoneView } from './application/merchant.ts';
+export type { Swept } from './application/sweeper.ts';
+export { CART_IDLE_DAYS } from './application/sweeper.ts';
+export type { CouponInput, ZoneInput } from './domain/merchant-input.ts';
+export { MAX_LINES, MAX_LINE_QUANTITY, computeQuote } from './domain/totals.ts';
+export type { CouponTerms, QuoteInput } from './domain/totals.ts';
+export type { CheckoutHold, PaymentMethod, Quote, QuotedLine, QuoteRequest, RequestedLine } from './domain/quote.ts';

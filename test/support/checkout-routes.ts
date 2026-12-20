@@ -1,0 +1,31 @@
+// The checkout module's merchant route plugin with test doubles for its use cases,
+// for the generated route tests (TEN-4, TEN-5, SEC-3, PLT-1, PLT-3). The doubles
+// answer a fixed value and never touch a database: what the routes do with the
+// real use cases is asked over HTTP in test/checkout/*.test.ts.
+import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
+import { merchantRoutes, type MerchantApi } from '../../src/modules/checkout/http/merchant-routes.ts';
+import type { CheckoutSettingsView, CouponView, ZoneView } from '../../src/modules/checkout/index.ts';
+
+const WHEN = new Date('2030-01-01T00:00:00.000Z');
+const ID = '99999999-9999-4999-8999-999999999999';
+
+const COUPON: CouponView = { id: ID, code: 'DOUBLE', kind: 'percent', percent: '10', amountMinor: null, maxUses: null, usedCount: 0, expiresAt: null, createdAt: WHEN };
+const ZONE: ZoneView = { id: ID, nameAr: '', nameEn: 'double', feeMinor: '0', freeThresholdMinor: null, active: true, createdAt: WHEN };
+const SETTINGS: CheckoutSettingsView = { codFeeEnabled: false, codFeeMinor: '0', activeZones: 1 };
+
+const CHECKOUT_DOUBLE: MerchantApi = {
+  listCoupons: () => Promise.resolve({ items: [COUPON], next: undefined }),
+  getCoupon: () => Promise.resolve(COUPON),
+  createCoupon: () => Promise.resolve(COUPON),
+  updateCoupon: () => Promise.resolve(COUPON),
+  deleteCoupon: () => Promise.resolve(),
+  listZones: () => Promise.resolve({ items: [ZONE], next: undefined }),
+  getZone: () => Promise.resolve(ZONE),
+  createZone: () => Promise.resolve(ZONE),
+  updateZone: () => Promise.resolve(ZONE),
+  deleteZone: () => Promise.resolve(),
+  getCheckoutSettings: () => Promise.resolve(SETTINGS),
+  saveCheckoutSettings: () => Promise.resolve(SETTINGS),
+};
+
+export const CHECKOUT_ROUTE_PLUGINS: readonly RoutePlugin[] = [merchantRoutes({ checkout: CHECKOUT_DOUBLE })];
