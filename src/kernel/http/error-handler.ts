@@ -8,6 +8,7 @@ import { messageFor, pickLanguage, type MessageCatalog } from './messages.ts';
 
 const STATUS: Readonly<Record<ErrorKind, number>> = {
   invalid: 400,
+  unprocessable: 422,
   unauthenticated: 401,
   forbidden: 403,
   not_found: 404,
