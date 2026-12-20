@@ -22,12 +22,7 @@ export function cookieValue(header: string | undefined): string | undefined {
  * neither this host's nor `null` otherwise. The token in the address is the other half: a page of another site
  * does not know it.
  */
-export function fromOtherSite(request: FastifyRequest, ownOrigin: string): boolean {
-  const site = request.headers['sec-fetch-site'];
-  if (typeof site === 'string') return site !== 'same-origin';
-  const from = request.headers.origin;
-  return from !== undefined && from !== 'null' && from !== ownOrigin;
-}
+export { fromOtherSite } from '../../../kernel/http/same-origin.ts';
 
 export function escapeRegExp(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);

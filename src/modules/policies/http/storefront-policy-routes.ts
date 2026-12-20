@@ -6,7 +6,9 @@
 // merchant typed is escaped.
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
-import { platformOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
+import { PRIVATE_NO_STORE, SHARED_PAGE_CACHE } from '../../../kernel/http/shared-cache.ts';
+import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
+import type { UrlConfig } from '../../../kernel/http/urls.ts';
 import type { StorePoliciesService } from '../application/service.ts';
 import { isStorePolicyKind, type PolicyLanguage } from '../application/kinds.ts';
 
@@ -29,12 +31,12 @@ function plain(reply: FastifyReply, status: number, text: string): FastifyReply 
 }
 
 export function storefrontPolicyRoutes(deps: StorefrontPolicyDeps): FastifyPluginAsync {
-  const csp = `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors ${platformOrigin(deps.urls)}`;
   return async (app: FastifyInstance): Promise<void> => {
     app.addHook('onSend', async (_request, reply, payload) => {
-      reply.header('content-security-policy', csp);
-      reply.header('x-content-type-options', 'nosniff');
-      reply.header('cache-control', 'public, max-age=0, must-revalidate');
+      setStorefrontHeaders(reply, deps.urls);
+      // A policy page that is there is kept by a shared cache for a minute, per language (SCL-2); a refusal is not kept.
+      reply.header('cache-control', reply.statusCode === 200 ? SHARED_PAGE_CACHE : PRIVATE_NO_STORE);
+      if (reply.statusCode === 200) reply.header('vary', 'accept-language');
       return payload;
     });
 

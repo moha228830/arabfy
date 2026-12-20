@@ -13,6 +13,8 @@ import { isAppError, type AppError } from '../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
 import { KERNEL_MESSAGES, createMessageCatalog, messageFor, pickLanguage } from '../../../kernel/http/messages.ts';
 import { mergeMessages } from '../../../kernel/http/merge-messages.ts';
+import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
+import { fromOtherSite } from '../../../kernel/http/same-origin.ts';
 import { storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
 import type { FormIntake } from '../application/service.ts';
 import type { FormKind } from '../application/ports.ts';
@@ -64,9 +66,8 @@ function doorFor(deps: StorefrontFormDeps, kind: FormKind): (request: FastifyReq
   return async (request, reply) => {
     const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
     if (host.kind !== 'store') return reply.code(404).header('content-type', 'text/plain; charset=utf-8').send('Not found');
-    // A form posted from another site: refused. A request with no Origin is not a browser form, and carries no cookie to abuse.
-    const origin = request.headers.origin;
-    if (origin !== undefined && origin !== storeOrigin(deps.urls, host.subdomain)) {
+    // A form posted from a page of another origin (another store included): refused.
+    if (fromOtherSite(request, storeOrigin(deps.urls, host.subdomain))) {
       return reply.code(403).header('content-type', 'text/plain; charset=utf-8').send('Forbidden');
     }
     const fields = fieldsOf(request.body);
@@ -91,8 +92,7 @@ export function storefrontFormRoutes(deps: StorefrontFormDeps): FastifyPluginAsy
 
     app.addHook('onSend', async (_request, reply, payload) => {
       reply.header('cache-control', 'no-store');
-      reply.header('x-content-type-options', 'nosniff');
-      reply.header('content-security-policy', "default-src 'none'");
+      setStorefrontHeaders(reply, deps.urls);
       return payload;
     });
 

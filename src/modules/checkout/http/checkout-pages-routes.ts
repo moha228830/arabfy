@@ -18,6 +18,7 @@ import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest 
 import { AppError, isAppError } from '../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
 import type { MessageCatalog } from '../../../kernel/http/messages.ts';
+import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
 import { checkoutOrigin, storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
 import type { CheckoutPages } from '../application/checkout-pages.ts';
 import { NO_STYLE } from '../application/page-style.ts';
@@ -62,12 +63,12 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
 
     // The store host's form: a session for the cart, and the browser goes to the checkout host.
     app.post('/checkout', { bodyLimit: BODY_LIMIT_BYTES }, async (request, reply) => {
-      reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff');
+      reply.header('cache-control', 'no-store');
+      setStorefrontHeaders(reply, urls);
       const host = classifyHost(normalizeHostHeader(request.headers.host), urls);
       if (host.kind !== 'store') return plain(reply, 404, 'Not found');
-      // A checkout started from a page of another site: refused. A request with no Origin is not a browser form.
-      const from = request.headers.origin;
-      if (from !== undefined && from !== storeOrigin(urls, host.subdomain)) return plain(reply, 403, 'Forbidden');
+      // A checkout started from a page of another origin (another store included): refused.
+      if (fromOtherSite(request, storeOrigin(urls, host.subdomain))) return plain(reply, 403, 'Forbidden');
       try {
         const started = await pages.start({ subdomain: host.subdomain, cartToken: cookieValue(request.headers.cookie) });
         return reply.code(303).header('location', started === undefined ? '/cart' : `${origin}/c/${started.token}`).send();
@@ -81,7 +82,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
     app.get(STYLESHEET_PATH, { constraints: onCheckoutHost }, async (request, reply) => {
       // The store's accent colour and font, from its published theme's settings as data; the engine's own look when there are none.
       const style = await pages.style(queryText(request, 's') ?? '').catch(() => NO_STYLE);
-      return reply.code(200).header('content-type', 'text/css; charset=utf-8').header('cache-control', 'public, max-age=60').header('x-content-type-options', 'nosniff').send(stylesheetFor(style));
+      return replies.secure(reply).code(200).header('content-type', 'text/css; charset=utf-8').header('cache-control', 'public, max-age=60').send(stylesheetFor(style));
     });
 
     app.get('/c/:token', { constraints: onCheckoutHost }, async (request, reply) => {

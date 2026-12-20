@@ -182,7 +182,9 @@ describe('the storefront page', () => {
   it('a script-free page under its own policy, never cached by a shared proxy for ever', async () => {
     const reply = await kit.get(kit.storefront, a.host, '/policies/return');
     expect(reply.headers['content-security-policy']).toContain("default-src 'none'");
-    expect(reply.headers['content-security-policy']).not.toContain('script-src');
+    // The one policy of a store address (11.3): the page has no script, and nothing in the policy lets it have one but its own site's files.
+    expect(reply.body).not.toMatch(/<script/iu);
+    expect(reply.headers['referrer-policy']).toBe('no-referrer');
     expect(reply.headers['x-content-type-options']).toBe('nosniff');
     expect(reply.headers['set-cookie']).toBeUndefined();
   });
