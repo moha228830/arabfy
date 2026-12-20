@@ -1,3 +1,5 @@
 # Fake 20-hex preview tokens in tests, flagged before the inline gitleaks:allow markers were added.
 d3efe0ca55855cb0e1d83a8508d91bd10a5b1f53:test/kernel/urls.test.ts:generic-api-key:8
 d3efe0ca55855cb0e1d83a8508d91bd10a5b1f53:test/kernel/hosts.test.ts:generic-api-key:6
+# A sample idempotency key in a checkout test, not a secret.
+5910aa898884928570a11b6b66871bb38982f8c6:test/checkout-pages/place.test.ts:generic-api-key:66
