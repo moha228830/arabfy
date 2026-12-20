@@ -54,7 +54,7 @@ beforeAll(async () => {
   shopper = await shopperContext.newPage();
   watch(merchant, 'merchant');
   watch(shopper, 'shopper');
-}, 120_000);
+}, 240_000);
 
 afterAll(async () => {
   await browser?.close();

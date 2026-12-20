@@ -187,6 +187,8 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): AdminR
                  count(*) FILTER (WHERE state = 'failed' AND state_since > ${now}::timestamptz - interval '1 day')::text AS failed
             FROM build_jobs`.execute(tx);
         const requests = await sql<{ n: string }>`SELECT count(*)::text AS n FROM service_requests WHERE status = 'pending'`.execute(tx);
+        const alert = await sql<{ value_permille: number | null; sample: number; firing: boolean }>`SELECT value_permille, sample, firing FROM platform_alerts WHERE key = 'build_success'`.execute(tx);
+        const a = alert.rows[0];
         const o = outbox.rows[0];
         const j = jobs.rows[0];
         return {
@@ -194,6 +196,7 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): AdminR
           outbox: { pending: Number(o?.pending ?? 0), dead: Number(o?.dead ?? 0), oldestPendingSeconds: Math.max(0, Math.round(o?.oldest ?? 0)) },
           jobs: { queued: Number(j?.queued ?? 0), running: Number(j?.running ?? 0), failedLastDay: Number(j?.failed ?? 0) },
           requests: { pending: Number(requests.rows[0]?.n ?? 0) },
+          buildSuccess: { ratePermille: a?.value_permille ?? undefined, sample: a?.sample ?? 0, firing: a?.firing ?? false },
           checkedAt: now,
         };
       }),

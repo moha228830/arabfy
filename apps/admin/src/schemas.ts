@@ -53,5 +53,6 @@ export const Health = z.object({
   outbox: z.object({ pending: z.number(), dead: z.number(), oldestPendingSeconds: z.number() }),
   jobs: z.object({ queued: z.number(), running: z.number(), failedLastDay: z.number() }),
   requests: z.object({ pending: z.number() }),
+  buildSuccess: z.object({ ratePermille: z.number().nullish(), sample: z.number(), firing: z.boolean() }),
   checkedAt: z.string(),
 });

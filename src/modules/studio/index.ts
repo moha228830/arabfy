@@ -14,3 +14,5 @@ export type { AttachmentMediaType, CheckedAttachment } from './application/attac
 export { balanceOf, statementPage, STATEMENT_PAGE, microUsdToUsdText } from './application/usage/index.ts';
 export type { Balance, StatementPage, StatementRow, UsageStatementSource } from './application/usage/index.ts';
 export type { UploadFile, ExtractResult } from './application/extract/index.ts';
+export { BUILD_SUCCESS, buildSuccessRate, shouldFire } from './domain/build-success.ts';
+export type { BuildOutcome, BuildSuccessRate } from './domain/build-success.ts';

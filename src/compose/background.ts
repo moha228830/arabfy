@@ -1,6 +1,6 @@
 // What the program does on its own, on timers (spec 14, 15): the outbox dispatcher that delivers every
 // announced event to its consumers, the notifications worker that sends mail and writes reminders, and
-// the daily retention pass that erases stores closed for 31 days. The two sweeps that end what nobody answered
+// the build success check (BLD-13), the daily retention pass that erases stores closed for 31 days. The two sweeps that end what nobody answered
 // (orders past their confirmation time, carts idle for 30 days) run here as well. Each is safe beside a second copy of
 // itself on another process: the dispatcher claims an event with FOR UPDATE SKIP LOCKED, the worker locks
 // the mail it sends, and retention is idempotent (a store already purged is not listed again).
@@ -21,6 +21,7 @@ import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import type { Mailer } from '../modules/notifications/index.ts';
 import { createLogMailer } from '../modules/notifications/infra/log-mailer.ts';
 import { createPostgresNotifications, type Notifications } from '../modules/notifications/infra/create-notifications.ts';
+import { createBuildSuccessCheck } from '../modules/studio/infra/health/postgres-build-success.ts';
 import type { CheckoutService } from '../modules/checkout/index.ts';
 import type { OrdersService } from '../modules/orders/index.ts';
 import type { StoresService } from '../modules/stores/index.ts';
@@ -36,11 +37,13 @@ export interface BackgroundIntervals {
   readonly expireMs: number;
   /** The retention pass (and the sweep of idle carts, which is as slow). */
   readonly retentionMs: number;
+  /** The build success check (spec 18, BLD-13): the rate of the newest real jobs, and its alert. */
+  readonly buildSuccessMs: number;
   /** The wait before the first retention pass after start. */
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, buildSuccessMs: 60_000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -110,6 +113,7 @@ export function composeBackground(input: BackgroundInput): Background {
   const dispatcher = createDispatcher({ db, clock });
   dispatcher.register(notifications.consumer);
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
+  const buildSuccess = createBuildSuccessCheck({ db, clock });
   const retention = createRetention({
     stores: input.stores,
     purge: createPostgresPurge(db),
@@ -120,6 +124,7 @@ export function composeBackground(input: BackgroundInput): Background {
     repeating('outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs),
     repeating('notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs),
     repeating('expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs),
+    repeating('build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs),
     repeating('retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs),
     repeating('carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs),
   ];
