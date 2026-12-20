@@ -57,6 +57,7 @@ function sendPage(request: FastifyRequest, reply: FastifyReply, response: PageRe
   if (response.preview) reply.header('referrer-policy', 'no-referrer');
   if (response.noindex) reply.header('x-robots-tag', 'noindex');
   if (response.retryAfterSeconds !== undefined) reply.header('retry-after', String(response.retryAfterSeconds));
+  if (response.location !== undefined) reply.header('location', response.location);
   reply.header('content-type', 'text/html; charset=utf-8');
   if (response.etag !== undefined) {
     reply.header('etag', response.etag);

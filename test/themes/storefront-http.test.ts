@@ -243,12 +243,10 @@ describe('hosts and stores that are not open', () => {
     expect(h.calls.renders).toBe(before);
   });
 
-  it('a store waiting for approval is served, with noindex', async () => {
+  it('a store waiting for approval is not shown to the public (SEC-11)', async () => {
     const res = await h.get(storeHost('pending-shop'), '/');
-    expect(res.statusCode).toBe(200);
-    expect(isThemePage(res.body)).toBe(true);
-    expect(res.body).toContain('<meta name="robots" content="noindex">');
-    expect(res.headers['x-robots-tag']).toBe('noindex');
+    expect(res.statusCode).toBe(404);
+    expect(isThemePage(res.body)).toBe(false);
   });
 
   it('an active store does not carry noindex', async () => {

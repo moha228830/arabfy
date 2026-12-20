@@ -78,6 +78,19 @@ const FORM_ACTIONS: Readonly<Record<FormType, string>> = {
 
 const isFormType = (name: string): name is FormType => FORM_TYPES.some((t) => t === name);
 
+/**
+ * The decoy field of the forms the content module receives (spec 9.5): the name is the one it checks
+ * (`HONEYPOT_FIELD`, held equal by test/themes/form-honeypot.test.ts), so a program that fills every input is
+ * turned away. Hidden from the eye by the usual clipped box and from a reader and the keyboard by
+ * `aria-hidden` and `tabindex`; never `type="hidden"` or `display:none`, which a program skips. The box has no
+ * offset, so it makes nothing to scroll to in either direction of writing.
+ */
+const DECOY_FIELD =
+  '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">' +
+  '<input type="text" name="website_url" value="" tabindex="-1" autocomplete="off"></div>';
+
+const FORMS_WITH_DECOY: readonly FormType[] = ['contact', 'newsletter'];
+
 /** `{% form 'cart_add', product %}`: a post form the engine owns, with its type field. */
 export class FormTag extends Tag {
   private readonly type: FormType;
@@ -96,7 +109,8 @@ export class FormTag extends Tag {
     const type = escapeHtml(this.type);
     emitter.write(
       `<form method="post" action="${FORM_ACTIONS[this.type]}" data-form-type="${type}">` +
-        `<input type="hidden" name="form_type" value="${type}">`,
+        `<input type="hidden" name="form_type" value="${type}">` +
+        (FORMS_WITH_DECOY.includes(this.type) ? DECOY_FIELD : ''),
     );
     ctx.push({ form: { type: this.type, errors: [], posted_successfully: false } });
     try {

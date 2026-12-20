@@ -82,6 +82,10 @@ export interface ProductSeed {
   readonly titleEn?: string;
   readonly descriptionAr?: string;
   readonly descriptionEn?: string;
+  readonly seoTitleAr?: string;
+  readonly seoTitleEn?: string;
+  readonly seoDescriptionAr?: string;
+  readonly seoDescriptionEn?: string;
   readonly optionNamesAr?: readonly string[];
   readonly optionNamesEn?: readonly string[];
   readonly fields?: Readonly<Record<string, unknown>>;
@@ -100,8 +104,9 @@ export async function seedProduct(td: TestDatabase, storeId: string, seed: Produ
   await td.admin.query(
     `INSERT INTO catalog_products
        (store_id, id, handle, status, title_ar, title_en, description_ar, description_en,
-        option_names_ar, option_names_en, fields, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::timestamptz, now()))`,
+        option_names_ar, option_names_en, fields, created_at,
+        seo_title_ar, seo_title_en, seo_description_ar, seo_description_en)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::timestamptz, now()), $13, $14, $15, $16)`,
     [
       storeId,
       id,
@@ -115,6 +120,10 @@ export async function seedProduct(td: TestDatabase, storeId: string, seed: Produ
       seed.optionNamesEn ?? [],
       JSON.stringify(seed.fields ?? {}),
       seed.createdAt ?? null,
+      seed.seoTitleAr ?? '',
+      seed.seoTitleEn ?? '',
+      seed.seoDescriptionAr ?? '',
+      seed.seoDescriptionEn ?? '',
     ],
   );
   const variantIds: string[] = [];

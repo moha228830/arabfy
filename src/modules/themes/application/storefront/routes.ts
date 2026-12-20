@@ -30,6 +30,9 @@ const FIXED: ReadonlyMap<string, string> = new Map([
   ['/collections', 'list-collections'],
 ]);
 
+/** `/collections/<collection>/products/<product>`: what the `within` filter writes for a product seen from a collection. */
+const WITHIN_COLLECTION = /^\/collections\/([^/]+)\/products\/([^/]+)$/u;
+
 const HANDLE_ROUTES: readonly { readonly prefix: string; readonly template: HandleSubject; readonly subject: HandleSubject }[] = [
   { prefix: '/products/', template: 'product', subject: 'product' },
   { prefix: '/collections/', template: 'collection', subject: 'collection' },
@@ -77,6 +80,15 @@ export function matchRoute(rawPath: string, search: string): MatchedRoute {
 
   const fixed = FIXED.get(path);
   if (fixed !== undefined) return { template: fixed, handle: undefined, subject: undefined, path, query };
+
+  // The product seen from a collection is the product: its clean path is its own, the canonical address and the one to share.
+  const within = WITHIN_COLLECTION.exec(path);
+  if (within !== null) {
+    const collection = decodeHandle(within[1] ?? '');
+    const product = decodeHandle(within[2] ?? '');
+    if (collection === undefined || product === undefined) return notFound(path, query);
+    return { template: 'product', handle: product, subject: 'product', path: `/products/${encodeURIComponent(product)}`, query };
+  }
 
   for (const route of HANDLE_ROUTES) {
     if (!path.startsWith(route.prefix)) continue;

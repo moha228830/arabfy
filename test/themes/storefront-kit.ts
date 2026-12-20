@@ -56,6 +56,8 @@ export interface HarnessOptions {
   readonly renderTimeoutMs?: number;
   readonly sampleMedia?: boolean;
   readonly cacheBytes?: number;
+  /** An existing test database to serve from (its owner drops it); the harness makes and drops its own otherwise. */
+  readonly database?: TestDatabase;
 }
 
 export interface Calls {
@@ -83,7 +85,7 @@ export const storeHost = (subdomain: string): string => `${subdomain}.${URLS.sto
 export const previewHost = (token: string, subdomain: string): string => `${token}--${subdomain}.${URLS.storesDomain}`;
 
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
-  const td = await createTestDatabase();
+  const td = options.database ?? (await createTestDatabase());
   // The render workers connect from the environment: point them at the clone.
   const previousDatabase = process.env['PGDATABASE'];
   process.env['PGDATABASE'] = td.name;
@@ -146,7 +148,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       await pool.close();
       if (previousDatabase === undefined) delete process.env['PGDATABASE'];
       else process.env['PGDATABASE'] = previousDatabase;
-      await td.drop();
+      if (options.database === undefined) await td.drop();
     },
   };
 }

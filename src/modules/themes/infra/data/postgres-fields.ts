@@ -4,6 +4,7 @@
 //   { "t": "money", "v": "1500" }          { "t": "bool", "v": true }
 //   { "t": "date" | "url", "v": "..." }    { "t": "image", "src", "alt_ar", "alt_en", "width", "height" }
 //   { "t": "product" | "collection" | "entry", "id": "<uuid>" }
+//   { "t": "list", "items": [ <any of the above but a list> ] }
 // A reference is resolved against the published views only: to a draft, an
 // archived item or another store's it reads as nothing. A value that is not
 // well formed is left out, never an error: a bad row must not break a page.
@@ -41,17 +42,21 @@ function refKind(tag: unknown): RefKind | undefined {
   return tag === 'product' || tag === 'collection' || tag === 'entry' ? tag : undefined;
 }
 
+function addRef(ids: RefIds, value: unknown): void {
+  if (!isRecord(value)) return;
+  const kind = refKind(value['t']);
+  const id = text(value['id']);
+  if (kind !== undefined && id !== undefined && UUID.test(id)) ids[kind].add(id);
+  const items: unknown = value['items'];
+  if (value['t'] === 'list' && Array.isArray(items)) {
+    const list: readonly unknown[] = items;
+    for (const item of list) addRef(ids, item);
+  }
+}
+
 function collectRefs(raws: readonly unknown[]): RefIds {
   const ids: RefIds = { product: new Set(), collection: new Set(), entry: new Set() };
-  for (const raw of raws) {
-    if (!isRecord(raw)) continue;
-    for (const value of Object.values(raw)) {
-      if (!isRecord(value)) continue;
-      const kind = refKind(value['t']);
-      const id = text(value['id']);
-      if (kind !== undefined && id !== undefined && UUID.test(id)) ids[kind].add(id);
-    }
-  }
+  for (const raw of raws) if (isRecord(raw)) for (const value of Object.values(raw)) addRef(ids, value);
   return ids;
 }
 
@@ -85,6 +90,19 @@ function image(value: Readonly<Record<string, unknown>>, locale: Locale): ImageV
   return { src, alt: pickText(locale, text(value['alt_ar']), text(value['alt_en'])), width, height };
 }
 
+/** A list's items: each decoded as a single value, those that read as nothing (an unpublished reference) dropped. */
+function decodeList(items: unknown, locale: Locale, currency: string, refs: Resolved): FieldValue {
+  if (!Array.isArray(items)) return undefined;
+  const list: readonly unknown[] = items;
+  const kept: FieldValue[] = [];
+  for (const item of list) {
+    if (isRecord(item) && item['t'] === 'list') continue;
+    const decoded = decodeValue(item, locale, currency, refs);
+    if (decoded !== undefined) kept.push(decoded);
+  }
+  return kept;
+}
+
 function decodeValue(value: unknown, locale: Locale, currency: string, refs: Resolved): FieldValue {
   if (!isRecord(value)) return undefined;
   const tag = value['t'];
@@ -103,6 +121,8 @@ function decodeValue(value: unknown, locale: Locale, currency: string, refs: Res
       return typeof v === 'string' ? v : undefined;
     case 'image':
       return image(value, locale);
+    case 'list':
+      return decodeList(value['items'], locale, currency, refs);
     case 'product':
     case 'collection': {
       const id = text(value['id']);

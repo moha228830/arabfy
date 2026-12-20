@@ -56,8 +56,13 @@ function fieldObject(env: RenderEnv, fields: Readonly<Record<string, FieldValue>
   return out;
 }
 
+function isList(value: object): value is readonly FieldValue[] {
+  return Array.isArray(value);
+}
+
 function fieldValue(env: RenderEnv, value: FieldValue): unknown {
   if (typeof value !== 'object') return value;
+  if (isList(value)) return value.map((item) => fieldValue(env, item));
   if ('kind' in value) {
     if (value.kind === 'product') return lazyRecord(PRODUCT_KEYS, () => loadProduct(env, value.handle));
     if (value.kind === 'collection') return lazyRecord(COLLECTION_KEYS, () => loadCollection(env, value.handle));

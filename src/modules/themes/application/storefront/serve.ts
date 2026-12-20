@@ -12,13 +12,19 @@ import type { EnginePageKind } from './engine-pages.ts';
 import { buildContentForHeader, type HeadSubject } from './head.ts';
 import type { HeadFacts, LocalizedText } from './ports.ts';
 import { matchRoute } from './routes.ts';
-import { engineResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
+import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
 import type { PageRequest, PageResponse, StorefrontDeps } from './types.ts';
 
 
 function pick(locale: Locale, text: LocalizedText): string {
   const [first, second] = locale === 'ar' ? [text.ar, text.en] : [text.en, text.ar];
   return first.trim() === '' ? second : first;
+}
+
+/** The first filled text, the store's language before the other, and for each language what the merchant wrote for search engines before the plain text. */
+function choose(locale: Locale, seo: LocalizedText | undefined, plain: LocalizedText): string {
+  const order = locale === 'ar' ? [seo?.ar, plain.ar, seo?.en, plain.en] : [seo?.en, plain.en, seo?.ar, plain.ar];
+  return order.find((text) => text !== undefined && text.trim() !== '') ?? '';
 }
 
 /** A weak validator: the version and the exact page. Data that changed under one version changes the page, so never a stale 304. */
@@ -64,9 +70,10 @@ function plan(
   if (route.subject !== undefined && facts.subject.status === 'found') {
     const found = facts.subject;
     subject = {
-      title: pick(locale, found.title),
-      description: pick(locale, found.description),
+      title: choose(locale, found.seo?.title, found.title),
+      description: choose(locale, found.seo?.description, found.description),
       imageSrc: found.imageSrc,
+      price: route.subject === 'product' ? found.price : undefined,
       kind: route.subject === 'product' ? 'product' : 'website',
     };
     if (route.subject === 'page' && found.template !== undefined && hasTemplate(files, found.template)) template = found.template;
@@ -107,6 +114,8 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   const versionId = target.previewVersionId ?? facts?.publishedVersionId;
   // No profile, or no published theme yet: there is nothing to show.
   if (facts === undefined || versionId === undefined) return engineResponse('not_found', target.preview);
+  // An old product address goes to the new one, before any file of the theme is read (CAT-7).
+  if (route.subject === 'product' && facts.subject.status === 'moved') return redirectResponse(target, `/products/${encodeURIComponent(facts.subject.handle)}`);
   const files = await deps.themes.files(target.storeId, versionId);
   // The version is gone (a preview of a deleted draft).
   if (files === undefined) return engineResponse('not_found', target.preview);
@@ -149,6 +158,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     noindex: chosen.noindex,
     etag: target.preview ? undefined : weakEtag(versionId, result.html),
     retryAfterSeconds: undefined,
+    location: undefined,
     engine: undefined,
   };
 }
