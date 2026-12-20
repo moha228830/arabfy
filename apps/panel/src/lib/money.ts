@@ -2,6 +2,7 @@
 // currency (spec 6: a 64-bit value does not fit a JSON number), and a merchant types it in the unit
 // they know. These two functions are the only place that changes one into the other. No floating
 // point is ever involved: a price is cut apart and put back as text.
+import type { Lang } from './lang.ts';
 
 /** The smallest-unit digits of each currency. A copy of the server's table: test/panel/money.test.ts holds the two together. */
 export const CURRENCY_DIGITS: Readonly<Record<string, number>> = {
@@ -60,6 +61,14 @@ export function minorToMajor(minor: string, digits: number): string {
   return `${padded.slice(0, -digits)}.${padded.slice(-digits)}`;
 }
 
-export function formatMinor(minor: string, currency: string): string {
-  return `${minorToMajor(minor, digitsOf(currency))} ${currency}`;
+/** The short form of each currency in Arabic, as the storefront writes it: an Arabic screen holds no Latin letters. */
+const ARABIC_SYMBOLS: Readonly<Record<string, string>> = { QAR: 'ر.ق', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك', BHD: 'د.ب', OMR: 'ر.ع', EGP: 'ج.م', USD: '$' };
+
+/** How a currency is written to a reader of `lang`: its code in English, its Arabic short form in Arabic. */
+export function currencyName(lang: Lang, currency: string): string {
+  return lang === 'ar' ? (ARABIC_SYMBOLS[currency] ?? currency) : currency;
+}
+
+export function formatMinor(minor: string, currency: string, lang: Lang = 'en'): string {
+  return `${minorToMajor(minor, digitsOf(currency))} ${currencyName(lang, currency)}`;
 }

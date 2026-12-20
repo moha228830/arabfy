@@ -3,7 +3,7 @@
 // in its own words); giving it an end day is the way to stop it.
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Coupon } from '../api/sales-schemas.ts';
-import { named, type MessageKey } from '../lib/i18n.ts';
+import { named, type Lang, type MessageKey } from '../lib/i18n.ts';
 import { digitsOf, formatMinor, minorToMajor } from '../lib/money.ts';
 import { cursorPages } from '../lib/paging.ts';
 import { couponBody, type CouponForm } from '../lib/sales-forms.ts';
@@ -44,13 +44,13 @@ export function CouponsSection(): ReactElement {
   );
 }
 
-function valueOf(coupon: Coupon, currency: string, say: (key: MessageKey, gaps: Record<string, string>) => string): string {
+function valueOf(coupon: Coupon, currency: string, lang: Lang, say: (key: MessageKey, gaps: Record<string, string>) => string): string {
   if (coupon.kind === 'percent') return say('coupons.value.percent', { value: coupon.percent ?? '' });
-  return coupon.amountMinor === null ? '' : formatMinor(coupon.amountMinor, currency);
+  return coupon.amountMinor === null ? '' : formatMinor(coupon.amountMinor, currency, lang);
 }
 
 function CouponTable({ coupons, chosen, onChoose, onDeleted }: { readonly coupons: readonly Coupon[]; readonly chosen: string | undefined; readonly onChoose: (id: string | undefined) => void; readonly onDeleted: () => void }): ReactElement {
-  const { api, tr, notify } = usePanel();
+  const { api, lang, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
 
@@ -83,7 +83,7 @@ function CouponTable({ coupons, chosen, onChoose, onDeleted }: { readonly coupon
             {coupons.map((coupon) => (
               <tr key={coupon.id}>
                 <td dir="ltr">{coupon.code}</td>
-                <td>{valueOf(coupon, store.currency, tr)}</td>
+                <td>{valueOf(coupon, store.currency, lang, tr)}</td>
                 <td>{coupon.maxUses === null ? tr('coupons.used.open', { used: coupon.usedCount }) : tr('coupons.used', { used: coupon.usedCount, max: coupon.maxUses })}</td>
                 <td dir="ltr">{coupon.expiresAt === null ? tr('coupons.never') : coupon.expiresAt.slice(0, 10)}</td>
                 <td>

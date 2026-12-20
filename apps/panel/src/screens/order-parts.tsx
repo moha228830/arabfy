@@ -52,8 +52,8 @@ export function LinesTable({ order }: { readonly order: OrderBase }): ReactEleme
               </td>
               <td dir="ltr">{line.sku ?? '—'}</td>
               <td>{line.quantity}</td>
-              <td dir="ltr">{formatMinor(line.unitPriceMinor, order.currency)}</td>
-              <td dir="ltr">{formatMinor(line.lineTotalMinor, order.currency)}</td>
+              <td dir="ltr">{formatMinor(line.unitPriceMinor, order.currency, lang)}</td>
+              <td dir="ltr">{formatMinor(line.lineTotalMinor, order.currency, lang)}</td>
             </tr>
           ))}
         </tbody>
@@ -65,7 +65,7 @@ export function LinesTable({ order }: { readonly order: OrderBase }): ReactEleme
 const isZero = (minor: string): boolean => /^0+$/u.test(minor);
 
 export function Totals({ order }: { readonly order: OrderBase }): ReactElement {
-  const { tr } = usePanel();
+  const { tr, lang } = usePanel();
   const rows: readonly (readonly [string, string, boolean])[] = [
     [tr('order.subtotal'), order.subtotalMinor, true],
     [tr('order.discount'), order.discountMinor, !isZero(order.discountMinor)],
@@ -78,13 +78,13 @@ export function Totals({ order }: { readonly order: OrderBase }): ReactElement {
         shown ? (
           <div key={label}>
             <dt>{label}</dt>
-            <dd dir="ltr">{formatMinor(minor, order.currency)}</dd>
+            <dd dir="ltr">{formatMinor(minor, order.currency, lang)}</dd>
           </div>
         ) : null,
       )}
       <div className="grand">
         <dt>{tr('order.total')}</dt>
-        <dd dir="ltr">{formatMinor(order.totalMinor, order.currency)}</dd>
+        <dd dir="ltr">{formatMinor(order.totalMinor, order.currency, lang)}</dd>
       </div>
     </dl>
   );

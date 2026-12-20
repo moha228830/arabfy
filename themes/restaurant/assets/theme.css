@@ -183,7 +183,7 @@ input, select {
 body { font-size: 1.0625rem; }
 .header { border-block-end: 0; background: var(--color-surface); }
 .header__inner { flex-direction: column; justify-content: center; gap: 0.25rem 1rem; padding-block: 1rem 0.5rem; text-align: center; }
-.header__brand { margin-inline-end: 0; }
+.header__brand { margin-inline: 5rem; }
 .header__name { font-size: 2rem; letter-spacing: 0.02em; }
 .header__nav { order: 3; }
 .nav-list { justify-content: center; }
@@ -220,3 +220,6 @@ body { font-size: 1.0625rem; }
   .hero__inner { padding-block: 6rem; }
   .grid { gap: 1.5rem; }
 }
+
+/* Arabic letters join only when nothing spreads them: no spacing, whatever a rule above asks for. */
+:lang(ar) * { letter-spacing: 0 !important; }

@@ -39,6 +39,7 @@ const HEALTH: Health = {
   database: 'ok',
   outbox: { pending: 0, dead: 0, oldestPendingSeconds: 0 },
   jobs: { queued: 0, running: 0, failedLastDay: 0 },
+  buildSuccess: { ratePermille: undefined, sample: 0, firing: false },
   requests: { pending: 0 },
   checkedAt: WHEN,
 };

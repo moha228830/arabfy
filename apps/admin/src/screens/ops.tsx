@@ -55,7 +55,7 @@ export function RequestsScreen(): ReactElement {
                     {page.items.map((r) => (
                       <tr key={r.id}>
                         <td>
-                          <strong>{r.name ?? ''}</strong> <small>{r.kind}</small>
+                          <strong>{r.name ?? ''}</strong> <small>{named(lang, 'kind.', r.kind)}</small>
                           <div>{r.need}</div>
                         </td>
                         <td dir="ltr">{r.phone}</td>
@@ -290,11 +290,11 @@ export function AuditScreen(): ReactElement {
                     {page.items.map((row) => (
                       <tr key={`${row.source}:${row.id}`}>
                         <td>{when(row.createdAt, lang)}</td>
-                        <td dir="ltr">
-                          {row.action}
-                          {row.outcome === null || row.outcome === undefined ? null : <small> {row.outcome}</small>}
+                        <td>
+                          <span dir="ltr">{row.action}</span>
+                          {row.outcome === null || row.outcome === undefined ? null : <small> {named(lang, 'outcome.', row.outcome)}</small>}
                         </td>
-                        <td dir="ltr">{row.actorKind ?? ''}</td>
+                        <td>{row.actorKind === null || row.actorKind === undefined ? '' : named(lang, 'actor.', row.actorKind)}</td>
                         <td dir="ltr">{row.storeId === null || row.storeId === undefined ? '' : <a href={`#/stores/${row.storeId}`}>{row.storeId.slice(0, 8)}</a>}</td>
                       </tr>
                     ))}
@@ -341,6 +341,8 @@ export function HealthScreen(): ReactElement {
               <dd>{h.jobs.failedLastDay}</dd>
               <dt>{tr('health.requests')}</dt>
               <dd>{h.requests.pending}</dd>
+              <dt>{tr('health.buildSuccess')}</dt>
+              <dd>{h.buildSuccess.ratePermille === undefined || h.buildSuccess.ratePermille === null ? tr('health.buildSuccess.none') : `${String(Math.floor(h.buildSuccess.ratePermille / 10))}.${String(h.buildSuccess.ratePermille % 10)}% (${String(h.buildSuccess.sample)})${h.buildSuccess.firing ? ` - ${tr('health.buildSuccess.alert')}` : ''}`}</dd>
             </dl>
             <p className="hint">{tr('health.checked', { time: when(h.checkedAt, lang) })}</p>
           </div>
