@@ -3,28 +3,13 @@
 // container starts). One front port answers both the platform host and every store host, told apart by
 // the Host header, so the page, the panel, the storefront and the checkout meet as they will in
 // production: several origins of one site, each with the same public port.
-//
-// The browser image's Node (22) has no `crypto.argon2` (Node 24 has); a stand-in for it is put in place
-// BEFORE the program loads, so the real identity module still hashes and checks real passwords, with scrypt
-// in this test only.
-import { randomBytes, scrypt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { adminClient, adminPool, dropDatabase } from '../support/admin.ts';
 import { ScriptedWorkshop } from '../support/workshop-double.ts';
-
-type Argon2 = (algorithm: string, parameters: { readonly message: Buffer; readonly nonce: Buffer; readonly tagLength: number }, done: (error: Error | null, key: Buffer) => void) => void;
-
-const standIn: Argon2 = (_algorithm, parameters, done) => {
-  scrypt(parameters.message, parameters.nonce, parameters.tagLength, { N: 1024 }, (error, key) => done(error, key));
-};
-
-/** Node's own `crypto` object, the one every importer shares, so a property put on it is seen by the program. */
-const nodeCrypto: unknown = createRequire(import.meta.url)('node:crypto');
-if (typeof nodeCrypto === 'object' && nodeCrypto !== null && typeof Reflect.get(nodeCrypto, 'argon2') !== 'function') Reflect.set(nodeCrypto, 'argon2', standIn);
 
 const BOOTSTRAP = fileURLToPath(new URL('../../db/bootstrap.sql', import.meta.url));
 
@@ -53,7 +38,6 @@ function freePort(): Promise<number> {
 }
 
 export async function bootArabfy(): Promise<Arabfy> {
-  // Loaded only now, after the stand-in is in place.
   const { loadConfig } = await import('../../src/config.ts');
   const { startApplication } = await import('../../src/main.ts');
   const { runMigrations } = await import('../../src/kernel/db/migrate.ts');

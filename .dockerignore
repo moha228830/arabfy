@@ -1,0 +1,23 @@
+# What never goes into an image: dependencies of the host, git history, secrets, tests, screenshots, local data.
+.git
+node_modules
+**/node_modules
+.env
+.env.*
+var
+.nobel-web
+test
+tools
+coverage.out
+test-results
+*.log
+.vscode
+.idea
+# Docs are not shipped, except the event schemas the program reads at start.
+docs/**
+!docs/design
+docs/design/*
+!docs/design/events
+!docs/design/events/**
+apps/panel/dist
+apps/admin/dist

@@ -53,17 +53,18 @@ services:
       db:
         condition: service_healthy
 
-  # The Playwright image's corepack is too old to fetch pnpm, so this service
-  # calls the installed binaries directly:
+  # Chromium of the pinned Playwright release, on Node 24 like the server (docker/browser/Dockerfile),
+  # so the journey runs with the real Argon2id. The image's corepack is too old to fetch pnpm, so this
+  # service calls the installed binaries directly:
+  #   docker compose build browser
   #   docker compose run --rm browser node_modules/.bin/vitest run --config vitest.browser.config.ts
   browser:
-    image: mcr.microsoft.com/playwright:v1.49.1-jammy
+    build: docker/browser
+    image: arabfy-browser:dev
     working_dir: /app
     environment:
       PGHOST: db
       PGDATABASE: arabfy
-      # Node 22.12 in this image runs the .ts render workers only with this flag.
-      NODE_OPTIONS: --experimental-strip-types
     command: ["sleep", "infinity"]
     volumes:
       - .:/app

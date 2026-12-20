@@ -190,6 +190,8 @@ export interface Health {
   readonly outbox: { readonly pending: number; readonly dead: number; readonly oldestPendingSeconds: number };
   readonly jobs: { readonly queued: number; readonly running: number; readonly failedLastDay: number };
   readonly requests: { readonly pending: number };
+  /** The build success rate of the newest 200 real jobs, as the background check last measured it (spec 18, BLD-13). */
+  readonly buildSuccess: { readonly ratePermille: number | undefined; readonly sample: number; readonly firing: boolean };
   readonly checkedAt: Date;
 }
 

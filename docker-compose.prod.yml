@@ -1,0 +1,126 @@
+# The production stack for ONE server (spec 4.3, 18). Written and checked, never started by the build: the server, the
+# domain, the mail provider, the CDN and the workshop (E2B or this server's Docker) are the owner's decisions, listed in
+# docs/ops/runbook.md. Nothing here has a secret in it: every ${...} comes from .env on the server (docs/ops/env.md).
+#
+#   docker compose -f docker-compose.prod.yml --env-file /etc/arabfy/.env up -d --build
+#
+# Networks (spec 4.3): `core` holds the program and Postgres; `workshop` is internal, with no way out. The program binds
+# fixed addresses (the binding rule refuses a wildcard), so both networks have a subnet and the program a fixed address.
+name: arabfy
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # The official entry point with WAL archiving on (ops/postgres/entrypoint.sh): the archive and the base backups go to
+    # the `backup` volume, which is copied off this server (runbook).
+    entrypoint: ["sh", "/ops/postgres/entrypoint.sh"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: arabfy
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+      ARABFY_APP_PASSWORD: ${ARABFY_APP_PASSWORD:?}
+      ARABFY_PLATFORM_PASSWORD: ${ARABFY_PLATFORM_PASSWORD:?}
+      ARABFY_RENDER_PASSWORD: ${ARABFY_RENDER_PASSWORD:?}
+      ARABFY_MIGRATOR_PASSWORD: ${ARABFY_MIGRATOR_PASSWORD:?}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - backup:/backup
+      - ./ops:/ops:ro
+      - ./db:/db:ro
+    networks: [core]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d arabfy"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  # The program: the platform, the storefront, the panel, the relay and the tool door, and the background timers.
+  # One container runs the timers (they are safe beside a second copy, but one is enough on one server).
+  app:
+    build: .
+    image: arabfy-app:${ARABFY_VERSION:-local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: ${ARABFY_ENV_FILE:-.env.production}
+    environment:
+      NODE_ENV: production
+      PGHOST: db
+      PGDATABASE: arabfy
+      ARABFY_WORKSHOP_IMAGE: arabfy-workshop:${ARABFY_VERSION:-local}
+      ARABFY_EXTRACT_IMAGE: arabfy-extract:${ARABFY_VERSION:-local}
+      CORE_ADDRESS: 172.30.0.10
+      WORKSHOP_ADDRESS: 172.31.0.10
+      TRUST_PROXY: ${TRUST_PROXY:?name the reverse proxy's address, for example 172.30.0.1/32}
+    networks:
+      core:
+        ipv4_address: 172.30.0.10
+      workshop:
+        ipv4_address: 172.31.0.10
+    # Only the reverse proxy on this host reaches the program: loopback, never a public address.
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - media:/data/media
+      # OWNER DECISION (docs/ops/runbook.md, "الورشة"): today the studio starts its workshops through the Docker API, which
+      # needs this socket, and whoever holds it holds the host. It stays commented until the owner chooses between
+      # this and the E2B workshop. Do not enable it on a server that also holds anything else.
+      # - /var/run/docker.sock:/var/run/docker.sock
+    stop_grace_period: 40s
+    # Playwright's Chromium needs a larger /dev/shm than Docker's 64 MB.
+    shm_size: 1g
+    logging: *logging
+
+  # One-off commands, not started with the stack: migrations and the first admin.
+  #   docker compose -f docker-compose.prod.yml run --rm tools node src/kernel/db/migrate-cli.ts
+  #   docker compose -f docker-compose.prod.yml run --rm tools node src/modules/admin/infra/promote-cli.ts <email>
+  tools:
+    image: arabfy-app:${ARABFY_VERSION:-local}
+    profiles: ["tools"]
+    env_file: ${ARABFY_ENV_FILE:-.env.production}
+    environment:
+      NODE_ENV: production
+      PGHOST: db
+      PGDATABASE: arabfy
+    networks: [core]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The workshop and the extraction images are BUILT here so the program finds them by name; they are not services.
+  #   docker compose -f docker-compose.prod.yml --profile images build
+  workshop-image:
+    build: docker/workshop
+    image: arabfy-workshop:${ARABFY_VERSION:-local}
+    profiles: ["images"]
+  extract-image:
+    build: docker/extract
+    image: arabfy-extract:${ARABFY_VERSION:-local}
+    profiles: ["images"]
+
+networks:
+  core:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  workshop:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+
+volumes:
+  pgdata: {}
+  backup: {}
+  media: {}

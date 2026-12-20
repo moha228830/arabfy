@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ops.build_success_alert",
+  "x-version": 1,
+  "description": "The build success rate over the last 200 real jobs crossed the 90% line (spec 18, BLD-13). `status` is firing when it fell below, cleared when it came back. Written once per crossing, by the background check, in the transaction that flips platform_alerts. The entity is the alert (its entity version counts the flips). The store the event sits under is the store of the newest job measured; it carries no meaning beyond that. Numbers only: no name, text or personal data.",
+  "type": "object",
+  "required": ["status", "ratePermille", "sample", "thresholdPermille"],
+  "properties": {
+    "status": { "type": "string", "enum": ["firing", "cleared"] },
+    "ratePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+    "sample": { "type": "integer", "minimum": 1, "maximum": 200 },
+    "thresholdPermille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+  }
+}
