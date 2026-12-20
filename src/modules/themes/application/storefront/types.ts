@@ -13,6 +13,8 @@ export interface StorefrontDeps {
   readonly previews: PreviewResolver;
   readonly head: HeadSource;
   readonly renderer: Renderer;
+  /** Rendered store pages (spec 11.6). Without one every request renders. */
+  readonly cache?: PageCache;
   readonly log: StorefrontLog;
   /** How long a request may have waited, in total, before it is answered 503 instead of rendered. Default: the render timeout. */
   readonly waitBudgetMs?: number;
@@ -69,6 +71,12 @@ export interface FileResponse {
   readonly contentType: string;
   readonly cache: CachePolicy;
   readonly preview: boolean;
+}
+
+/** Rendered store pages kept by key (page-cache.ts), so a request that was answered before is answered again without a render. */
+export interface PageCache {
+  get(key: string): PageResponse | undefined;
+  set(key: string, page: PageResponse): void;
 }
 
 export interface Storefront {

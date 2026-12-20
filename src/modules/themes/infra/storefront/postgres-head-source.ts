@@ -22,6 +22,7 @@ interface ProfileRow {
   readonly locales: readonly string[];
   readonly primary_locale: string;
   readonly published_version_id: string | null;
+  readonly revision: string;
 }
 
 function shopFacts(row: ProfileRow): HeadFacts['shop'] {
@@ -42,24 +43,30 @@ export function createPostgresHeadSource(db: Database): HeadSource {
   return {
     load: (storeId, ask, options) =>
       db.withStore(storeId, async (tx): Promise<HeadFacts | undefined> => {
-        // The published version rides on the profile query: one round trip answers both.
+        // The revision is read in the FIRST statement, before any data a page shows (spec 11.6, THM-13).
+        // The published version rides on the profile query: one round trip answers all three.
         const profile = options.publishedVersion
           ? await sql<ProfileRow>`
               SELECT name_ar, name_en, locales, primary_locale,
+                     COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision,
                      (SELECT id FROM theme_versions WHERE store_id = ${storeId} AND status = 'published') AS published_version_id
               FROM pub_stores_profile`.execute(tx)
           : await sql<ProfileRow>`
-              SELECT name_ar, name_en, locales, primary_locale, NULL::uuid AS published_version_id FROM pub_stores_profile`.execute(tx);
+              SELECT name_ar, name_en, locales, primary_locale,
+                     COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision,
+                     NULL::uuid AS published_version_id
+              FROM pub_stores_profile`.execute(tx);
         const row = profile.rows[0];
         if (row === undefined) return undefined;
         const shop = shopFacts(row);
         const publishedVersionId = row.published_version_id ?? undefined;
-        if (ask === undefined) return { shop, subject: { status: 'none' }, publishedVersionId };
+        const revision = Number(row.revision);
+        if (ask === undefined) return { revision, shop, subject: { status: 'none' }, publishedVersionId };
         const handle = safeText(ask.handle, HANDLE_MAX);
-        if (handle === undefined) return { shop, subject: { status: 'missing' }, publishedVersionId };
+        if (handle === undefined) return { revision, shop, subject: { status: 'missing' }, publishedVersionId };
 
         const subject = await subjectOf(tx, ask.kind, handle);
-        return { shop, subject, publishedVersionId };
+        return { revision, shop, subject, publishedVersionId };
       }),
   };
 }

@@ -13,6 +13,8 @@ export function createStorefront(deps: StorefrontDeps): Storefront {
 
 export { storefrontCsp } from './csp.ts';
 export { escapeHtml } from './head.ts';
+export { createPageCache, pageCacheKey } from './page-cache.ts';
+export type { PageCacheOptions, PageKeyParts } from './page-cache.ts';
 export type {
   HeadFacts,
   HeadOptions,
@@ -30,6 +32,7 @@ export type {
   AssetRequest,
   CachePolicy,
   FileResponse,
+  PageCache,
   PageRequest,
   PageResponse,
   Storefront,
