@@ -4,6 +4,7 @@
 // to fal in the Authorization header and nowhere else, not into an error, not
 // into the download request.
 import { describe, expect, it } from 'vitest';
+import { FetchGuardError, type GuardedFetch } from '../../src/kernel/http/fetch-guard.ts';
 import { ImageProviderError, type ProviderImageRequest } from '../../src/modules/studio/application/tools/index.ts';
 import { createFalImageProvider } from '../../src/modules/studio/infra/tools/fal-image-provider.ts';
 import { pngBytes } from '../../src/modules/studio/infra/tools/fake-image-provider.ts';
@@ -33,8 +34,31 @@ const falOk = (url = 'https://v3b.fal.media/files/abc/cup.jpeg', content_type = 
   new Response(JSON.stringify({ images: [{ url, content_type }] }), { status: 200, headers: { 'content-type': 'application/json' } });
 const picture = (bytes: Uint8Array = pngBytes(), type = 'image/png'): Response => new Response(bytes.slice(), { status: 200, headers: { 'content-type': type } });
 
+/**
+ * The guarded fetch as this file's scripted `fetch` stands in for it: the same answers the
+ * guard gives (typed refusals, the cap, the content types), made from the scripted responses.
+ * The guard itself is tested in test/security/ssrf.test.ts.
+ */
+function viaFetch(fetchImpl: typeof fetch): GuardedFetch {
+  return async (url, options = {}) => {
+    let response: Response;
+    try {
+      response = await fetchImpl(String(url), { method: 'GET', redirect: 'error', ...(options.signal === undefined ? {} : { signal: options.signal }) });
+    } catch {
+      throw new FetchGuardError(options.signal?.aborted === true ? 'timeout' : 'network');
+    }
+    const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (!response.ok) return { status: response.status, ok: false, url: String(url), contentType: type, bytes: new Uint8Array() };
+    if (options.allowedContentTypes !== undefined && (type === undefined || !options.allowedContentTypes.includes(type))) throw new FetchGuardError('content_type');
+    const declared = Number(response.headers.get('content-length') ?? '0');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (options.maxBytes !== undefined && (bytes.byteLength > options.maxBytes || declared > options.maxBytes)) throw new FetchGuardError('too_large');
+    return { status: response.status, ok: true, url: String(url), contentType: type, bytes };
+  };
+}
+
 function provider(fetchImpl: typeof fetch, extra: Partial<Parameters<typeof createFalImageProvider>[0]> = {}) {
-  return createFalImageProvider({ apiKey: KEY, fetch: fetchImpl, ...extra });
+  return createFalImageProvider({ apiKey: KEY, fetch: fetchImpl, download: viaFetch(fetchImpl), ...extra });
 }
 
 async function failureOf(run: Promise<unknown>): Promise<ImageProviderError> {

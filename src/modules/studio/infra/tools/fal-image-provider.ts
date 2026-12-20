@@ -7,8 +7,10 @@
 // the cost is a configured number because fal's answer carries none.
 //
 // The key goes in one header of one request, to one endpoint. The picture is
-// then fetched from fal's media domain WITHOUT the key. No error message
+// then fetched from fal's media domain WITHOUT the key, through the one guarded
+// fetch (kernel/http/fetch-guard.ts, SEC-5). No error message
 // carries the key, fal's body, or the text of a network error.
+import { FetchGuardError, guardedFetch, type GuardedFetch, type GuardedResponse } from '../../../../kernel/http/fetch-guard.ts';
 import {
   ImageProviderError,
   type ImageFormat,
@@ -42,6 +44,9 @@ const SIZE_BY_SHAPE: Readonly<Record<ImageShape, string | { readonly width: numb
 /** Diffusion models draw Arabic script as noise, and a store builder asks for text in pictures constantly. */
 const NO_TEXT_SUFFIX = ', photography, no text, no letters, no writing, no watermark, no logo, no captions';
 
+/** What a picture may be on the wire; SVG is not here. */
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+
 const OUTPUT_FORMAT: Readonly<Partial<Record<ImageFormat, 'jpeg' | 'png'>>> = { png: 'png', jpeg: 'jpeg' };
 
 export interface FalImageProviderOptions {
@@ -49,6 +54,8 @@ export interface FalImageProviderOptions {
   readonly endpoint?: string;
   readonly timeoutMs?: number;
   readonly maxBytes?: number;
+  /** Fetches the picture at the address fal returns. Injected in tests; defaults to the one guarded fetch. */
+  readonly download?: GuardedFetch;
   readonly costMicroUsd?: bigint;
   /** Injected in tests; defaults to the global. */
   readonly fetch?: typeof fetch;
@@ -124,6 +131,7 @@ export function createFalImageProvider(options: FalImageProviderOptions): ImageP
   const endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_IMAGE_BYTES;
+  const fetchPicture = options.download ?? guardedFetch;
 
   /** One fetch, with every failure of the network typed and none of its text kept. */
   async function request(url: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
@@ -133,6 +141,24 @@ export function createFalImageProvider(options: FalImageProviderOptions): ImageP
       if (signal.aborted) throw new ImageProviderError('timeout', 'The image provider did not answer in time.', { retryable: true });
       throw new ImageProviderError('unavailable', 'The image provider could not be reached.', { retryable: true });
     }
+  }
+
+  /**
+   * The picture's address came from the provider, so it is fetched by the one guarded fetch
+   * (SEC-5): no key, https only, checked addresses, bounded, and only picture types.
+   */
+  async function download(address: string, signal: AbortSignal): Promise<Uint8Array> {
+    let response: GuardedResponse;
+    try {
+      response = await fetchPicture(address, { maxBytes, allowedContentTypes: PICTURE_TYPES, signal });
+    } catch (error) {
+      if (!(error instanceof FetchGuardError)) throw new ImageProviderError('unavailable', 'The picture could not be downloaded.', { retryable: true });
+      if (error.code === 'timeout' || error.code === 'aborted') throw new ImageProviderError('timeout', 'The image provider did not answer in time.', { retryable: true });
+      if (error.code === 'network' || error.code === 'dns_failed') throw new ImageProviderError('unavailable', 'The picture could not be downloaded.', { retryable: true });
+      throw new ImageProviderError('unknown', 'The picture was refused.');
+    }
+    if (!response.ok) throw statusError(response.status);
+    return response.bytes;
   }
 
   return {
@@ -163,25 +189,9 @@ export function createFalImageProvider(options: FalImageProviderOptions): ImageP
       }
       const address = pictureAddress(await boundedBytes(made, MAX_PROVIDER_JSON_BYTES, signal));
 
-      const download = await request(address, { method: 'GET' }, signal);
-      if (!download.ok) {
-        await download.body?.cancel().catch(() => undefined);
-        throw statusError(download.status);
-      }
-      const type = download.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
-      if (type === undefined || !type.startsWith('image/')) {
-        await download.body?.cancel().catch(() => undefined);
-        throw new ImageProviderError('unknown', 'The image provider sent something that is not a picture.');
-      }
-      let bytes: Uint8Array;
-      try {
-        bytes = await boundedBytes(download, maxBytes, signal);
-      } catch (error) {
-        if (error instanceof ImageProviderError) throw error;
-        throw new ImageProviderError(signal.aborted ? 'timeout' : 'unavailable', 'The picture could not be downloaded.', { retryable: true });
-      }
-      if (bytes.byteLength === 0) throw new ImageProviderError('unknown', 'The image provider sent an empty picture.');
-      return { bytes, costMicroUsd: options.costMicroUsd ?? DEFAULT_COST_MICRO_USD };
+      const picture = await download(address, signal);
+      if (picture.length === 0) throw new ImageProviderError('unknown', 'The image provider sent an empty picture.');
+      return { bytes: picture, costMicroUsd: options.costMicroUsd ?? DEFAULT_COST_MICRO_USD };
     },
   };
 }
