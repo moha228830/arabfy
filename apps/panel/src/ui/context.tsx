@@ -11,6 +11,8 @@ export interface PanelContextValue {
   readonly setLang: (lang: Lang) => void;
   /** Tells the merchant something went well, in a polite live region. */
   readonly notify: (message: string) => void;
+  /** Asks again for the unread count the frame shows; a screen calls it after it marked notices read. */
+  readonly refreshUnread?: () => void;
 }
 
 export const PanelContext = createContext<PanelContextValue | undefined>(undefined);

@@ -16,6 +16,7 @@ interface Common {
   readonly disabled?: boolean | undefined;
   readonly inputMode?: 'decimal' | 'numeric' | 'text' | undefined;
   readonly placeholder?: string | undefined;
+  readonly maxLength?: number | undefined;
   /** `date` for a day picker; the value is then `YYYY-MM-DD`. */
   readonly type?: 'text' | 'date' | undefined;
 }
@@ -36,6 +37,7 @@ export function TextField(props: Common & { readonly multiline?: boolean }): Rea
     lang: props.lang,
     disabled: props.disabled,
     placeholder: props.placeholder,
+    maxLength: props.maxLength,
     'aria-required': props.required === true ? (true as const) : undefined,
     'aria-invalid': error === undefined && props.invalid !== true ? undefined : (true as const),
     'aria-describedby': names.describedBy,

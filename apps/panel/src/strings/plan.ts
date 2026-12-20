@@ -3,6 +3,7 @@
 import type { Sentence } from './common.ts';
 
 export const PLAN = {
+  'nav.plan': { ar: 'الباقة والاستهلاك', en: 'Plan and usage' },
   'plan.title': { ar: 'الباقة والاستهلاك', en: 'Plan and usage' },
   'plan.current': { ar: 'باقتك: {name}', en: 'Your plan: {name}' },
   'plan.hint': { ar: 'تتغيّر الباقة بطلب إلى إدارة المنصة. سرعة المتجر وحمايته واحدة في كل الباقات.', en: 'Plans change on request to the platform team. Speed and protection are the same on every plan.' },
@@ -21,11 +22,7 @@ export const PLAN = {
   'export.products': { ar: 'تصدير المنتجات', en: 'Export products' },
   'export.orders': { ar: 'تصدير الطلبات', en: 'Export orders' },
   'export.shoppers': { ar: 'تصدير الزبائن', en: 'Export shoppers' },
+  'export.busy': { ar: 'جارٍ تجهيز الملف…', en: 'Preparing the file…' },
+  'export.done': { ar: 'نُزّل الملف {name}', en: 'Downloaded {name}' },
   'export.failed': { ar: 'تعذّر تنزيل الملف، حاول مرة أخرى', en: 'The file could not be downloaded, try again' },
 } as const satisfies Readonly<Record<string, Sentence>>;
-
-export type PlanKey = keyof typeof PLAN;
-
-export function planText(lang: 'ar' | 'en', key: PlanKey, gaps: Readonly<Record<string, string | number>> = {}): string {
-  return PLAN[key][lang].replaceAll(/\{(\w+)\}/gu, (whole, name: string) => String(gaps[name] ?? whole));
-}
