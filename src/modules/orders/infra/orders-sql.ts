@@ -78,7 +78,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
       const r = await sql<{ at: Date; actor_kind: string; actor_id: string; machine: 'order' | 'fulfilment' | 'payment'; from_status: string | null; to_status: string; action: string; reason: string }>`
         SELECT at, actor_kind, actor_id, machine, from_status, to_status, action, reason FROM order_status_history
          WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid
-         ORDER BY at, CASE machine WHEN 'order' THEN 0 WHEN 'fulfilment' THEN 1 ELSE 2 END, id`.execute(tx);
+         ORDER BY at, seq`.execute(tx);
       return r.rows.map((h) => ({ at: h.at, actorKind: h.actor_kind, actorId: h.actor_id, machine: h.machine, from: h.from_status, to: h.to_status, action: h.action, reason: h.reason }));
     },
 
