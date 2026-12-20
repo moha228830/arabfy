@@ -1,0 +1,62 @@
+// The storefront's listener: the stores' host (spec 11): store pages, theme files, the media host,
+// the shopper's forms, cart and checkout pages, and the platform's own fonts.
+import { fileURLToPath } from 'node:url';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { AppConfig } from '../config.ts';
+import { systemClock } from '../kernel/clock.ts';
+import type { Database } from '../kernel/db/index.ts';
+import { mergeMessages } from '../kernel/http/merge-messages.ts';
+import { KERNEL_MESSAGES, createMessageCatalog } from '../kernel/http/messages.ts';
+import { CATALOG_MESSAGES } from '../modules/catalog/http/messages.ts';
+import { CHECKOUT_MESSAGES } from '../modules/checkout/http/messages.ts';
+import { checkoutPagesRoutes } from '../modules/checkout/http/checkout-pages-routes.ts';
+import { PAGES_MESSAGES } from '../modules/checkout/http/pages-messages.ts';
+import { storefrontCartRoutes } from '../modules/checkout/http/storefront-cart-routes.ts';
+import type { CheckoutPages, StorefrontCheckout } from '../modules/checkout/index.ts';
+import { storefrontFormRoutes } from '../modules/content/http/storefront-form-routes.ts';
+import type { FormIntake } from '../modules/content/index.ts';
+import { installMediaHost } from '../modules/media/http/media-host.ts';
+import type { MediaService } from '../modules/media/index.ts';
+import { ORDERS_MESSAGES } from '../modules/orders/http/messages.ts';
+import type { StoresService } from '../modules/stores/index.ts';
+import { createPreviewTokens } from '../modules/themes/application/preview-token.ts';
+import { createPageCache, createStorefront } from '../modules/themes/application/storefront/index.ts';
+import { storefrontRoutes } from '../modules/themes/http/storefront-routes.ts';
+import { createPlatformFonts, PLATFORM_FONTS_DIR } from '../modules/themes/infra/fonts/platform-fonts.ts';
+import { createPostgresPreviewTokenStore } from '../modules/themes/infra/postgres-preview-tokens.ts';
+import type { RenderPool } from '../modules/themes/infra/render/index.ts';
+import { createPostgresStorefrontPorts, createSampleMedia } from '../modules/themes/infra/storefront/index.ts';
+import { createCartReader } from '../storefront-cart.ts';
+import { logLine } from './log.ts';
+
+const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
+/** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
+const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
+
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages): FastifyInstance {
+  const ports = createPostgresStorefrontPorts(db);
+  const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
+  const storefront = createStorefront({
+    urls: config.urls,
+    ...ports,
+    previews,
+    renderer,
+    cart: createCartReader(cart),
+    cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
+    log: { error: (event, fields) => logLine(event, fields) },
+  });
+  // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
+  const app = Fastify({ logger: false, ...(config.trustProxy === undefined ? {} : { trustProxy: [...config.trustProxy] }) });
+  // The media host (media.<stores domain>) is answered first; every other host goes on to the storefront.
+  // A store whose pages are not shown does not show its files (SEC-11): the stores module says what its status is.
+  installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
+  // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
+  void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
+  // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
+  void app.register(storefrontCartRoutes({ checkout: cart, urls: config.urls }));
+  // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)) }));
+  // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
+  void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
+  return app;
+}

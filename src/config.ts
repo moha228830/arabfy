@@ -31,6 +31,10 @@ const Env = z.object({
   JOB_CAP_USD: usd.default(2),
   ACCOUNT_MONTHLY_CAP_USD: usd.default(100),
   PLATFORM_DAILY_CAP_USD: usd.default(1000),
+  /** Settings that read differently in production. Only `production` changes anything. */
+  NODE_ENV: z.string().optional(),
+  /** Keeps the hash of a requester's address from being a lookup table of addresses (spec 13.3). Required in production. */
+  SOURCE_SALT: z.string().min(16).optional(),
   /** Serve the sample store's pictures (development only). */
   SAMPLE_MEDIA: z.enum(['0', '1']).default('0'),
   /** The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory. */
@@ -71,6 +75,17 @@ export interface AppConfig {
   readonly mail: { readonly transport: 'log' };
   /** The proxies whose X-Forwarded-For is believed, so request.ip is the client; undefined = none. */
   readonly trustProxy: readonly string[] | undefined;
+  /** The secret salt of the hash that tells one requester of a service from another. */
+  readonly sourceSalt: string;
+}
+
+/** A development default is public knowledge, so production refuses to start on it. */
+const DEV_SOURCE_SALT = 'arabfy-development-source-salt';
+
+function sourceSaltOf(env: z.infer<typeof Env>): string {
+  if (env.SOURCE_SALT !== undefined) return env.SOURCE_SALT;
+  if (env.NODE_ENV === 'production') throw new Error('invalid configuration: SOURCE_SALT is required in production (at least 16 characters)');
+  return DEV_SOURCE_SALT;
 }
 
 function studioOf(env: z.infer<typeof Env>): StudioConfig | undefined {
@@ -120,6 +135,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     mediaDir: e.MEDIA_DIR,
     mail: { transport: e.MAIL_TRANSPORT },
     trustProxy: e.TRUST_PROXY,
+    sourceSalt: sourceSaltOf(e),
   };
   const plans = listenerPlans(config);
   checkBindings(plans, config);
