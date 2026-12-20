@@ -19,6 +19,8 @@ import { buildSetCookie, HOST_PREFIX } from '../../../kernel/http/cookies.ts';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
 import { KERNEL_MESSAGES, createMessageCatalog, messageFor, pickLanguage, type Language, type MessageCatalog } from '../../../kernel/http/messages.ts';
 import { mergeMessages } from '../../../kernel/http/merge-messages.ts';
+import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
+import { fromOtherSite } from '../../../kernel/http/same-origin.ts';
 import { storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
 import type { CartResult } from '../application/cart.ts';
 import type { StorefrontCheckout } from '../application/service.ts';
@@ -87,9 +89,8 @@ function doorFor(deps: StorefrontCartDeps, action: keyof typeof ACTIONS): (reque
   return async (request, reply) => {
     const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
     if (host.kind !== 'store') return plain(reply, 404, 'Not found');
-    // A cart changed from a page of another site: refused. A request with no Origin is not a browser form.
-    const origin = request.headers.origin;
-    if (origin !== undefined && origin !== storeOrigin(deps.urls, host.subdomain)) return plain(reply, 403, 'Forbidden');
+    // A cart changed from a page of another origin (another store included): refused.
+    if (fromOtherSite(request, storeOrigin(deps.urls, host.subdomain))) return plain(reply, 403, 'Forbidden');
     const fields = fieldsOf(request.body);
     try {
       const result = await ACTIONS[action](deps.checkout, host.subdomain, cookieValue(request.headers.cookie), fields);
@@ -114,8 +115,7 @@ export function storefrontCartRoutes(deps: StorefrontCartDeps): FastifyPluginAsy
 
     app.addHook('onSend', async (_request, reply, payload) => {
       reply.header('cache-control', 'no-store');
-      reply.header('x-content-type-options', 'nosniff');
-      reply.header('content-security-policy', "default-src 'none'");
+      setStorefrontHeaders(reply, deps.urls);
       return payload;
     });
 

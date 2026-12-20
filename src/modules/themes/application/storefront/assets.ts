@@ -60,7 +60,7 @@ export async function serveAsset(deps: StorefrontDeps, request: AssetRequest): P
     if (body === undefined) return missing;
     return { kind: 'file', status: 200, body, contentType, cache: target.preview ? 'none' : 'immutable', preview: target.preview };
   } catch (error) {
-    deps.log.error('storefront.asset_failed', { storeId: target.storeId, versionId: request.version, error: error instanceof Error ? error.message : String(error) });
+    deps.log.error('storefront.asset_failed', { storeId: target.storeId, versionId: request.version, error: error instanceof Error ? error.name : typeof error });
     const unavailable = isAppError(error) && error.kind === 'unavailable';
     return engineResponse(unavailable ? 'unavailable' : 'error', target.preview, unavailable ? RETRY_AFTER_SECONDS : undefined);
   }

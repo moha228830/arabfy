@@ -110,7 +110,7 @@ describe('the panel in the running program', () => {
       const mail = written.map((line) => Line.parse(JSON.parse(line))).filter((line) => line['event'] === 'mail.confirmation');
       expect(mail).toHaveLength(1);
       expect(Object.keys(mail[0] ?? {}).toSorted()).toEqual(['at', 'event', 'to']);
-      expect(mail[0]?.['to']).toBe(a.email);
+      expect(mail[0]?.['to']).toBe(`***@${a.email.split('@')[1] ?? ''}`);
       const code = await td.admin.query('SELECT 1 FROM email_confirmations WHERE account_id = $1', [a.accountId]);
       expect(code.rows).toHaveLength(1);
     } finally {

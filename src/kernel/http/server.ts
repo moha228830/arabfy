@@ -19,6 +19,7 @@ import type { AuditLog } from './audit.ts';
 import type { SessionAuthenticator, StoreActorResolver } from './auth.ts';
 import { audited, authenticate, identities, type AuthDeps, type Identity } from './auth-hook.ts';
 import { installErrorHandling } from './error-handler.ts';
+import { redactingLogger } from './log-options.ts';
 import type { MessageCatalog } from './messages.ts';
 import {
   RouteRegistry,
@@ -91,7 +92,7 @@ function auditOutcome(status: number): 'ok' | 'denied' | 'failed' {
 export function createHttpServer(options: HttpServerOptions): HttpServer {
   const registry = new RouteRegistry();
   const app = Fastify({
-    logger: options.logger ?? false,
+    logger: redactingLogger(options.logger),
     bodyLimit: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT,
     requestIdHeader: false,
     genReqId: (req) => acceptableRequestId(req.headers['x-request-id']) ?? randomUUID(),
