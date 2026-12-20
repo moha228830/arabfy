@@ -1,0 +1,218 @@
+// The list of orders (spec 10.5): the newest first, filtered by the status of the order and of its payment, by the
+// late ones and by a phone number, paged by the server's total; and the second view, the cash still to collect.
+// Each order shows its three statuses (the machines of spec 10.3) and a mark when it has waited too long.
+import { useState, type ReactElement } from 'react';
+import type { OrderSummary } from '../api/sales-schemas.ts';
+import { formatMinor } from '../lib/money.ts';
+import { hashOf } from '../lib/router.ts';
+import { usePanel, useStore } from '../ui/context.tsx';
+import { CheckField } from '../ui/fields.tsx';
+import { Empty, Loaded, PageHead } from '../ui/parts.tsx';
+import { useLoad } from '../ui/use-load.ts';
+import { Pills } from './order-parts.tsx';
+
+const PAGE = 50;
+const ORDER_STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned'] as const;
+const PAYMENT_STATUSES = ['pending', 'collected', 'voided', 'refunded'] as const;
+
+function Tabs({ current }: { readonly current: 'all' | 'collect' }): ReactElement {
+  const { tr } = usePanel();
+  const store = useStore();
+  return (
+    <nav className="row tabs" aria-label={tr('orders.tabs')}>
+      <a className="btn bordered" href={hashOf({ screen: 'orders', storeId: store.id })} {...(current === 'all' ? { 'aria-current': 'page' as const } : {})}>
+        {tr('orders.tab.all')}
+      </a>
+      <a className="btn bordered" href={hashOf({ screen: 'to-collect', storeId: store.id })} {...(current === 'collect' ? { 'aria-current': 'page' as const } : {})}>
+        {tr('orders.tab.collect')}
+      </a>
+    </nav>
+  );
+}
+
+export function OrdersTable({ storeId, orders }: { readonly storeId: string; readonly orders: readonly OrderSummary[] }): ReactElement {
+  const { tr, lang } = usePanel();
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' });
+  return (
+    <div className="table-wrap">
+      <table aria-label={tr('orders.table')}>
+        <thead>
+          <tr>
+            <th scope="col">{tr('orders.col.number')}</th>
+            <th scope="col">{tr('orders.col.customer')}</th>
+            <th scope="col">{tr('orders.col.status')}</th>
+            <th scope="col">{tr('orders.col.total')}</th>
+            <th scope="col">{tr('orders.col.items')}</th>
+            <th scope="col">{tr('orders.col.date')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((order) => (
+            <tr key={order.id}>
+              <td>
+                <a href={hashOf({ screen: 'order', storeId, orderId: order.id })}>#{order.number}</a>
+                {order.overdue ? <span className="pill warn">{tr('orders.overdue')}</span> : null}
+              </td>
+              <td>
+                <div>{order.customerName}</div>
+                <div className="hint" dir="ltr">
+                  {order.phone}
+                </div>
+              </td>
+              <td>
+                <Pills status={order.status} fulfilment={order.fulfilmentStatus} payment={order.paymentStatus} />
+              </td>
+              <td dir="ltr">{formatMinor(order.totalMinor, order.currency)}</td>
+              <td>{order.itemCount}</td>
+              <td>{date.format(new Date(order.createdAt))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function OrdersScreen(): ReactElement {
+  const { api, tr } = usePanel();
+  const store = useStore();
+  const [status, setStatus] = useState('');
+  const [payment, setPayment] = useState('');
+  const [overdue, setOverdue] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [pageNo, setPageNo] = useState(0);
+  const filtered = status !== '' || payment !== '' || overdue || phone.trim() !== '';
+  const reset = (change: () => void): void => {
+    change();
+    setPageNo(0);
+  };
+
+  const shown = useLoad(
+    () =>
+      api.orders.list(store.id, {
+        ...(status === '' ? {} : { status }),
+        ...(payment === '' ? {} : { paymentStatus: payment }),
+        ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
+        ...(overdue ? { overdue: true } : {}),
+        limit: PAGE,
+        offset: pageNo * PAGE,
+      }),
+    `${store.id}|${status}|${payment}|${String(overdue)}|${phone.trim()}|${String(pageNo)}`,
+  );
+
+  return (
+    <>
+      <PageHead title={tr('orders.title')} />
+      <Tabs current="all" />
+      <div className="row filters">
+        <div className="field">
+          <label htmlFor="order-status">{tr('orders.filter.status')}</label>
+          <select id="order-status" value={status} onChange={(event) => reset(() => setStatus(event.target.value))}>
+            <option value="">{tr('orders.filter.all')}</option>
+            {ORDER_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {tr(`ostatus.${value}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="order-payment">{tr('orders.filter.payment')}</label>
+          <select id="order-payment" value={payment} onChange={(event) => reset(() => setPayment(event.target.value))}>
+            <option value="">{tr('orders.filter.all')}</option>
+            {PAYMENT_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {tr(`pstatus.${value}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="order-phone">{tr('orders.filter.phone')}</label>
+          <input id="order-phone" type="search" dir="ltr" inputMode="tel" value={phone} onChange={(event) => reset(() => setPhone(event.target.value))} />
+        </div>
+        <CheckField label={tr('orders.filter.overdue')} checked={overdue} onChange={(checked) => reset(() => setOverdue(checked))} />
+      </div>
+      <Loaded loader={shown}>
+        {(page) =>
+          page.total === 0 ? (
+            filtered ? (
+              <Empty title={tr('orders.noresults')} />
+            ) : (
+              <Empty title={tr('orders.empty')} hint={tr('orders.empty.hint')} />
+            )
+          ) : (
+            <>
+              <OrdersTable storeId={store.id} orders={page.items} />
+              <nav className="row" aria-label={tr('orders.pager')}>
+                <button type="button" className="bordered" disabled={pageNo === 0} onClick={() => setPageNo((n) => Math.max(0, n - 1))}>
+                  {tr('page.prev')}
+                </button>
+                <span role="status" aria-live="polite">
+                  {tr('orders.range', { from: pageNo * PAGE + (page.items.length === 0 ? 0 : 1), to: pageNo * PAGE + page.items.length, total: page.total })}
+                </span>
+                <button type="button" className="bordered" disabled={(pageNo + 1) * PAGE >= page.total} onClick={() => setPageNo((n) => n + 1)}>
+                  {tr('page.next')}
+                </button>
+              </nav>
+            </>
+          )
+        }
+      </Loaded>
+    </>
+  );
+}
+
+/** The cash on the orders that are out for delivery, with the server's own total. */
+export function CollectScreen(): ReactElement {
+  const { api, tr } = usePanel();
+  const store = useStore();
+  const due = useLoad(() => api.orders.toCollect(store.id), store.id);
+  return (
+    <>
+      <PageHead title={tr('collect.title')} />
+      <Tabs current="collect" />
+      <Loaded loader={due}>
+        {(list) =>
+          list.orders.length === 0 ? (
+            <Empty title={tr('collect.empty')} hint={tr('collect.hint')} />
+          ) : (
+            <>
+              <p className="notice">
+                <strong dir="ltr">{tr('collect.total', { total: list.currency === null ? list.totalDueMinor : formatMinor(list.totalDueMinor, list.currency) })}</strong>
+              </p>
+              <p className="hint">{tr('collect.hint')}</p>
+              <div className="table-wrap">
+                <table aria-label={tr('collect.table')}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tr('orders.col.number')}</th>
+                      <th scope="col">{tr('orders.col.customer')}</th>
+                      <th scope="col">{tr('collect.col.due')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.orders.map((order) => (
+                      <tr key={order.id}>
+                        <td>
+                          <a href={hashOf({ screen: 'order', storeId: store.id, orderId: order.id })}>#{order.number}</a>
+                        </td>
+                        <td>
+                          <div>{order.customerName}</div>
+                          <div className="hint" dir="ltr">
+                            {order.phone}
+                          </div>
+                        </td>
+                        <td dir="ltr">{formatMinor(order.dueMinor, order.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )
+        }
+      </Loaded>
+    </>
+  );
+}

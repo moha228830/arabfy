@@ -18,3 +18,21 @@ export async function firstPages<T>(pages: number, fetchPage: (page: number, pag
   }
   return { items, total };
 }
+
+export interface Cursored<T> {
+  readonly items: readonly T[];
+  readonly next?: string | undefined;
+}
+
+/** The first `pages` pages of a route paged by cursor, joined; `more` says whether the server holds another. */
+export async function cursorPages<T>(pages: number, fetchPage: (cursor: string | undefined) => Promise<Cursored<T>>): Promise<{ readonly items: readonly T[]; readonly more: boolean }> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  for (let page = 1; page <= pages; page += 1) {
+    const got = await fetchPage(cursor);
+    items.push(...got.items);
+    cursor = got.next;
+    if (cursor === undefined) return { items, more: false };
+  }
+  return { items, more: true };
+}

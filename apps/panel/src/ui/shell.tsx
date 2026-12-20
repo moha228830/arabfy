@@ -23,8 +23,8 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.content', route: (storeId) => ({ screen: 'content', storeId }), screens: ['content', 'type-new', 'type-edit', 'entries', 'entry-new', 'entry'] },
   { label: 'nav.submissions', route: (storeId) => ({ screen: 'submissions', storeId }), screens: ['submissions'] },
   { label: 'nav.media', route: (storeId) => ({ screen: 'media', storeId }), screens: ['media'] },
-  { label: 'nav.orders', route: (storeId) => ({ screen: 'soon', storeId, area: 'orders' }), screens: [], soon: true },
-  { label: 'nav.settings', route: (storeId) => ({ screen: 'soon', storeId, area: 'settings' }), screens: [], soon: true },
+  { label: 'nav.orders', route: (storeId) => ({ screen: 'orders', storeId }), screens: ['orders', 'to-collect', 'order', 'order-sheet'] },
+  { label: 'nav.settings', route: (storeId) => ({ screen: 'sales-settings', storeId }), screens: ['sales-settings'] },
   { label: 'nav.staff', route: (storeId) => ({ screen: 'soon', storeId, area: 'staff' }), screens: [], soon: true },
 ];
 

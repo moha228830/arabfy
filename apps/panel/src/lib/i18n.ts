@@ -4,6 +4,7 @@
 import { CATALOG } from '../strings/catalog.ts';
 import { COMMON, type Sentence } from '../strings/common.ts';
 import { CONTENT } from '../strings/content.ts';
+import { SALES } from '../strings/sales.ts';
 import type { Lang } from './lang.ts';
 
 function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[]): void {
@@ -16,11 +17,11 @@ function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[])
   }
 }
 
-type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT;
+type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES;
 
 /** The two catalogues are typed apart and joined here, so `MessageKey` is every key of every screen. */
-export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT };
-assertDistinct(COMMON, CATALOG, CONTENT);
+export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES };
+assertDistinct(COMMON, CATALOG, CONTENT, SALES);
 
 export type MessageKey = keyof Catalogue;
 export type { Lang };

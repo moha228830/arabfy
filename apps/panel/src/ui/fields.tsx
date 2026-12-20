@@ -16,6 +16,8 @@ interface Common {
   readonly disabled?: boolean | undefined;
   readonly inputMode?: 'decimal' | 'numeric' | 'text' | undefined;
   readonly placeholder?: string | undefined;
+  /** `date` for a day picker; the value is then `YYYY-MM-DD`. */
+  readonly type?: 'text' | 'date' | undefined;
 }
 
 function ids(base: string, error: string | undefined, hint: string | undefined): { readonly error: string; readonly hint: string; readonly describedBy: string | undefined } {
@@ -42,7 +44,7 @@ export function TextField(props: Common & { readonly multiline?: boolean }): Rea
   return (
     <div className="field">
       <label htmlFor={base}>{label}</label>
-      {multiline === true ? <textarea rows={4} {...shared} /> : <input type="text" inputMode={props.inputMode} {...shared} />}
+      {multiline === true ? <textarea rows={4} {...shared} /> : <input type={props.type ?? 'text'} inputMode={props.inputMode} {...shared} />}
       {hint === undefined ? null : (
         <p className="hint" id={names.hint}>
           {hint}

@@ -3,6 +3,7 @@
 // from the address bar can never change which route is called.
 import { z } from 'zod';
 import type { Http } from './http.ts';
+import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
 import { Account, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
 
 const e = encodeURIComponent;
@@ -78,11 +79,73 @@ export interface FileToUpload {
   readonly contentType: string;
 }
 
+export interface OrderQuery {
+  readonly status?: string;
+  readonly fulfilmentStatus?: string;
+  readonly paymentStatus?: string;
+  readonly phone?: string;
+  readonly number?: number;
+  readonly overdue?: boolean;
+  readonly limit?: number;
+  readonly offset?: number;
+}
+/** What an order action may carry: only the fields of the route it is sent to (the server refuses any other). */
+export interface ActionBody {
+  readonly reason?: string;
+  readonly refundedToCustomer?: boolean;
+  readonly restock?: boolean;
+  readonly courierName?: string;
+  readonly trackingNumber?: string;
+}
+export type OrderAction = 'confirm' | 'reject' | 'cancel' | 'prepare' | 'ship' | 'deliver' | 'fail' | 'retry' | 'back' | 'collect' | 'fix_uncollect' | 'fix_undeliver' | 'return_after';
+export interface OrderSettingsChange {
+  readonly confirmTimeoutHours?: number;
+  readonly lineQuantityCap?: number;
+  readonly autoConfirm?: boolean;
+  readonly manualPaymentInstructions?: string;
+  readonly whatsappButton?: boolean;
+  readonly whatsappNumber?: string;
+}
+export interface CouponBody {
+  readonly code: string;
+  readonly kind: string;
+  readonly percent: string | null;
+  readonly amountMinor: string | null;
+  readonly maxUses: number | null;
+  readonly expiresAt: string | null;
+}
+export interface ZoneBody {
+  readonly nameAr?: string;
+  readonly nameEn?: string;
+  readonly feeMinor: string;
+  readonly freeThresholdMinor: string | null;
+  readonly active: boolean;
+}
+
+/** The route of each action: the table of moves names three of them differently from the buttons. */
+const ACTION_PATH: Readonly<Record<OrderAction, string>> = {
+  confirm: 'confirm',
+  reject: 'reject',
+  cancel: 'cancel',
+  prepare: 'prepare',
+  ship: 'ship',
+  deliver: 'deliver',
+  fail: 'fail',
+  retry: 'retry',
+  back: 'return-to-merchant',
+  collect: 'collect',
+  fix_uncollect: 'uncollect',
+  fix_undeliver: 'undeliver',
+  return_after: 'return',
+};
+
 const store = (storeId: string): string => `/v1/stores/${e(storeId)}`;
 const catalog = (storeId: string): string => `${store(storeId)}/catalog`;
 const inventory = (storeId: string): string => `${store(storeId)}/inventory`;
 const content = (storeId: string): string => `${store(storeId)}/content`;
 const product = (storeId: string, productId: string): string => `${catalog(storeId)}/products/${e(productId)}`;
+const sales = (storeId: string): string => `${store(storeId)}/sales`;
+const order = (storeId: string, orderId: string): string => `${sales(storeId)}/orders/${e(orderId)}`;
 const type = (storeId: string, handle: string): string => `${content(storeId)}/types/${e(handle)}`;
 
 export function createApi(http: Http) {
@@ -144,6 +207,40 @@ export function createApi(http: Http) {
       deleteEntry: (storeId: string, handle: string, entryId: string) => http.empty('DELETE', `${type(storeId, handle)}/entries/${e(entryId)}`),
       submissions: (storeId: string, query: PageQuery) => http.json('GET', `${content(storeId)}/form-submissions`, { query: { page: query.page, pageSize: query.pageSize }, schema: SubmissionPage }),
       deleteSubmission: (storeId: string, submissionId: string) => http.empty('DELETE', `${content(storeId)}/form-submissions/${e(submissionId)}`),
+    },
+    orders: {
+      list: (storeId: string, query: OrderQuery) =>
+        http.json('GET', `${sales(storeId)}/orders`, {
+          query: { status: query.status, fulfilmentStatus: query.fulfilmentStatus, paymentStatus: query.paymentStatus, phone: query.phone, number: query.number, overdue: query.overdue === undefined ? undefined : String(query.overdue), limit: query.limit, offset: query.offset },
+          schema: OrderPage,
+        }),
+      toCollect: (storeId: string) => http.json('GET', `${sales(storeId)}/orders/to-collect`, { schema: CollectionList }),
+      get: (storeId: string, orderId: string) => http.json('GET', order(storeId, orderId), { schema: OrderDetail }),
+      history: (storeId: string, orderId: string) => http.json('GET', `${order(storeId, orderId)}/history`, { schema: List(HistoryEntry) }),
+      sheet: (storeId: string, orderId: string) => http.json('GET', `${order(storeId, orderId)}/sheet`, { schema: OrderSheet }),
+      whatsapp: (storeId: string, orderId: string, kind: 'confirm' | 'update') => http.json('GET', `${order(storeId, orderId)}/whatsapp`, { query: { kind }, schema: WhatsappLink }),
+      perform: (storeId: string, orderId: string, action: OrderAction, body: ActionBody) => http.json('POST', `${order(storeId, orderId)}/${ACTION_PATH[action]}`, { body, schema: OrderDetail }),
+      settings: (storeId: string) => http.json('GET', `${sales(storeId)}/settings`, { schema: OrderSettings }),
+      saveSettings: (storeId: string, body: OrderSettingsChange) => http.json('PUT', `${sales(storeId)}/settings`, { body, schema: OrderSettings }),
+      blocked: (storeId: string) => http.json('GET', `${sales(storeId)}/blocklist`, { schema: List(BlockedPhone) }),
+      block: (storeId: string, body: { readonly phone: string; readonly reason?: string }) => http.json('POST', `${sales(storeId)}/blocklist`, { body, schema: BlockedPhone }),
+      unblock: (storeId: string, entryId: string) => http.empty('DELETE', `${sales(storeId)}/blocklist/${e(entryId)}`),
+    },
+    coupons: {
+      list: (storeId: string, query: { readonly limit?: number; readonly cursor?: string }) => http.json('GET', `${store(storeId)}/coupons`, { query, schema: CouponPage }),
+      create: (storeId: string, body: CouponBody) => http.json('POST', `${store(storeId)}/coupons`, { body, schema: Coupon }),
+      update: (storeId: string, couponId: string, body: CouponBody) => http.json('PUT', `${store(storeId)}/coupons/${e(couponId)}`, { body, schema: Coupon }),
+      remove: (storeId: string, couponId: string) => http.empty('DELETE', `${store(storeId)}/coupons/${e(couponId)}`),
+    },
+    zones: {
+      list: (storeId: string, query: { readonly limit?: number; readonly cursor?: string }) => http.json('GET', `${store(storeId)}/delivery-zones`, { query, schema: ZonePage }),
+      create: (storeId: string, body: ZoneBody) => http.json('POST', `${store(storeId)}/delivery-zones`, { body, schema: Zone }),
+      update: (storeId: string, zoneId: string, body: ZoneBody) => http.json('PUT', `${store(storeId)}/delivery-zones/${e(zoneId)}`, { body, schema: Zone }),
+      remove: (storeId: string, zoneId: string) => http.empty('DELETE', `${store(storeId)}/delivery-zones/${e(zoneId)}`),
+    },
+    checkout: {
+      get: (storeId: string) => http.json('GET', `${store(storeId)}/checkout-settings`, { schema: CheckoutSettings }),
+      save: (storeId: string, body: { readonly codFeeEnabled: boolean; readonly codFeeMinor: string }) => http.json('PUT', `${store(storeId)}/checkout-settings`, { body, schema: CheckoutSettings }),
     },
     media: {
       list: (storeId: string, query: { readonly limit?: number; readonly after?: string }) => http.json('GET', `${store(storeId)}/media`, { query, schema: MediaPage }),

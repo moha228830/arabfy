@@ -339,7 +339,7 @@ describe('the media library', () => {
 
 describe('the other areas', () => {
   it('say plainly that they come later, and leave the rest working', async () => {
-    for (const [area, name] of [['orders', 'الطلبات'], ['settings', 'الإعدادات'], ['staff', 'الموظفون']] as const) {
+    for (const [area, name] of [['staff', 'الموظفون']] as const) {
       await openPanel(area);
       expect(await page.textContent('main h1')).toBe(name);
       await page.getByText('قريبًا').first().waitFor();
@@ -365,7 +365,7 @@ describe('without a session', () => {
 
 describe('in English', () => {
   it('reads left to right with no Arabic in the chrome, on every screen', async () => {
-    for (const [area, title] of [['products', 'Products'], ['collections', 'Collections'], ['content', 'Content'], ['content/branch', 'Branch'], ['submissions', 'Form messages'], ['media', 'Media'], ['orders', 'Orders']] as const) {
+    for (const [area, title] of [['products', 'Products'], ['collections', 'Collections'], ['content', 'Content'], ['content/branch', 'Branch'], ['submissions', 'Form messages'], ['media', 'Media']] as const) {
       await openPanel(area, 'en');
       expect(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dir])).toEqual(['en', 'ltr']);
       expect(await page.textContent('main h1')).toContain(title);

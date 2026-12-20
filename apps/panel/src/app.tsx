@@ -14,8 +14,12 @@ import { HomeScreen, NotFoundScreen, SignInScreen, SoonScreen, StoresScreen } fr
 import { CollectionsScreen } from './screens/collections.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
 import { MediaScreen } from './screens/media.tsx';
+import { OrderScreen } from './screens/order.tsx';
+import { SheetScreen } from './screens/order-sheet.tsx';
+import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
 import { ProductScreen } from './screens/product.tsx';
 import { ProductsScreen } from './screens/products.tsx';
+import { SalesSettingsScreen } from './screens/sales-settings.tsx';
 import { SubmissionsScreen } from './screens/submissions.tsx';
 import { ContentScreen, TypeScreen } from './screens/types.tsx';
 import { PanelContext, StoreContext, type PanelContextValue } from './ui/context.tsx';
@@ -53,6 +57,16 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <SubmissionsScreen />;
     case 'media':
       return <MediaScreen />;
+    case 'orders':
+      return <OrdersScreen />;
+    case 'to-collect':
+      return <CollectScreen />;
+    case 'order':
+      return <OrderScreen key={route.orderId} orderId={route.orderId} />;
+    case 'order-sheet':
+      return <SheetScreen key={route.orderId} orderId={route.orderId} />;
+    case 'sales-settings':
+      return <SalesSettingsScreen />;
     case 'soon':
       return <SoonScreen storeId={route.storeId} area={route.area} />;
     case 'stores':

@@ -1,0 +1,161 @@
+// One order (spec 10.5): what was bought and what it came to (the server's totals), who and where, the actions
+// the server allows now, the tools of the day (the WhatsApp link, the print sheet) and the history of every move.
+import type { ReactElement } from 'react';
+import type { HistoryEntry, OrderDetail, WhatsappLink } from '../api/sales-schemas.ts';
+import { named } from '../lib/i18n.ts';
+import { formatMinor } from '../lib/money.ts';
+import { hashOf } from '../lib/router.ts';
+import { usePanel, useStore } from '../ui/context.tsx';
+import { Loaded, PageHead } from '../ui/parts.tsx';
+import { useLoad } from '../ui/use-load.ts';
+import { OrderActions } from './order-actions.tsx';
+import { Fact, LinesTable, Pills, Totals, statusWord } from './order-parts.tsx';
+
+export function OrderScreen({ orderId }: { readonly orderId: string }): ReactElement {
+  const { api } = usePanel();
+  const store = useStore();
+  const loader = useLoad<OrderDetail>(() => api.orders.get(store.id, orderId), `${store.id}|${orderId}`);
+  return <Loaded loader={loader}>{(order) => <Body order={order} onChanged={loader.set} />}</Loaded>;
+}
+
+function Body({ order, onChanged }: { readonly order: OrderDetail; readonly onChanged: (order: OrderDetail) => void }): ReactElement {
+  const { tr } = usePanel();
+  const store = useStore();
+  return (
+    <>
+      <PageHead title={tr('order.title', { number: order.number })}>
+        <Pills status={order.status} fulfilment={order.fulfilmentStatus} payment={order.paymentStatus} />
+        {order.overdue ? <span className="pill warn">{tr('orders.overdue')}</span> : null}
+        <a className="btn" href={hashOf({ screen: 'orders', storeId: store.id })}>
+          {tr('order.back')}
+        </a>
+      </PageHead>
+      <OrderActions key={`${order.id}|${String(order.version)}|${order.status}|${order.fulfilmentStatus}|${order.paymentStatus}`} order={order} role={store.role} onChanged={onChanged} />
+      <OrderTools order={order} />
+      <OrderFacts order={order} />
+      <History key={`${order.id}|${String(order.version)}|${order.status}`} orderId={order.id} />
+    </>
+  );
+}
+
+/** The link of the merchant's own WhatsApp, as the server made it: a plain link in a new tab that cannot reach the panel. */
+export function WhatsappButton({ link }: { readonly link: WhatsappLink }): ReactElement {
+  const { tr } = usePanel();
+  return (
+    <a className="btn bordered" href={link.url} target="_blank" rel="noopener noreferrer">
+      {tr('order.whatsapp')}
+    </a>
+  );
+}
+
+function Whatsapp({ order }: { readonly order: OrderDetail }): ReactElement | null {
+  const { api } = usePanel();
+  const store = useStore();
+  // A message that says "your order is confirmed" fits an order that is confirmed and not yet moving; any other state gets the update.
+  const kind = order.status === 'confirmed' && order.fulfilmentStatus === 'unfulfilled' ? 'confirm' : 'update';
+  const link = useLoad(() => api.orders.whatsapp(store.id, order.id, kind), `${store.id}|${order.id}|${kind}|${order.status}|${order.fulfilmentStatus}`);
+  return link.load.state === 'ready' ? <WhatsappButton link={link.load.data} /> : null;
+}
+
+export function OrderTools({ order }: { readonly order: OrderDetail }): ReactElement {
+  const { tr } = usePanel();
+  const store = useStore();
+  return (
+    <div className="row tools" role="group" aria-label={tr('order.tools')}>
+      <Whatsapp order={order} />
+      <a className="btn bordered" href={hashOf({ screen: 'order-sheet', storeId: store.id, orderId: order.id })} target="_blank" rel="noopener noreferrer">
+        {tr('order.print')}
+      </a>
+    </div>
+  );
+}
+
+export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactElement {
+  const { tr, lang } = usePanel();
+  const placed = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(order.createdAt));
+  const address = [order.address.line1, order.address.line2].filter((line) => line !== '').join(' / ');
+  return (
+    <>
+      {order.phoneReturns > 0 ? <p className="notice warn">{tr('order.returns.warn', { count: order.phoneReturns })}</p> : null}
+      {order.overdue ? <p className="notice warn">{tr('order.overdue.note')}</p> : null}
+      {order.correctionsClosed ? <p className="hint">{tr('order.corrections.closed')}</p> : null}
+      <section className="card" aria-label={tr('order.summary')}>
+        <h2>{tr('order.summary')}</h2>
+        <dl className="facts">
+          <Fact label={tr('order.placed')}>{placed}</Fact>
+          <Fact label={tr('order.method')}>{named(lang, 'omethod.', order.paymentMethod)}</Fact>
+          <Fact label={tr('order.attempts')}>{order.deliveryAttempts === 0 ? '' : String(order.deliveryAttempts)}</Fact>
+          <Fact label={tr('order.courier')}>{[order.courier.name, order.courier.trackingNumber].filter((part) => part !== '').join(' · ')}</Fact>
+        </dl>
+        {order.refund === null ? null : (
+          <p>
+            <strong dir="ltr">{tr('order.refunded', { amount: formatMinor(order.refund.amountMinor, order.currency) })}</strong>
+            {order.restocked ? ` · ${tr('order.restocked')}` : ''}
+          </p>
+        )}
+      </section>
+      <section className="card">
+        <h2>{tr('order.lines')}</h2>
+        <LinesTable order={order} />
+        <Totals order={order} />
+      </section>
+      <div className="grid">
+        <section className="card" aria-label={tr('order.customer')}>
+          <h2>{tr('order.customer')}</h2>
+          <dl className="facts">
+            <Fact label={tr('order.customer.name')}>{order.customer.name}</Fact>
+            <Fact label={tr('order.customer.phone')} ltr>{order.customer.phone}</Fact>
+            <Fact label={tr('order.customer.email')} ltr>{order.customer.email}</Fact>
+          </dl>
+        </section>
+        <section className="card" aria-label={tr('order.address')}>
+          <h2>{tr('order.address')}</h2>
+          <dl className="facts">
+            <Fact label={tr('order.address.city')}>{order.address.city}</Fact>
+            <Fact label={tr('order.address.line')}>{address}</Fact>
+            <Fact label={tr('order.address.notes')}>{order.address.notes}</Fact>
+          </dl>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function History({ orderId }: { readonly orderId: string }): ReactElement {
+  const { api, tr, lang } = usePanel();
+  const store = useStore();
+  const history = useLoad<readonly HistoryEntry[]>(() => api.orders.history(store.id, orderId), `${store.id}|${orderId}`);
+  const when = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+  return (
+    <section className="card">
+      <h2>{tr('order.history')}</h2>
+      <Loaded loader={history}>
+        {(entries) =>
+          entries.length === 0 ? (
+            <p className="hint">{tr('order.history.empty')}</p>
+          ) : (
+            <ol className="timeline" aria-label={tr('order.history')}>
+              {entries.map((entry, index) => (
+                <li key={`${entry.at}|${String(index)}`}>
+                  <div>
+                    <strong>{named(lang, 'oaction.', entry.action)}</strong> · {named(lang, 'order.machine.', entry.machine)}
+                    {' · '}
+                    {entry.from === null
+                      ? statusWord(lang, machineOf(entry.machine), entry.to)
+                      : tr('order.history.move', { from: statusWord(lang, machineOf(entry.machine), entry.from), to: statusWord(lang, machineOf(entry.machine), entry.to) })}
+                  </div>
+                  <div className="hint">
+                    {when.format(new Date(entry.at))} · {named(lang, 'actor.', entry.actorKind)}
+                  </div>
+                  {entry.reason === '' ? null : <div>{entry.reason}</div>}
+                </li>
+              ))}
+            </ol>
+          )
+        }
+      </Loaded>
+    </section>
+  );
+}
+
+const machineOf = (machine: string): 'order' | 'fulfilment' | 'payment' => (machine === 'fulfilment' || machine === 'payment' ? machine : 'order');

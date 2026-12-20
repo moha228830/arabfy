@@ -1,0 +1,153 @@
+// The shapes the sales routes answer with, as the panel reads them (src/modules/orders/domain/types.ts and
+// src/modules/checkout/application/merchant.ts, as the routes send them). Money is text of minor units and stays
+// text. Statuses are plain words: a status the server adds later is drawn as the word itself, not refused.
+import './zod-setup.ts';
+import { z } from 'zod';
+
+const DATE = z.string();
+const MONEY = z.string();
+
+export const OrderSummary = z.object({
+  id: z.string(),
+  number: z.number(),
+  status: z.string(),
+  fulfilmentStatus: z.string(),
+  paymentStatus: z.string(),
+  paymentMethod: z.string(),
+  currency: z.string(),
+  totalMinor: MONEY,
+  customerName: z.string(),
+  phone: z.string(),
+  itemCount: z.number(),
+  overdue: z.boolean(),
+  createdAt: DATE,
+});
+export type OrderSummary = z.infer<typeof OrderSummary>;
+
+export const OrderPage = z.object({ items: z.array(OrderSummary), total: z.number(), limit: z.number(), offset: z.number() });
+export type OrderPage = z.infer<typeof OrderPage>;
+
+export const OrderLine = z.object({
+  id: z.string(),
+  variantId: z.string(),
+  productId: z.string(),
+  quantity: z.number(),
+  unitPriceMinor: MONEY,
+  lineTotalMinor: MONEY,
+  titleAr: z.string(),
+  titleEn: z.string(),
+  variantTitleAr: z.string(),
+  variantTitleEn: z.string(),
+  sku: z.string().nullable(),
+});
+export type OrderLine = z.infer<typeof OrderLine>;
+
+// What the order sheet carries (spec 10.5): the order as stored, without what the server works out for the buttons.
+export const OrderBase = z.object({
+  id: z.string(),
+  number: z.number(),
+  status: z.string(),
+  fulfilmentStatus: z.string(),
+  paymentStatus: z.string(),
+  paymentMethod: z.string(),
+  deliveryAttempts: z.number(),
+  currency: z.string(),
+  subtotalMinor: MONEY,
+  discountMinor: MONEY,
+  deliveryMinor: MONEY,
+  codFeeMinor: MONEY,
+  totalMinor: MONEY,
+  customer: z.object({ name: z.string(), phone: z.string(), email: z.string() }),
+  language: z.string(),
+  address: z.object({ city: z.string(), line1: z.string(), line2: z.string(), notes: z.string() }),
+  courier: z.object({ name: z.string(), trackingNumber: z.string() }),
+  lines: z.array(OrderLine),
+  confirmDeadline: DATE,
+  confirmedAt: DATE.nullable(),
+  completedAt: DATE.nullable(),
+  refund: z.object({ amountMinor: MONEY, at: DATE }).nullable(),
+  restocked: z.boolean(),
+  version: z.number(),
+  createdAt: DATE,
+  updatedAt: DATE,
+  /** How many orders this phone number has had returned (spec 10.2): a warning when above zero. */
+  phoneReturns: z.number(),
+});
+export type OrderBase = z.infer<typeof OrderBase>;
+
+export const OrderDetail = OrderBase.extend({
+  /** What the server lets the merchant do now: the panel draws these and nothing else. */
+  allowedActions: z.array(z.string()),
+  correctionsClosed: z.boolean(),
+  overdue: z.boolean(),
+});
+export type OrderDetail = z.infer<typeof OrderDetail>;
+
+export const HistoryEntry = z.object({
+  at: DATE,
+  actorKind: z.string(),
+  actorId: z.string(),
+  machine: z.string(),
+  from: z.string().nullable(),
+  to: z.string(),
+  action: z.string(),
+  reason: z.string(),
+});
+export type HistoryEntry = z.infer<typeof HistoryEntry>;
+
+export const OrderSheet = z.object({ order: OrderBase, notAnInvoice: z.object({ ar: z.string(), en: z.string() }) });
+export type OrderSheet = z.infer<typeof OrderSheet>;
+
+export const WhatsappLink = z.object({ url: z.string(), message: z.string() });
+export type WhatsappLink = z.infer<typeof WhatsappLink>;
+
+export const CollectionList = z.object({
+  currency: z.string().nullable(),
+  totalDueMinor: MONEY,
+  orders: z.array(z.object({ id: z.string(), number: z.number(), customerName: z.string(), phone: z.string(), dueMinor: MONEY, currency: z.string() })),
+});
+export type CollectionList = z.infer<typeof CollectionList>;
+
+export const OrderSettings = z.object({
+  confirmTimeoutHours: z.number(),
+  lineQuantityCap: z.number(),
+  autoConfirm: z.boolean(),
+  manualPaymentInstructions: z.string(),
+  whatsappButton: z.boolean(),
+  whatsappNumber: z.string(),
+});
+export type OrderSettings = z.infer<typeof OrderSettings>;
+
+export const BlockedPhone = z.object({ id: z.string(), phone: z.string(), reason: z.string(), createdAt: DATE });
+export type BlockedPhone = z.infer<typeof BlockedPhone>;
+
+export const Coupon = z.object({
+  id: z.string(),
+  code: z.string(),
+  kind: z.string(),
+  percent: z.string().nullable(),
+  amountMinor: MONEY.nullable(),
+  maxUses: z.number().nullable(),
+  usedCount: z.number(),
+  expiresAt: DATE.nullable(),
+  createdAt: DATE,
+});
+export type Coupon = z.infer<typeof Coupon>;
+
+export const Zone = z.object({
+  id: z.string(),
+  nameAr: z.string(),
+  nameEn: z.string(),
+  feeMinor: MONEY,
+  freeThresholdMinor: MONEY.nullable(),
+  active: z.boolean(),
+  createdAt: DATE,
+});
+export type Zone = z.infer<typeof Zone>;
+
+const cursorPage = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), next: z.string().optional() });
+export const CouponPage = cursorPage(Coupon);
+export const ZonePage = cursorPage(Zone);
+
+export const CheckoutSettings = z.object({ codFeeEnabled: z.boolean(), codFeeMinor: MONEY, activeZones: z.number() });
+export type CheckoutSettings = z.infer<typeof CheckoutSettings>;
