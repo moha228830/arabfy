@@ -1,0 +1,167 @@
+// A real Arabfy behind real ports for the browser tests of the store panel: Postgres (a database of
+// its own, built from bootstrap and the migrations), identity, stores, catalog, content and media on it,
+// the merchant page, the panel and the media host. Only the password hasher is a fake: the browser
+// image's Node has no argon2. The panel is built here, from its sources, before the server starts.
+import { execFile } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import Fastify from 'fastify';
+import { systemClock } from '../../src/kernel/clock.ts';
+import { createDatabase } from '../../src/kernel/db/index.ts';
+import { runMigrations } from '../../src/kernel/db/migrate.ts';
+import type { AuditLog } from '../../src/kernel/http/audit.ts';
+import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
+import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
+import { createHttpServer, type HttpServer } from '../../src/kernel/http/server.ts';
+import { mediaOrigin, type UrlConfig } from '../../src/kernel/http/urls.ts';
+import { createUuidV7Generator } from '../../src/kernel/ids.ts';
+import { catalogRoutes } from '../../src/modules/catalog/http/catalog-routes.ts';
+import { CATALOG_MESSAGES } from '../../src/modules/catalog/http/messages.ts';
+import { createPostgresCatalog } from '../../src/modules/catalog/infra/postgres-catalog.ts';
+import { createCatalogService } from '../../src/modules/catalog/index.ts';
+import { mediaImagesOf } from '../catalog/kit.ts';
+import { compatRoutes, merchantPage } from '../../src/modules/compat/http/routes.ts';
+import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
+import { contentRoutes } from '../../src/modules/content/http/content-routes.ts';
+import { CONTENT_MESSAGES } from '../../src/modules/content/http/messages.ts';
+import { createPostgresContent } from '../../src/modules/content/infra/postgres-content.ts';
+import { createContentService, type FormIntake } from '../../src/modules/content/index.ts';
+import { DEFAULT_ATTEMPT_POLICY, createIdentity, createSessionAuthenticator, type MailSender, type PasswordHasher } from '../../src/modules/identity/index.ts';
+import { identityRoutes } from '../../src/modules/identity/http/account-routes.ts';
+import { IDENTITY_MESSAGES } from '../../src/modules/identity/http/messages.ts';
+import { createPostgresIdentityStore } from '../../src/modules/identity/infra/postgres-identity-store.ts';
+import { installMediaBody } from '../../src/modules/media/http/body.ts';
+import { installMediaHost } from '../../src/modules/media/http/media-host.ts';
+import { MEDIA_MESSAGES } from '../../src/modules/media/http/messages.ts';
+import { mediaRoutes } from '../../src/modules/media/http/media-routes.ts';
+import { createDiskBlobStore } from '../../src/modules/media/infra/disk-blob-store.ts';
+import { createDiskDerivatives } from '../../src/modules/media/infra/disk-derivatives.ts';
+import { createSharpImages } from '../../src/modules/media/infra/sharp-images.ts';
+import { createPostgresMedia } from '../../src/modules/media/infra/postgres-media.ts';
+import { createMediaService } from '../../src/modules/media/index.ts';
+import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
+import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
+import { createStoresService } from '../../src/modules/stores/index.ts';
+import { createPostgresStores } from '../../src/modules/stores/infra/postgres-stores.ts';
+import { adminClient, adminPool, dropDatabase } from '../support/admin.ts';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+export const WEB_ROOT = join(ROOT, 'apps/web');
+export const PANEL_DIST = join(ROOT, 'apps/panel/dist');
+const BOOTSTRAP = join(ROOT, 'db/bootstrap.sql');
+
+/** `pnpm build:panel`, run the way the package script runs it, so the tests load the build users get. */
+export async function buildPanel(): Promise<void> {
+  const vite = join(dirname(createRequire(import.meta.url).resolve('vite/package.json')), 'bin/vite.js');
+  await promisify(execFile)(process.execPath, [vite, 'build', '--config', 'apps/panel/vite.config.ts'], { cwd: ROOT });
+}
+
+function fakeHash(password: string): string {
+  const digest = createHash('sha256').update(password).digest('base64url');
+  return `$argon2id$v=19$m=16,t=2,p=1${'a'.repeat(22)}${digest}`;
+}
+const FAKE_HASHER: PasswordHasher = {
+  hash: (password) => Promise.resolve(fakeHash(password)),
+  verify: (password, stored) => Promise.resolve(stored !== undefined && stored === fakeHash(password)),
+};
+const NO_MAIL: MailSender = { sendConfirmationCode: () => Promise.resolve() };
+const NO_AUDIT: AuditLog = { append: () => Promise.resolve() };
+const NO_FORM_MAIL = { send: () => Promise.resolve() };
+
+export interface PanelRig {
+  /** `http://127.0.0.1:<port>`: the page and the panel. */
+  readonly origin: string;
+  /** Where uploaded pictures are served, as the panel's policy names it. */
+  readonly mediaOrigin: string;
+  /** The store's public form door, for putting a message in front of the merchant. */
+  readonly forms: FormIntake;
+  close(): Promise<void>;
+}
+
+export async function startPanelRig(): Promise<PanelRig> {
+  const name = `arabfy_p_${randomBytes(6).toString('hex')}`;
+  const maintenance = await adminClient('postgres');
+  try {
+    await maintenance.query(`CREATE DATABASE "${name}"`);
+  } finally {
+    await maintenance.end();
+  }
+  const inDatabase = await adminClient(name);
+  try {
+    await inDatabase.query(await readFile(BOOTSTRAP, 'utf8'));
+  } finally {
+    await inDatabase.end();
+  }
+  await runMigrations({ database: name });
+  const admin = adminPool(name);
+  await admin.query("UPDATE identity_settings SET value = 'open' WHERE key = 'signup_mode'");
+
+  const db = createDatabase({ database: name });
+  const clock = systemClock;
+  const store = createPostgresIdentityStore(db);
+  const identity = createIdentity({ store, hasher: FAKE_HASHER, mail: NO_MAIL, clock, newId: createUuidV7Generator(clock), random: randomBytes, attempts: DEFAULT_ATTEMPT_POLICY });
+  const stores = createStoresService({
+    repository: createPostgresStores(db, clock),
+    clock,
+    accountEmail: {
+      async emailConfirmed(accountId: string): Promise<boolean> {
+        const r = await admin.query<{ confirmed: boolean }>('SELECT email_confirmed_at IS NOT NULL AS confirmed FROM accounts WHERE id = $1', [accountId]);
+        return r.rows[0]?.confirmed === true;
+      },
+    },
+  });
+  const content = createContentService({ repository: createPostgresContent(db), mailer: NO_FORM_MAIL, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock });
+  const blobFolder = await mkdtemp(join(tmpdir(), 'panel-blobs-'));
+  const media = createMediaService({ repository: createPostgresMedia(db), blobs: createDiskBlobStore(blobFolder), images: createSharpImages(), derivatives: createDiskDerivatives(join(blobFolder, 'derived')), clock });
+
+  // The stores host: pictures are served from media.<stores domain>, a second origin on its own port.
+  const base: UrlConfig = { scheme: 'http', platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost' };
+  const mediaApp = Fastify({ logger: false });
+  installMediaHost(mediaApp, { media, urls: base, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
+  mediaApp.get('/', (_request, reply) => reply.code(404).send('not found'));
+  await mediaApp.listen({ host: '127.0.0.1', port: 0 });
+  const mediaAddress = mediaApp.server.address();
+  if (mediaAddress === null || typeof mediaAddress === 'string') throw new Error('the media host did not get a port');
+  const urls: UrlConfig = { ...base, port: mediaAddress.port };
+  const catalog = createCatalogService({ repository: createPostgresCatalog(db, clock), media: mediaImagesOf(createPostgresMedia(db), urls), clock });
+
+  await buildPanel();
+
+  const server: HttpServer = createHttpServer({
+    authenticator: createSessionAuthenticator({ store, clock }),
+    storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
+    audit: NO_AUDIT,
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES)),
+  });
+  installMediaBody(server.app);
+  await server.register(compatRoutes({ identity, stores, clock, urls }));
+  await server.register(identityRoutes({ identity }));
+  await server.register(storeRoutes({ stores }));
+  await server.register(catalogRoutes({ catalog }));
+  await server.register(contentRoutes({ content }));
+  await server.register(mediaRoutes({ media, urls }));
+  await server.register(merchantPage({ webRoot: WEB_ROOT }));
+  await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls) }));
+  await server.ready();
+  await server.app.listen({ host: '127.0.0.1', port: 0 });
+  const address = server.app.server.address();
+  if (address === null || typeof address === 'string') throw new Error('the panel rig did not get a port');
+  return {
+    origin: `http://127.0.0.1:${String(address.port)}`,
+    mediaOrigin: mediaOrigin(urls),
+    forms: content,
+    async close() {
+      await server.close();
+      await mediaApp.close();
+      await db.close();
+      await admin.end();
+      await dropDatabase(name);
+      await rm(blobFolder, { recursive: true, force: true });
+    },
+  };
+}

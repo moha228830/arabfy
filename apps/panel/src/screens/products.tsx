@@ -1,0 +1,122 @@
+// The list of products (spec 13.4): a table with its status and variants, a filter by status, a search, and
+// the way to a new product. The list is paged by the server and says how many products there are in all; a
+// search answers with hits, which carry neither a variant count nor a total.
+import { useState, type ReactElement } from 'react';
+import { pick } from '../lib/i18n.ts';
+import { hashOf } from '../lib/router.ts';
+import { usePanel, useStore } from '../ui/context.tsx';
+import { Empty, Loaded, PageHead, StatusPill } from '../ui/parts.tsx';
+import { useLoad } from '../ui/use-load.ts';
+
+const PAGE = 50;
+
+interface Row {
+  readonly id: string;
+  readonly handle: string;
+  readonly status: string;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly variantCount: number | undefined;
+}
+
+interface Shown {
+  readonly rows: readonly Row[];
+  /** What the store holds under this filter; undefined for a search. */
+  readonly total: number | undefined;
+}
+
+export function ProductsScreen(): ReactElement {
+  const { api, lang, tr } = usePanel();
+  const store = useStore();
+  const [status, setStatus] = useState('');
+  const [query, setQuery] = useState('');
+  const [pageNo, setPageNo] = useState(0);
+  const searching = query.trim() !== '';
+
+  const shown = useLoad<Shown>(
+    async () => {
+      if (searching) return { rows: (await api.products.search(store.id, query.trim())).map((hit) => ({ ...hit, variantCount: undefined })), total: undefined };
+      const page = await api.products.list(store.id, { limit: PAGE, offset: pageNo * PAGE, ...(status === '' ? {} : { status }) });
+      return { rows: page.items, total: page.total };
+    },
+    `${store.id}|${status}|${query.trim()}|${String(pageNo)}`,
+  );
+
+  return (
+    <>
+      <PageHead title={tr('products.title')}>
+        <a className="btn primary" href={hashOf({ screen: 'product-new', storeId: store.id })}>
+          {tr('products.new')}
+        </a>
+      </PageHead>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="product-search">{tr('products.search')}</label>
+          <input id="product-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPageNo(0); }} />
+        </div>
+        <div className="field">
+          <label htmlFor="product-status">{tr('products.filter')}</label>
+          <select id="product-status" value={status} disabled={searching} onChange={(event) => { setStatus(event.target.value); setPageNo(0); }}>
+            <option value="">{tr('products.filter.all')}</option>
+            <option value="draft">{tr('status.draft')}</option>
+            <option value="active">{tr('status.active')}</option>
+            <option value="archived">{tr('status.archived')}</option>
+          </select>
+        </div>
+      </div>
+      <Loaded loader={shown}>
+        {({ rows, total }) =>
+          (total === undefined ? rows.length === 0 : total === 0) ? (
+            searching || status !== '' ? (
+              <Empty title={tr('products.noresults')} />
+            ) : (
+              <Empty title={tr('products.empty')} hint={tr('products.empty.hint')} />
+            )
+          ) : (
+            <>
+              <div className="table-wrap">
+                <table aria-label={tr('products.table')}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tr('products.col.title')}</th>
+                      <th scope="col">{tr('products.col.status')}</th>
+                      <th scope="col">{tr('products.col.variants')}</th>
+                      <th scope="col">{tr('products.col.handle')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          <a href={hashOf({ screen: 'product', storeId: store.id, productId: row.id })}>{pick(lang, row.titleAr, row.titleEn)}</a>
+                        </td>
+                        <td>
+                          <StatusPill status={row.status} />
+                        </td>
+                        <td>{row.variantCount === undefined ? '—' : row.variantCount}</td>
+                        <td dir="ltr">{row.handle}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {total === undefined ? null : (
+                <nav className="row" aria-label={tr('products.pager')}>
+                  <button type="button" className="bordered" disabled={pageNo === 0} onClick={() => setPageNo((n) => Math.max(0, n - 1))}>
+                    {tr('products.prev')}
+                  </button>
+                  <span role="status" aria-live="polite">
+                    {tr('products.range', { from: pageNo * PAGE + (rows.length === 0 ? 0 : 1), to: pageNo * PAGE + rows.length, total })}
+                  </span>
+                  <button type="button" className="bordered" disabled={(pageNo + 1) * PAGE >= total} onClick={() => setPageNo((n) => n + 1)}>
+                    {tr('products.next')}
+                  </button>
+                </nav>
+              )}
+            </>
+          )
+        }
+      </Loaded>
+    </>
+  );
+}
