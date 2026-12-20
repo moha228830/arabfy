@@ -5,4 +5,4 @@
 export type { CompatDeps, CompatIdentity, CompatStores } from './application/deps.ts';
 export { UNAVAILABLE } from './application/unavailable.ts';
 export type { Unavailable, Why } from './application/unavailable.ts';
-export type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier, PublishOutcome, RevertOutcome, VersionRow } from './application/studio-port.ts';
+export type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier, PublishOutcome, RevertOutcome, TierChoices, VersionRow } from './application/studio-port.ts';

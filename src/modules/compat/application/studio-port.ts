@@ -1,6 +1,6 @@
 // What the editor's routes need from the studio and the theme publisher (spec 13.3), as the
 // compat module wants to read it: one object the composition root builds from the studio's
-// jobs, runner, usage ledger and attachments shelf, and the themes' publisher and preview
+// jobs, runner, usage ledger, attachments shelf and tier choices, and the themes' publisher and preview
 // tokens. Types of the studio's public face only (spec 5.2); the themes' side is told in the
 // terms the editor needs, so this module imports nothing of the themes' insides.
 import type { AttachmentShelf, Balance, CancelResult, Jobs, UsageStatementSource } from '../../studio/index.ts';
@@ -45,6 +45,14 @@ export interface CompatVersions {
   revertTo(storeId: string, versionId: string): Promise<RevertOutcome>;
 }
 
+/** The tier each store picked (`PUT /api/projects/:id/tier`), kept per store so it outlives a restart. */
+export interface TierChoices {
+  get(storeId: string): Promise<string | undefined>;
+  set(storeId: string, tierId: string): Promise<void>;
+  /** Several stores' choices at once, for the project list; a store that never chose is absent. */
+  many(storeIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+}
+
 export interface CompatStudio {
   readonly jobs: Pick<Jobs, 'createJob' | 'answer' | 'events' | 'recentJobs'>;
   /** The stop button: cancels the job, revokes its tokens and ends its requests and engine (spec 12.2 rule 5). */
@@ -58,6 +66,7 @@ export interface CompatStudio {
   readonly previews: CompatPreviewLinks;
   readonly tiers: readonly ModelTier[];
   readonly defaultTierId: string;
+  readonly tierChoices: TierChoices;
   /** What starting a build is expected to cost, in the page's units (1000 = one dollar): it is told «يكفي لبناء …». */
   readonly buildFloorUnits: number;
   /** A preview address stays the same while the merchant is working; after this much idle time it is renewed (spec 13.3). */

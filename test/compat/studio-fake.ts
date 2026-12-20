@@ -3,7 +3,7 @@
 // read off these, so a test says what happened (a job asked, a version passed) and then what the page sees.
 import { randomUUID } from 'node:crypto';
 import { createAttachmentShelf } from '../../src/modules/studio/index.ts';
-import type { JobEventRecord, JobRecord, JobState, StatementRow } from '../../src/modules/studio/index.ts';
+import type { MemoryShelf, JobEventRecord, JobRecord, JobState, StatementRow } from '../../src/modules/studio/index.ts';
 import type { CompatStudio, VersionRow } from '../../src/modules/compat/index.ts';
 
 export const IDLE_MS = 2 * 60 * 60 * 1000;
@@ -18,6 +18,8 @@ export interface FakeStudio {
   readonly published: string[];
   readonly stopped: string[];
   readonly ledger: StatementRow[];
+  /** The files attached, as the studio holds them (what read_upload would list for a job). */
+  readonly shelf: MemoryShelf;
   cap: bigint;
   /** Sets the state of a job and, when given, adds an event (the way the runner would). */
   move(jobId: string, state: JobState, event?: { kind: JobEventRecord['kind']; payload: Record<string, unknown> }): void;
@@ -25,6 +27,8 @@ export interface FakeStudio {
 }
 
 export function createFakeStudio(): FakeStudio {
+  const shelf = createAttachmentShelf();
+  const chosen = new Map<string, string>();
   const jobs: JobRecord[] = [];
   const events = new Map<string, JobEventRecord[]>();
   const versions: VersionRow[] = [];
@@ -81,7 +85,7 @@ export function createFakeStudio(): FakeStudio {
       put(next);
       return Promise.resolve({ ok: true, job: next });
     },
-    attachments: createAttachmentShelf(),
+    attachments: shelf,
     balance: () => {
       const spent = ledger.reduce((sum, row) => sum + row.costMicroUsd, 0n);
       return Promise.resolve({ capMicroUsd: self.cap, spentMicroUsd: spent, leftMicroUsd: self.cap > spent ? self.cap - spent : 0n });
@@ -116,14 +120,22 @@ export function createFakeStudio(): FakeStudio {
         return Promise.resolve(true);
       },
     },
-    tiers: [{ id: 'balanced', alias: { ar: 'متوازن', en: 'Balanced' }, description: { ar: 'وصف', en: 'About' }, costBand: 2, vision: true }],
+    tiers: [
+      { id: 'balanced', alias: { ar: 'متوازن', en: 'Balanced' }, description: { ar: 'وصف', en: 'About' }, costBand: 2, vision: true },
+      { id: 'deep', alias: { ar: 'عميق', en: 'Deep' }, description: { ar: 'وصف', en: 'About' }, costBand: 3, vision: true },
+    ],
     defaultTierId: 'balanced',
+    tierChoices: {
+      get: (storeId) => Promise.resolve(chosen.get(storeId)),
+      set: (storeId, tierId) => Promise.resolve(void chosen.set(storeId, tierId)),
+      many: (storeIds) => Promise.resolve(new Map(storeIds.flatMap((id) => (chosen.has(id) ? [[id, chosen.get(id) ?? ''] as const] : [])))),
+    },
     buildFloorUnits: 500,
     previewIdleMs: IDLE_MS,
   };
 
   return {
-    studio, jobs, events, versions, issued, renewed, published, stopped, ledger,
+    studio, shelf, jobs, events, versions, issued, renewed, published, stopped, ledger,
     get cap() { return self.cap; },
     set cap(value: bigint) { self.cap = value; },
     move(jobId, state, event) {

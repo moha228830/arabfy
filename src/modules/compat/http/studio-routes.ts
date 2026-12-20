@@ -81,7 +81,7 @@ export function studioRoutes(routes: RouteScope, deps: CompatDeps): void {
   routes.put('/api/projects/:id/tier', signedIn, ({ request, reply, principal }) =>
     answering(reply, async () => {
       const actor = await actorOf(deps, principal, idOf(request));
-      return chooseTier(deps, actor.storeId, request.body);
+      return await chooseTier(deps, actor.storeId, request.body);
     }),
   );
   // The publish steps keep their choice with the server before the review. Arabfy has one hosting and one address, so there is nothing to keep: no launch is ever pending.

@@ -21,6 +21,8 @@ export interface ProjectView {
   readonly domainEligible: false;
   /** Only while the store is visible to the public. */
   readonly liveUrl?: string;
+  /** The model tier the store picked, once the studio is on. */
+  readonly tierId?: string;
 }
 
 interface Look {

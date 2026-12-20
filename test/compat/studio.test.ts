@@ -100,14 +100,28 @@ describe('POST /api/projects/:id/prompt', () => {
 });
 
 describe('/api/projects/:id/attachments', () => {
-  it('keeps a file, lists it, and gives its text to the next request as data', async () => {
+  it('keeps a file, lists it, and gives it to the next job to read through read_upload, never into the request', async () => {
     const put = await w.call('POST', `${base()}/attachments?name=menu.txt`, 'قهوة 10 ريال', { 'content-type': 'text/plain' });
     expect(put.status).toBe(200);
     const file = field(put.body, 'file');
     expect(file).toMatchObject({ name: 'menu.txt' });
     expect(objectsOf((await w.call('GET', `${base()}/attachments`)).body, 'files')).toHaveLength(1);
     await w.call('POST', `${base()}/prompt`, { text: 'ابنِ' });
-    expect(w.studio.jobs[0]?.request).toContain('قهوة 10 ريال');
+    const job = w.studio.jobs[0];
+    expect(job?.request).not.toContain('قهوة 10 ريال');
+    expect(job?.request).toContain('read_upload');
+    expect(w.studio.shelf.forJob(w.storeId, job?.id ?? '').map((f) => f.name)).toEqual(['menu.txt']);
+    // The shelf is empty once a job has them, and the page's own text stops at the merchant's words.
+    expect(objectsOf((await w.call('GET', `${base()}/attachments`)).body, 'files')).toHaveLength(0);
+  });
+
+  it('refuses a file over 6 MiB with 413, and a disguised or unknown type with 415, keeping nothing', async () => {
+    const big = Buffer.alloc(6 * 1024 * 1024 + 1, 0x61);
+    expect((await w.call('POST', `${base()}/attachments?name=big.txt`, big, { 'content-type': 'text/plain' })).status).toBe(413);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+    expect((await w.call('POST', `${base()}/attachments?name=menu.pdf`, png, { 'content-type': 'application/pdf' })).status).toBe(415);
+    expect((await w.call('POST', `${base()}/attachments?name=run.exe`, 'MZ', { 'content-type': 'application/zip' })).status).toBe(415);
+    expect(objectsOf((await w.call('GET', `${base()}/attachments`)).body, 'files')).toHaveLength(0);
   });
 
   it('removes a file by id and answers 404 for one that is not there', async () => {
@@ -115,6 +129,27 @@ describe('/api/projects/:id/attachments', () => {
     const id = field(field(put.body, 'file'), 'id');
     expect((await w.call('DELETE', `${base()}/attachments?id=${String(id)}`)).status).toBe(200);
     expect((await w.call('DELETE', `${base()}/attachments?id=${String(id)}`)).status).toBe(404);
+  });
+});
+
+describe('a project that is not the callers (TEN-5)', () => {
+  const ROUTES: readonly (readonly [string, 'GET' | 'POST' | 'PUT' | 'DELETE', string, object | undefined])[] = [
+    ['POST /api/projects/:id/attachments', 'POST', 'attachments?name=a.txt', undefined],
+    ['GET /api/projects/:id/attachments', 'GET', 'attachments', undefined],
+    ['DELETE /api/projects/:id/attachments', 'DELETE', 'attachments?id=f_1', undefined],
+    ['GET /api/projects/:id/versions', 'GET', 'versions', undefined],
+    ['POST /api/projects/:id/revert', 'POST', 'revert', { versionId: 'x' }],
+    ['POST /api/projects/:id/publish', 'POST', 'publish', {}],
+    ['PUT /api/projects/:id/tier', 'PUT', 'tier', { tierId: 'balanced' }],
+    ['GET /api/projects/:id/launch', 'GET', 'launch', undefined],
+  ];
+
+  it.each(ROUTES)('%s from another account answers «no such project», and nothing is kept', async (_key, method, path, body) => {
+    const other = w.fx.login(ACCOUNT_B);
+    const reply = await w.call(method, `${base()}/${path}`, body ?? (method === 'POST' ? 'x' : undefined), method === 'POST' && body === undefined ? { 'content-type': 'text/plain' } : undefined, other);
+    expect(reply.status).toBe(404);
+    expect(w.studio.shelf.forJob(w.storeId, '')).toEqual([]);
+    expect(await w.studio.studio.tierChoices.get(w.storeId)).toBeUndefined();
   });
 });
 
@@ -277,6 +312,15 @@ describe('the balance, the statement and the tiers', () => {
     expect(objectsOf(tiers, 'tiers')[0]).toMatchObject({ id: 'balanced' });
     expect(field((await w.call('PUT', `${base()}/tier`, { tierId: 'balanced' })).body, 'tierId')).toBe('balanced');
     expect((await w.call('PUT', `${base()}/tier`, { tierId: 'nope' })).status).toBe(400);
+  });
+
+  it('keeps the choice per store and tells it back in /state and in the project list, defaulting to the platform\'s', async () => {
+    expect(field((await w.call('GET', `${base()}/state`)).body, 'tierId')).toBe('balanced');
+    await w.call('PUT', `${base()}/tier`, { tierId: 'deep' });
+    expect(field((await w.call('GET', `${base()}/state`)).body, 'tierId')).toBe('deep');
+    const listed = objectsOf((await w.call('GET', '/api/projects')).body, 'projects');
+    expect(listed.find((p) => p['projectId'] === w.storeId)).toMatchObject({ tierId: 'deep' });
+    expect(field(field((await w.call('POST', `${base()}/open`)).body, 'project'), 'tierId')).toBe('deep');
   });
 
   it('offers the one free hosting as the plan the site is on, so the publish steps can go on', async () => {
