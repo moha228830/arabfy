@@ -3,9 +3,13 @@
 // free text); every value is an id (UUID), an enum-like token, a safe integer,
 // a boolean or null, or an array of ids/tokens. Free text is refused.
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
-import { appendEvent } from '../../src/kernel/events/index.ts';
+import { z } from 'zod';
+import { appendEvent, FORBIDDEN_KEY_WORDS } from '../../src/kernel/events/index.ts';
 import { isAppError } from '../../src/kernel/errors.ts';
 import { insertStore } from '../support/tenant-tables.ts';
 import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
@@ -141,5 +145,48 @@ describe('EVT-2: events carry no personal data', () => {
       `SELECT count(*) AS n FROM outbox_events e, jsonb_each_text(e.payload) AS kv WHERE kv.value ~ '[@+ ]'`,
     );
     expect(Number(r.rows[0]?.n)).toBe(0);
+  });
+});
+
+// Every event type that has a stored schema (docs/design/events), the notifications module's included:
+// no property reads as personal data, and no property can hold free text. A new event is covered
+// the day its schema file is added; nobody has to remember to list it here.
+describe('EVT-2: the stored schemas of every event', () => {
+  const PROP = z.object({ type: z.union([z.string(), z.array(z.string())]).optional(), format: z.string().optional(), pattern: z.string().optional(), enum: z.array(z.unknown()).optional(), items: z.object({ format: z.string().optional(), pattern: z.string().optional() }).optional() });
+  const SCHEMA = z.object({ properties: z.record(z.string(), PROP).optional() });
+  const dir = fileURLToPath(new URL('../../docs/design/events/', import.meta.url));
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+
+  it('there are schemas to check', () => {
+    expect(files.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(files)('%s carries no phone, name, address or free text', (file) => {
+    const schema = SCHEMA.parse(JSON.parse(readFileSync(join(dir, file), 'utf8')));
+    for (const [key, def] of Object.entries(schema.properties ?? {})) {
+      const words = key
+        .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w !== '');
+      expect(
+        words.filter((w) => FORBIDDEN_KEY_WORDS.includes(w)),
+        `${file}: ${key} reads as personal data`,
+      ).toEqual([]);
+      const types = def.type === undefined ? [] : [def.type].flat();
+      if (types.includes('string')) {
+        const bounded = def.format === 'uuid' || def.pattern !== undefined || def.enum !== undefined;
+        expect(bounded, `${file}: ${key} is a free string`).toBe(true);
+      }
+      if (types.includes('array')) expect(def.items?.format === 'uuid' || def.items?.pattern !== undefined, `${file}: ${key} holds free strings`).toBe(true);
+    }
+  });
+
+  it('the consumers of the notifications module write nothing to the outbox', () => {
+    // Mail and panel rows are the module's own tables; it appends no event, so it adds no payload to check.
+    const sources = readdirSync(fileURLToPath(new URL('../../src/modules/notifications/application/', import.meta.url)));
+    for (const file of sources) {
+      expect(readFileSync(fileURLToPath(new URL(`../../src/modules/notifications/application/${file}`, import.meta.url)), 'utf8')).not.toMatch(/appendEvent|announce\(/u);
+    }
   });
 });
