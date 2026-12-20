@@ -25,6 +25,21 @@ async function holdRow(orderId: string): Promise<() => Promise<void>> {
   };
 }
 
+/**
+ * Waits until `count` sessions of this test's database are queued on a lock. A fixed pause is not
+ * enough on a loaded machine: the second contender could reach the row before the first one queued.
+ */
+async function queuedOnLock(count: number): Promise<void> {
+  for (let i = 0; i < 500; i += 1) {
+    const r = await rig.admin.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    );
+    if (Number(r.rows[0]?.n) >= count) return;
+    await pause(10);
+  }
+  throw new Error(`fewer than ${count} sessions queued on a lock after 5 s`);
+}
+
 async function settle(orderId: string, variantId: string, confirm: Promise<unknown>, expire: Promise<boolean>): Promise<Winner> {
   const [confirmed, expired] = await Promise.allSettled([confirm, expire]);
   const row = await rowOf(rig, orderId);
@@ -65,13 +80,14 @@ describe('ORD-9: confirm and expiry at the same moment', () => {
       let expireP: Promise<boolean>;
       if (confirmFirst) {
         confirmP = confirm();
-        await pause(80);
+        await queuedOnLock(1);
         expireP = expire();
       } else {
         expireP = expire();
-        await pause(80);
+        await queuedOnLock(1);
         confirmP = confirm();
       }
+      await queuedOnLock(2);
       void confirmP.catch(() => undefined);
       void expireP.catch(() => undefined);
       await release();

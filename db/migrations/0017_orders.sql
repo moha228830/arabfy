@@ -243,6 +243,8 @@ CREATE TABLE order_addresses (
 CREATE TABLE order_status_history (
   store_id uuid NOT NULL REFERENCES stores (id),
   id uuid NOT NULL DEFAULT gen_random_uuid(),
+  -- The order rows were written in: two moves in the same instant (or one test clock) still read back in order.
+  seq bigint GENERATED ALWAYS AS IDENTITY,
   order_id uuid NOT NULL,
   at timestamptz NOT NULL,
   actor_kind text NOT NULL,
@@ -257,7 +259,7 @@ CREATE TABLE order_status_history (
   CONSTRAINT order_status_history_machine_check CHECK (machine IN ('order', 'fulfilment', 'payment')),
   CONSTRAINT order_status_history_actor_check CHECK (btrim(actor_kind) <> '' AND btrim(actor_id) <> '')
 );
-CREATE INDEX order_status_history_order_idx ON order_status_history (store_id, order_id, at, machine);
+CREATE INDEX order_status_history_order_idx ON order_status_history (store_id, order_id, at, seq);
 
 -- The key that stops a second click making a second order (ORD-4, ORD-15). The
 -- scope is the store, the checkout session and the key; the row is written first,
