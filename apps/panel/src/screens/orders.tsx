@@ -62,7 +62,7 @@ export function OrdersTable({ storeId, orders }: { readonly storeId: string; rea
               <td>
                 <Pills status={order.status} fulfilment={order.fulfilmentStatus} payment={order.paymentStatus} />
               </td>
-              <td dir="ltr">{formatMinor(order.totalMinor, order.currency)}</td>
+              <td dir="ltr">{formatMinor(order.totalMinor, order.currency, lang)}</td>
               <td>{order.itemCount}</td>
               <td>{date.format(new Date(order.createdAt))}</td>
             </tr>
@@ -165,7 +165,7 @@ export function OrdersScreen(): ReactElement {
 
 /** The cash on the orders that are out for delivery, with the server's own total. */
 export function CollectScreen(): ReactElement {
-  const { api, tr } = usePanel();
+  const { api, tr, lang } = usePanel();
   const store = useStore();
   const due = useLoad(() => api.orders.toCollect(store.id), store.id);
   return (
@@ -179,7 +179,7 @@ export function CollectScreen(): ReactElement {
           ) : (
             <>
               <p className="notice">
-                <strong dir="ltr">{tr('collect.total', { total: list.currency === null ? list.totalDueMinor : formatMinor(list.totalDueMinor, list.currency) })}</strong>
+                <strong dir="ltr">{tr('collect.total', { total: list.currency === null ? list.totalDueMinor : formatMinor(list.totalDueMinor, list.currency, lang) })}</strong>
               </p>
               <p className="hint">{tr('collect.hint')}</p>
               <div className="table-wrap">
@@ -203,7 +203,7 @@ export function CollectScreen(): ReactElement {
                             {order.phone}
                           </div>
                         </td>
-                        <td dir="ltr">{formatMinor(order.dueMinor, order.currency)}</td>
+                        <td dir="ltr">{formatMinor(order.dueMinor, order.currency, lang)}</td>
                       </tr>
                     ))}
                   </tbody>

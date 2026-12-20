@@ -89,7 +89,7 @@ export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactEle
         </dl>
         {order.refund === null ? null : (
           <p>
-            <strong dir="ltr">{tr('order.refunded', { amount: formatMinor(order.refund.amountMinor, order.currency) })}</strong>
+            <strong dir="ltr">{tr('order.refunded', { amount: formatMinor(order.refund.amountMinor, order.currency, lang) })}</strong>
             {order.restocked ? ` · ${tr('order.restocked')}` : ''}
           </p>
         )}

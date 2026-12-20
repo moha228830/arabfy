@@ -26,8 +26,12 @@ export function sayIn(messages: MessageCatalog, language: Language): Say {
   return (code) => messages.lookup(code, language) ?? code;
 }
 
-export function amount(minor: string, currency: string): string {
-  return isCurrencyCode(currency) ? `${formatMoney(money(BigInt(minor), currency))} ${currency}` : `${minor} ${currency}`;
+/** The short form of each currency in Arabic, as the themes write it (a page in Arabic carries no Latin letter). */
+const ARABIC_SYMBOLS: Readonly<Record<string, string>> = { QAR: 'ر.ق', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك', BHD: 'د.ب', OMR: 'ر.ع', EGP: 'ج.م', USD: '$' };
+
+export function amount(minor: string, currency: string, language: Language = 'en'): string {
+  const name = language === 'ar' ? (ARABIC_SYMBOLS[currency] ?? currency) : currency;
+  return isCurrencyCode(currency) ? `${formatMoney(money(BigInt(minor), currency))} ${name}` : `${minor} ${name}`;
 }
 
 export function pick(language: Language, ar: string, en: string): string {
@@ -65,6 +69,7 @@ ${page.shopName === '' ? '' : `<p class="shop">${esc(page.shopName)}</p>\n`}${pa
 
 export const STYLESHEET = `*{box-sizing:border-box}
 body{margin:0;background:#f6f4f0;color:#1b1b1b;font-family:var(--font,system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif);line-height:1.6}
+:lang(ar),:lang(ar) *{letter-spacing:0}
 .page{max-width:40rem;margin:0 auto;padding:1.25rem 1rem 3rem}
 .shop{margin:0 0 .25rem;color:#5c5650;font-size:.95rem}
 h1{font-size:1.5rem;margin:.25rem 0 1rem}

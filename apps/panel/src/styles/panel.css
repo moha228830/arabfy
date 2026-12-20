@@ -62,7 +62,7 @@ label, legend { font-size: var(--t-ui); font-weight: 600; color: var(--ink-soft)
 main { padding: var(--s5) clamp(var(--s4), 3vw, var(--s7)) var(--s7); min-inline-size: 0; max-inline-size: 78rem; inline-size: 100%; margin-inline: auto; }
 main:focus { outline: none; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-block-end: var(--s5); }
-h1 { font-size: var(--t-display); line-height: var(--lh-tight); letter-spacing: -.02em; font-weight: 800; }
+h1 { font-size: var(--t-display); line-height: var(--lh-tight); letter-spacing: 0; font-weight: 800; }
 .page-head h1 { font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem); }
 h2 { font-size: var(--t-h1); line-height: var(--lh-tight); font-weight: 800; }
 h3 { font-size: var(--t-h2); font-weight: 700; }

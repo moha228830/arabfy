@@ -200,7 +200,7 @@ describe('the list of orders', () => {
     await open('orders');
     await page.getByRole('link', { name: ar('orders.tab.collect') }).click();
     await page.getByRole('heading', { name: ar('collect.title') }).waitFor();
-    expect(await page.locator('main').textContent()).toContain('300.00 SAR');
+    expect(await page.locator('main').textContent()).toContain('300.00 ر.س');
     expect(await page.getByRole('table', { name: ar('collect.table') }).locator('tbody tr').count()).toBe(2);
   });
 });
@@ -211,7 +211,7 @@ describe('one order', () => {
     await open('orders/o1');
     await page.getByRole('heading', { name: ar('order.title', { number: 1001 }) }).waitFor();
     const main = await page.locator('main').textContent();
-    for (const text of ['قميص قطني', '145.00 SAR', 'سارة العلي', 'شارع الأمير سلطان', ar('order.returns.warn', { count: 2 })]) expect(main, text).toContain(text);
+    for (const text of ['قميص قطني', '145.00 ر.س', 'سارة العلي', 'شارع الأمير سلطان', ar('order.returns.warn', { count: 2 })]) expect(main, text).toContain(text);
     await page.getByRole('list', { name: ar('order.history') }).waitFor();
     const names = await page.getByRole('group', { name: ar('order.actions') }).getByRole('button').allTextContents();
     expect(names).toEqual([ar('oaction.prepare'), ar('oaction.ship'), ar('oaction.cancel')]);
@@ -241,7 +241,7 @@ describe('one order', () => {
     await page.getByRole('button', { name: ar('oaction.cancel') }).click();
     const form = page.getByRole('form', { name: ar('oaction.cancel') });
     await form.waitFor();
-    expect(await form.textContent()).toContain('145.00 SAR');
+    expect(await form.textContent()).toContain('145.00 ر.س');
     await form.getByLabel(ar('order.reason.optional')).fill('طلب العميل');
     await form.getByRole('button', { name: ar('order.act.confirm.cancel') }).click();
     await form.getByRole('alert').waitFor();

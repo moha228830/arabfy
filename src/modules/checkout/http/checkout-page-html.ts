@@ -32,17 +32,17 @@ function linesHtml(input: CheckoutPageInput): string {
   const items = view.lines.map((line) => {
     const title = pick(language, line.titleAr, line.titleEn);
     const variant = pick(language, line.variantTitleAr, line.variantTitleEn);
-    return `<li><span>${esc(title)}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${line.quantity}</span></span><span>${esc(amount(line.lineTotalMinor, view.currency))}</span></li>`;
+    return `<li><span>${esc(title)}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${line.quantity}</span></span><span>${esc(amount(line.lineTotalMinor, view.currency, language))}</span></li>`;
   });
   const notices = view.notices.map((n) => `<p class="notice">${esc(say(n.code))}: ${esc(pick(language, n.titleAr, n.titleEn))}</p>`);
   return `${notices.join('\n')}<ul class="lines">\n${items.join('\n')}\n</ul>`;
 }
 
 function totalsHtml(input: CheckoutPageInput): string {
-  const { view, say } = input;
+  const { view, say, language } = input;
   const t = view.totals;
   if (t === undefined) return '';
-  const row = (label: string, minor: string, cls = ''): string => `<tr${cls === '' ? '' : ` class="${cls}"`}><td>${esc(say(label))}</td><td>${esc(minor.startsWith('-') ? '-' + amount(minor.slice(1), view.currency) : amount(minor, view.currency))}</td></tr>`;
+  const row = (label: string, minor: string, cls = ''): string => `<tr${cls === '' ? '' : ` class="${cls}"`}><td>${esc(say(label))}</td><td>${esc(minor.startsWith('-') ? '-' + amount(minor.slice(1), view.currency, language) : amount(minor, view.currency, language))}</td></tr>`;
   return `<table class="totals">
 ${row('pages.subtotal', t.subtotalMinor)}
 ${t.discountMinor === '0' ? '' : row('pages.discount', '-' + t.discountMinor)}
@@ -56,7 +56,7 @@ ${row('pages.total', t.totalMinor, 'grand')}
 function formHtml(input: CheckoutPageInput): string {
   const { view, say, language, typed } = input;
   const zoneChosen = typed['zone_id'] ?? view.zoneId;
-  const zones = view.zones.map((z) => `<option value="${esc(z.id)}"${z.id === zoneChosen ? ' selected' : ''}>${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency))}</option>`);
+  const zones = view.zones.map((z) => `<option value="${esc(z.id)}"${z.id === zoneChosen ? ' selected' : ''}>${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}</option>`);
   const methods = view.methods.map((m) => `<label class="choice"><input type="radio" name="payment_method" value="${m}"${m === (typed['payment_method'] ?? view.method) ? ' checked' : ''}> ${esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual'))}</label>`);
   return `<form method="post" action="/c/${esc(input.token)}" class="card" accept-charset="utf-8">
 <input type="hidden" name="idempotency_key" value="${esc(view.formKey)}">

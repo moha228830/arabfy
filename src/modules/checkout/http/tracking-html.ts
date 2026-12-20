@@ -8,7 +8,7 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
   const { view } = page;
   const lines = view.lines.map((l) => {
     const variant = pick(language, l.variantTitleAr, l.variantTitleEn);
-    return `<li><span>${esc(pick(language, l.titleAr, l.titleEn))}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${l.quantity}</span></span><span>${esc(amount((BigInt(l.unitPriceMinor) * BigInt(l.quantity)).toString(), view.currency))}</span></li>`;
+    return `<li><span>${esc(pick(language, l.titleAr, l.titleEn))}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${l.quantity}</span></span><span>${esc(amount((BigInt(l.unitPriceMinor) * BigInt(l.quantity)).toString(), view.currency, language))}</span></li>`;
   });
   const zone = page.zone === undefined ? '' : `<p>${esc(say('pages.zone_label'))}: ${esc(pick(language, page.zone.nameAr, page.zone.nameEn))}</p>`;
   const instructions = page.paymentInstructions === undefined ? '' : `<section class="card"><h2>${esc(say('pages.payment_instructions'))}</h2><p class="instructions">${esc(page.paymentInstructions)}</p></section>`;
@@ -25,7 +25,7 @@ ${instructions}
 ${lines.join('\n')}
 </ul>
 ${zone}
-<table class="totals"><tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency))}</td></tr></table>
+<table class="totals"><tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency, language))}</td></tr></table>
 </section>
 <p><a href="/track/${esc(page.subdomain)}">${esc(say('pages.track_link'))}</a></p>`;
   return shell({ language, title: `${say('pages.order_number')} #${view.number}`, shopName: pick(language, page.shop.nameAr, page.shop.nameEn), subdomain: page.subdomain, body });

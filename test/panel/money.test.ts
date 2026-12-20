@@ -2,7 +2,8 @@
 // in the smallest unit, a string of digits). The conversion is the one place a price can go wrong.
 import { describe, expect, it } from 'vitest';
 import { CURRENCIES } from '../../src/kernel/money/currencies.ts';
-import { CURRENCY_DIGITS, digitsOf, formatMinor, majorToMinor, minorToMajor } from '../../apps/panel/src/lib/money.ts';
+import { t } from '../../apps/panel/src/lib/i18n.ts';
+import { CURRENCY_DIGITS, currencyName, digitsOf, formatMinor, majorToMinor, minorToMajor } from '../../apps/panel/src/lib/money.ts';
 
 describe('majorToMinor', () => {
   it('turns what a merchant types into the smallest unit', () => {
@@ -61,5 +62,13 @@ describe('currencies', () => {
   it('formats an amount with its currency', () => {
     expect(formatMinor('14999', 'SAR')).toBe('149.99 SAR');
     expect(formatMinor('1500', 'KWD')).toBe('1.500 KWD');
+  });
+
+  it('writes the currency in Arabic letters on an Arabic screen, and keeps a code it has no short form for', () => {
+    expect(formatMinor('14999', 'SAR', 'ar')).toBe('149.99 ر.س');
+    expect(currencyName('ar', 'XXX')).toBe('XXX');
+    expect(currencyName('en', 'SAR')).toBe('SAR');
+    expect(t('ar', 'money.hint', { currency: 'SAR' })).toBe('المبلغ بعملة المتجر: ر.س');
+    expect(t('en', 'money.hint', { currency: 'SAR' })).toBe('The amount is in the store currency: SAR');
   });
 });

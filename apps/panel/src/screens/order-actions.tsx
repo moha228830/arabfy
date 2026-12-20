@@ -57,7 +57,7 @@ export function OrderActions({ order, role, onChanged, initialOpen }: { readonly
 }
 
 function ActionForm({ which, order, busy, error, onSend, onClose }: { readonly which: OrderAction; readonly order: OrderDetail; readonly busy: boolean; readonly error: unknown; readonly onSend: (body: ReturnType<typeof actionBody>) => void; readonly onClose: () => void }): ReactElement {
-  const { tr } = usePanel();
+  const { tr, lang } = usePanel();
   const needs = needsOf(which, order);
   const [form, setForm] = useState<ActionForm>(EMPTY_FORM);
   const [problem, setProblem] = useState<'reason' | 'refund' | undefined>(undefined);
@@ -89,7 +89,7 @@ function ActionForm({ which, order, busy, error, onSend, onClose }: { readonly w
       {needs.refund ? (
         <>
           <p>
-            <strong dir="ltr">{tr('order.refund.amount', { amount: formatMinor(order.totalMinor, order.currency) })}</strong>
+            <strong dir="ltr">{tr('order.refund.amount', { amount: formatMinor(order.totalMinor, order.currency, lang) })}</strong>
           </p>
           <CheckField label={tr('order.refund.tick')} checked={form.refunded} onChange={(refunded) => change({ refunded })} />
         </>

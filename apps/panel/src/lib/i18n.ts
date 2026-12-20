@@ -11,6 +11,7 @@ import { PLAN } from '../strings/plan.ts';
 import { POLICIES } from '../strings/policies.ts';
 import { SALES } from '../strings/sales.ts';
 import type { Lang } from './lang.ts';
+import { currencyName } from './money.ts';
 
 function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[]): void {
   const seen = new Set<string>();
@@ -33,7 +34,11 @@ export type { Lang };
 
 /** A sentence of the interface, with its `{gaps}` filled. */
 export function t(lang: Lang, key: MessageKey, gaps: Readonly<Record<string, string | number>> = {}): string {
-  return MESSAGES[key][lang].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, name: string) => String(gaps[name] ?? whole));
+  return MESSAGES[key][lang].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, name: string) => {
+    const given = gaps[name];
+    // A currency is named as the language's reader writes it (a price on an Arabic screen holds no Latin letters).
+    return given === undefined ? whole : name === 'currency' ? currencyName(lang, String(given)) : String(given);
+  });
 }
 
 /** A merchant's own text in two languages: the one of the interface when it is written, else the other. */

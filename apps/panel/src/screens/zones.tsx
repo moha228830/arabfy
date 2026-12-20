@@ -98,8 +98,8 @@ function ZoneTable({ zones, chosen, onChoose, onDeleted }: { readonly zones: rea
             {zones.map((zone) => (
               <tr key={zone.id}>
                 <td>{pick(lang, zone.nameAr, zone.nameEn)}</td>
-                <td dir="ltr">{formatMinor(zone.feeMinor, store.currency)}</td>
-                <td dir="ltr">{zone.freeThresholdMinor === null ? '—' : formatMinor(zone.freeThresholdMinor, store.currency)}</td>
+                <td dir="ltr">{formatMinor(zone.feeMinor, store.currency, lang)}</td>
+                <td dir="ltr">{zone.freeThresholdMinor === null ? '—' : formatMinor(zone.freeThresholdMinor, store.currency, lang)}</td>
                 <td>
                   <span className={zone.active ? 'pill live' : 'pill'}>{tr(zone.active ? 'zones.active' : 'zones.inactive')}</span>
                 </td>
