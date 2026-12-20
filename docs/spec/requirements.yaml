@@ -693,6 +693,12 @@
   tests:
     - test/stores/limits.test.ts
 
+- id: PLN-2
+  milestone: m7
+  text: "متجر بلغ حصة طلباته الشهرية: طلب المتسوّق التالي ينجح، والتجاوز يُسجَّل، والتاجر يُنبَّه عند 80% و100% مرة واحدة لكل عتبة، والعدّ يبدأ من صفر مع الدورة التالية"
+  tests:
+    - test/stores/order-allowance.test.ts
+
 - id: EXP-1
   milestone: m7
   text: "ملف التصدير فيه بيانات المتجر وحده، ويُقرأ بالعربية"
@@ -758,6 +764,18 @@
   text: "المخزون يُقرأ ويُخصم لكل موقع، ومتجر جديد يُنشأ بموقع افتراضي واحد"
   tests:
     - test/catalog/locations.test.ts
+
+- id: SCL-1
+  milestone: m8
+  text: "سيل طلبات على متجر واحد فوق حدّه: هو وحده يأخذ 503، ومتجر آخر يبقى p95 أقل من 200 ملّي ثانية"
+  tests:
+    - test/load/fairness.test.ts
+
+- id: SCL-2
+  milestone: m8
+  text: "ترويسات الحفظ: الصفحة العامة قابلة للحفظ في الشبكة لمدة قصيرة، وصفحة فيها سلة أو إتمام طلب أو تتبع أو معاينة `private, no-store`"
+  tests:
+    - test/themes/cdn-headers.test.ts
 
 - id: SEC-1
   milestone: m8
