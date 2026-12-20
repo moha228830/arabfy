@@ -27,6 +27,8 @@ export interface Fakes {
   readonly rows: Map<string, { summary: StoreSummary; ownerId: string; role: 'owner' | 'staff' }>;
   /** Makes the next call to `name` throw `error`. */
   failNext(name: string, error: AppError): void;
+  /** Tickets the fake identity will redeem, once each. */
+  readonly tickets: Map<string, Principal>;
   addStore(ownerId: string, input?: Partial<StoreSummary>, role?: 'owner' | 'staff'): StoreSummary;
 }
 
@@ -63,6 +65,7 @@ export function createFakes(): Fakes {
     }
   }
 
+  const tickets = new Map<string, Principal>();
   const identity: CompatIdentity = {
     register: (input) => {
       record('register', input);
@@ -109,6 +112,12 @@ export function createFakes(): Fakes {
     issueStreamTicket: (token) => {
       record('issueStreamTicket', token);
       return Promise.resolve({ ticket: 'a'.repeat(43), expiresAt: new Date(NOW.getTime() + 60_000) });
+    },
+    redeemStreamTicket: (ticket) => {
+      record('redeemStreamTicket', ticket);
+      const principal = tickets.get(ticket);
+      tickets.delete(ticket);
+      return Promise.resolve(principal);
     },
   };
 
@@ -167,6 +176,7 @@ export function createFakes(): Fakes {
   return {
     identity,
     stores,
+    tickets,
     calls,
     rows,
     failNext: (name, error) => {

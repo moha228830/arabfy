@@ -13324,12 +13324,20 @@ let streamRetriesFor = null;
  * it. A stream alone leaves a reconnected client showing a conversation that
  * stops mid-build.
  */
-function startStream() {
+let streamAsk = 0;
+async function startStream() {
   stopStream();
+  const asked = streamAsk;
+  const projectId = state.projectId;
+  let ticket;
+  try { ticket = (await api('/api/stream-ticket', { method: 'POST' })).ticket; } catch { ticket = undefined; }
+  // Stopped, or another project opened, while the ticket was on its way: this one is no longer wanted.
+  if (asked !== streamAsk || projectId !== state.projectId) return;
+  if (!ticket) { setTimeout(() => { if (asked === streamAsk) startStream(); }, 5000); return; }
   // The server's named `stream-error` event is deliberately not listened to: recovery is
   // the browser's own `retry:` after the stream ends, plus `onerror` below for a closed one.
   if (streamRetriesFor !== state.projectId) { streamRetries = 0; streamRetriesFor = state.projectId; }
-  const source = new EventSource(`/api/projects/${state.projectId}/events?t=${encodeURIComponent(state.token)}`);
+  const source = new EventSource(`/api/projects/${state.projectId}/events?ticket=${encodeURIComponent(ticket)}`);
   source.onmessage = (e) => {
     try {
       const event = JSON.parse(e.data);
@@ -13350,7 +13358,7 @@ function startStream() {
   };
   state.stream = source;
 }
-function stopStream() { state.stream?.close(); state.stream = null; }
+function stopStream() { streamAsk += 1; state.stream?.close(); state.stream = null; }
 
 /**
  * What the agent is working on, said by the platform rather than composed here.

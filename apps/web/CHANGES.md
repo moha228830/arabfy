@@ -10,5 +10,6 @@ One bullet per file, then what changed in it. Everything else the page hides, it
   - the phone's tab-bar button «موقعي» (`data-go="domains"`) gets the `hidden` class: it opens the domains screen; m6 gives it back as «متجري», opening the store panel;
   - the account menu drops «الباقات والأسعار», «إدارة الدومينات» and «إدارة الاستضافة» behind a new constant `HOSTING_VISIBLE = false`;
   - the account menu drops «إشعارات واتساب» behind a new constant `WHATSAPP_VISIBLE = false`.
+- `index.html` — the live stream is opened with a one-use ticket (spec 8, IDN-8), not with the session token in the address: `startStream` asks `POST /api/stream-ticket` first and opens `/events?ticket=`; `stopStream` and a newer `startStream` drop a ticket still on its way.
 
-Not yet changed, and owed to m6 with the editor: the stream ticket (`startStream` still sends `?t=<session>`; `POST /api/stream-ticket` exists), and the tab-bar button «متجري» (spec 13.2).
+Not yet changed, and owed to m6 with the editor: the tab-bar button «متجري» (spec 13.2).

@@ -117,6 +117,8 @@ export interface FixtureOptions {
   readonly server?: Partial<HttpServerOptions>;
   /** Leave out the fixture routes: only what `extra` declares. */
   readonly bare?: boolean;
+  /** Runs before the server is ready: the one moment a content-type parser may still be added. */
+  readonly prepare?: (app: HttpServer['app']) => void;
 }
 
 export async function createFixture(options: FixtureOptions = {}): Promise<Fixture> {
@@ -131,6 +133,7 @@ export async function createFixture(options: FixtureOptions = {}): Promise<Fixtu
     messages: createMessageCatalog(KERNEL_MESSAGES),
     ...options.server,
   });
+  options.prepare?.(server.app);
   const plugins = [...(options.bare === true ? [] : [fixtureRoutes(hits), ...MODULE_ROUTE_PLUGINS]), ...(options.extra ?? [])];
   for (const plugin of plugins) await server.register(plugin);
   await server.ready();

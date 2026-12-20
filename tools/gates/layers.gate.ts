@@ -40,11 +40,14 @@ function isLayer(name: string | undefined): name is Layer {
   return LAYERS.some((l) => l === name);
 }
 
+/** The files that build modules' infrastructure into one running program (spec 5): main.ts, and the studio's own wiring beside it. */
+const COMPOSITION_ROOTS: ReadonlySet<string> = new Set(['main.ts', 'studio-runtime.ts', 'studio-sql.ts', 'studio-contract.ts']);
+
 // `path` is relative to src/ with forward slashes.
 function classify(path: string): Place {
   const parts = path.split('/');
   if (parts[0] === 'kernel') return { kind: 'kernel' };
-  if (path === 'main.ts') return { kind: 'main' };
+  if (COMPOSITION_ROOTS.has(path)) return { kind: 'main' };
   if (parts[0] !== 'modules') return { kind: 'other' };
   const module = parts[1];
   if (module === undefined || parts.length < 3) return { kind: 'other' };

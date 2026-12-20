@@ -1,0 +1,94 @@
+// GET /api/projects/:id/state (spec 13.3): the one call the editor lives on. Everything in it is
+// read off the job rows and their events (spec 12.2 rule 7), never from a second state kept for
+// the page. The preview is always ready: it is the renderer's page with a token, not a machine
+// that must start, and its address carries the full origin with the port (the page pins the
+// frame's messages to it).
+import type { Principal } from '../../../kernel/actor.ts';
+import { previewOrigin, storeOrigin } from '../../../kernel/http/urls.ts';
+import * as words from '../domain/studio-messages.ts';
+import type { CompatDeps } from './deps.ts';
+import { isBusy, messagesOf, openQuestion, requestOf, verdictOf, type JobWithEvents, type ViewMessage } from './job-view.ts';
+import { keeperOf } from './preview-link.ts';
+import { actorOf, studioOf, summaryOf } from './studio-access.ts';
+import type { CompatStudio } from './studio-port.ts';
+
+/** How many of the latest jobs make the transcript. */
+const TRANSCRIPT_JOBS = 4;
+const MICRO_PER_USD = 1_000_000;
+const MAX_LABEL = 80;
+
+export interface StateAnswer {
+  readonly status: { readonly busy: boolean };
+  readonly verdict: ReturnType<typeof verdictOf>;
+  readonly messages: readonly ViewMessage[];
+  readonly question?: ReturnType<typeof openQuestion>;
+  readonly spend: { readonly steps: number; readonly requests: number; readonly input: number; readonly output: number };
+  readonly turnSpend?: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number };
+  readonly stopped?: { readonly spend: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number } };
+  readonly workMs?: number;
+  readonly preview: { readonly state: 'ready'; readonly label: string; readonly url?: string };
+  readonly publish: 'never' | 'live' | 'stale';
+  readonly liveUrl: string;
+  readonly resume: { readonly allowed: false; readonly reason: string };
+  readonly surfaces: readonly never[];
+  readonly accounts: { readonly accounts: readonly never[] };
+  readonly connections: readonly never[];
+}
+
+/** The jobs of a store, newest first, each with its events oldest first. */
+export async function historyOf(studio: CompatStudio, storeId: string): Promise<JobWithEvents[]> {
+  const jobs = (await studio.jobs.recentJobs({ storeId, limit: TRANSCRIPT_JOBS })).slice(0, TRANSCRIPT_JOBS);
+  return Promise.all(jobs.map(async (job) => ({ job, events: await studio.jobs.events({ storeId, jobId: job.id }) })));
+}
+
+const labelOf = (text: string): string => (text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL)}…` : text);
+
+function elapsedMs(entry: JobWithEvents, now: number): number {
+  const { job } = entry;
+  return job.workMs + (job.workStartedAt === undefined ? 0 : Math.max(0, now - job.workStartedAt.getTime()));
+}
+
+export async function readState(deps: CompatDeps, principal: Principal, rawId: string): Promise<StateAnswer> {
+  const actor = await actorOf(deps, principal, rawId);
+  const studio = studioOf(deps);
+  const storeId = actor.storeId;
+  const store = await summaryOf(deps, principal, storeId);
+  const history = await historyOf(studio, storeId);
+  const latest = history[0];
+  const versions = await studio.versions.list(storeId);
+  const shownVersion = versions[0]?.id;
+  const publishedId = versions.find((version) => version.status === 'published')?.id;
+  const built = versions.length > 0;
+  const now = deps.clock.now().getTime();
+
+  const messages = history
+    .toReversed()
+    .flatMap((entry) => messagesOf(entry, entry.job.state === 'succeeded' ? labelOf(requestOf(entry.job)) : undefined));
+  const spent = latest === undefined ? 0n : await studio.spentOnJob(storeId, latest.job.id);
+  const usd = Number(spent) / MICRO_PER_USD;
+  const turn = latest === undefined ? undefined : { input: 0, output: 0, usd, elapsedMs: elapsedMs(latest, now) };
+
+  let preview: StateAnswer['preview'] = { state: 'ready', label: words.PREVIEW_NONE };
+  if (shownVersion !== undefined) {
+    const token = await keeperOf(studio, deps.clock).tokenFor(storeId, shownVersion);
+    preview = { state: 'ready', label: words.PREVIEW_READY, url: previewOrigin(deps.urls, token, store.subdomain) };
+  }
+  const question = openQuestion(latest);
+  const livePublished = publishedId !== undefined;
+  return {
+    status: { busy: isBusy(latest?.job) },
+    verdict: verdictOf(latest?.job, built),
+    messages,
+    ...(question === undefined ? {} : { question }),
+    spend: { steps: latest?.job.modelRequests ?? 0, requests: latest?.job.modelRequests ?? 0, input: 0, output: 0 },
+    ...(turn === undefined ? {} : { turnSpend: turn, workMs: turn.elapsedMs }),
+    ...(latest?.job.state === 'cancelled' && turn !== undefined ? { stopped: { spend: turn } } : {}),
+    preview,
+    publish: !livePublished ? 'never' : shownVersion === publishedId ? 'live' : 'stale',
+    liveUrl: storeOrigin(deps.urls, store.subdomain),
+    resume: { allowed: false, reason: '' },
+    surfaces: [],
+    accounts: { accounts: [] },
+    connections: [],
+  };
+}

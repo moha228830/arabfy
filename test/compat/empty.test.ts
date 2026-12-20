@@ -82,9 +82,10 @@ describe('GET /api/pricing', () => {
 });
 
 describe('POST /api/errors/client', () => {
-  it('takes the page’s report and answers nothing, with or without a session', async () => {
+  it('takes the page’s report and answers 202 {accepted: true}, with or without a session', async () => {
     const withSession = await rig.request('POST', '/api/errors/client', { body: { message: 'x is not a function', stack: 'at https://x/y?token=secret' } });
     const without = await rig.request('POST', '/api/errors/client', { token: null, body: { message: 'boom' } });
-    expect([withSession.status, without.status]).toEqual([204, 204]);
+    expect([withSession.status, without.status]).toEqual([202, 202]);
+    expect([withSession.body, without.body]).toEqual([{ accepted: true }, { accepted: true }]);
   });
 });
