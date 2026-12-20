@@ -1,0 +1,116 @@
+// The `CheckoutHold` of the contract (domain/quote.ts): orders call it inside THEIR
+// transaction. `priceAndHold` prices the lines from the catalog at this moment,
+// checks the zone and the coupon, locks the coupon row and counts one use for the
+// order; `releaseHold` gives that use back, once. Neither opens or commits a
+// transaction, and neither touches stock.
+//
+// The order of the work keeps a refusal cheap and harmless: the lines, the zone
+// and the products are checked before the coupon is locked, so a request that
+// cannot be priced never takes a lock. The lock order of spec 10.2 is stock, then
+// this coupon, then the order number: stock is the caller's, before this.
+import { systemClock, type Clock } from '../../../kernel/clock.ts';
+import { AppError } from '../../../kernel/errors.ts';
+import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
+import { MAX_LINES, computeQuote, type CouponTerms, type PricedLine } from '../domain/totals.ts';
+import { isUuid, typedCouponCode } from '../domain/refs.ts';
+import type { CheckoutHold, Quote, QuoteRequest } from '../domain/quote.ts';
+import type { CouponRecord, HoldData, HoldDataFactory, VariantFacts, ZoneRecord } from './ports.ts';
+
+export interface HoldDeps {
+  readonly data: HoldDataFactory;
+  readonly clock?: Clock;
+}
+
+function termsOf(coupon: CouponRecord): CouponTerms {
+  if (coupon.kind === 'percent' && coupon.percent !== null) return { kind: 'percent', percent: coupon.percent };
+  if (coupon.kind === 'fixed' && coupon.amountMinor !== null) return { kind: 'fixed', amountMinor: coupon.amountMinor };
+  throw new AppError('internal', 'checkout.coupon_malformed');
+}
+
+function checkLines(request: QuoteRequest): void {
+  if (request.lines.length === 0) throw new AppError('invalid', 'checkout.cart_empty');
+  if (request.lines.length > MAX_LINES) throw new AppError('invalid', 'checkout.too_many_lines');
+  const seen = new Set<string>();
+  for (const line of request.lines) {
+    if (seen.has(line.variantId)) throw new AppError('invalid', 'checkout.lines_duplicate');
+    seen.add(line.variantId);
+  }
+}
+
+async function pricedLines(data: HoldData, request: QuoteRequest): Promise<readonly PricedLine[]> {
+  const ids = request.lines.map((l) => l.variantId);
+  // An id that is not even a UUID names nothing; the database is not asked.
+  const found = new Map<string, VariantFacts>();
+  for (const facts of await data.variants(ids.filter(isUuid))) found.set(facts.variantId.toLowerCase(), facts);
+  return request.lines.map((line) => {
+    const facts = found.get(line.variantId.toLowerCase());
+    if (facts === undefined) throw new AppError('invalid', 'checkout.variant_unknown');
+    if (!facts.published) throw new AppError('conflict', 'checkout.product_unavailable');
+    return {
+      variantId: facts.variantId,
+      productId: facts.productId,
+      quantity: line.quantity,
+      unitPriceMinor: facts.priceMinor,
+      titleAr: facts.titleAr,
+      titleEn: facts.titleEn,
+      variantTitleAr: facts.variantTitleAr,
+      variantTitleEn: facts.variantTitleEn,
+      sku: facts.sku,
+    };
+  });
+}
+
+async function deliveryZone(data: HoldData, zoneId: string): Promise<ZoneRecord> {
+  // A store with no active zone accepts no order, whatever zone is named (spec 10.1).
+  if ((await data.activeZoneCount()) === 0) throw new AppError('invalid', 'checkout.no_zones');
+  const zone = isUuid(zoneId) ? await data.zone(zoneId) : undefined;
+  if (zone === undefined || !zone.active) throw new AppError('invalid', 'checkout.zone_unknown');
+  return zone;
+}
+
+/** Locks the coupon the shopper typed and checks it can still be used; undefined when none was typed. */
+async function couponToHold(data: HoldData, typed: string | undefined, now: Date): Promise<CouponRecord | undefined> {
+  const code = typedCouponCode(typed);
+  if (code === undefined) return undefined;
+  const coupon = await data.lockCouponByCode(code);
+  if (coupon === undefined) throw new AppError('invalid', 'checkout.coupon_unknown');
+  if (coupon.expiresAt !== null && coupon.expiresAt.getTime() <= now.getTime()) throw new AppError('conflict', 'checkout.coupon_expired');
+  // The count is read after the lock, in a statement of its own: it sees every order that held the coupon before us.
+  if (coupon.maxUses !== null && (await data.heldUses(coupon.id)) >= coupon.maxUses) throw new AppError('conflict', 'checkout.coupon_used_up');
+  return coupon;
+}
+
+export function createCheckoutHold(deps: HoldDeps): CheckoutHold {
+  const clock = deps.clock ?? systemClock;
+  return {
+    async priceAndHold(tx, storeId, orderId, request): Promise<Quote> {
+      const data = deps.data(tx, storeId);
+      checkLines(request);
+      const lines = await pricedLines(data, request);
+      const zone = await deliveryZone(data, request.zoneId);
+      const currency = await data.currency();
+      if (currency === undefined || !isCurrencyCode(currency)) throw new AppError('internal', 'checkout.store_currency_missing');
+      const cod = await data.codSettings();
+      const now = clock.now();
+      const coupon = await couponToHold(data, request.couponCode, now);
+
+      const quote = computeQuote({
+        currency,
+        lines,
+        zone: { id: zone.id, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor },
+        coupon: coupon === undefined ? undefined : { id: coupon.id, terms: termsOf(coupon) },
+        paymentMethod: request.paymentMethod,
+        cod,
+      });
+      if (coupon !== undefined) {
+        const held = await data.holdCoupon({ couponId: coupon.id, orderId, discountMinor: quote.discountMinor, at: now });
+        if (!held) throw new AppError('conflict', 'checkout.coupon_already_held');
+      }
+      return quote;
+    },
+
+    async releaseHold(tx, storeId, orderId): Promise<void> {
+      await deps.data(tx, storeId).releaseCoupon(orderId, clock.now());
+    },
+  };
+}
