@@ -50,8 +50,11 @@ import { createOrdersService, type OrdersService } from './modules/orders/index.
 import { CHECKOUT_MESSAGES } from './modules/checkout/http/messages.ts';
 import { merchantRoutes as checkoutRoutes } from './modules/checkout/http/merchant-routes.ts';
 import { storefrontCartRoutes } from './modules/checkout/http/storefront-cart-routes.ts';
+import { checkoutPagesRoutes } from './modules/checkout/http/checkout-pages-routes.ts';
+import { PAGES_MESSAGES } from './modules/checkout/http/pages-messages.ts';
 import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
-import { createCheckoutHold, createCheckoutService, type CheckoutHold, type StorefrontCheckout } from './modules/checkout/index.ts';
+import { createPostgresSessions } from './modules/checkout/infra/postgres-sessions.ts';
+import { createCheckoutHold, createCheckoutPages, createCheckoutService, type CheckoutHold, type CheckoutPages, type StorefrontCheckout } from './modules/checkout/index.ts';
 import { storefrontFormRoutes } from './modules/content/http/storefront-form-routes.ts';
 import { createLogFormMailer } from './modules/content/infra/log-form-mailer.ts';
 import { createPostgresContent } from './modules/content/infra/postgres-content.ts';
@@ -63,6 +66,7 @@ import { createStoresService, type StoresService } from './modules/stores/index.
 import { createPreviewTokens } from './modules/themes/application/preview-token.ts';
 import { createPageCache, createStorefront } from './modules/themes/application/storefront/index.ts';
 import { storefrontRoutes } from './modules/themes/http/storefront-routes.ts';
+import { createCartReader } from './storefront-cart.ts';
 import { compatRoutes, merchantPage } from './modules/compat/http/routes.ts';
 import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin, type UrlConfig } from './kernel/http/urls.ts';
@@ -161,7 +165,7 @@ function quietFastify(): FastifyInstance {
 /** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
 const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
 
-function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout): FastifyInstance {
+function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const storefront = createStorefront({
@@ -169,6 +173,7 @@ function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool,
     ...ports,
     previews,
     renderer,
+    cart: createCartReader(cart),
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
     log: { error: (event, fields) => logLine(event, fields) },
   });
@@ -181,6 +186,8 @@ function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool,
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
   void app.register(storefrontCartRoutes({ checkout: cart, urls: config.urls }));
+  // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)) }));
   void app.register(storefrontRoutes({ storefront, urls: config.urls, ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
 }
@@ -294,8 +301,9 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // Orders take THIS hold into their order transaction (`priceAndHold` / `releaseHold`): it is returned in `Application`.
   const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock });
   // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
-  // m5 wiring: the shopper's checkout pages that call `orders.placeOrder` and the worker that calls `orders.expireDue` are a later wave.
+  // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is a later wave.
   const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: checkoutHold, clock: systemClock });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
   const media = createMediaService({
     repository: mediaRepository,
     blobs: createDiskBlobStore(config.mediaDir),
@@ -330,7 +338,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const studio = config.studio === undefined ? undefined : studioServers(config.studio, db, renderer);
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages),
     relay: studio?.relay,
     tools: studio?.tools,
   };
