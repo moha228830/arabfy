@@ -20,8 +20,11 @@ const CASES: readonly (readonly [string, Route])[] = [
   [`#/stores/${S}/content/branch/entries/e-9`, { screen: 'entry', storeId: S, handle: 'branch', entryId: 'e-9' }],
   [`#/stores/${S}/submissions`, { screen: 'submissions', storeId: S }],
   [`#/stores/${S}/media`, { screen: 'media', storeId: S }],
-  [`#/stores/${S}/orders`, { screen: 'soon', storeId: S, area: 'orders' }],
-  [`#/stores/${S}/settings`, { screen: 'soon', storeId: S, area: 'settings' }],
+  [`#/stores/${S}/orders`, { screen: 'orders', storeId: S }],
+  [`#/stores/${S}/orders/to-collect`, { screen: 'to-collect', storeId: S }],
+  [`#/stores/${S}/orders/o_1`, { screen: 'order', storeId: S, orderId: 'o_1' }],
+  [`#/stores/${S}/orders/o_1/sheet`, { screen: 'order-sheet', storeId: S, orderId: 'o_1' }],
+  [`#/stores/${S}/settings`, { screen: 'sales-settings', storeId: S }],
   [`#/stores/${S}/staff`, { screen: 'soon', storeId: S, area: 'staff' }],
 ];
 
@@ -45,7 +48,7 @@ describe('parseHash and hashOf', () => {
   });
 
   it('says not-found for what it does not know, and for an id with a character an id never has', () => {
-    for (const hash of ['#/nope', `#/stores/${S}/nope`, '#/stores/a b/products', `#/stores/${S}/products/a/b`, `#/stores/${S}/content/Bad Handle`, '#/stores//products', `#/stores/${S}/content/x/entries`]) {
+    for (const hash of ['#/nope', `#/stores/${S}/nope`, '#/stores/a b/products', `#/stores/${S}/products/a/b`, `#/stores/${S}/content/Bad Handle`, '#/stores//products', `#/stores/${S}/content/x/entries`, `#/stores/${S}/orders/o_1/nope`, `#/stores/${S}/orders/a/b/c`, `#/stores/${S}/settings/x`]) {
       expect(parseHash(hash), hash).toEqual({ screen: 'notFound' });
     }
   });

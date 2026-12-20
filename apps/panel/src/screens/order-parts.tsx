@@ -1,0 +1,102 @@
+// The small pieces the order screens share: the pill of a status in each of the three machines, the lines of an order
+// and its totals as the server wrote them. Nothing here adds a number: the totals are the server's.
+import type { ReactElement } from 'react';
+import type { OrderBase } from '../api/sales-schemas.ts';
+import { named, pick, type Lang } from '../lib/i18n.ts';
+import { formatMinor } from '../lib/money.ts';
+import { toneOf } from '../lib/orders.ts';
+import { usePanel } from '../ui/context.tsx';
+
+const PREFIX = { order: 'ostatus.', fulfilment: 'fstatus.', payment: 'pstatus.' } as const;
+
+/** The word of a status of one of the machines, in the language of the panel. */
+export const statusWord = (lang: Lang, machine: keyof typeof PREFIX, status: string): string => named(lang, PREFIX[machine], status);
+
+export function Pill({ machine, status }: { readonly machine: keyof typeof PREFIX; readonly status: string }): ReactElement {
+  const { lang } = usePanel();
+  const tone = toneOf(status);
+  return <span className={tone === '' ? 'pill' : `pill ${tone}`}>{statusWord(lang, machine, status)}</span>;
+}
+
+/** The order's status, its delivery's and its payment's, side by side. */
+export function Pills({ status, fulfilment, payment }: { readonly status: string; readonly fulfilment: string; readonly payment: string }): ReactElement {
+  return (
+    <span className="pills">
+      <Pill machine="order" status={status} />
+      <Pill machine="fulfilment" status={fulfilment} />
+      <Pill machine="payment" status={payment} />
+    </span>
+  );
+}
+
+export function LinesTable({ order }: { readonly order: OrderBase }): ReactElement {
+  const { lang, tr } = usePanel();
+  return (
+    <div className="table-wrap">
+      <table aria-label={tr('order.lines')}>
+        <thead>
+          <tr>
+            <th scope="col">{tr('order.col.item')}</th>
+            <th scope="col">{tr('order.col.sku')}</th>
+            <th scope="col">{tr('order.col.qty')}</th>
+            <th scope="col">{tr('order.col.unit')}</th>
+            <th scope="col">{tr('order.col.line')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.lines.map((line) => (
+            <tr key={line.id}>
+              <td>
+                <div>{pick(lang, line.titleAr, line.titleEn)}</div>
+                <div className="hint">{pick(lang, line.variantTitleAr, line.variantTitleEn)}</div>
+              </td>
+              <td dir="ltr">{line.sku ?? '—'}</td>
+              <td>{line.quantity}</td>
+              <td dir="ltr">{formatMinor(line.unitPriceMinor, order.currency)}</td>
+              <td dir="ltr">{formatMinor(line.lineTotalMinor, order.currency)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const isZero = (minor: string): boolean => /^0+$/u.test(minor);
+
+export function Totals({ order }: { readonly order: OrderBase }): ReactElement {
+  const { tr } = usePanel();
+  const rows: readonly (readonly [string, string, boolean])[] = [
+    [tr('order.subtotal'), order.subtotalMinor, true],
+    [tr('order.discount'), order.discountMinor, !isZero(order.discountMinor)],
+    [tr('order.delivery'), order.deliveryMinor, true],
+    [tr('order.codfee'), order.codFeeMinor, !isZero(order.codFeeMinor)],
+  ];
+  return (
+    <dl className="totals">
+      {rows.map(([label, minor, shown]) =>
+        shown ? (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd dir="ltr">{formatMinor(minor, order.currency)}</dd>
+          </div>
+        ) : null,
+      )}
+      <div className="grand">
+        <dt>{tr('order.total')}</dt>
+        <dd dir="ltr">{formatMinor(order.totalMinor, order.currency)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** A label and its value, for the customer and the address. */
+export function Fact({ label, children, ltr }: { readonly label: string; readonly children: string; readonly ltr?: boolean }): ReactElement | null {
+  if (children === '') return null;
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd {...(ltr === true ? { dir: 'ltr' as const } : {})}>{children}</dd>
+    </div>
+  );
+}

@@ -4,7 +4,7 @@
 
 import { assertNever } from './never.ts';
 
-export type SoonArea = 'orders' | 'settings' | 'staff';
+export type SoonArea = 'staff';
 
 export type Route =
   | { readonly screen: 'stores' }
@@ -22,6 +22,11 @@ export type Route =
   | { readonly screen: 'entry'; readonly storeId: string; readonly handle: string; readonly entryId: string }
   | { readonly screen: 'submissions'; readonly storeId: string }
   | { readonly screen: 'media'; readonly storeId: string }
+  | { readonly screen: 'orders'; readonly storeId: string }
+  | { readonly screen: 'to-collect'; readonly storeId: string }
+  | { readonly screen: 'order'; readonly storeId: string; readonly orderId: string }
+  | { readonly screen: 'order-sheet'; readonly storeId: string; readonly orderId: string }
+  | { readonly screen: 'sales-settings'; readonly storeId: string }
   | { readonly screen: 'soon'; readonly storeId: string; readonly area: SoonArea };
 
 const NOT_FOUND: Route = { screen: 'notFound' };
@@ -30,7 +35,7 @@ const HANDLE = /^[a-z][a-z0-9_]{0,62}$/u;
 /** A content type cannot be named with a leading underscore, so this word never collides with a handle. */
 const NEW_TYPE = '_new';
 
-const isSoon = (word: string): word is SoonArea => word === 'orders' || word === 'settings' || word === 'staff';
+const isSoon = (word: string): word is SoonArea => word === 'staff';
 
 function inStore(storeId: string, rest: readonly string[]): Route {
   const [area, first, second, third, ...more] = rest;
@@ -43,11 +48,22 @@ function inStore(storeId: string, rest: readonly string[]): Route {
     return ID.test(first) ? { screen: 'product', storeId, productId: first } : NOT_FOUND;
   }
   if (area === 'content') return inContent(storeId, first, second, third);
+  if (area === 'orders') return inOrders(storeId, first, second, third);
   if (first !== undefined) return NOT_FOUND;
   if (area === 'collections') return { screen: 'collections', storeId };
   if (area === 'submissions') return { screen: 'submissions', storeId };
   if (area === 'media') return { screen: 'media', storeId };
+  if (area === 'settings') return { screen: 'sales-settings', storeId };
   return isSoon(area) ? { screen: 'soon', storeId, area } : NOT_FOUND;
+}
+
+function inOrders(storeId: string, first: string | undefined, second: string | undefined, third: string | undefined): Route {
+  if (third !== undefined) return NOT_FOUND;
+  if (first === undefined) return { screen: 'orders', storeId };
+  if (first === 'to-collect') return second === undefined ? { screen: 'to-collect', storeId } : NOT_FOUND;
+  if (!ID.test(first)) return NOT_FOUND;
+  if (second === undefined) return { screen: 'order', storeId, orderId: first };
+  return second === 'sheet' ? { screen: 'order-sheet', storeId, orderId: first } : NOT_FOUND;
 }
 
 function inContent(storeId: string, first: string | undefined, second: string | undefined, third: string | undefined): Route {
@@ -101,6 +117,16 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/submissions`;
     case 'media':
       return `#/stores/${route.storeId}/media`;
+    case 'orders':
+      return `#/stores/${route.storeId}/orders`;
+    case 'to-collect':
+      return `#/stores/${route.storeId}/orders/to-collect`;
+    case 'order':
+      return `#/stores/${route.storeId}/orders/${route.orderId}`;
+    case 'order-sheet':
+      return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
+    case 'sales-settings':
+      return `#/stores/${route.storeId}/settings`;
     case 'soon':
       return `#/stores/${route.storeId}/${route.area}`;
   }

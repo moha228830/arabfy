@@ -150,3 +150,39 @@ td input, td select { min-inline-size: 6rem; }
 .pictures img { inline-size: 6rem; block-size: 6rem; object-fit: cover; border-radius: var(--r-sm); background: var(--panel); }
 .media-grid button.pick { padding: 0; border: 0; background: none; cursor: pointer; display: block; inline-size: 100%; }
 @media (max-width: 40rem) { .pictures > li { grid-template-columns: minmax(0, 1fr); } }
+
+/* Sales (screens/orders.tsx, order.tsx, order-sheet.tsx, zones.tsx and the other settings): the three status pills of an order,
+   its facts and totals, the history, and the sheet that prints without the panel around it. */
+.pills { display: inline-flex; flex-wrap: wrap; gap: var(--s1); }
+td .pill + .pill, td a + .pill { margin-inline-start: var(--s1); }
+.tabs { margin-block-end: var(--s4); }
+.tabs a[aria-current="page"] { background: var(--accent-wash); color: var(--accent-ink); font-weight: 700; }
+.filters { align-items: flex-end; }
+.filters .field { margin-block-end: 0; }
+.actions, .tools { margin-block-end: var(--s4); }
+.notice.warn { border-color: color-mix(in srgb, var(--warn, var(--accent)) 45%, var(--rule)); background: color-mix(in srgb, var(--warn, var(--accent)) 8%, var(--panel)); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--s3) var(--s5); margin: 0; }
+.facts > div { min-inline-size: 0; }
+.facts dt { font-size: var(--t-meta); color: var(--ink-faint); font-weight: 700; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.totals { display: flex; flex-direction: column; gap: var(--s1); margin: 0; max-inline-size: 22rem; margin-inline-start: auto; }
+.totals > div { display: flex; justify-content: space-between; gap: var(--s4); }
+.totals dt { color: var(--ink-soft); }
+.totals dd { margin: 0; }
+.totals .grand { border-block-start: 1px solid var(--rule); padding-block-start: var(--s2); font-weight: 800; }
+.totals .grand dt { color: var(--ink); }
+.timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.timeline li { padding-inline-start: var(--s3); border-inline-start: 3px solid var(--rule); }
+.section-title { margin-block: var(--s6) var(--s3); }
+.sheet .facts { margin-block-end: var(--s4); }
+@media (max-width: 40rem) {
+  .totals { max-inline-size: none; margin-inline-start: 0; }
+  .filters .field { inline-size: 100%; }
+}
+@media print {
+  .skip, .topbar, .nav, .no-print, .toast, .page-head .pills { display: none !important; }
+  .shell { display: block; }
+  body { background: #fff; }
+  main { max-inline-size: none; padding: 0; }
+  .card, .table-wrap { box-shadow: none; }
+}

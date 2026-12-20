@@ -44,12 +44,14 @@ export function StoresScreen({ stores }: { readonly stores: Loader<readonly Stor
 
 export function HomeScreen({ store }: { readonly store: StoreSummary }): ReactElement {
   const { tr, lang } = usePanel();
-  const tiles: readonly (readonly [Route, 'nav.products' | 'nav.collections' | 'nav.content' | 'nav.submissions' | 'nav.media', 'home.products.desc' | 'home.collections.desc' | 'home.content.desc' | 'home.submissions.desc' | 'home.media.desc'])[] = [
+  const tiles: readonly (readonly [Route, 'nav.products' | 'nav.collections' | 'nav.content' | 'nav.submissions' | 'nav.media' | 'nav.orders' | 'nav.settings', 'home.products.desc' | 'home.collections.desc' | 'home.content.desc' | 'home.submissions.desc' | 'home.media.desc' | 'home.orders.desc' | 'home.settings.desc'])[] = [
     [{ screen: 'products', storeId: store.id }, 'nav.products', 'home.products.desc'],
     [{ screen: 'collections', storeId: store.id }, 'nav.collections', 'home.collections.desc'],
     [{ screen: 'content', storeId: store.id }, 'nav.content', 'home.content.desc'],
     [{ screen: 'submissions', storeId: store.id }, 'nav.submissions', 'home.submissions.desc'],
     [{ screen: 'media', storeId: store.id }, 'nav.media', 'home.media.desc'],
+    [{ screen: 'orders', storeId: store.id }, 'nav.orders', 'home.orders.desc'],
+    [{ screen: 'sales-settings', storeId: store.id }, 'nav.settings', 'home.settings.desc'],
   ];
   return (
     <>
@@ -71,7 +73,7 @@ export function HomeScreen({ store }: { readonly store: StoreSummary }): ReactEl
   );
 }
 
-const SOON_TITLE = { orders: 'nav.orders', settings: 'nav.settings', staff: 'nav.staff' } as const satisfies Record<SoonArea, 'nav.orders' | 'nav.settings' | 'nav.staff'>;
+const SOON_TITLE = { staff: 'nav.staff' } as const satisfies Record<SoonArea, 'nav.staff'>;
 
 export function SoonScreen({ storeId, area }: { readonly storeId: string; readonly area: SoonArea }): ReactElement {
   const { tr } = usePanel();
