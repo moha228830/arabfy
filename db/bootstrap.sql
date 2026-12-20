@@ -54,4 +54,17 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO arabfy_migrator;
 GRANT USAGE ON SCHEMA public TO arabfy_app, arabfy_platform, arabfy_render;
 
+-- Trigram search of the catalog (spec 9.3). The migrator may not create
+-- extensions, so the superuser that runs this script does. Where the extension
+-- is not installed in the server the catalog still works (a scan instead of an
+-- index), and the migration that wants it simply skips its indexes.
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_trgm;
+EXCEPTION
+  WHEN undefined_file OR insufficient_privilege THEN
+    RAISE NOTICE 'pg_trgm is not available: the catalog search will scan instead of using an index';
+END
+$$;
+
 COMMIT;
