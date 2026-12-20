@@ -27,6 +27,10 @@ import { createCatalogService } from '../../src/modules/catalog/index.ts';
 import { mediaImagesOf } from '../catalog/kit.ts';
 import { compatRoutes, merchantPage } from '../../src/modules/compat/http/routes.ts';
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
+import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
+import { notificationsRoutes } from '../../src/modules/notifications/http/notifications-routes.ts';
+import { createPostgresNotifications } from '../../src/modules/notifications/infra/create-notifications.ts';
+import { createLogMailer } from '../../src/modules/notifications/infra/log-mailer.ts';
 import { contentRoutes } from '../../src/modules/content/http/content-routes.ts';
 import { CONTENT_MESSAGES } from '../../src/modules/content/http/messages.ts';
 import { createPostgresContent } from '../../src/modules/content/infra/postgres-content.ts';
@@ -136,7 +140,7 @@ export async function startPanelRig(): Promise<PanelRig> {
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
     audit: NO_AUDIT,
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
@@ -145,6 +149,8 @@ export async function startPanelRig(): Promise<PanelRig> {
   await server.register(catalogRoutes({ catalog }));
   await server.register(contentRoutes({ content }));
   await server.register(mediaRoutes({ media, urls }));
+  // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
+  await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls) }));
   await server.ready();
