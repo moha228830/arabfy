@@ -7,8 +7,12 @@
 // asked over HTTP in test/platform/panel-*.test.ts.
 import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
 import { identityRoutes, type AccountApi } from '../../src/modules/identity/http/account-routes.ts';
+import { catalogRoutes, type CatalogApi } from '../../src/modules/catalog/http/catalog-routes.ts';
+import { mediaRoutes, type MediaApi } from '../../src/modules/media/http/media-routes.ts';
 import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-routes.ts';
 import { COMPAT_ROUTE_PLUGINS } from './compat-routes.ts';
+import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
+import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
 import type { Member, StoreSummary } from '../../src/modules/stores/domain/store.ts';
 
 const WHEN = new Date('2030-01-01T00:00:00.000Z');
@@ -51,4 +55,80 @@ const STORES_DOUBLE: StoreApi = {
   removeMember: () => Promise.resolve(),
 };
 
-export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [identityRoutes({ identity: IDENTITY_DOUBLE }), storeRoutes({ stores: STORES_DOUBLE }), ...COMPAT_ROUTE_PLUGINS];
+const PRODUCT: ProductView = {
+  id: ID,
+  handle: 'double',
+  status: 'draft',
+  titleAr: '',
+  titleEn: 'double',
+  descriptionAr: '',
+  descriptionEn: '',
+  seoTitleAr: '',
+  seoTitleEn: '',
+  seoDescriptionAr: '',
+  seoDescriptionEn: '',
+  options: [],
+  variants: [],
+  images: [],
+  currency: 'SAR',
+  version: 1,
+  createdAt: WHEN,
+  updatedAt: WHEN,
+};
+const COLLECTION: CollectionView = { id: ID, handle: 'double', status: 'draft', titleAr: '', titleEn: 'double', descriptionAr: '', descriptionEn: '', productIds: [] };
+
+const CATALOG_DOUBLE: CatalogApi = {
+  createProduct: () => Promise.resolve(PRODUCT),
+  updateProduct: () => Promise.resolve(PRODUCT),
+  publishProduct: () => Promise.resolve(PRODUCT),
+  archiveProduct: () => Promise.resolve(PRODUCT),
+  changeHandle: () => Promise.resolve(PRODUCT),
+  getProduct: () => Promise.resolve(PRODUCT),
+  listProducts: () => Promise.resolve({ items: [], total: 0, limit: 50, offset: 0 }),
+  findByHandle: () => Promise.resolve({ kind: 'none' }),
+  setOptions: () => Promise.resolve(PRODUCT),
+  generateVariants: () => Promise.resolve(PRODUCT),
+  updateVariant: () => Promise.resolve(PRODUCT),
+  attachImage: () => Promise.resolve(PRODUCT),
+  updateImage: () => Promise.resolve(PRODUCT),
+  reorderImages: () => Promise.resolve(PRODUCT),
+  detachImage: () => Promise.resolve(PRODUCT),
+  createCollection: () => Promise.resolve(COLLECTION),
+  updateCollection: () => Promise.resolve(COLLECTION),
+  setCollectionProducts: () => Promise.resolve(COLLECTION),
+  listCollections: () => Promise.resolve([]),
+  search: () => Promise.resolve([]),
+  listLocations: () => Promise.resolve([]),
+  getStock: () => Promise.resolve({ variantId: ID, total: null, levels: [] }),
+  setStock: () => Promise.resolve({ variantId: ID, total: null, levels: [] }),
+  untrackStock: () => Promise.resolve({ variantId: ID, total: null, levels: [] }),
+  reserveStock: () => Promise.resolve([]),
+  releaseStock: () => Promise.resolve([]),
+};
+
+const MEDIA_OBJECT = {
+  id: ID,
+  kind: 'image',
+  contentType: 'image/png',
+  byteSize: 1,
+  width: 1,
+  height: 1,
+  sha256: '0'.repeat(64),
+  storageKey: `${ID}/${'0'.repeat(64)}`,
+  createdAt: WHEN,
+} as const;
+
+const MEDIA_DOUBLE: MediaApi = {
+  upload: () => Promise.resolve({ media: MEDIA_OBJECT, created: true }),
+  list: () => Promise.resolve({ items: [MEDIA_OBJECT], next: undefined }),
+  remove: () => Promise.resolve(),
+};
+
+export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
+  identityRoutes({ identity: IDENTITY_DOUBLE }),
+  storeRoutes({ stores: STORES_DOUBLE }),
+  catalogRoutes({ catalog: CATALOG_DOUBLE }),
+  mediaRoutes({ media: MEDIA_DOUBLE, urls: { scheme: 'https', platformDomain: 'arabfy.test', storesDomain: 'stores.test' } }),
+  ...CONTENT_ROUTE_PLUGINS,
+  ...COMPAT_ROUTE_PLUGINS,
+];

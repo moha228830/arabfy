@@ -33,6 +33,8 @@ const Env = z.object({
   PLATFORM_DAILY_CAP_USD: usd.default(1000),
   /** Serve the sample store's pictures (development only). */
   SAMPLE_MEDIA: z.enum(['0', '1']).default('0'),
+  /** The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory. */
+  MEDIA_DIR: text.default('./var/media'),
   /** How confirmation mail leaves the program. Only 'log' exists until the mail provider lands (m7). */
   MAIL_TRANSPORT: z.enum(['log']).default('log'),
   /** Off by default. Otherwise the reverse proxies' addresses or CIDRs, comma-separated; never "true" or a network of everyone. */
@@ -65,6 +67,7 @@ export interface AppConfig {
   /** Present only when the keys of the relay and the image provider are all given. */
   readonly studio: StudioConfig | undefined;
   readonly sampleMedia: boolean;
+  readonly mediaDir: string;
   readonly mail: { readonly transport: 'log' };
   /** The proxies whose X-Forwarded-For is believed, so request.ip is the client; undefined = none. */
   readonly trustProxy: readonly string[] | undefined;
@@ -114,6 +117,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT },
     studio: studioOf(e),
     sampleMedia: e.SAMPLE_MEDIA === '1',
+    mediaDir: e.MEDIA_DIR,
     mail: { transport: e.MAIL_TRANSPORT },
     trustProxy: e.TRUST_PROXY,
   };
