@@ -17,7 +17,8 @@
     "button": "Browse the menu"
   },
   "featured_collection": {
-    "view_all": "View all"
+    "view_all": "View all",
+    "empty": "No products yet. They will appear here as soon as they are added."
   },
   "product": {
     "sold_out": "Sold out",

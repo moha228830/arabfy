@@ -35,7 +35,7 @@
 | `collection` | `id` و`handle` و`title` و`description` و`url` و`image` و`products` و`products_count` و`fields.<x>` |
 | `collections` | `collections['handle']` أو `collections.handle` لتصنيف واحد، و`{% for c in collections %}` للكل (مرقَّمة) |
 | `content` | `content.<type>` قائمة إدخالات مرقَّمة، ولكل إدخال `id` وحقوله باسمها |
-| `page` | `handle` و`title` و`content` و`url` |
+| `page` | `handle` و`title` و`content` و`paragraphs` (قائمة الفقرات: كتل يفصل بينها سطر فارغ) و`url` |
 | `cart` | `item_count` و`items` و`total_price` و`currency` (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
 | `search` | `terms` و`results` و`results_count` (مرقَّمة) |
 | `settings` | قيم `config/settings_data.json` تحت `current` |
@@ -96,7 +96,7 @@
 4. **قيمة `image_picker`:** إما فارغة، أو كائن `{ "src", "alt", "width", "height" }`، و`src` مسار على المنصة نفسها. العارض يرفض أي `src` خارجي.
 5. **النصوص:**
    - `product.description` و`page.content` نص عادي في النسخة الأولى (لا HTML)، ويُهرَّب تلقائيًا.
-   - الفقرات بأسطر فارغة، والثيم يعرضها بـ `white-space: pre-line`.
+   - الفقرات بأسطر فارغة. `page.paragraphs` قائمة جاهزة بها (كل كتلة فقرة، والسطر المفرد داخلها `newline_to_br`)، أما `product.description` فيعرضها الثيم بـ `white-space: pre-line`.
 6. **روابط الصفحات:** `page.url` = `/pages/<handle>`، مثل Shopify. بهذا لا تتعارض مع المسارات المحجوزة.
 7. **معاملات الاستعلام:**
    - البحث `q`، والترقيم `page`. لا يمرّ معامل غيرهما إلى القالب في م1.

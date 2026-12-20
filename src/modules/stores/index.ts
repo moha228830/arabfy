@@ -2,6 +2,7 @@
 // they take and return. Postgres lives in infra/ and is built in the
 // composition root.
 export { createStoresService } from './application/service.ts';
+export type { ProfileInput } from './application/profile.ts';
 export type { StoresService } from './application/service.ts';
 export type { StoresDeps } from './application/context.ts';
 export type { CreateStoreInput } from './application/create-store.ts';

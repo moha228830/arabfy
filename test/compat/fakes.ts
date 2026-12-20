@@ -156,6 +156,11 @@ export function createFakes(): Fakes {
       requireOwner(actor);
       return Promise.resolve(change(actor, { name: input.name }));
     },
+    updateProfile: (actor, input) => {
+      record('updateProfile', actor, input);
+      requireOwner(actor);
+      return Promise.resolve();
+    },
     starStore: (actor, input) => {
       record('starStore', actor, input);
       requireOwner(actor);

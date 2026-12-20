@@ -37,6 +37,14 @@ export interface MemberRecord {
   readonly createdAt: Date;
 }
 
+/** What the owner may change in the profile the storefront shows; absent means unchanged, an empty text clears. */
+export interface ProfilePatch {
+  readonly nameAr?: string;
+  readonly nameEn?: string;
+  /** In the stored form `+<code><national>`, or empty to clear. */
+  readonly whatsapp?: string;
+}
+
 export interface NewStore {
   readonly id: string;
   readonly name: string;
@@ -84,6 +92,7 @@ export interface StoreTransaction {
   /** The store this transaction was opened for. */
   store(): Promise<StoreRecord | undefined>;
   rename(name: string): Promise<void>;
+  updateProfile(patch: ProfilePatch): Promise<void>;
   setStarred(starred: boolean): Promise<void>;
   changeSubdomain(subdomain: string, at: Date): Promise<void>;
   /** One move; the database judges it against the life cycle table. */
