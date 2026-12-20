@@ -211,6 +211,8 @@ describe('published stays true as variants and statuses change', () => {
   });
 
   it('written by the application role under row level security, the count is kept and stays inside the store', async () => {
+    // The store holds thousands of seeded products, past the first plan's limit: this test is about the count kept by the trigger, so its plan has no product limit.
+    await td.admin.query('UPDATE plans SET max_products = NULL WHERE code = $1', ['starter']);
     const app = td.rawPool('arabfy_app');
     await asStore(app, store.id, async (c) => {
       await c.query(

@@ -16,6 +16,9 @@ function pgFailure(error: unknown): PgFailure | undefined {
   return { code, constraint, message: error.message };
 }
 
+// The sentences of these two are the plans module's (http/messages.ts), joined with the rest at the composition root.
+const PLAN_LIMIT_CODES: Readonly<Record<string, string>> = { stores: 'plan.stores_limit', staff: 'plan.staff_limit' };
+
 const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
 
@@ -29,6 +32,10 @@ export function translate(error: unknown): unknown {
   if (code === UNIQUE_VIOLATION && constraint === 'store_members_pkey') return new AppError('conflict', 'store.member_exists', { cause: error });
   // A member is an account (migration 0009); a stranger's id is answered like an absent thing.
   if (code === FOREIGN_KEY_VIOLATION && constraint === 'store_members_account_fkey') return new AppError('not_found', 'store.account_not_found', { cause: error });
+  // A plan limit (migration 0025): `plans.limit_stores: 3`. The action is refused and nothing is deleted.
+  const limit = /^plans\.limit_(stores|staff): (\d+)/u.exec(message);
+  const planCode = limit === null ? undefined : PLAN_LIMIT_CODES[limit[1] ?? ''];
+  if (limit !== null && planCode !== undefined) return new AppError('limit', planCode, { cause: error, details: { limit: Number(limit[2]) } });
   if (message.startsWith('stores.subdomain_held')) return new AppError('conflict', 'store.subdomain_held', { cause: error });
   if (message.startsWith('stores.transition')) return new AppError('conflict', 'store.transition_invalid', { cause: error });
   if (message.startsWith('stores.window')) return new AppError('conflict', 'store.retention_over', { cause: error });

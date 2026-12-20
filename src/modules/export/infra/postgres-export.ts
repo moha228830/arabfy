@@ -1,0 +1,97 @@
+// ExportRepository on Postgres: one read-only SELECT per file, inside the store's own transaction
+// (withStore), so row level security holds the file to this store; every statement names the store as well.
+// The columns come out in the order of domain/kinds.ts. Amounts are minor units (the currency is a column).
+import { sql } from 'kysely';
+import type { Database } from '../../../kernel/db/index.ts';
+import type { ExportRepository } from '../application/ports.ts';
+import type { Cell } from '../domain/csv.ts';
+
+const big = (value: string | null): Cell => (value === null ? null : BigInt(value));
+
+interface ProductRow {
+  handle: string;
+  status: string;
+  title_ar: string;
+  title_en: string;
+  variant_ar: string | null;
+  variant_en: string | null;
+  sku: string | null;
+  currency: string;
+  price: string | null;
+  compare_at: string | null;
+  available: number | null;
+  created_at: Date;
+}
+
+interface OrderRow {
+  number: string;
+  created_at: Date;
+  status: string;
+  fulfilment_status: string;
+  payment_status: string;
+  payment_method: string;
+  currency: string;
+  subtotal: string;
+  discount: string;
+  delivery: string;
+  cod_fee: string;
+  total: string;
+  contact_name: string;
+  phone: string;
+  contact_email: string | null;
+  city: string | null;
+  address: string | null;
+  channel: string;
+}
+
+interface ShopperRow {
+  name: string;
+  phone: string;
+  email: string | null;
+  orders: string;
+  currency: string;
+  total: string;
+  first_order_at: Date;
+  last_order_at: Date;
+}
+
+export function createPostgresExport(db: Pick<Database, 'withStore'>): ExportRepository {
+  return {
+    rows: (storeId, kind) =>
+      db.withStore(storeId, async (tx) => {
+        if (kind === 'products') {
+          const r = await sql<ProductRow>`
+            SELECT p.handle, p.status, p.title_ar, p.title_en, v.title_ar AS variant_ar, v.title_en AS variant_en, v.sku,
+                   (SELECT currency FROM current_store()) AS currency,
+                   v.price_amount::text AS price, v.compare_at_amount::text AS compare_at, v.available, p.created_at
+              FROM catalog_products p
+              LEFT JOIN catalog_variants v ON v.store_id = p.store_id AND v.product_id = p.id
+             WHERE p.store_id = ${storeId}
+             ORDER BY p.created_at, p.id, v.position, v.id`.execute(tx);
+          return r.rows.map((x): Cell[] => [x.handle, x.status, x.title_ar, x.title_en, x.variant_ar, x.variant_en, x.sku, x.currency, big(x.price), big(x.compare_at), x.available, x.created_at]);
+        }
+        if (kind === 'orders') {
+          const r = await sql<OrderRow>`
+            SELECT o.number::text AS number, o.created_at, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.currency,
+                   o.subtotal_minor::text AS subtotal, o.discount_minor::text AS discount, o.delivery_minor::text AS delivery,
+                   o.cod_fee_minor::text AS cod_fee, o.total_minor::text AS total, o.contact_name, o.phone, o.contact_email,
+                   a.city, nullif(btrim(coalesce(a.line1, '') || ' ' || coalesce(a.line2, '')), '') AS address, o.channel
+              FROM orders o
+              LEFT JOIN order_addresses a ON a.store_id = o.store_id AND a.order_id = o.id
+             WHERE o.store_id = ${storeId}
+             ORDER BY o.number`.execute(tx);
+          return r.rows.map((x): Cell[] => [big(x.number), x.created_at, x.status, x.fulfilment_status, x.payment_status, x.payment_method, x.currency, big(x.subtotal), big(x.discount), big(x.delivery), big(x.cod_fee), big(x.total), x.contact_name, x.phone, x.contact_email, x.city, x.address, x.channel]);
+        }
+        // A shopper is a phone number: the name and the e-mail are the latest the number gave.
+        const r = await sql<ShopperRow>`
+          SELECT (array_agg(contact_name ORDER BY created_at DESC, number DESC))[1] AS name, phone,
+                 (array_agg(contact_email ORDER BY created_at DESC, number DESC) FILTER (WHERE contact_email IS NOT NULL AND contact_email <> ''))[1] AS email,
+                 count(*)::text AS orders, max(currency) AS currency,
+                 coalesce(sum(total_minor) FILTER (WHERE status IN ('pending_confirmation', 'confirmed', 'completed')), 0)::text AS total,
+                 min(created_at) AS first_order_at, max(created_at) AS last_order_at
+            FROM orders WHERE store_id = ${storeId}
+           GROUP BY phone ORDER BY min(created_at), phone`.execute(tx);
+        return r.rows.map((x): Cell[] => [x.name, x.phone, x.email, big(x.orders), x.currency, big(x.total), x.first_order_at, x.last_order_at]);
+      }),
+  };
+}

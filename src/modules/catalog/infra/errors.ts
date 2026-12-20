@@ -50,6 +50,9 @@ export function translate(error: unknown): unknown {
   }
   // The file was taken out of the library between the lookup and the insert.
   if (code === FOREIGN_KEY_VIOLATION && constraint === 'catalog_product_images_media_fkey') return new AppError('not_found', 'catalog.media_not_found', { cause: error });
+  // The plan's product limit (migration 0025): `plans.limit_products: 500`. The product is refused and nothing is deleted.
+  const limit = /^plans\.limit_products: (\d+)/u.exec(message);
+  if (limit !== null) return new AppError('limit', 'plan.products_limit', { cause: error, details: { limit: Number(limit[1]) } });
   for (const [prefix, kind, appCode] of RAISED) {
     if (!message.startsWith(`${prefix}:`)) continue;
     // The id after the colon is the variant (or location) the refusal is about: the caller may show it.
