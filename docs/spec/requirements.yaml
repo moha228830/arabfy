@@ -145,6 +145,7 @@
   text: "تغيير رابط منتج يجعل الرابط القديم يحوّل إلى الجديد"
   tests:
     - test/catalog/handle-redirect.test.ts
+    - test/themes/redirect.test.ts
 
 - id: CNT-1
   milestone: m4

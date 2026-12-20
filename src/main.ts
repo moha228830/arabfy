@@ -9,6 +9,7 @@
 //   workshop  relay             the model relay, behind a job token
 //             tools             the tool door, behind a job token
 // Only the relay and the tool door bind the workshop address; no listener binds a wildcard.
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import pg from 'pg';
@@ -22,11 +23,30 @@ import { mergeMessages } from './kernel/http/merge-messages.ts';
 import { KERNEL_MESSAGES, createMessageCatalog, type Dictionary, type Language } from './kernel/http/messages.ts';
 import type { RoutePlugin } from './kernel/http/routes.ts';
 import { createHttpServer, type HttpServer } from './kernel/http/server.ts';
+import { CATALOG_MESSAGES } from './modules/catalog/http/messages.ts';
+import { catalogRoutes } from './modules/catalog/http/catalog-routes.ts';
+import { createPostgresCatalog } from './modules/catalog/infra/postgres-catalog.ts';
+import { createCatalogService, type MediaImages } from './modules/catalog/index.ts';
 import { identityRoutes } from './modules/identity/http/account-routes.ts';
 import { IDENTITY_MESSAGES } from './modules/identity/http/messages.ts';
 import { createPostgresIdentity } from './modules/identity/infra/create-identity.ts';
 import { createLogMailSender } from './modules/identity/infra/log-mail-sender.ts';
 import type { Identity } from './modules/identity/index.ts';
+import { installMediaBody } from './modules/media/http/body.ts';
+import { installMediaHost } from './modules/media/http/media-host.ts';
+import { MEDIA_MESSAGES } from './modules/media/http/messages.ts';
+import { mediaRoutes } from './modules/media/http/media-routes.ts';
+import { createDiskBlobStore } from './modules/media/infra/disk-blob-store.ts';
+import { createDiskDerivatives } from './modules/media/infra/disk-derivatives.ts';
+import { createSharpImages } from './modules/media/infra/sharp-images.ts';
+import { createPostgresMedia } from './modules/media/infra/postgres-media.ts';
+import { createMediaService, mediaUrl, type MediaRepository, type MediaService } from './modules/media/index.ts';
+import { contentRoutes } from './modules/content/http/content-routes.ts';
+import { CONTENT_MESSAGES } from './modules/content/http/messages.ts';
+import { storefrontFormRoutes } from './modules/content/http/storefront-form-routes.ts';
+import { createLogFormMailer } from './modules/content/infra/log-form-mailer.ts';
+import { createPostgresContent } from './modules/content/infra/postgres-content.ts';
+import { createContentService, type FormIntake } from './modules/content/index.ts';
 import { storeRoutes } from './modules/stores/http/store-routes.ts';
 import { STORES_MESSAGES } from './modules/stores/http/messages.ts';
 import { createPostgresStores } from './modules/stores/infra/postgres-stores.ts';
@@ -35,6 +55,8 @@ import { createPreviewTokens } from './modules/themes/application/preview-token.
 import { createStorefront } from './modules/themes/application/storefront/index.ts';
 import { storefrontRoutes } from './modules/themes/http/storefront-routes.ts';
 import { compatRoutes, merchantPage } from './modules/compat/http/routes.ts';
+import { panelPage } from './modules/compat/http/panel-page.ts';
+import { mediaOrigin, type UrlConfig } from './kernel/http/urls.ts';
 import { createPostgresPreviewTokenStore } from './modules/themes/infra/postgres-preview-tokens.ts';
 import { openStorefrontData } from './modules/themes/infra/data/open.ts';
 import { openPostgresStorefrontWith } from './modules/themes/infra/data/postgres-storefront.ts';
@@ -73,6 +95,7 @@ import { createPostgresUsageLimits } from './modules/studio/infra/usage/postgres
 
 // The merchant page, copied from nobel unchanged (spec 13.1).
 const WEB_ROOT = fileURLToPath(new URL('../apps/web/', import.meta.url));
+const PANEL_ROOT = fileURLToPath(new URL('../apps/panel/dist/', import.meta.url));
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../themes/sample-media/', import.meta.url));
 
 // The relay's and the tool door's limits (spec 12.5, 12.6).
@@ -122,7 +145,7 @@ function quietFastify(): FastifyInstance {
   return Fastify({ logger: false });
 }
 
-function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool): FastifyInstance {
+function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const storefront = createStorefront({
@@ -132,7 +155,13 @@ function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool)
     renderer,
     log: { error: (event, fields) => logLine(event, fields) },
   });
-  const app = quietFastify();
+  // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
+  const app = Fastify({ logger: false, ...(config.trustProxy === undefined ? {} : { trustProxy: [...config.trustProxy] }) });
+  // The media host (media.<stores domain>) is answered first; every other host goes on to the storefront.
+  // A store whose pages are not shown does not show its files (SEC-11): the stores module says what its status is.
+  installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
+  // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
+  void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   void app.register(storefrontRoutes({ storefront, urls: config.urls, ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
 }
@@ -220,11 +249,34 @@ function composePlatform(db: Database): PlatformServices {
   return { identity, stores, db, clock: systemClock };
 }
 
+/** What the catalog asks of the picture library: the store's own picture by id, with the address the storefront prints. */
+function catalogMedia(repository: MediaRepository, urls: UrlConfig): MediaImages {
+  return {
+    async lookup(storeId, mediaId) {
+      const found = await repository.find(storeId, mediaId);
+      if (found === undefined) return { kind: 'none' };
+      if (found.kind !== 'image' || found.width === undefined || found.height === undefined) return { kind: 'other' };
+      return { kind: 'image', id: found.id, src: mediaUrl(urls, storeId, found), width: found.width, height: found.height };
+    },
+  };
+}
+
 export async function startApplication(config: AppConfig, options: ApplicationOptions = {}): Promise<Application> {
   const db = createDatabase();
   const renderer = createRenderPool();
   await renderer.ready();
   const services = composePlatform(db);
+  // Form notices go to the log until the mail provider lands (m7), the same transport as the identity module's.
+  const content = createContentService({ repository: createPostgresContent(db), mailer: createLogFormMailer(logLine), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
+  const mediaRepository = createPostgresMedia(db);
+  const catalog = createCatalogService({ repository: createPostgresCatalog(db, systemClock), media: catalogMedia(mediaRepository, config.urls), clock: systemClock });
+  const media = createMediaService({
+    repository: mediaRepository,
+    blobs: createDiskBlobStore(config.mediaDir),
+    images: createSharpImages(),
+    derivatives: createDiskDerivatives(join(config.mediaDir, 'derived')),
+    clock: systemClock,
+  });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries.
@@ -232,23 +284,27 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     storeActors: services.stores,
     audit: createPostgresAudit({ db, clock: systemClock }),
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
-  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }),
+  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }),
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls }),
     merchantPage({ webRoot: WEB_ROOT }),
+    // The store panel (spec 13.4), built by `pnpm build:panel` before the server starts.
+    panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls) }),
     ...(options.extraPlugins?.(services) ?? []),
   ];
+  // Uploads arrive as raw bytes: the parser is in place before any route is.
+  installMediaBody(server.app);
   for (const plugin of plugins) await server.register(plugin);
   await server.ready();
 
   const studio = config.studio === undefined ? undefined : studioServers(config.studio, db, renderer);
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores),
     relay: studio?.relay,
     tools: studio?.tools,
   };

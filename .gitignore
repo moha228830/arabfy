@@ -16,3 +16,8 @@ test-results/
 .pnpm-store/
 .vitest-run.log
 .nobel-web/
+/var/
+/apps/panel/dist/
+# Screenshots written by browser test runs
+/test/web/__diff__/
+/test/panel/__shots__/

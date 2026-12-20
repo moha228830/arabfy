@@ -376,7 +376,7 @@ docs/
 | CAT-4: طلبان متقاطعان (أ ثم ب، وب ثم أ) في اللحظة نفسها ينتهيان بلا تعطّل | `test/catalog/stock-deadlock.test.ts` |
 | CAT-5: تركيبة خيارات تنتج 125 متغيرًا تُرفض، ولا يُنشأ شيء | `test/catalog/variants-cap.test.ts` |
 | CAT-6: البحث عن «احمد» يجد «أحمد»، و«مكتبه» يجد «مكتبة»، و«هدى» يجد «هدي» | `test/catalog/search-ar.test.ts` |
-| CAT-7: تغيير رابط منتج يجعل الرابط القديم يحوّل إلى الجديد | `test/catalog/handle-redirect.test.ts` |
+| CAT-7: تغيير رابط منتج يجعل الرابط القديم يحوّل إلى الجديد | `test/catalog/handle-redirect.test.ts` و`test/themes/redirect.test.ts` |
 | CNT-1: نوع «فرع» بحقوله يظهر له نموذج في اللوحة، وإدخالاته تُقرأ في الثيم | `test/content/types.test.ts` |
 | CNT-2: حذف حقل تستعمله النسخة المنشورة أو نسخة يمكن الرجوع إليها يُرفض مع ذكر السبب | `test/content/schema-change.test.ts` |
 | CNT-3: إشارة إلى منتج مسودة تُقرأ في الثيم فارغة | `test/content/references.test.ts` |
