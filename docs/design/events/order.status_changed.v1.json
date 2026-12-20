@@ -10,6 +10,9 @@
     "customerId": { "type": "string", "format": "uuid" },
     "total": { "type": "integer", "minimum": 0 },
     "paid": { "type": "boolean" },
+    "fulfilmentStatus": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "paymentStatus": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "action": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
     "itemIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 100 }
   }
 }

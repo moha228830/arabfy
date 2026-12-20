@@ -1,0 +1,66 @@
+// The orders module's merchant route plugin with test doubles for its use cases, for the
+// generated route tests (TEN-4, TEN-5, SEC-3, PLT-1, PLT-3). The doubles answer a fixed value
+// and never touch a database: what the routes do with the real use cases is asked over HTTP in
+// test/orders/routes.test.ts.
+import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
+import { ordersRoutes, type OrdersApi } from '../../src/modules/orders/http/orders-routes.ts';
+import type { BlockedPhone, OrderDetail, OrderPage, OrderSettings } from '../../src/modules/orders/index.ts';
+
+const WHEN = new Date('2030-01-01T00:00:00.000Z');
+const ID = '99999999-9999-4999-8999-999999999999';
+
+const ORDER: OrderDetail = {
+  id: ID,
+  number: 1001,
+  channel: 'online_store',
+  status: 'pending_confirmation',
+  fulfilmentStatus: 'unfulfilled',
+  paymentStatus: 'pending',
+  paymentMethod: 'cod',
+  deliveryAttempts: 0,
+  currency: 'SAR',
+  subtotalMinor: '0',
+  discountMinor: '0',
+  deliveryMinor: '0',
+  codFeeMinor: '0',
+  totalMinor: '0',
+  zoneId: null,
+  couponId: null,
+  customer: { name: 'double', phone: '+966500000000', email: '' },
+  language: 'ar',
+  address: { city: '', line1: '', line2: '', notes: '' },
+  courier: { name: '', trackingNumber: '' },
+  lines: [],
+  confirmDeadline: WHEN,
+  confirmedAt: null,
+  completedAt: null,
+  refund: null,
+  restocked: false,
+  version: 1,
+  createdAt: WHEN,
+  updatedAt: WHEN,
+  phoneReturns: 0,
+  allowedActions: [],
+  correctionsClosed: false,
+  overdue: false,
+};
+const PAGE: OrderPage = { items: [], total: 0, limit: 50, offset: 0 };
+const SETTINGS: OrderSettings = { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: '', whatsappButton: false, whatsappNumber: '' };
+const BLOCKED: BlockedPhone = { id: ID, phone: '+966500000000', reason: '', createdAt: WHEN };
+
+const ORDERS_DOUBLE: OrdersApi = {
+  listOrders: () => Promise.resolve(PAGE),
+  getOrder: () => Promise.resolve(ORDER),
+  orderHistory: () => Promise.resolve([]),
+  perform: () => Promise.resolve(ORDER),
+  orderSheet: () => Promise.resolve({ order: ORDER, notAnInvoice: { ar: '', en: 'double' } }),
+  whatsappLink: () => Promise.resolve({ url: 'https://wa.me/966500000000', message: '' }),
+  collectionList: () => Promise.resolve({ currency: null, totalDueMinor: '0', orders: [] }),
+  getSettings: () => Promise.resolve(SETTINGS),
+  updateSettings: () => Promise.resolve(SETTINGS),
+  listBlocked: () => Promise.resolve([BLOCKED]),
+  blockPhone: () => Promise.resolve(BLOCKED),
+  unblockPhone: () => Promise.resolve(),
+};
+
+export const ORDERS_ROUTE_PLUGINS: readonly RoutePlugin[] = [ordersRoutes({ orders: ORDERS_DOUBLE })];

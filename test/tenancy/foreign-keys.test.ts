@@ -27,7 +27,7 @@ afterAll(async () => {
 
 const insertOrder = (storeId: string, productId: string) =>
   td.db.withStore(storeId, (tx) =>
-    sql`INSERT INTO orders (store_id, id, product_id) VALUES (${storeId}, ${randomUUID()}, ${productId})`.execute(tx),
+    sql`INSERT INTO shop_orders (store_id, id, product_id) VALUES (${storeId}, ${randomUUID()}, ${productId})`.execute(tx),
   );
 
 describe('TEN-6: composite foreign keys', () => {
@@ -42,7 +42,7 @@ describe('TEN-6: composite foreign keys', () => {
   it('the same holds in the other direction, and even for a superuser insert', async () => {
     await expect(insertOrder(storeB, productA)).rejects.toMatchObject({ code: '23503' });
     await expect(
-      td.admin.query('INSERT INTO orders (store_id, id, product_id) VALUES ($1, $2, $3)', [
+      td.admin.query('INSERT INTO shop_orders (store_id, id, product_id) VALUES ($1, $2, $3)', [
         storeA,
         randomUUID(),
         productB,

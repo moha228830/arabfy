@@ -1,0 +1,38 @@
+// The orders service: every use case, built on one context. main.ts builds it with the
+// Postgres repository and the real checkout; a test builds it with a fake checkout.
+import type { Actor } from '../../../kernel/actor.ts';
+import { expireDue, expireOrder, perform, type ActionRequest } from './actions.ts';
+import { contextOf, type OrdersDeps } from './context.ts';
+import { placeOrder, type PlaceOrderInput } from './place.ts';
+import { collectionList, getOrder, listOrders, orderHistory, orderSheet, whatsappLink, type ListOrdersInput } from './queries.ts';
+import { blockPhone, getSettings, listBlocked, unblockPhone, updateSettings, type SettingsPatch } from './settings.ts';
+import { trackOrder, type TrackOrderInput } from './shopper.ts';
+
+export function createOrdersService(deps: OrdersDeps) {
+  const ctx = contextOf(deps);
+  return {
+    /** For checkout: places the order in one transaction (spec 10.2). No actor: the shopper has none. */
+    placeOrder: (input: PlaceOrderInput) => placeOrder(ctx, input),
+    /** For the tracking page. */
+    trackOrder: (input: TrackOrderInput) => trackOrder(ctx, input),
+    /** For the worker. */
+    expireDue: (limit?: number) => expireDue(ctx, limit),
+    expireOrder: (storeId: string, orderId: string) => expireOrder(ctx, storeId, orderId),
+
+    listOrders: (actor: Actor | undefined, input?: ListOrdersInput) => listOrders(ctx, actor, input),
+    getOrder: (actor: Actor | undefined, orderId: string) => getOrder(ctx, actor, orderId),
+    orderHistory: (actor: Actor | undefined, orderId: string) => orderHistory(ctx, actor, orderId),
+    perform: (actor: Actor | undefined, orderId: string, request: ActionRequest) => perform(ctx, actor, orderId, request),
+    orderSheet: (actor: Actor | undefined, orderId: string) => orderSheet(ctx, actor, orderId),
+    whatsappLink: (actor: Actor | undefined, orderId: string, kind: 'confirm' | 'update') => whatsappLink(ctx, actor, orderId, kind),
+    collectionList: (actor: Actor | undefined) => collectionList(ctx, actor),
+
+    getSettings: (actor: Actor | undefined) => getSettings(ctx, actor),
+    updateSettings: (actor: Actor | undefined, patch: SettingsPatch) => updateSettings(ctx, actor, patch),
+    listBlocked: (actor: Actor | undefined) => listBlocked(ctx, actor),
+    blockPhone: (actor: Actor | undefined, input: { readonly phone: string; readonly reason?: string | undefined }) => blockPhone(ctx, actor, input),
+    unblockPhone: (actor: Actor | undefined, entryId: string) => unblockPhone(ctx, actor, entryId),
+  };
+}
+
+export type OrdersService = ReturnType<typeof createOrdersService>;

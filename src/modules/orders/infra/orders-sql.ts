@@ -1,0 +1,99 @@
+// Reading and moving orders. The move is ONE update that names the action; the trigger of
+// migration 0017 finds the row of the table of moves that fits, checks that this update
+// says exactly what the row says, and writes the history. Anything else it refuses.
+import { sql, type RawBuilder } from 'kysely';
+import type { Tx } from '../../../kernel/db/index.ts';
+import type { OrdersTransaction } from '../application/ports.ts';
+import type { HistoryEntry } from '../domain/types.ts';
+import { orderOf, summaryOf, type LineRow, type OrderRow, type SummaryRow } from './rows.ts';
+
+type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'orders' | 'history' | 'collectionList'>;
+
+
+function orderSelect(storeId: string): RawBuilder<unknown> {
+  return sql`
+    SELECT o.id, o.number::text AS number, o.channel, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.delivery_attempts, o.currency,
+           o.subtotal_minor::text AS subtotal_minor, o.discount_minor::text AS discount_minor, o.delivery_minor::text AS delivery_minor,
+           o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor, o.zone_id, o.coupon_id, o.phone, o.contact_name, o.contact_email,
+           o.language, o.courier_name, o.courier_tracking, o.confirm_deadline, o.confirmed_at, o.completed_at, o.refund_minor::text AS refund_minor,
+           o.refunded_at, o.restocked, o.version, o.created_at, o.updated_at, a.city, a.line1, a.line2, a.notes,
+           coalesce((SELECT r.returns FROM order_phone_returns r WHERE r.store_id = o.store_id AND r.phone = o.phone), 0) AS phone_returns
+      FROM orders o JOIN order_addresses a ON a.store_id = o.store_id AND a.order_id = o.id
+     WHERE o.store_id = ${storeId}`;
+}
+
+export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
+  async function load(orderId: string, lock: boolean) {
+    const head = await sql<OrderRow>`${orderSelect(storeId)} AND o.id = ${orderId}::uuid ${lock ? sql`FOR UPDATE OF o` : sql``}`.execute(tx);
+    const row = head.rows[0];
+    if (row === undefined) return undefined;
+    const lines = await sql<LineRow>`
+      SELECT id, variant_id, product_id, quantity, unit_price_minor::text AS unit_price_minor, line_total_minor::text AS line_total_minor,
+             title_ar, title_en, variant_title_ar, variant_title_en, sku
+        FROM order_lines WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY position`.execute(tx);
+    return orderOf(row, lines.rows);
+  }
+
+  return {
+    lockOrder: (orderId) => load(orderId, true),
+    order: (orderId) => load(orderId, false),
+
+    async moveOrder(move) {
+      await sql`
+        SELECT set_config('app.order_action', ${move.action}, true), set_config('app.order_reason', ${move.reason}, true),
+               set_config('app.order_actor_kind', ${move.who.kind}, true), set_config('app.order_actor_id', ${move.who.id}, true)`.execute(tx);
+      const refunds = move.refundedAt !== null;
+      const courier = move.courier;
+      const updated = await sql`
+        UPDATE orders SET status = ${move.status}, fulfilment_status = ${move.fulfilment}, payment_status = ${move.payment}, delivery_attempts = ${move.attempts},
+               refund_minor = CASE WHEN ${refunds}::boolean THEN total_minor ELSE refund_minor END,
+               refunded_at = CASE WHEN ${refunds}::boolean THEN ${move.refundedAt}::timestamptz ELSE refunded_at END,
+               restocked = ${move.restocked},
+               courier_name = CASE WHEN ${courier !== null}::boolean THEN ${courier?.name ?? ''} ELSE courier_name END,
+               courier_tracking = CASE WHEN ${courier !== null}::boolean THEN ${courier?.trackingNumber ?? ''} ELSE courier_tracking END
+         WHERE store_id = ${storeId} AND id = ${move.orderId}::uuid`.execute(tx);
+      // A stray update after this one names no action, and the database refuses it.
+      await sql`SELECT set_config('app.order_action', '', true), set_config('app.order_reason', '', true)`.execute(tx);
+      if (updated.numAffectedRows !== 1n) throw new Error('the order to move was not found');
+    },
+
+    async orders(filter) {
+      const where = sql`o.store_id = ${storeId}
+        ${filter.status === undefined ? sql`` : sql`AND o.status = ${filter.status}`}
+        ${filter.fulfilmentStatus === undefined ? sql`` : sql`AND o.fulfilment_status = ${filter.fulfilmentStatus}`}
+        ${filter.paymentStatus === undefined ? sql`` : sql`AND o.payment_status = ${filter.paymentStatus}`}
+        ${filter.phone === undefined ? sql`` : sql`AND o.phone = ${filter.phone}`}
+        ${filter.number === undefined ? sql`` : sql`AND o.number = ${filter.number}`}
+        ${filter.overdue === undefined ? sql`` : filter.overdue ? sql`AND (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days')` : sql`AND NOT (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days')`}`;
+      const total = await sql<{ n: string }>`SELECT count(*) AS n FROM orders o WHERE ${where}`.execute(tx);
+      const page = await sql<SummaryRow>`
+        SELECT o.id, o.number::text AS number, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.currency, o.total_minor::text AS total_minor,
+               o.contact_name, o.phone, (SELECT count(*) FROM order_lines l WHERE l.store_id = o.store_id AND l.order_id = o.id)::text AS item_count,
+               (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days') AS overdue, o.created_at
+          FROM orders o WHERE ${where} ORDER BY o.created_at DESC, o.number DESC LIMIT ${filter.limit} OFFSET ${filter.offset}`.execute(tx);
+      return { items: page.rows.map(summaryOf), total: Number(total.rows[0]?.n ?? 0) };
+    },
+
+    async history(orderId): Promise<readonly HistoryEntry[]> {
+      const r = await sql<{ at: Date; actor_kind: string; actor_id: string; machine: 'order' | 'fulfilment' | 'payment'; from_status: string | null; to_status: string; action: string; reason: string }>`
+        SELECT at, actor_kind, actor_id, machine, from_status, to_status, action, reason FROM order_status_history
+         WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid
+         ORDER BY at, CASE machine WHEN 'order' THEN 0 WHEN 'fulfilment' THEN 1 ELSE 2 END, id`.execute(tx);
+      return r.rows.map((h) => ({ at: h.at, actorKind: h.actor_kind, actorId: h.actor_id, machine: h.machine, from: h.from_status, to: h.to_status, action: h.action, reason: h.reason }));
+    },
+
+    // The cash the courier is carrying: orders out for delivery that are paid on delivery and not yet collected.
+    async collectionList() {
+      const r = await sql<{ id: string; number: string; contact_name: string; phone: string; total_minor: string; currency: string }>`
+        SELECT id, number::text AS number, contact_name, phone, total_minor::text AS total_minor, currency FROM orders
+         WHERE store_id = ${storeId} AND status = 'confirmed' AND fulfilment_status = 'out_for_delivery' AND payment_method = 'cod' AND payment_status = 'pending'
+         ORDER BY number`.execute(tx);
+      const currencies = new Set(r.rows.map((o) => o.currency));
+      return {
+        currency: currencies.size === 1 ? (r.rows[0]?.currency ?? null) : null,
+        totalDueMinor: r.rows.reduce((sum, o) => sum + BigInt(o.total_minor), 0n).toString(),
+        orders: r.rows.map((o) => ({ id: o.id, number: Number(o.number), customerName: o.contact_name, phone: o.phone, dueMinor: o.total_minor, currency: o.currency })),
+      };
+    },
+  };
+}

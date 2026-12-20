@@ -1,0 +1,216 @@
+// The shapes orders speaks in. Money is a whole number in the currency's smallest
+// unit, written as a string in anything that crosses the wire (it can outgrow a
+// JSON number) and kept as a bigint inside a use case.
+import type { FulfilmentStatus, OrderAction, OrderStatus, PaymentMethod, PaymentStatus } from './machines.ts';
+
+export type { PaymentMethod };
+export type Language = 'ar' | 'en';
+
+/** Where an order came from (PLT-6). The list grows with the channels the platform gains; the database holds the same list. */
+export const CHANNELS = ['online_store'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+export function isChannel(value: string): value is Channel {
+  return (CHANNELS as readonly string[]).includes(value);
+}
+
+/** Who did a thing: an account, a job, or the system (the worker, the auto-confirm, the shopper's own checkout). */
+export interface Who {
+  readonly kind: string;
+  readonly id: string;
+}
+
+export interface CustomerInput {
+  readonly name: string;
+  readonly phone: string;
+  readonly email?: string | undefined;
+}
+
+export interface AddressInput {
+  readonly city: string;
+  readonly line1: string;
+  readonly line2?: string | undefined;
+  readonly notes?: string | undefined;
+}
+
+export interface OrderLineView {
+  readonly id: string;
+  readonly variantId: string;
+  readonly productId: string;
+  readonly quantity: number;
+  readonly unitPriceMinor: string;
+  readonly lineTotalMinor: string;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly variantTitleAr: string;
+  readonly variantTitleEn: string;
+  readonly sku: string | null;
+}
+
+export interface OrderView {
+  readonly id: string;
+  readonly number: number;
+  readonly channel: Channel;
+  readonly status: OrderStatus;
+  readonly fulfilmentStatus: FulfilmentStatus;
+  readonly paymentStatus: PaymentStatus;
+  readonly paymentMethod: PaymentMethod;
+  readonly deliveryAttempts: number;
+  readonly currency: string;
+  readonly subtotalMinor: string;
+  readonly discountMinor: string;
+  readonly deliveryMinor: string;
+  readonly codFeeMinor: string;
+  readonly totalMinor: string;
+  readonly zoneId: string | null;
+  readonly couponId: string | null;
+  readonly customer: { readonly name: string; readonly phone: string; readonly email: string };
+  readonly language: Language;
+  readonly address: { readonly city: string; readonly line1: string; readonly line2: string; readonly notes: string };
+  readonly courier: { readonly name: string; readonly trackingNumber: string };
+  readonly lines: readonly OrderLineView[];
+  readonly confirmDeadline: Date;
+  readonly confirmedAt: Date | null;
+  readonly completedAt: Date | null;
+  readonly refund: { readonly amountMinor: string; readonly at: Date } | null;
+  readonly restocked: boolean;
+  readonly version: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  /** How many orders this number has had returned: shown as a warning (spec 10.2). */
+  readonly phoneReturns: number;
+}
+
+/** An order with what the panel needs to decide: which actions it may take now, and whether it is late. */
+export interface OrderDetail extends OrderView {
+  readonly allowedActions: readonly OrderAction[];
+  /** Completed a week ago or more: corrections are closed (ORD-24). */
+  readonly correctionsClosed: boolean;
+  /** Confirmed and untouched for seven days (spec 10.3): shown as late, never ended by itself. */
+  readonly overdue: boolean;
+}
+
+export interface OrderSummary {
+  readonly id: string;
+  readonly number: number;
+  readonly status: OrderStatus;
+  readonly fulfilmentStatus: FulfilmentStatus;
+  readonly paymentStatus: PaymentStatus;
+  readonly paymentMethod: PaymentMethod;
+  readonly currency: string;
+  readonly totalMinor: string;
+  readonly customerName: string;
+  readonly phone: string;
+  readonly itemCount: number;
+  readonly overdue: boolean;
+  readonly createdAt: Date;
+}
+
+export interface OrderFilter {
+  readonly status?: OrderStatus | undefined;
+  readonly fulfilmentStatus?: FulfilmentStatus | undefined;
+  readonly paymentStatus?: PaymentStatus | undefined;
+  readonly phone?: string | undefined;
+  readonly number?: number | undefined;
+  readonly overdue?: boolean | undefined;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+export interface OrderPage {
+  readonly items: readonly OrderSummary[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+export interface HistoryEntry {
+  readonly at: Date;
+  readonly actorKind: string;
+  readonly actorId: string;
+  readonly machine: 'order' | 'fulfilment' | 'payment';
+  readonly from: string | null;
+  readonly to: string;
+  readonly action: string;
+  readonly reason: string;
+}
+
+export interface OrderSettings {
+  /** 6 to 168 hours; a change reaches new orders only. */
+  readonly confirmTimeoutHours: number;
+  /** The most of one line a shopper may order. */
+  readonly lineQuantityCap: number;
+  readonly autoConfirm: boolean;
+  readonly manualPaymentInstructions: string;
+  readonly whatsappButton: boolean;
+  readonly whatsappNumber: string;
+}
+
+export const DEFAULT_SETTINGS: OrderSettings = {
+  confirmTimeoutHours: 24,
+  lineQuantityCap: 10,
+  autoConfirm: false,
+  manualPaymentInstructions: '',
+  whatsappButton: false,
+  whatsappNumber: '',
+};
+
+export const TIMEOUT_HOURS = { min: 6, max: 168 } as const;
+
+export interface BlockedPhone {
+  readonly id: string;
+  readonly phone: string;
+  readonly reason: string;
+  readonly createdAt: Date;
+}
+
+/** What the shopper gets back from placing an order; stored whole under the idempotency key and replayed as it was. */
+export interface PlacedOrder {
+  readonly orderId: string;
+  readonly number: number;
+  readonly trackingToken: string;
+  readonly status: OrderStatus;
+  readonly fulfilmentStatus: FulfilmentStatus;
+  readonly paymentStatus: PaymentStatus;
+  readonly paymentMethod: PaymentMethod;
+  readonly currency: string;
+  readonly totalMinor: string;
+  /** For the manual payment: what the merchant wrote for the shopper to follow. */
+  readonly paymentInstructions: string | null;
+}
+
+/** What the tracking page may show (spec 10.4): the state, the items and the zone, never the full address. */
+export interface TrackingView {
+  readonly number: number;
+  readonly status: OrderStatus;
+  readonly fulfilmentStatus: FulfilmentStatus;
+  readonly paymentStatus: PaymentStatus;
+  readonly paymentMethod: PaymentMethod;
+  readonly currency: string;
+  readonly totalMinor: string;
+  readonly zoneId: string | null;
+  readonly createdAt: Date;
+  readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number; readonly unitPriceMinor: string }[];
+}
+
+export type TrackingQuery =
+  | { readonly token: string }
+  | { readonly number: number; readonly phone: string };
+
+/** The data of the printed order sheet (spec 10.5). It says it is not a tax invoice. */
+export interface OrderSheet {
+  readonly order: OrderView;
+  readonly notAnInvoice: { readonly ar: string; readonly en: string };
+}
+
+export interface CollectionList {
+  readonly currency: string | null;
+  /** The sum, in the smallest unit, of the cash due on the orders that are out for delivery. */
+  readonly totalDueMinor: string;
+  readonly orders: readonly { readonly id: string; readonly number: number; readonly customerName: string; readonly phone: string; readonly dueMinor: string; readonly currency: string }[];
+}
+
+export interface WhatsappLink {
+  readonly url: string;
+  readonly message: string;
+}

@@ -1,0 +1,50 @@
+// OrdersRepository on Postgres through the kernel's withStore (the app role, row level
+// security on, one transaction). The rules themselves (the table of moves, the
+// invariants, the history, the number) are the database's, in migration 0017; this file
+// says which statement to run and turns the database's refusals into the module's errors.
+import { sql } from 'kysely';
+import { systemClock, type Clock } from '../../../kernel/clock.ts';
+import type { Database } from '../../../kernel/db/index.ts';
+import { appendEvent } from '../../../kernel/events/append.ts';
+import type { OrdersRepository } from '../application/ports.ts';
+import { translate } from './errors.ts';
+import { orderMethods } from './orders-sql.ts';
+import { placeMethods } from './place-sql.ts';
+import { shopperMethods } from './shopper-sql.ts';
+
+export function createPostgresOrders(db: Database, clock: Clock = systemClock): OrdersRepository {
+  return {
+    async inStore(storeId, context, fn) {
+      try {
+        return await db.withStore(storeId, async (tx) => {
+          // The transaction's own time and the actor: what the history and the deadlines are stamped with.
+          await sql`
+            SELECT set_config('app.store_at', ${context.at.toISOString()}, true), set_config('app.order_actor_kind', ${context.who.kind}, true),
+                   set_config('app.order_actor_id', ${context.who.id}, true)`.execute(tx);
+          return fn({
+            tx,
+            ...placeMethods(tx, storeId, context.who, context.at),
+            ...orderMethods(tx, storeId, context.at),
+            ...shopperMethods(tx, storeId, context.who, context.at),
+            async announce(event) {
+              await appendEvent(tx, event, clock);
+            },
+          });
+        });
+      } catch (error) {
+        throw translate(error);
+      }
+    },
+
+    // The worker sees, across stores, the four columns of the orders whose time is up and nothing more (migration 0017).
+    async dueOrders(now, limit) {
+      const rows = await db.withPlatform(async (tx) => {
+        const r = await sql<{ store_id: string; id: string }>`
+          SELECT store_id, id FROM orders WHERE status = 'pending_confirmation' AND confirm_deadline <= ${now}::timestamptz
+           ORDER BY confirm_deadline, id LIMIT ${limit}`.execute(tx);
+        return r.rows;
+      });
+      return rows.map((r) => ({ storeId: r.store_id, orderId: r.id }));
+    },
+  };
+}

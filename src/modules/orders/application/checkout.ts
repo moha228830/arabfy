@@ -1,0 +1,49 @@
+// What orders asks of checkout inside its order transaction (spec 10.1, 10.2). This is
+// the contract written in src/modules/checkout/domain/quote.ts, restated here because a
+// module reaches another only through its index.ts; test/orders/checkout-contract.test.ts
+// fails to compile if the two stop being the same type. main.ts hands in the real one.
+import type { Tx } from '../../../kernel/db/index.ts';
+import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { PaymentMethod } from '../domain/types.ts';
+
+export interface RequestedLine {
+  readonly variantId: string;
+  readonly quantity: number;
+}
+
+export interface QuoteRequest {
+  readonly lines: readonly RequestedLine[];
+  readonly zoneId: string;
+  readonly paymentMethod: PaymentMethod;
+  readonly couponCode?: string;
+}
+
+export interface QuotedLine {
+  readonly variantId: string;
+  readonly productId: string;
+  readonly quantity: number;
+  readonly unitPriceMinor: bigint;
+  readonly lineTotalMinor: bigint;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly variantTitleAr: string;
+  readonly variantTitleEn: string;
+  readonly sku: string | null;
+}
+
+export interface Quote {
+  readonly currency: CurrencyCode;
+  readonly lines: readonly QuotedLine[];
+  readonly subtotalMinor: bigint;
+  readonly discountMinor: bigint;
+  readonly deliveryMinor: bigint;
+  readonly codFeeMinor: bigint;
+  readonly totalMinor: bigint;
+  readonly zoneId: string;
+  readonly couponId: string | null;
+}
+
+export interface CheckoutHold {
+  priceAndHold(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote>;
+  releaseHold(tx: Tx, storeId: string, orderId: string): Promise<void>;
+}

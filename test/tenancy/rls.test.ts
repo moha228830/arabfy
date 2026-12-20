@@ -47,7 +47,7 @@ const titles = (store: string): Promise<string[]> =>
 
 describe('TEN-1: no store id, zero rows, no error', () => {
   it('covers more than one table', async () => {
-    expect(await isolatedTables()).toEqual(expect.arrayContaining(['audit_log', 'orders', 'products']));
+    expect(await isolatedTables()).toEqual(expect.arrayContaining(['audit_log', 'products', 'shop_orders']));
   });
 
   it('a raw application connection that never set a store reads nothing from any isolated table', async () => {
