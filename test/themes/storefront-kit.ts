@@ -7,6 +7,10 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
 import { createFixedClock, type FixedClock } from '../../src/kernel/clock.ts';
+import { storefrontCartRoutes } from '../../src/modules/checkout/http/storefront-cart-routes.ts';
+import { createPostgresCheckout } from '../../src/modules/checkout/infra/postgres-checkout.ts';
+import { createCheckoutService, type CheckoutService } from '../../src/modules/checkout/index.ts';
+import { createCartReader } from '../../src/storefront-cart.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { createPreviewTokens, type PreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
 import { createPageCache, createStorefront, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
@@ -58,6 +62,8 @@ export interface HarnessOptions {
   readonly cacheBytes?: number;
   /** Keep rendered pages in the page cache (spec 11.6), with room for this many bytes. Off by default: most tests count renders. */
   readonly pageCacheBytes?: number;
+  /** Wire the real cart: the checkout service behind the storefront's cart reader, and the cart's own doors (/cart/add ...). */
+  readonly cart?: boolean;
   /** An existing test database to serve from (its owner drops it); the harness makes and drops its own otherwise. */
   readonly database?: TestDatabase;
 }
@@ -75,6 +81,8 @@ export interface Harness {
   readonly previews: PreviewTokens;
   readonly calls: Calls;
   readonly pool: RenderPool;
+  /** The checkout service the cart is read through; set when the harness was started with `cart: true`. */
+  readonly checkout: CheckoutService | undefined;
   /** One request to a host; the status, headers and body come back. */
   get(host: string, path: string, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
   send(method: 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'OPTIONS', host: string, path: string): Promise<LightMyRequestResponse>;
@@ -110,8 +118,10 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(td.db), clock });
   const ports = createPostgresStorefrontPorts(td.db, options.cacheBytes === undefined ? {} : { cacheBytes: options.cacheBytes });
   const log: StorefrontLog = { error: (event, fields) => void calls.logged.push({ event, fields }) };
+  const checkout = options.cart === true ? createCheckoutService({ repository: createPostgresCheckout(td.db), stores: { resolve: (subdomain) => td.db.resolveStore(subdomain) }, clock }) : undefined;
   const storefront = createStorefront({
     urls: URLS,
+    ...(checkout === undefined ? {} : { cart: createCartReader(checkout) }),
     ...ports,
     previews,
     renderer,
@@ -120,6 +130,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   });
 
   const app = Fastify({ logger: false });
+  if (checkout !== undefined) await app.register(storefrontCartRoutes({ checkout, urls: URLS }));
   await app.register(
     storefrontRoutes({
       storefront,
@@ -136,6 +147,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     previews,
     calls,
     pool,
+    checkout,
     get: (host, path, headers = {}) => app.inject({ method: 'GET', url: path, headers: { host, ...headers } }),
     send: (method, host, path) => app.inject({ method, url: path, headers: { host } }),
     async seedLiveStore(subdomain, seedOptions = {}) {

@@ -1,0 +1,4 @@
+{%- comment -%} «اطلب عبر واتساب» (spec 10.5): رابط عادي بلا سكربت، يظهر فقط إن كان للمتجر رقم واتساب. text: الرسالة الجاهزة. {%- endcomment -%}
+{%- if shop.whatsapp_digits != blank -%}
+  <a class="button button--ghost button--block whatsapp-order" href="https://wa.me/{{ shop.whatsapp_digits }}?text={{ text | url_encode }}" rel="noopener" target="_blank">{{ 'whatsapp.order' | t }}</a>
+{%- endif -%}

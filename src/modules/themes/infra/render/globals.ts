@@ -2,6 +2,7 @@
 // object. A getter that needs data returns a memoized promise, so nothing is
 // loaded until the template reads it. liquidjs hands `globals` on to every
 // `render`ed snippet, which is why the objects live here and not in a scope.
+import { cartObject } from './cart-object.ts';
 import type { RenderEnv } from './env.ts';
 import { keyedArray, keyedObject } from './keyed.ts';
 import {
@@ -80,10 +81,12 @@ export function buildGlobals(env: RenderEnv): Obj {
       email: shop.email,
       phone: shop.phone,
       whatsapp: shop.whatsapp,
+      // The number alone, for a wa.me link: the merchant may have written it with a plus, spaces or dashes.
+      whatsapp_digits: (shop.whatsapp ?? '').replace(/\D/gu, ''),
     })),
   );
   memoGetter(globals, 'cart', () =>
-    env.shop().then((shop) => ({ item_count: 0, items: [], total_price: 0, currency: shop.currency })),
+    env.shop().then((shop) => cartObject(request.cart, shop.currency)),
   );
   memoGetter(globals, 'product', () => (base === 'product' && handle !== undefined ? loadProduct(env, handle) : undefined));
   memoGetter(globals, 'collection', () => (base === 'collection' && handle !== undefined ? loadCollection(env, handle) : undefined));

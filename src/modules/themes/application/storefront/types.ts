@@ -3,7 +3,7 @@
 // what a header is called.
 import type { UrlConfig } from '../../../../kernel/http/urls.ts';
 import type { Renderer } from '../../domain/render-types.ts';
-import type { HeadSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
+import type { CartReader, HeadSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
 import type { EnginePageKind } from './engine-pages.ts';
 
 export interface StorefrontDeps {
@@ -13,6 +13,8 @@ export interface StorefrontDeps {
   readonly previews: PreviewResolver;
   readonly head: HeadSource;
   readonly renderer: Renderer;
+  /** The shopper's cart (spec 10.1). Without one every theme sees an empty cart. */
+  readonly cart?: CartReader;
   /** Rendered store pages (spec 11.6). Without one every request renders. */
   readonly cache?: PageCache;
   readonly log: StorefrontLog;
@@ -29,6 +31,8 @@ export interface PageRequest {
   readonly search: string;
   /** The request is the browser fetching a service worker script (spec 11.3). */
   readonly serviceWorkerFetch: boolean;
+  /** The value of the request's cart cookie, as sent; undefined when it carried none. */
+  readonly cartToken?: string | undefined;
 }
 
 export interface AssetRequest {
@@ -45,7 +49,9 @@ export type CachePolicy =
   | 'revalidate'
   /** An asset of a version: never changes. */
   | 'immutable'
-  | 'none';
+  | 'none'
+  /** Written for one shopper (a cart is in it): never kept by a shared cache. */
+  | 'private';
 
 export interface PageResponse {
   readonly kind: 'page';

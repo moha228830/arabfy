@@ -41,6 +41,8 @@
         {%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
       </button>
     {% endform %}
+    {%- assign whatsapp_text = 'whatsapp.product_text' | t: title: product.title -%}
+    {% render 'whatsapp-order', text: whatsapp_text %}
     {%- if product.description != blank -%}
       <div class="rte product__description">{{ product.description }}</div>
     {%- endif -%}
