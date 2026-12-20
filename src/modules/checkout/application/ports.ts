@@ -85,6 +85,8 @@ export interface HoldData {
   codSettings(): Promise<CodSettings>;
   /** The coupon with this code (any case), its row locked FOR UPDATE until the transaction ends. */
   lockCouponByCode(code: string): Promise<CouponRecord | undefined>;
+  /** The same coupon without the lock: for a preview, which counts nothing and so must not queue behind (or ahead of) an order. */
+  couponByCode(code: string): Promise<CouponRecord | undefined>;
   /** Redemptions of the coupon not given back. Read AFTER the lock, in a statement of its own. */
   heldUses(couponId: string): Promise<number>;
   /** Records the redemption; false when the order already has one. */

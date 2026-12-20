@@ -5,6 +5,7 @@ import type { Dictionary, Language } from '../../../kernel/http/messages.ts';
 export const CHECKOUT_MESSAGES: Readonly<Record<Language, Dictionary>> = {
   ar: {
     'checkout.cart_empty': 'السلة فارغة',
+    'checkout.session_not_found': 'انتهت صلاحية رابط إتمام الطلب أو استُعمل من قبل. ارجع إلى المتجر وابدأ من السلة.',
     'checkout.quantity_invalid': 'الكمية عدد صحيح من 1 إلى 1000',
     'checkout.too_many_lines': 'لا تتسع السلة لأكثر من 100 صنف',
     'checkout.lines_duplicate': 'الصنف مكرّر، اجمع كميته في سطر واحد',
@@ -38,6 +39,7 @@ export const CHECKOUT_MESSAGES: Readonly<Record<Language, Dictionary>> = {
   },
   en: {
     'checkout.cart_empty': 'The cart is empty',
+    'checkout.session_not_found': 'This checkout link has expired or was already used. Go back to the store and start from the cart.',
     'checkout.quantity_invalid': 'A quantity is a whole number from 1 to 1000',
     'checkout.too_many_lines': 'A cart holds 100 items at most',
     'checkout.lines_duplicate': 'An item is listed twice; put its quantity on one line',

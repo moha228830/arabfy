@@ -1,0 +1,100 @@
+// The checkout page (spec 10.2): the cart's lines and the server's totals, and the form. A form of plain fields,
+// no script: the idempotency key is a hidden field the server wrote when it made the session (it stays the same on
+// every reload, so a second click or a second tab asks for the same order, never another one).
+import type { Language } from '../../../kernel/http/messages.ts';
+import type { CheckoutView } from '../application/sessions.ts';
+import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
+
+/** What the shopper typed, to put back in the form after a refusal. */
+export type Typed = Readonly<Record<string, string>>;
+
+export interface CheckoutPageInput {
+  readonly view: CheckoutView;
+  readonly language: Language;
+  readonly say: Say;
+  readonly token: string;
+  readonly typed: Typed;
+  /** A sentence to show above the form: the reason the last submit was refused. */
+  readonly error: string | undefined;
+  /** Why the typed coupon does not apply, worded; shown next to the coupon field. */
+  readonly couponNotice?: string | undefined;
+  /** Where the shopper goes back to; the store host's cart. */
+  readonly storeUrl: string;
+}
+
+function field(say: Say, typed: Typed, name: string, label: string, kind: 'text' | 'tel' | 'email', autocomplete: string, required: boolean): string {
+  return `<label for="f-${name}">${esc(say(label))}</label>
+<input id="f-${name}" name="${name}" type="${kind}" value="${esc(typed[name] ?? '')}" autocomplete="${autocomplete}" maxlength="300"${required ? ' required' : ''}>`;
+}
+
+function linesHtml(input: CheckoutPageInput): string {
+  const { view, language, say } = input;
+  const items = view.lines.map((line) => {
+    const title = pick(language, line.titleAr, line.titleEn);
+    const variant = pick(language, line.variantTitleAr, line.variantTitleEn);
+    return `<li><span>${esc(title)}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${line.quantity}</span></span><span>${esc(amount(line.lineTotalMinor, view.currency))}</span></li>`;
+  });
+  const notices = view.notices.map((n) => `<p class="notice">${esc(say(n.code))}: ${esc(pick(language, n.titleAr, n.titleEn))}</p>`);
+  return `${notices.join('\n')}<ul class="lines">\n${items.join('\n')}\n</ul>`;
+}
+
+function totalsHtml(input: CheckoutPageInput): string {
+  const { view, say } = input;
+  const t = view.totals;
+  if (t === undefined) return '';
+  const row = (label: string, minor: string, cls = ''): string => `<tr${cls === '' ? '' : ` class="${cls}"`}><td>${esc(say(label))}</td><td>${esc(minor.startsWith('-') ? '-' + amount(minor.slice(1), view.currency) : amount(minor, view.currency))}</td></tr>`;
+  return `<table class="totals">
+${row('pages.subtotal', t.subtotalMinor)}
+${t.discountMinor === '0' ? '' : row('pages.discount', '-' + t.discountMinor)}
+${row('pages.delivery', t.deliveryMinor)}
+${t.codFeeMinor === '0' ? '' : row('pages.cod_fee', t.codFeeMinor)}
+${row('pages.total', t.totalMinor, 'grand')}
+</table>
+<p class="muted">${esc(say('pages.totals_note'))}</p>`;
+}
+
+function formHtml(input: CheckoutPageInput): string {
+  const { view, say, language, typed } = input;
+  const zoneChosen = typed['zone_id'] ?? view.zoneId;
+  const zones = view.zones.map((z) => `<option value="${esc(z.id)}"${z.id === zoneChosen ? ' selected' : ''}>${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency))}</option>`);
+  const methods = view.methods.map((m) => `<label class="choice"><input type="radio" name="payment_method" value="${m}"${m === (typed['payment_method'] ?? view.method) ? ' checked' : ''}> ${esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual'))}</label>`);
+  return `<form method="post" action="/c/${esc(input.token)}" class="card" accept-charset="utf-8">
+<input type="hidden" name="idempotency_key" value="${esc(view.formKey)}">
+${view.totals === undefined ? '' : `<input type="hidden" name="seen_total" value="${esc(view.totals.totalMinor)}">`}
+<h2>${esc(say('pages.your_details'))}</h2>
+${field(say, typed, 'name', 'pages.name', 'text', 'name', true)}
+${field(say, typed, 'phone', 'pages.phone', 'tel', 'tel', true)}
+${field(say, typed, 'email', 'pages.email', 'email', 'email', false)}
+${field(say, typed, 'city', 'pages.city', 'text', 'address-level2', true)}
+${field(say, typed, 'line1', 'pages.address', 'text', 'address-line1', true)}
+${field(say, typed, 'line2', 'pages.address2', 'text', 'address-line2', false)}
+<label for="f-zone_id">${esc(say('pages.zone'))}</label>
+<select id="f-zone_id" name="zone_id" required>
+${zones.join('\n')}
+</select>
+<h2>${esc(say('pages.payment'))}</h2>
+${methods.join('\n')}
+${field(say, typed, 'coupon', 'pages.coupon', 'text', 'off', false)}
+${input.couponNotice === undefined ? '' : `<p class="error" role="alert">${esc(input.couponNotice)}</p>`}
+<button type="submit" name="intent" value="preview" class="secondary">${esc(say('pages.preview'))}</button>
+<label for="f-notes">${esc(say('pages.notes'))}</label>
+<textarea id="f-notes" name="notes" maxlength="1000">${esc(typed['notes'] ?? '')}</textarea>
+<button type="submit" name="intent" value="place">${esc(say('pages.place_order'))}</button>
+</form>`;
+}
+
+export function checkoutPageHtml(input: CheckoutPageInput): string {
+  const { view, language, say } = input;
+  const closed = view.zones.length === 0 || view.lines.length === 0;
+  const error = input.error === undefined ? '' : `<p class="error" role="alert">${esc(input.error)}</p>\n`;
+  const warning = view.zones.length === 0 ? `<p class="notice">${esc(say('pages.no_zones_notice'))}</p>\n` : view.lines.length === 0 ? `<p class="notice">${esc(say('pages.empty_notice'))}</p>\n` : '';
+  const body = `<h1>${esc(say('pages.checkout_title'))}</h1>
+${error}${warning}<section class="card" aria-label="${esc(say('pages.order_summary'))}">
+<h2>${esc(say('pages.order_summary'))}</h2>
+${linesHtml(input)}
+${totalsHtml(input)}
+</section>
+${closed ? '' : formHtml(input)}
+<p><a href="${esc(input.storeUrl)}">${esc(say('pages.back_to_cart'))}</a></p>`;
+  return shell({ language, title: say('pages.checkout_title'), shopName: pick(language, view.shop.nameAr, view.shop.nameEn), subdomain: view.subdomain, body });
+}
