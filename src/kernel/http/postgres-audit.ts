@@ -43,7 +43,7 @@ export function createPostgresAudit(deps: PostgresAuditDeps): AuditLog {
       const storeId = entry.storeId;
       // An actor id that is not an id (an app installation named by a string) is kept in the details, never invented into a column of ids.
       const isId = UUID.test(entry.actorId);
-      const details = JSON.stringify({ status: entry.status, ...(isId ? {} : { actorRef: entry.actorId.slice(0, 64) }) });
+      const details = JSON.stringify({ status: entry.status, ...(entry.code === undefined ? {} : { code: entry.code.slice(0, 64) }), ...(isId ? {} : { actorRef: entry.actorId.slice(0, 64) }) });
       await deps.db.withStore(storeId, (tx) =>
         sql`
           INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, request_id, outcome, scope, details, created_at)

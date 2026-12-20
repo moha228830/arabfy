@@ -19,6 +19,7 @@ export interface ProductRow {
   readonly version: number;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly created_by_job: string | null;
 }
 
 export interface SummaryRow {
@@ -72,6 +73,7 @@ export interface CollectionRow {
   readonly description_ar: string;
   readonly description_en: string;
   readonly product_ids: readonly string[];
+  readonly created_by_job: string | null;
 }
 
 function corrupt(what: string): AppError {
@@ -131,6 +133,7 @@ export function toProduct(row: ProductRow, options: readonly OptionRow[], varian
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ...(row.created_by_job === null ? {} : { createdByJob: row.created_by_job }),
   };
 }
 
@@ -157,5 +160,6 @@ export function toCollection(row: CollectionRow): CollectionView {
     descriptionAr: row.description_ar,
     descriptionEn: row.description_en,
     productIds: row.product_ids,
+    ...(row.created_by_job === null ? {} : { createdByJob: row.created_by_job }),
   };
 }

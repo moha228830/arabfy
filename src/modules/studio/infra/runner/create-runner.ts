@@ -15,6 +15,7 @@ import {
   createWorker,
   runJob,
   type JobAddress,
+  type JobDataCheck,
   type RunnerConfig,
   type RunnerDeps,
   type RunResult,
@@ -43,6 +44,8 @@ export interface StudioRunnerConfig {
   /** The clock the jobs service runs on; the tokens it mints expire by the same time. */
   readonly clock?: Clock;
   readonly facts?: StoreFactsSource;
+  /** What judges the drafts a job made; without it a job's product is its theme alone. */
+  readonly data?: JobDataCheck;
   readonly owner?: string;
   readonly concurrency?: number;
   readonly themeRoot?: string;
@@ -89,6 +92,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     baseTheme: cachedBaseTheme(config.baseThemeDir),
     tokens: createPostgresTokenIssuer({ db: config.db, ...(config.clock === undefined ? {} : { clock: config.clock }) }),
     ...(config.facts === undefined ? {} : { facts: config.facts }),
+    ...(config.data === undefined ? {} : { data: config.data }),
     active: createActiveRuns(),
     config: runnerConfig,
     abortRelay: config.abortRelay ?? abortJob,

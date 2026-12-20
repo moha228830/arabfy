@@ -2,7 +2,7 @@
 // sets, each validated against the type's field definitions. A write holds a
 // share lock on the type, so a schema change cannot slip in between the check
 // and the insert; a schema change holds the lock exclusively.
-import type { Actor } from '../../../kernel/actor.ts';
+import { markerOf, refuseAi, requireOwnDraft, type Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { toApi, toStored, type Json } from '../domain/entry-values.ts';
 import { LIMITS } from '../domain/field-defs.ts';
@@ -17,6 +17,7 @@ export interface EntryView {
   readonly values: Readonly<Record<string, Json>>;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  readonly createdByJob?: string | undefined;
 }
 
 export interface NewEntryInput {
@@ -49,6 +50,7 @@ function viewOf(type: TypeRecord, entry: EntryRecord): EntryView {
     values: toApi(type.fields, entry.values),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
+    ...(entry.createdByJob === undefined ? {} : { createdByJob: entry.createdByJob }),
   };
 }
 
@@ -100,8 +102,10 @@ export async function getEntry(ctx: ContentContext, actor: Actor | undefined, ha
 }
 
 export async function createEntry(ctx: ContentContext, actor: Actor | undefined, handle: string, input: NewEntryInput): Promise<EntryView> {
-  const who = guard(actor, 'write_content');
+  const who = guard(actor, 'write_content', { ai: true });
   const status = checkStatus(input.status, 'draft');
+  // What the AI makes is a draft, whatever it asks for (spec 12.5).
+  if (who.kind === 'ai_job' && status !== 'draft') refuseAi(who);
   const given = checkPosition(input.position);
   return ctx.repository.inStore(who.storeId, async (tx) => {
     const type = await lockedType(tx, handle);
@@ -109,18 +113,20 @@ export async function createEntry(ctx: ContentContext, actor: Actor | undefined,
     const existing = await tx.entries(type.id, { limit: 1, offset: 0 });
     if (existing.total >= LIMITS.entriesPerType) throw new AppError('limit', 'content.entry_limit', { details: { max: LIMITS.entriesPerType } });
     const at = ctx.clock.now();
-    const entry = { id: ctx.newId(), typeId: type.id, status, position: given ?? (await tx.nextPosition(type.id)), values, at };
+    const entry = { id: ctx.newId(), typeId: type.id, status, position: given ?? (await tx.nextPosition(type.id)), values, at, createdByJob: markerOf(who) };
     await tx.insertEntry(entry);
     return viewOf(type, { ...entry, createdAt: at, updatedAt: at });
   });
 }
 
 export async function updateEntry(ctx: ContentContext, actor: Actor | undefined, handle: string, id: string, input: NewEntryInput): Promise<EntryView> {
-  const who = guard(actor, 'write_content');
+  const who = guard(actor, 'write_content', { ai: true });
   const given = checkPosition(input.position);
   return ctx.repository.inStore(who.storeId, async (tx) => {
     const type = await lockedType(tx, handle);
     const current = await theEntry(tx, type, id);
+    requireOwnDraft(who, current);
+    if (who.kind === 'ai_job' && input.status !== undefined && input.status !== 'draft') refuseAi(who);
     const change = {
       status: checkStatus(input.status, current.status),
       position: given ?? current.position,

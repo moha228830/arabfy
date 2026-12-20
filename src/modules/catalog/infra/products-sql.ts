@@ -15,6 +15,8 @@ type ProductMethods = Pick<
   | 'product'
   | 'products'
   | 'handleInUse'
+  | 'jobProductIds'
+  | 'jobCollectionIds'
   | 'lookupHandle'
   | 'insertProduct'
   | 'updateProduct'
@@ -26,7 +28,7 @@ type ProductMethods = Pick<
 >;
 
 const PRODUCT_COLUMNS = sql`id, handle, status, title_ar, title_en, description_ar, description_en,
-  seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, version, created_at, updated_at`;
+  seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, version, created_at, updated_at, created_by_job`;
 
 function setClauses(patch: ProductPatch): RawBuilder<unknown>[] {
   const set: RawBuilder<unknown>[] = [];
@@ -98,6 +100,18 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
       return (r.rows.length) > 0;
     },
 
+    async jobProductIds(jobId) {
+      if (!isUuid(jobId)) return [];
+      const r = await sql<{ id: string }>`SELECT id FROM catalog_products WHERE store_id = ${storeId} AND created_by_job = ${jobId} ORDER BY created_at, id`.execute(tx);
+      return r.rows.map((row) => row.id);
+    },
+
+    async jobCollectionIds(jobId) {
+      if (!isUuid(jobId)) return [];
+      const r = await sql<{ id: string }>`SELECT id FROM catalog_collections WHERE store_id = ${storeId} AND created_by_job = ${jobId} ORDER BY created_at, id`.execute(tx);
+      return r.rows.map((row) => row.id);
+    },
+
     async lookupHandle(handle): Promise<HandleLookup> {
       const live = await sql<{ id: string }>`SELECT id FROM catalog_products WHERE store_id = ${storeId} AND handle = ${handle}`.execute(tx);
       const product = live.rows[0];
@@ -113,9 +127,9 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
     async insertProduct(p) {
       await sql`
         INSERT INTO catalog_products (store_id, id, handle, status, title_ar, title_en, description_ar, description_en,
-          seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, created_at, updated_at)
+          seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, created_at, updated_at, created_by_job)
         VALUES (${storeId}, ${p.id}, ${p.handle}, 'draft', ${p.titleAr}, ${p.titleEn}, ${p.descriptionAr}, ${p.descriptionEn},
-          ${p.seoTitleAr}, ${p.seoTitleEn}, ${p.seoDescriptionAr}, ${p.seoDescriptionEn}, ${p.at}, ${p.at})`.execute(tx);
+          ${p.seoTitleAr}, ${p.seoTitleEn}, ${p.seoDescriptionAr}, ${p.seoDescriptionEn}, ${p.at}, ${p.at}, ${p.createdByJob ?? null}::uuid)`.execute(tx);
     },
 
     async updateProduct(id, patch, at) {

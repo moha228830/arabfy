@@ -15,6 +15,8 @@ import type { Seed } from './seed.ts';
 /** How a run ended, as far as this worker is concerned. */
 export type RunResult =
   | { readonly outcome: 'succeeded'; readonly versionId: string; readonly published: boolean }
+  /** A job that made drafts and no theme: the data check passed, there is no version to publish. */
+  | { readonly outcome: 'succeeded_data'; readonly drafts: number }
   | { readonly outcome: 'failed'; readonly failureReason: FailureReason }
   /** The engine asked the merchant; the job waits for an answer and a later run goes on. */
   | { readonly outcome: 'asked' }

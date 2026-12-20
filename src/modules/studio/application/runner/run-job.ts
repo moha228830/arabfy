@@ -62,6 +62,10 @@ async function drive(ctx: RunContext, start: LeasedState): Promise<RunResult> {
       if (!asked.ok) throw new Stopped('lease_lost');
       return { outcome: 'asked' };
     }
+    // What the engine says it did is kept with the job, for the next job's context pack. It is not a verdict.
+    await ctx.deps.jobs.setSummary({ storeId: ctx.storeId, jobId: ctx.jobId, owner: ctx.owner, summary: outcome.summary }).catch((error: unknown) => {
+      ctx.deps.log(`runner.summary_failed job=${ctx.jobId} ${error instanceof Error ? error.message : String(error)}`);
+    });
     const step = await gateWorkshop(ctx, state);
     if (step.next === 'end') return step.result;
     state = 'repairing';

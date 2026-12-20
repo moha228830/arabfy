@@ -7,7 +7,7 @@ import { sql, type RawBuilder } from 'kysely';
 import type { Database, Tx } from '../../../../kernel/db/index.ts';
 import type { Checker } from '../../domain/job.ts';
 import type { DueAction, DueJob, JobStore, JobTransaction } from '../../application/jobs/ports.ts';
-import { ACTIVE_STATES_SQL, dueAction, dueCondition } from './due.ts';
+import { ACTIVE_STATES_SQL, LEASED_STATES_SQL, dueAction, dueCondition } from './due.ts';
 import { JOB_COLUMNS, toEventKind, toJobRecord, toJobState, toPayload, toScopes, type JobRow } from './rows.ts';
 import { DUE_ACTIONS } from '../../application/jobs/ports.ts';
 
@@ -37,6 +37,11 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
     },
 
     job: (jobId) => returning(sql<JobRow>`SELECT ${JOB_COLUMNS} FROM build_jobs WHERE store_id = ${storeId} AND id = ${jobId}`),
+
+    async recentJobs(limit) {
+      const r = await sql<JobRow>`SELECT ${JOB_COLUMNS} FROM build_jobs WHERE store_id = ${storeId} ORDER BY created_at DESC, id DESC LIMIT ${limit}`.execute(tx);
+      return r.rows.map((row) => toJobRecord(row));
+    },
 
     transition(c) {
       const owner = c.owner === undefined ? sql`` : sql`AND lease_owner = ${c.owner}`;
@@ -108,6 +113,21 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
         UPDATE build_jobs SET theme_changed = theme_changed OR ${themeChanged}, data_changed = data_changed OR ${dataChanged}
         WHERE store_id = ${storeId} AND id = ${jobId} AND state IN ${ACTIVE_STATES_SQL}
         RETURNING ${JOB_COLUMNS}`),
+
+    async setSummary(jobId, summary, owner) {
+      const r = await sql`
+        UPDATE build_jobs SET summary = ${summary}
+        WHERE store_id = ${storeId} AND id = ${jobId} AND state IN ${LEASED_STATES_SQL} AND lease_owner = ${owner}`.execute(tx);
+      return (r.numAffectedRows ?? 0n) === 1n;
+    },
+
+    async recentSucceeded(limit) {
+      const r = await sql<JobRow>`
+        SELECT ${JOB_COLUMNS} FROM build_jobs
+        WHERE store_id = ${storeId} AND state = 'succeeded' AND summary IS NOT NULL
+        ORDER BY created_at DESC, id DESC LIMIT ${limit}`.execute(tx);
+      return r.rows.map(toJobRecord);
+    },
 
     async countModelRequest(jobId, cap) {
       const r = await sql<{ model_requests: number }>`

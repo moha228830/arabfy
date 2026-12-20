@@ -17,6 +17,8 @@ export interface AuditEntry extends AuditActor {
   readonly scope?: Scope;
   readonly status: number;
   readonly requestId: string;
+  /** For a refusal or a failure: its stable code (`actor.not_own_draft`). Never a message, never a value. */
+  readonly code?: string;
 }
 
 export interface AuditLog {

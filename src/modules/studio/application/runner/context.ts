@@ -23,11 +23,30 @@ export function answersOf(events: readonly JobEventRecord[]): ContextPack['answe
   return out;
 }
 
+/** The jobs a later job is told about: the last few that the checkers passed, so a second edit knows what the first one did. */
+export const RECENT_JOBS = 5;
+const MAX_REQUEST = 300;
+const MAX_SUMMARY = 600;
+
+/** The engine's own words, on one line and short: they go back into a prompt, so they cannot open a block of their own. */
+function oneLine(text: string, max: number): string {
+  const flat = text.replaceAll(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+export async function recentJobsFor(deps: RunnerDeps, job: JobRecord): Promise<ContextPack['recentJobs']> {
+  const found = await deps.jobs.recentSucceeded({ storeId: job.storeId, limit: RECENT_JOBS + 1 });
+  return found
+    .filter((one) => one.id !== job.id && one.summary !== undefined)
+    .slice(0, RECENT_JOBS)
+    .map((one) => ({ kind: one.kind, request: oneLine(one.request, MAX_REQUEST), summary: oneLine(one.summary ?? '', MAX_SUMMARY) }));
+}
+
 export async function contextPackFor(deps: RunnerDeps, job: JobRecord): Promise<ContextPack> {
   const events = await deps.jobs.events({ storeId: job.storeId, jobId: job.id });
   return {
     storeFacts: deps.facts === undefined ? '' : await deps.facts.factsFor(job),
-    recentJobs: [],
+    recentJobs: await recentJobsFor(deps, job),
     answers: answersOf(events),
   };
 }

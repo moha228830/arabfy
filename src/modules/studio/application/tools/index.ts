@@ -1,10 +1,35 @@
 // The tool door's use cases (spec §12.5): the same three the workshop's client
 // asks for. The HTTP edge (http/tools-routes.ts) authenticates and validates;
 // these run the work, never seeing a token.
-import type { CheckThemeRequest, CheckThemeResponse, GenerateImagesRequest, GenerateImagesResponse, ReadStoreResponse, ToolName } from '../../domain/tools.ts';
+import type {
+  CheckThemeRequest,
+  CheckThemeResponse,
+  DefineContentTypeRequest,
+  DefineContentTypeResponse,
+  GenerateImagesRequest,
+  GenerateImagesResponse,
+  ReadStoreResponse,
+  ReadUploadRequest,
+  ReadUploadResponse,
+  ToolName,
+  UpsertCollectionsRequest,
+  UpsertCollectionsResponse,
+  UpsertEntriesRequest,
+  UpsertEntriesResponse,
+  UpsertPagesRequest,
+  UpsertPagesResponse,
+  UpsertProductsRequest,
+  UpsertProductsResponse,
+} from '../../domain/tools.ts';
+import { AppError } from '../../../../kernel/errors.ts';
+import type { CatalogService } from '../../../catalog/index.ts';
+import type { ContentService } from '../../../content/index.ts';
 import type { JobScope, JobTokenClaims } from '../../domain/usage.ts';
 import type { ImageUsage } from '../usage/index.ts';
 import { createCheckTheme } from './check-theme.ts';
+import { createDefineContentType, createUpsertEntries, createUpsertPages } from './data-content.ts';
+import { createUpsertCollections, createUpsertProducts } from './data-products.ts';
+import type { UploadReader } from './uploads.ts';
 import { createGenerateImages } from './generate-images.ts';
 import { createKeyedMutex, type KeyedMutex } from './keyed-mutex.ts';
 import type { GateRunner, ImageCounter, ImageProvider, StoreReader, ToolsConfig } from './ports.ts';
@@ -14,6 +39,12 @@ export { MAX_IMAGES_PER_CALL, IMAGE_SHAPES, TOOL_NAMES, toolPath } from '../../d
 export type {
   CheckThemeRequest,
   CheckThemeResponse,
+  DefineContentTypeRequest,
+  ReadUploadRequest,
+  UpsertCollectionsRequest,
+  UpsertEntriesRequest,
+  UpsertPagesRequest,
+  UpsertProductsRequest,
   GenerateImageSpec,
   GenerateImagesRequest,
   GenerateImagesResponse,
@@ -27,6 +58,9 @@ export type {
 } from '../../domain/tools.ts';
 export { advisoryBrowser, ADVISORY_CHECKS } from './check-theme.ts';
 export { describeStore } from './read-store.ts';
+export { aiActorFor, aiReaderFor } from './ai-actor.ts';
+export { createUploadReader, framed } from './uploads.ts';
+export type { UploadReader, UploadReaderDeps, UploadSource } from './uploads.ts';
 export { createKeyedMutex } from './keyed-mutex.ts';
 export type { KeyedMutex } from './keyed-mutex.ts';
 export { IMAGE_FORMATS, ImageProviderError } from './ports.ts';
@@ -49,7 +83,20 @@ export const TOOL_SCOPES: Readonly<Record<ToolName, JobScope>> = {
   check_theme: 'theme',
   generate_images: 'theme',
   read_store: 'theme',
+  upsert_products: 'catalog',
+  upsert_collections: 'catalog',
+  define_content_type: 'content',
+  upsert_entries: 'content',
+  upsert_pages: 'content',
+  read_upload: 'theme',
 };
+
+/** What the data tools need: the same use cases a merchant's screens run, and the merchant's files. */
+export interface ToolData {
+  readonly catalog: CatalogService;
+  readonly content: ContentService;
+  readonly uploads: UploadReader;
+}
 
 export interface ToolDoorDeps {
   readonly gate: GateRunner;
@@ -59,12 +106,24 @@ export interface ToolDoorDeps {
   readonly counter: ImageCounter;
   readonly config: ToolsConfig;
   readonly mutex?: KeyedMutex;
+  /** Absent: the data tools answer `unavailable`, and nothing else is affected. */
+  readonly data?: ToolData;
 }
 
 export interface ToolDoor {
   checkTheme(claims: JobTokenClaims, request: CheckThemeRequest): Promise<CheckThemeResponse>;
   readStore(claims: JobTokenClaims): Promise<ReadStoreResponse>;
   generateImages(claims: JobTokenClaims, request: GenerateImagesRequest): Promise<GenerateImagesResponse>;
+  upsertProducts(claims: JobTokenClaims, request: UpsertProductsRequest): Promise<UpsertProductsResponse>;
+  upsertCollections(claims: JobTokenClaims, request: UpsertCollectionsRequest): Promise<UpsertCollectionsResponse>;
+  defineContentType(claims: JobTokenClaims, request: DefineContentTypeRequest): Promise<DefineContentTypeResponse>;
+  upsertEntries(claims: JobTokenClaims, request: UpsertEntriesRequest): Promise<UpsertEntriesResponse>;
+  upsertPages(claims: JobTokenClaims, request: UpsertPagesRequest): Promise<UpsertPagesResponse>;
+  readUpload(claims: JobTokenClaims, request: ReadUploadRequest): Promise<ReadUploadResponse>;
+}
+
+function unavailable(): never {
+  throw new AppError('unavailable', 'tool.unavailable');
 }
 
 export function createToolDoor(deps: ToolDoorDeps): ToolDoor {
@@ -72,7 +131,23 @@ export function createToolDoor(deps: ToolDoorDeps): ToolDoor {
   const checkTheme = createCheckTheme({ gate: deps.gate, mutex });
   const readStore = createReadStore({ reader: deps.store });
   const generateImages = createGenerateImages({ images: deps.images, provider: deps.provider, counter: deps.counter, config: deps.config, mutex });
-  return { checkTheme, readStore, generateImages };
+  const { data } = deps;
+  const upsertProducts = data === undefined ? unavailable : createUpsertProducts(data);
+  const upsertCollections = data === undefined ? unavailable : createUpsertCollections(data);
+  const defineContentType = data === undefined ? unavailable : createDefineContentType(data);
+  const upsertEntries = data === undefined ? unavailable : createUpsertEntries(data);
+  const upsertPages = data === undefined ? unavailable : createUpsertPages(data);
+  return {
+    checkTheme,
+    readStore,
+    generateImages,
+    upsertProducts,
+    upsertCollections,
+    defineContentType,
+    upsertEntries,
+    upsertPages,
+    readUpload: data === undefined ? unavailable : (claims, request) => data.uploads.read(claims, request),
+  };
 }
 
 export type { JobScope, JobTokenClaims, JobTokenVerifier } from '../../domain/usage.ts';

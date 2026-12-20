@@ -8,7 +8,8 @@ import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
 import type { ContentService } from '../application/service.ts';
 
 /** What the routes use of the content module. */
-export type ContentApi = ContentService;
+// The merchant routes use the merchant use cases; pages and the job-draft review are the AI tools' alone.
+export type ContentApi = Omit<ContentService, 'getPage' | 'createPage' | 'updatePage' | 'reviewJobDrafts'>;
 
 export interface ContentRoutesDeps {
   readonly content: ContentApi;

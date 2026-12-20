@@ -1,7 +1,7 @@
 // Collections (spec 9.1): made by hand, and a product may be in several. A
 // collection shows in the storefront when it is active; the storefront views
 // do that filtering, this only writes.
-import type { Actor } from '../../../kernel/actor.ts';
+import { markerOf, refuseAi, requireOwnDraft, type Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { CollectionView, ProductStatus } from '../domain/model.ts';
 import { isProductStatus } from '../domain/model.ts';
@@ -47,7 +47,9 @@ export async function createCollection(ctx: CatalogContext, actor: Actor | undef
   const titleEn = input.titleEn ?? '';
   requireTitles(titleAr, titleEn);
   const patch = patchOf(input);
-  return asActor(ctx, actor, 'write_products', async (tx) => {
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
+    // What the AI makes is a draft, whatever it asks for (spec 12.5).
+    if (by.kind === 'ai_job' && patch.status !== undefined && patch.status !== 'draft') refuseAi(by);
     const id = ctx.newId();
     const slug = slugOf(titleEn);
     await tx.insertCollection({
@@ -58,31 +60,34 @@ export async function createCollection(ctx: CatalogContext, actor: Actor | undef
       titleEn,
       descriptionAr: patch.descriptionAr ?? '',
       descriptionEn: patch.descriptionEn ?? '',
+      createdByJob: markerOf(by),
     });
     return collectionOf(tx, id);
-  });
+  }, { ai: true });
 }
 
 export async function updateCollection(ctx: CatalogContext, actor: Actor | undefined, collectionId: string, input: CollectionInput): Promise<CollectionView> {
   const patch = patchOf(input);
-  return asActor(ctx, actor, 'write_products', async (tx) => {
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     const current = await collectionOf(tx, collectionId);
+    requireOwnDraft(by, current);
+    if (by.kind === 'ai_job' && patch.status !== undefined && patch.status !== 'draft') refuseAi(by);
     requireTitles(patch.titleAr ?? current.titleAr, patch.titleEn ?? current.titleEn);
     await tx.updateCollection(collectionId, patch);
     return collectionOf(tx, collectionId);
-  });
+  }, { ai: true });
 }
 
 /** Replaces the products of a collection, in the order given. A product of another store is "not found". */
 export async function setCollectionProducts(ctx: CatalogContext, actor: Actor | undefined, collectionId: string, productIds: readonly string[]): Promise<CollectionView> {
   const unique = [...new Set(productIds)];
   if (unique.length > MAX_PRODUCTS) throw new AppError('invalid', 'catalog.collection_too_big', { details: { max: MAX_PRODUCTS } });
-  return asActor(ctx, actor, 'write_products', async (tx) => {
-    await collectionOf(tx, collectionId);
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
+    requireOwnDraft(by, await collectionOf(tx, collectionId));
     if ((await tx.countProducts(unique)) !== unique.length) throw new AppError('not_found', 'catalog.product_not_found');
     await tx.setCollectionProducts(collectionId, unique);
     return collectionOf(tx, collectionId);
-  });
+  }, { ai: true });
 }
 
 export function listCollections(ctx: CatalogContext, actor: Actor | undefined): Promise<readonly CollectionView[]> {

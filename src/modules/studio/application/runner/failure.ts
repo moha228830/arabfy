@@ -41,3 +41,10 @@ export function problemsText(result: GateResult): string {
   const more = lines.length > shown.length ? [`- ... and ${String(lines.length - shown.length)} more`] : [];
   return ['The theme did not pass the checks. Fix exactly these problems, change nothing else, and finish:', ...shown, ...more].join('\n');
 }
+
+/** What the engine is told to fix in its drafts: each one named by its stable code, so it can find the draft and the reason. */
+export function dataProblemsText(problems: readonly { readonly code: string; readonly entity: string; readonly id: string; readonly label: string; readonly detail?: string }[]): string {
+  const lines = problems.slice(0, MAX_PROBLEMS).map((p) => `- ${p.code} (${p.entity} ${p.id}, ${p.label})${p.detail === undefined ? '' : `: ${p.detail}`}`);
+  const more = problems.length > lines.length ? [`- ... and ${String(problems.length - lines.length)} more`] : [];
+  return ['The drafts you made did not pass the data check. Fix exactly these (change the draft, or the type it belongs to), change nothing else, and finish:', ...lines, ...more].join('\n');
+}

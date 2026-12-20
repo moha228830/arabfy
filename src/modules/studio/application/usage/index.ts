@@ -17,3 +17,5 @@ export type {
   UsageRef,
   UsageSpend,
 } from './ports.ts';
+export { balanceOf, statementPage, STATEMENT_PAGE } from './statement.ts';
+export type { Balance, StatementPage, StatementRow, UsageStatementSource } from './statement.ts';

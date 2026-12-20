@@ -1,7 +1,7 @@
 // Options and variants of a product (spec 9.1): set the options, generate the
 // variants they make, change one variant's price or SKU. The cap of 100 is
 // judged on the options, before a single row is written (CAT-5).
-import type { Actor } from '../../../kernel/actor.ts';
+import { requireOwnDraft, type Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { OptionDef, ProductView } from '../domain/model.ts';
 import { combinationKey, combinationsOf, MAX_VARIANTS, parsePriceMinor, requireSku, validateOptions, variantCountOf } from '../domain/variants.ts';
@@ -13,14 +13,14 @@ import type { VariantPatch } from './ports.ts';
 export async function setOptions(ctx: CatalogContext, actor: Actor | undefined, productId: string, options: readonly OptionDef[]): Promise<ProductView> {
   const valid = validateOptions(options);
   const at = ctx.clock.now();
-  return asActor(ctx, actor, 'write_products', async (tx) => {
-    await productOf(tx, productId);
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
+    requireOwnDraft(by, await productOf(tx, productId));
     await tx.replaceOptions(productId, valid);
     await tx.updateProduct(productId, {}, at);
     const updated = await productOf(tx, productId);
     await announceProduct(tx, updated, 'updated');
     return updated;
-  });
+  }, { ai: true });
 }
 
 export interface GenerateInput {
@@ -36,11 +36,12 @@ export interface GenerateInput {
  */
 export async function generateVariants(ctx: CatalogContext, actor: Actor | undefined, productId: string, input: GenerateInput): Promise<ProductView> {
   const at = ctx.clock.now();
-  return asActor(ctx, actor, 'write_products', async (tx) => {
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     const currency = await tx.currency();
     const price = parsePriceMinor(input.priceMinor, currency);
     const compareAt = input.compareAtMinor === undefined ? null : parsePriceMinor(input.compareAtMinor, currency);
     const product = await productOf(tx, productId);
+    requireOwnDraft(by, product);
     const count = variantCountOf(product.options);
     if (count > MAX_VARIANTS) throw new AppError('invalid', 'catalog.variant_cap', { details: { count, max: MAX_VARIANTS } });
 
@@ -60,7 +61,7 @@ export async function generateVariants(ctx: CatalogContext, actor: Actor | undef
     const updated = await productOf(tx, productId);
     await announceProduct(tx, updated, 'updated', updated.variants.map((v) => v.id));
     return updated;
-  });
+  }, { ai: true });
 }
 
 export interface VariantInput {
@@ -75,9 +76,10 @@ export interface VariantInput {
 
 export async function updateVariant(ctx: CatalogContext, actor: Actor | undefined, productId: string, variantId: string, input: VariantInput): Promise<ProductView> {
   const at = ctx.clock.now();
-  return asActor(ctx, actor, 'write_products', async (tx) => {
+  return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     const currency = await tx.currency();
     const product = await productOf(tx, productId);
+    requireOwnDraft(by, product);
     if (!product.variants.some((v) => v.id === variantId)) throw new AppError('not_found', 'catalog.variant_not_found');
     const patch: VariantPatch = {
       ...(input.priceMinor === undefined ? {} : { priceMinor: parsePriceMinor(input.priceMinor, currency) }),
@@ -91,5 +93,5 @@ export async function updateVariant(ctx: CatalogContext, actor: Actor | undefine
     const updated = await productOf(tx, productId);
     await announceProduct(tx, updated, 'updated', [variantId]);
     return updated;
-  });
+  }, { ai: true });
 }

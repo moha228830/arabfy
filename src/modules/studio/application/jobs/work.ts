@@ -102,6 +102,20 @@ export function markProduced(
   );
 }
 
+const MAX_SUMMARY = 4000;
+
+/** Keeps what the engine said it did, on the job, for the next job's context pack. A job that ended keeps what it had. */
+export function setSummary(ctx: JobsContext, input: JobAddress & { readonly summary: string; readonly owner: string }): Promise<boolean> {
+  const summary = input.summary.trim().slice(0, MAX_SUMMARY);
+  if (summary === '') return Promise.resolve(false);
+  return ctx.store.inTransaction(input.storeId, (tx) => tx.setSummary(input.jobId, summary, input.owner));
+}
+
+/** The jobs of a store that succeeded, with what they said they did, newest first. */
+export function recentSucceeded(ctx: JobsContext, input: { readonly storeId: string; readonly limit: number }): Promise<readonly JobRecord[]> {
+  return ctx.store.inTransaction(input.storeId, (tx) => tx.recentSucceeded(input.limit));
+}
+
 export type CountModelRequestResult =
   | { readonly ok: true; readonly count: number }
   | { readonly ok: false; readonly reason: 'cap_reached' | 'not_active' };
