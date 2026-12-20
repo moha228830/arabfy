@@ -3,7 +3,7 @@
 // CSS inside `<style>` and `style=""`. The input is the scan's skeleton: the
 // file's HTML with a mark where each Liquid tag or output stood.
 import { scanCss } from './css-scan.ts';
-import { decodeEntities, isExternalUrl, isScriptUrl } from './urls.ts';
+import { decodeEntities, isExternalUrl, isScriptUrl, isWhatsappLink } from './urls.ts';
 
 export type HtmlFindingKind = 'inline_script' | 'event_attribute' | 'javascript_url' | 'external_url' | 'css_external';
 
@@ -60,6 +60,8 @@ function judgeAttributes(tag: string, attrs: readonly Attribute[], line: number,
     }
     const urls = URL_ATTRIBUTES.has(attr.name) ? urlCandidates(attr.name, attr.value) : refresh && attr.name === 'content' ? [/url\s*=\s*(\S+)/iu.exec(attr.value)?.[1] ?? ''] : [];
     for (const url of urls) {
+      // The order-by-WhatsApp link (spec 10.5) is the one place a link may leave the platform.
+      if (tag === 'a' && attr.name === 'href' && isWhatsappLink(url)) continue;
       if (isExternalUrl(url)) out.push({ kind: 'external_url', detail: `<${tag} ${attr.name}="${url.trim()}">`, line });
     }
   }

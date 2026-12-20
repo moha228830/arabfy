@@ -3,7 +3,7 @@
 // Postgres or Fastify exist.
 import type { ResolvedStore } from '../../../../kernel/db/index.ts';
 import type { Locale } from '../../domain/contract.ts';
-import type { ThemeSource } from '../../domain/render-types.ts';
+import type { CartSnapshot, ThemeSource } from '../../domain/render-types.ts';
 import type { PreviewTokens } from '../preview-token.ts';
 import type { VersionStatus } from '../publish-ports.ts';
 import type { HandleSubject } from './routes.ts';
@@ -20,6 +20,12 @@ export interface ThemeStore {
   versionStatus(storeId: string, versionId: string): Promise<VersionStatus | undefined>;
   /** Every text file of the version by path, or undefined when the store has no such version. */
   files(storeId: string, versionId: string): Promise<ThemeSource | undefined>;
+}
+
+/** What the cookie names: the shopper's cart at one store, as the theme will read it (spec 10.1). */
+export interface CartReader {
+  /** `token` is the cookie's value as sent, whatever it is: one that names no cart reads as an empty cart. */
+  read(request: { readonly subdomain: string; readonly token: string; readonly locale: Locale }): Promise<CartSnapshot>;
 }
 
 export interface LocalizedText {

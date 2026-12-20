@@ -21,7 +21,8 @@ export type { RequiredTemplate, Locale, FormType } from './domain/contract.ts';
 
 export { GATE_CHECKS, RUNNER_CHECKS, PUBLISH_RECHECKS, gatePassed } from './domain/gate-types.ts';
 export type { GateCheckId, GateOutcome, GateProblem, GateCheckResult, GateResult } from './domain/gate-types.ts';
-export type { ThemeSource } from './domain/render-types.ts';
+export type { ThemeSource, CartSnapshot, CartSnapshotItem, CartSnapshotNotice } from './domain/render-types.ts';
+export type { CartReader } from './application/storefront/ports.ts';
 
 export { GATE_OPTIONS, versionIdOf, runGate, isInfrastructureFailure } from './application/gate/run-gate.ts';
 export type { BinarySniff, BinaryFile, GateTheme, GateInput, GateDeps, GateOptions } from './application/gate/types.ts';

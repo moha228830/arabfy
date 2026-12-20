@@ -10,6 +10,39 @@ export type DataSourceRef =
   | { readonly kind: 'sample' }
   | { readonly kind: 'store'; readonly storeId: string };
 
+/** One line of the shopper's cart as the theme reads it. Money is minor units (a whole number), like every price a theme sees. */
+export interface CartSnapshotItem {
+  readonly variantId: string;
+  readonly productHandle: string;
+  /** In the request's language. */
+  readonly title: string;
+  readonly variantTitle: string;
+  /** The picture's address, if the product has one. */
+  readonly imageSrc: string | undefined;
+  readonly price: number;
+  readonly linePrice: number;
+  readonly quantity: number;
+}
+
+/** A line that left the cart on its own since the shopper last looked (archived, or sold out). */
+export interface CartSnapshotNotice {
+  readonly code: 'line_removed_unavailable' | 'line_removed_sold_out';
+  readonly variantId: string;
+  readonly title: string;
+}
+
+/**
+ * The shopper's cart, read before the render and handed to it as plain data, so the worker
+ * never reads a cart itself (spec 10.1, 11.6). Present only when the request carried a cart cookie.
+ */
+export interface CartSnapshot {
+  readonly itemCount: number;
+  readonly currency: string;
+  readonly totalPrice: number;
+  readonly items: readonly CartSnapshotItem[];
+  readonly notices: readonly CartSnapshotNotice[];
+}
+
 export interface RenderRequest {
   /** Cache and log key; also used to look the theme up when `files` is absent. */
   readonly themeVersionId: string;
@@ -26,6 +59,8 @@ export interface RenderRequest {
   readonly data: DataSourceRef;
   /** `content_for_header` comes from the engine, never from the theme (§11.3). */
   readonly head: string;
+  /** The request's cart; absent for a shopper with no cart cookie, and for the gate's and the preview's own renders. */
+  readonly cart?: CartSnapshot;
 }
 
 export type RenderFailure =

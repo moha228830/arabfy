@@ -2,6 +2,15 @@
   <header class="page-head">
     <h1 class="page-head__title">{{ 'cart.title' | t }}</h1>
   </header>
+  {%- for notice in cart.notices -%}
+    <p class="notice" role="status">
+      {%- if notice.code == 'line_removed_sold_out' -%}
+        {{ 'cart.notice_sold_out' | t: title: notice.title }}
+      {%- else -%}
+        {{ 'cart.notice_unavailable' | t: title: notice.title }}
+      {%- endif -%}
+    </p>
+  {%- endfor -%}
   {%- if cart.item_count > 0 -%}
     {% form 'cart_update' %}
       <ul class="cart__items" role="list">
@@ -35,6 +44,12 @@
     {% form 'checkout' %}
       <button class="button button--block" type="submit"{% if cart.item_count == 0 %} disabled{% endif %}>{{ 'cart.checkout' | t }}</button>
     {% endform %}
+    {%- if cart.item_count > 0 -%}
+      {%- assign whatsapp_names = cart.items | map: 'title' | join: ', ' -%}
+      {%- assign whatsapp_total = cart.total_price | money -%}
+      {%- assign whatsapp_text = 'whatsapp.cart_text' | t: items: whatsapp_names, total: whatsapp_total -%}
+      {% render 'whatsapp-order', text: whatsapp_text %}
+    {%- endif -%}
   </div>
 </section>
 

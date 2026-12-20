@@ -112,7 +112,11 @@ describe('base theme: nothing the CSP or the gate rejects', () => {
   });
 
   it('has no external URL or protocol-relative URL in any text file', () => {
-    for (const file of textFiles()) expect(read(file), file).not.toMatch(/https?:|\/\//iu);
+    // The one address that leaves the platform is the order-by-WhatsApp link (spec 10.5), and only in its own snippet.
+    for (const file of textFiles()) {
+      const body = file === 'snippets/whatsapp-order.liquid' ? read(file).replaceAll('href="https://wa.me/', 'href="') : read(file);
+      expect(body, file).not.toMatch(/https?:|\/\//iu);
+    }
   });
 
   it('uses no include tag, no eval and no service worker', () => {

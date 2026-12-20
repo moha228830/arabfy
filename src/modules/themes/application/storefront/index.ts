@@ -16,6 +16,7 @@ export { escapeHtml } from './head.ts';
 export { createPageCache, pageCacheKey } from './page-cache.ts';
 export type { PageCacheOptions, PageKeyParts } from './page-cache.ts';
 export type {
+  CartReader,
   HeadFacts,
   HeadOptions,
   HeadSource,

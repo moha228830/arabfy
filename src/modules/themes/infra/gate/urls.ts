@@ -19,6 +19,15 @@ export function isExternalUrl(url: string): boolean {
   return /^(?:[a-z][a-z0-9+.-]*:)?\/\//iu.test(squeeze(url));
 }
 
+/**
+ * The one address a theme may link to off the platform (spec 10.5): WhatsApp's own `https://wa.me/<number>`.
+ * It is a link a shopper follows, never something the page loads, so only the `href` of an `<a>` may use it
+ * (html-scan.ts). The host must end at the slash: `wa.me.evil.test`, `wa.me@evil.test` and `wa.me\\@evil.test` are not it.
+ */
+export function isWhatsappLink(url: string): boolean {
+  return /^https:\/\/wa\.me\//iu.test(squeeze(url));
+}
+
 export function isScriptUrl(url: string): boolean {
   return /^(?:javascript|vbscript):/iu.test(squeeze(url));
 }

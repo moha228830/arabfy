@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { isAppError } from '../../../../kernel/errors.ts';
 import { LIMITS, type Locale } from '../../domain/contract.ts';
-import type { RenderFailure } from '../../domain/render-types.ts';
+import type { CartSnapshot, RenderFailure } from '../../domain/render-types.ts';
 import type { ThemeSource } from '../../domain/render-types.ts';
 import type { EnginePageKind } from './engine-pages.ts';
 import { buildContentForHeader, type HeadSubject } from './head.ts';
@@ -101,6 +101,20 @@ function plan(
   return { template, handle, locale, head, noindex };
 }
 
+/** The request's cart, read when it carries a cart cookie and the store has a cart to read. */
+async function cartOf(deps: StorefrontDeps, target: Target, request: PageRequest, locale: Locale): Promise<CartSnapshot | undefined> {
+  if (deps.cart === undefined || request.cartToken === undefined) return undefined;
+  return deps.cart.read({ subdomain: target.subdomain, token: request.cartToken, locale });
+}
+
+/**
+ * A page that is one shopper's: the cart page itself, and any page rendered for a cart with something in it
+ * (a line, or the notice of a line that was taken out). It is never kept in the shared cache nor served from it.
+ */
+function isPersonal(route: ReturnType<typeof matchRoute>, cart: CartSnapshot | undefined): boolean {
+  return route.template === 'cart' || (cart !== undefined && (cart.items.length > 0 || cart.notices.length > 0));
+}
+
 async function renderPage(deps: StorefrontDeps, target: Target, request: PageRequest, shed: () => PageResponse | undefined): Promise<PageResponse> {
   const route = matchRoute(request.path, request.search);
   // One snapshot answers the head's facts and, for a store address, which version is published:
@@ -117,10 +131,14 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   if (facts === undefined || versionId === undefined) return engineResponse('not_found', target.preview);
   // An old product address goes to the new one, before any file of the theme is read (CAT-7).
   if (route.subject === 'product' && facts.subject.status === 'moved') return redirectResponse(target, `/products/${encodeURIComponent(facts.subject.handle)}`);
+  // The cart is read before the cache is asked: a shopper with something in it is never answered from, nor stored in, the cache.
+  const cart = await cartOf(deps, target, request, facts.shop.primaryLocale);
+  const personal = isPersonal(route, cart);
   // A page already rendered for this very request, under this very revision, is the page (spec 11.6).
-  // Previews are never kept, and a search page is asked about something new nearly every time.
+  // Previews are never kept, a search page is asked about something new nearly every time,
+  // and a page that is one shopper's is not everyone's.
   const key =
-    deps.cache === undefined || target.preview || route.template === 'search'
+    deps.cache === undefined || target.preview || personal || route.template === 'search'
       ? undefined
       : pageCacheKey({
           storeId: target.storeId,
@@ -148,6 +166,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     handle: chosen.handle,
     data: { kind: 'store', storeId: target.storeId },
     head: chosen.head,
+    ...(cart === undefined ? {} : { cart }),
   });
 
   if (!result.ok) {
@@ -170,10 +189,10 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     kind: 'page',
     status,
     html: result.html,
-    cache: target.preview ? 'none' : 'revalidate',
+    cache: target.preview ? 'none' : personal ? 'private' : 'revalidate',
     preview: target.preview,
     noindex: chosen.noindex,
-    etag: target.preview ? undefined : weakEtag(versionId, result.html),
+    etag: target.preview || personal ? undefined : weakEtag(versionId, result.html),
     retryAfterSeconds: undefined,
     location: undefined,
     engine: undefined,
