@@ -1,0 +1,32 @@
+{
+  "current": {
+    "color_background": "#fffaf2",
+    "color_surface": "#f6ead7",
+    "color_text": "#2b1a12",
+    "color_muted": "#6a5446",
+    "color_primary": "#8a2a14",
+    "color_on_primary": "#ffffff",
+    "color_accent": "#b0620a",
+    "color_border": "#e2cfb3",
+    "logo": "",
+    "logo_height": 40,
+    "sections": {
+      "header": {
+        "settings": {}
+      },
+      "footer": {
+        "settings": {
+          "about_url": "/pages/about",
+          "shipping_url": "/pages/shipping"
+        }
+      }
+    },
+    "font_ar": "El Messiri",
+    "font_en": "Playfair Display",
+    "brand_name_ar": "",
+    "brand_name_en": "",
+    "hours_ar": "",
+    "hours_en": "",
+    "whatsapp_number": ""
+  }
+}

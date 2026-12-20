@@ -14,6 +14,7 @@ import type { HeadFacts, LocalizedText } from './ports.ts';
 import { pageCacheKey } from './page-cache.ts';
 import { matchRoute } from './routes.ts';
 import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
+import { bridgeTag } from './preview-bridge.ts';
 import type { PageRequest, PageResponse, StorefrontDeps } from './types.ts';
 
 
@@ -115,6 +116,13 @@ function isPersonal(route: ReturnType<typeof matchRoute>, cart: CartSnapshot | u
   return route.template === 'cart' || (cart !== undefined && (cart.items.length > 0 || cart.notices.length > 0));
 }
 
+/** A preview page carries the bridge as a file to load; a store page never does (UI-8). */
+function withBridge(html: string, versionId: string): string {
+  const at = html.lastIndexOf('</body>');
+  const tag = bridgeTag(versionId);
+  return at === -1 ? html + tag : html.slice(0, at) + tag + html.slice(at);
+}
+
 async function renderPage(deps: StorefrontDeps, target: Target, request: PageRequest, shed: () => PageResponse | undefined): Promise<PageResponse> {
   const route = matchRoute(request.path, request.search);
   // One snapshot answers the head's facts and, for a store address, which version is published:
@@ -188,7 +196,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   const page: PageResponse = {
     kind: 'page',
     status,
-    html: result.html,
+    html: target.preview ? withBridge(result.html, versionId) : result.html,
     cache: target.preview ? 'none' : personal ? 'private' : 'revalidate',
     preview: target.preview,
     noindex: chosen.noindex,

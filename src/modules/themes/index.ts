@@ -51,3 +51,21 @@ export type {
   ThemeVersionsDeps,
   ThemeVersionStore,
 } from './application/save-version.ts';
+
+export { createThemeEditorSave } from './application/editor-save.ts';
+export type { BuildJobActivity, EditorSaveResult, ThemeEditorSave, ThemeEditorSaveDeps } from './application/editor-save.ts';
+
+export { STARTER_FONTS } from './domain/starters.ts';
+export type {
+  Starters,
+  StarterSummary,
+  StarterChoices,
+  StarterLocale,
+  HexColour,
+  ApplyStarterInput,
+  ApplyStarterResult,
+} from './domain/starters.ts';
+export { STARTER_THEMES } from './domain/starter-catalog.ts';
+export { checkChoices, settingsFor } from './domain/starter-choices.ts';
+export { createStarters } from './application/starters.ts';
+export type { StarterCatalog, StartersDeps } from './application/starters.ts';

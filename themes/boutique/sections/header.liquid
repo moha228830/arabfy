@@ -1,0 +1,36 @@
+{%- assign brand = settings.brand_name_en -%}{%- if request.locale == 'ar' -%}{%- assign brand = settings.brand_name_ar -%}{%- endif -%}{%- assign brand = brand | default: shop.name -%}
+<header class="header">
+  <div class="container header__inner">
+    <a class="header__brand" href="{{ routes.root_url }}">
+      {%- if settings.logo != blank -%}
+        {{ settings.logo | image_url: width: 240 | img_tag: brand }}
+      {%- else -%}
+        <span class="header__name">{{ brand }}</span>
+      {%- endif -%}
+    </a>
+    <nav class="header__nav" aria-label="{{ 'general.main_menu' | t }}">
+      <ul class="nav-list" role="list">
+        <li><a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a></li>
+        <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
+        <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
+      </ul>
+    </nav>
+    <form class="header__search" action="{{ routes.search_url }}" method="get" role="search" aria-label="{{ 'general.search' | t }}">
+      <label class="visually-hidden" for="header-search">{{ 'search.label' | t }}</label>
+      <input id="header-search" type="search" name="q" autocomplete="off">
+      <button class="icon-button" type="submit" aria-label="{{ 'search.submit' | t }}">{% render 'icon', name: 'search' %}</button>
+    </form>
+    <a class="header__cart" href="{{ routes.cart_url }}">
+      {% render 'icon', name: 'cart' %}
+      <span class="visually-hidden">{{ 'general.cart' | t }}</span>
+      <span class="header__count">{{ cart.item_count | default: 0 }}</span>
+    </a>
+  </div>
+</header>
+
+{% schema %}
+{
+  "name": "Header",
+  "settings": []
+}
+{% endschema %}

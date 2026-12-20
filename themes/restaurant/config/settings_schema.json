@@ -1,0 +1,178 @@
+[
+  {
+    "name": "Colors",
+    "settings": [
+      {
+        "type": "color",
+        "id": "color_background",
+        "label": "Background",
+        "default": "#ffffff"
+      },
+      {
+        "type": "color",
+        "id": "color_surface",
+        "label": "Surface",
+        "default": "#f6f2ec"
+      },
+      {
+        "type": "color",
+        "id": "color_text",
+        "label": "Text",
+        "default": "#1b1b1b"
+      },
+      {
+        "type": "color",
+        "id": "color_muted",
+        "label": "Muted text",
+        "default": "#5c5650"
+      },
+      {
+        "type": "color",
+        "id": "color_primary",
+        "label": "Primary",
+        "default": "#5b2a3c"
+      },
+      {
+        "type": "color",
+        "id": "color_on_primary",
+        "label": "Text on primary",
+        "default": "#ffffff"
+      },
+      {
+        "type": "color",
+        "id": "color_accent",
+        "label": "Sale price",
+        "default": "#a1281b"
+      },
+      {
+        "type": "color",
+        "id": "color_border",
+        "label": "Borders",
+        "default": "#d9d2c7"
+      }
+    ]
+  },
+  {
+    "name": "Typography",
+    "settings": [
+      {
+        "type": "select",
+        "id": "font_ar",
+        "label": "Arabic font (platform list)",
+        "options": [
+          {
+            "value": "system",
+            "label": "Device default"
+          },
+          {
+            "value": "Tajawal",
+            "label": "Tajawal"
+          },
+          {
+            "value": "Cairo",
+            "label": "Cairo"
+          },
+          {
+            "value": "Almarai",
+            "label": "Almarai"
+          },
+          {
+            "value": "IBM Plex Sans Arabic",
+            "label": "IBM Plex Sans Arabic"
+          },
+          {
+            "value": "Readex Pro",
+            "label": "Readex Pro"
+          },
+          {
+            "value": "El Messiri",
+            "label": "El Messiri"
+          }
+        ],
+        "default": "El Messiri"
+      },
+      {
+        "type": "select",
+        "id": "font_en",
+        "label": "English font (platform list)",
+        "options": [
+          {
+            "value": "system",
+            "label": "Device default"
+          },
+          {
+            "value": "Inter",
+            "label": "Inter"
+          },
+          {
+            "value": "Poppins",
+            "label": "Poppins"
+          },
+          {
+            "value": "Montserrat",
+            "label": "Montserrat"
+          },
+          {
+            "value": "Playfair Display",
+            "label": "Playfair Display"
+          },
+          {
+            "value": "Tajawal",
+            "label": "Tajawal"
+          }
+        ],
+        "default": "Playfair Display"
+      }
+    ]
+  },
+  {
+    "name": "Logo",
+    "settings": [
+      {
+        "type": "image_picker",
+        "id": "logo",
+        "label": "Logo"
+      },
+      {
+        "type": "range",
+        "id": "logo_height",
+        "label": "Logo height",
+        "min": 24,
+        "max": 72,
+        "step": 4,
+        "unit": "px",
+        "default": 40
+      }
+    ]
+  },
+  {
+    "name": "Store details",
+    "settings": [
+      {
+        "type": "text",
+        "id": "brand_name_ar",
+        "label": "Store name in Arabic (empty uses the shop name)"
+      },
+      {
+        "type": "text",
+        "id": "brand_name_en",
+        "label": "Store name in English (empty uses the shop name)"
+      },
+      {
+        "type": "text",
+        "id": "hours_ar",
+        "label": "Opening hours in Arabic"
+      },
+      {
+        "type": "text",
+        "id": "hours_en",
+        "label": "Opening hours in English"
+      },
+      {
+        "type": "text",
+        "id": "whatsapp_number",
+        "label": "WhatsApp number, international form (+974...)"
+      }
+    ]
+  }
+]

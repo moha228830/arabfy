@@ -1,0 +1,30 @@
+<section class="container">
+  <header class="page-head">
+    <h1 class="page-head__title">{{ collection.title }}</h1>
+    {%- if collection.description != blank -%}
+      <p class="muted">{{ collection.description }}</p>
+    {%- endif -%}
+    <p class="muted">{{ collection.products_count }} {{ 'collection.products_count' | t }}</p>
+  </header>
+  {%- paginate collection.products by 12 -%}
+    {%- if collection.products.size > 0 -%}
+      <ul class="grid" role="list">
+        {%- for product in collection.products -%}
+          <li>{% render 'product-card', product: product, collection: collection %}</li>
+        {%- endfor -%}
+      </ul>
+    {%- else -%}
+      <p class="notice">{{ 'collection.empty' | t }}</p>
+    {%- endif -%}
+    {%- if paginate.pages > 1 -%}
+      <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
+    {%- endif -%}
+  {%- endpaginate -%}
+</section>
+
+{% schema %}
+{
+  "name": "Collection",
+  "settings": []
+}
+{% endschema %}

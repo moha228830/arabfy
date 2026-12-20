@@ -1,8 +1,10 @@
+{%- assign brand = settings.brand_name_en -%}{%- if request.locale == 'ar' -%}{%- assign brand = settings.brand_name_ar -%}{%- endif -%}{%- assign brand = brand | default: shop.name -%}
+{%- assign hours = settings.hours_en -%}{%- if request.locale == 'ar' -%}{%- assign hours = settings.hours_ar -%}{%- endif -%}
 {%- assign tagline_default = 'footer.tagline' | t -%}
 <footer class="footer">
   <div class="container footer__grid">
     <div>
-      <p class="footer__brand">{{ shop.name }}</p>
+      <p class="footer__brand">{{ brand }}</p>
       <p class="muted">{{ section.settings.tagline | default: tagline_default }}</p>
     </div>
     <nav aria-label="{{ 'general.footer_menu' | t }}">
@@ -24,11 +26,16 @@
         {%- endif -%}
         {%- if shop.whatsapp != blank -%}
           <li>{{ 'footer.whatsapp' | t }}: <bdi>{{ shop.whatsapp }}</bdi></li>
+        {%- elsif settings.whatsapp_number != blank -%}
+          <li>{{ 'footer.whatsapp' | t }}: <bdi>{{ settings.whatsapp_number }}</bdi></li>
+        {%- endif -%}
+        {%- if hours != blank -%}
+          <li>{{ 'footer.hours' | t }}: {{ hours }}</li>
         {%- endif -%}
       </ul>
     </div>
   </div>
-  <p class="container footer__legal muted">{{ shop.name }} &middot; {{ 'footer.rights' | t }}</p>
+  <p class="container footer__legal muted">{{ brand }} &middot; {{ 'footer.rights' | t }}</p>
 </footer>
 
 {% schema %}
