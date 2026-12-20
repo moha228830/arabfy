@@ -27,6 +27,10 @@ export type Route =
   | { readonly screen: 'order'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'order-sheet'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'sales-settings'; readonly storeId: string }
+  | { readonly screen: 'plan'; readonly storeId: string }
+  | { readonly screen: 'policies'; readonly storeId: string }
+  | { readonly screen: 'notifications'; readonly storeId: string }
+  | { readonly screen: 'admin-access'; readonly storeId: string }
   | { readonly screen: 'soon'; readonly storeId: string; readonly area: SoonArea };
 
 const NOT_FOUND: Route = { screen: 'notFound' };
@@ -54,6 +58,8 @@ function inStore(storeId: string, rest: readonly string[]): Route {
   if (area === 'submissions') return { screen: 'submissions', storeId };
   if (area === 'media') return { screen: 'media', storeId };
   if (area === 'settings') return { screen: 'sales-settings', storeId };
+  if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
+  if (area === 'admin-access') return { screen: 'admin-access', storeId };
   return isSoon(area) ? { screen: 'soon', storeId, area } : NOT_FOUND;
 }
 
@@ -127,6 +133,11 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
     case 'sales-settings':
       return `#/stores/${route.storeId}/settings`;
+    case 'plan':
+    case 'policies':
+    case 'notifications':
+    case 'admin-access':
+      return `#/stores/${route.storeId}/${route.screen}`;
     case 'soon':
       return `#/stores/${route.storeId}/${route.area}`;
   }

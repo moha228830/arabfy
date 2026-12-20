@@ -3,6 +3,7 @@
 // to sign in on the page (spec 8, 13.4).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createApi } from './api/api.ts';
+import { createDownload } from './api/download.ts';
 import { createHttp } from './api/http.ts';
 import { assertNever } from './lib/never.ts';
 import type { StoreSummary } from './api/schemas.ts';
@@ -11,9 +12,13 @@ import { readEntryToken, readLanguage, readToken, writeLanguage, applyDocumentLa
 import { useRoute } from './lib/use-route.ts';
 import type { Route } from './lib/router.ts';
 import { HomeScreen, NotFoundScreen, SignInScreen, SoonScreen, StoresScreen } from './screens/basic.tsx';
+import { AdminAccessScreen } from './screens/admin-access.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
 import { MediaScreen } from './screens/media.tsx';
+import { NotificationsScreen } from './screens/notifications.tsx';
+import { PlanUsageScreen } from './screens/plan-usage.tsx';
+import { PoliciesScreen } from './screens/policies.tsx';
 import { OrderScreen } from './screens/order.tsx';
 import { SheetScreen } from './screens/order-sheet.tsx';
 import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
@@ -26,6 +31,7 @@ import { PanelContext, StoreContext, type PanelContextValue } from './ui/context
 import { Loading, LoadFailed, Toast } from './ui/parts.tsx';
 import { Shell } from './ui/shell.tsx';
 import { useLoad } from './ui/use-load.ts';
+import { useUnread } from './ui/use-unread.ts';
 
 const TOAST_MS = 5000;
 
@@ -67,6 +73,14 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <SheetScreen key={route.orderId} orderId={route.orderId} />;
     case 'sales-settings':
       return <SalesSettingsScreen />;
+    case 'plan':
+      return <PlanUsageScreen />;
+    case 'policies':
+      return <PoliciesScreen />;
+    case 'notifications':
+      return <NotificationsScreen />;
+    case 'admin-access':
+      return <AdminAccessScreen />;
     case 'soon':
       return <SoonScreen storeId={route.storeId} area={route.area} />;
     case 'stores':
@@ -86,18 +100,14 @@ export function App(): ReactElement {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // `fetch` is called through an arrow: handed over bare, the browser refuses it as called on the wrong object.
-  const api = useMemo(
-    () =>
-      createApi(
-        createHttp({
-          fetch: (input, init) => globalThis.fetch(input, init),
-          token: () => readEntryToken(globalThis.sessionStorage) ?? readToken(globalThis.localStorage),
-          language: () => langRef.current,
-          onUnauthorized: () => setExpired(true),
-        }),
-      ),
-    [],
-  );
+  const api = useMemo(() => {
+    const deps = {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init),
+      token: () => readEntryToken(globalThis.sessionStorage) ?? readToken(globalThis.localStorage),
+      language: () => langRef.current,
+    };
+    return createApi(createHttp({ ...deps, onUnauthorized: () => setExpired(true) }), createDownload(deps));
+  }, []);
 
   const setLang = useCallback((next: Lang) => {
     writeLanguage(globalThis.localStorage, next);
@@ -119,8 +129,9 @@ export function App(): ReactElement {
   const account = useLoad(() => (signedIn ? api.account.me() : Promise.reject(new Error('no session'))), `account:${String(signedIn)}`);
   const email = account.load.state === 'ready' ? account.load.data.email : undefined;
 
-  const panel: PanelContextValue = useMemo(() => ({ api, lang, setLang, notify }), [api, lang, setLang, notify]);
   const storeId = 'storeId' in route ? route.storeId : undefined;
+  const { unread, refresh: refreshUnread } = useUnread(api, signedIn && !expired ? storeId : undefined, route.screen);
+  const panel: PanelContextValue = useMemo(() => ({ api, lang, setLang, notify, refreshUnread }), [api, lang, setLang, notify, refreshUnread]);
   const store = stores.load.state === 'ready' && storeId !== undefined ? stores.load.data.find((s) => s.id === storeId) : undefined;
 
   let body: ReactElement;
@@ -134,7 +145,7 @@ export function App(): ReactElement {
 
   return (
     <PanelContext.Provider value={panel}>
-      <Shell route={route} store={signedIn && !expired ? store : undefined} email={signedIn && !expired ? email : undefined} toast={<Toast message={message} />}>
+      <Shell unread={unread} route={route} store={signedIn && !expired ? store : undefined} email={signedIn && !expired ? email : undefined} toast={<Toast message={message} />}>
         {body}
       </Shell>
     </PanelContext.Provider>

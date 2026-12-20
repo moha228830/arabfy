@@ -112,7 +112,7 @@ export async function bootArabfy(): Promise<Arabfy> {
   // The one public port: the platform host goes to the application listener, every other host to the storefront's.
   const front: Server = createServer((req, res) => {
     const host = (req.headers.host ?? '').toLowerCase();
-    const port = host.startsWith(config.urls.platformDomain) ? appPort : storefrontPort;
+    const port = host.startsWith(config.urls.platformDomain) || host.startsWith(`admin.${config.urls.platformDomain}`) ? appPort : storefrontPort;
     // Production is https, where the cart's `__Host-` cookie (Secure) is kept; Chromium keeps no Secure cookie of
     // an http page, not even a `.localhost` one. This front stands where the TLS end stands: the browser
     // sees an ordinary cookie, the program sees its own `__Host-` one, byte for byte.

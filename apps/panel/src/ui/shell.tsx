@@ -15,6 +15,8 @@ interface NavItem {
   /** The route screens that count as being inside this area. */
   readonly screens: readonly Route['screen'][];
   readonly soon?: boolean;
+  /** Draws the unread count beside the label. */
+  readonly badge?: boolean;
 }
 
 const NAV: readonly NavItem[] = [
@@ -25,7 +27,11 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.submissions', route: (storeId) => ({ screen: 'submissions', storeId }), screens: ['submissions'] },
   { label: 'nav.media', route: (storeId) => ({ screen: 'media', storeId }), screens: ['media'] },
   { label: 'nav.orders', route: (storeId) => ({ screen: 'orders', storeId }), screens: ['orders', 'to-collect', 'order', 'order-sheet'] },
+  { label: 'nav.notifications', route: (storeId) => ({ screen: 'notifications', storeId }), screens: ['notifications'], badge: true },
   { label: 'nav.settings', route: (storeId) => ({ screen: 'sales-settings', storeId }), screens: ['sales-settings'] },
+  { label: 'nav.policies', route: (storeId) => ({ screen: 'policies', storeId }), screens: ['policies'] },
+  { label: 'nav.plan', route: (storeId) => ({ screen: 'plan', storeId }), screens: ['plan'] },
+  { label: 'nav.access', route: (storeId) => ({ screen: 'admin-access', storeId }), screens: ['admin-access'] },
   { label: 'nav.staff', route: (storeId) => ({ screen: 'soon', storeId, area: 'staff' }), screens: [], soon: true },
 ];
 
@@ -34,7 +40,7 @@ function isHere(item: NavItem, route: Route, target: Route): boolean {
   return item.screens.includes(route.screen);
 }
 
-export function Shell({ route, store, email, toast, children }: { readonly route: Route; readonly store: StoreSummary | undefined; readonly email: string | undefined; readonly toast: ReactNode; readonly children: ReactNode }): ReactElement {
+export function Shell({ route, store, email, toast, unread, children }: { readonly unread?: number | undefined; readonly route: Route; readonly store: StoreSummary | undefined; readonly email: string | undefined; readonly toast: ReactNode; readonly children: ReactNode }): ReactElement {
   const { lang, setLang, tr } = usePanel();
   const other = lang === 'ar' ? 'en' : 'ar';
   return (
@@ -69,6 +75,11 @@ export function Shell({ route, store, email, toast, children }: { readonly route
               return (
                 <a key={item.label} href={hashOf(target)} {...(isHere(item, route, target) ? { 'aria-current': 'page' as const } : {})}>
                   {tr(item.label)}
+                  {item.badge === true && unread !== undefined && unread > 0 ? (
+                    <span className="count" aria-label={tr('notices.unread', { count: unread })}>
+                      {unread}
+                    </span>
+                  ) : null}
                   {item.soon === true ? <span className="soon">{tr('nav.soon')}</span> : null}
                 </a>
               );

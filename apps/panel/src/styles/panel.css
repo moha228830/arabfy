@@ -192,3 +192,16 @@ td .pill + .pill, td a + .pill { margin-inline-start: var(--s1); }
 .entry-banner[data-entry='ended'] { background: var(--night); color: var(--night-ink); }
 .entry-banner button { color: inherit; border-color: currentcolor; }
 .topbar { inset-block-start: 0; }
+
+/* Plan and usage, policies, notices, admin access (m7). Logical properties only. */
+.meter { margin-block-end: var(--s4); }
+.meter-row { display: flex; justify-content: space-between; gap: var(--s3); margin-block-end: var(--s1); }
+.meter progress { inline-size: 100%; block-size: .6rem; accent-color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.notice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-block-end: var(--s4); }
+.notice-list { list-style: none; padding: 0; margin: 0 0 var(--s5); display: flex; flex-direction: column; gap: var(--s2); }
+.notice-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.notice-item.unread { border-inline-start: 4px solid var(--accent); }
+.notice-text { flex: 1; min-inline-size: 12rem; overflow-wrap: anywhere; }
+.notice-text p { margin: 0; }
+.nav .count { margin-inline-start: var(--s2); min-inline-size: 1.4rem; padding-inline: .4rem; text-align: center; border-radius: var(--r-full); background: var(--accent); color: #fff; font-size: var(--t-meta); font-weight: 700; }

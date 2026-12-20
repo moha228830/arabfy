@@ -2,7 +2,9 @@
 // docs/design/permissions.md. A store id and every other id in a path is encoded, so a value that came
 // from the address bar can never change which route is called.
 import { z } from 'zod';
+import { createAccountApi } from './account-api.ts';
 import type { Http } from './http.ts';
+import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
 import { Account, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
 
@@ -148,8 +150,13 @@ const sales = (storeId: string): string => `${store(storeId)}/sales`;
 const order = (storeId: string, orderId: string): string => `${sales(storeId)}/orders/${e(orderId)}`;
 const type = (storeId: string, handle: string): string => `${content(storeId)}/types/${e(handle)}`;
 
-export function createApi(http: Http) {
+/** The download is the panel's authenticated fetch of a path as a file; a screen that needs none can leave it out. */
+const NO_DOWNLOAD: Download = () => Promise.reject(new Error('this api has no download'));
+
+export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
   return {
+    plan: createPlanApi(http, download),
+    ...createAccountApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
       adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),
