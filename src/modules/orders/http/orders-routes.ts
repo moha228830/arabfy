@@ -37,6 +37,7 @@ const COURIER = z.string().max(120);
 const READ = { kind: 'store', scope: 'read_orders', storeParam: 'storeId' } as const;
 const WRITE = { kind: 'store', scope: 'write_orders', storeParam: 'storeId' } as const;
 const READ_CUSTOMERS = { kind: 'store', scope: 'read_customers', storeParam: 'storeId' } as const;
+const OWNER_ONLY = { kind: 'store', scope: 'write_staff', storeParam: 'storeId' } as const;
 const WRITE_CUSTOMERS = { kind: 'store', scope: 'write_customers', storeParam: 'storeId' } as const;
 const READ_SETTINGS = { kind: 'store', scope: 'read_settings', storeParam: 'storeId' } as const;
 const WRITE_SETTINGS = { kind: 'store', scope: 'write_settings', storeParam: 'storeId' } as const;
@@ -131,7 +132,8 @@ export function ordersRoutes({ orders }: { readonly orders: OrdersApi }): RouteP
     });
 
     // Erasing a shopper (SEC-10) is the owner's alone, whatever scopes a staff member holds; the use case audits it without any detail of the shopper.
-    routes.post(`${BASE}/shoppers/erase`, WRITE_CUSTOMERS, ({ actor, request }) => {
+    // Owner only, declared in the access itself (no staff group holds write_staff), so the permission table says so too.
+    routes.post(`${BASE}/shoppers/erase`, OWNER_ONLY, ({ actor, request }) => {
       if (actor.kind !== 'owner') throw new AppError('forbidden', 'orders.owner_only');
       return orders.eraseShopper(actor, parseInput(ERASE, request.body));
     });
