@@ -40,6 +40,16 @@ function transaction(tx: Tx, storeId: string, clock: Clock): StoreTransaction {
       await sql`SELECT rename_store(${storeId}, ${name})`.execute(tx);
     },
 
+    async updateProfile(patch) {
+      await sql`
+        UPDATE store_profile
+           SET name_ar = COALESCE(${patch.nameAr ?? null}, name_ar),
+               name_en = COALESCE(${patch.nameEn ?? null}, name_en),
+               whatsapp = CASE WHEN ${patch.whatsapp !== undefined} THEN NULLIF(${patch.whatsapp ?? ''}, '') ELSE whatsapp END,
+               updated_at = ${clock.now()}::timestamptz
+         WHERE store_id = ${storeId}`.execute(tx);
+    },
+
     async setStarred(starred) {
       await sql`SELECT star_store(${storeId}, ${starred})`.execute(tx);
     },

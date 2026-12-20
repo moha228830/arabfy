@@ -1,8 +1,9 @@
 {%- assign heading_default = 'content_list.heading' | t -%}
+{%- paginate content[section.settings.content_type] by 12 -%}
+{%- if content[section.settings.content_type].size > 0 -%}
 <section class="block" aria-labelledby="content-{{ section.id }}">
   <div class="container">
     <h2 id="content-{{ section.id }}" class="block__title">{{ section.settings.heading | default: heading_default }}</h2>
-    {%- paginate content[section.settings.content_type] by 12 -%}
       <ul class="cards" role="list">
         {%- for entry in content[section.settings.content_type] -%}
           <li class="info-card">
@@ -18,9 +19,10 @@
       {%- if paginate.pages > 1 -%}
         <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
       {%- endif -%}
-    {%- endpaginate -%}
   </div>
 </section>
+{%- endif -%}
+{%- endpaginate -%}
 
 {% schema %}
 {

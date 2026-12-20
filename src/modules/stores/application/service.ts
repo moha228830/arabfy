@@ -9,7 +9,7 @@ import { createStore, type CreateStoreInput } from './create-store.ts';
 import { approveStore, closeStore, deleteClosedStores, reopenStore, suspendStore, unsuspendStore } from './lifecycle.ts';
 import { listMyStores } from './list-stores.ts';
 import { changeGroups, inviteStaff, listMembers, removeMember } from './members.ts';
-import { changeSubdomain, renameStore, starStore } from './profile.ts';
+import { changeSubdomain, renameStore, starStore, updateProfile, type ProfileInput } from './profile.ts';
 import { storefrontVisibility, type StorefrontVisibility } from './visibility.ts';
 
 export interface StoresService extends StoreActorResolver {
@@ -17,6 +17,8 @@ export interface StoresService extends StoreActorResolver {
   listMyStores(principal: Principal): Promise<readonly StoreSummary[]>;
   // The owner's.
   renameStore(actor: Actor, input: { readonly name: string }): Promise<StoreSummary>;
+  /** The names the storefront shows in each language and its WhatsApp number. */
+  updateProfile(actor: Actor, input: ProfileInput): Promise<void>;
   starStore(actor: Actor, input: { readonly starred: boolean }): Promise<StoreSummary>;
   changeSubdomain(actor: Actor, input: { readonly subdomain: string }): Promise<StoreSummary>;
   closeStore(actor: Actor): Promise<StoreSummary>;
@@ -42,6 +44,7 @@ export function createStoresService(deps: StoresDeps): StoresService {
     createStore: (principal, input) => createStore(ctx, principal, input),
     listMyStores: (principal) => listMyStores(ctx, principal),
     renameStore: (actor, input) => renameStore(ctx, actor, input),
+    updateProfile: (actor, input) => updateProfile(ctx, actor, input),
     starStore: (actor, input) => starStore(ctx, actor, input),
     changeSubdomain: (actor, input) => changeSubdomain(ctx, actor, input),
     closeStore: (actor) => closeStore(ctx, actor),

@@ -1,8 +1,9 @@
 {%- assign heading_default = 'faq.heading' | t -%}
+{%- paginate content[section.settings.content_type] by 12 -%}
+{%- if content[section.settings.content_type].size > 0 -%}
 <section class="block" aria-labelledby="faq-{{ section.id }}">
   <div class="container container--narrow">
     <h2 id="faq-{{ section.id }}" class="block__title">{{ section.settings.heading | default: heading_default }}</h2>
-    {%- paginate content[section.settings.content_type] by 12 -%}
       <div class="faq">
         {%- for entry in content[section.settings.content_type] -%}
           <details class="faq__item">
@@ -14,9 +15,10 @@
       {%- if paginate.pages > 1 -%}
         <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
       {%- endif -%}
-    {%- endpaginate -%}
   </div>
 </section>
+{%- endif -%}
+{%- endpaginate -%}
 
 {% schema %}
 {

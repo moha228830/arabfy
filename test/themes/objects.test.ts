@@ -257,7 +257,7 @@ describe('THM-8: each object has the fields of the contract and no others', () =
 
   it('a page', async () => {
     const objects = jsonObjects((await h.get(storeHost('objects-shop'), '/pages/about')).body);
-    onlyKeys(withKeys(objects, 'handle', 'title', 'url', 'content'), ['content', 'handle', 'title', 'url']);
+    onlyKeys(withKeys(objects, 'handle', 'title', 'url', 'content', 'paragraphs'), ['content', 'handle', 'paragraphs', 'title', 'url']);
   });
 });
 

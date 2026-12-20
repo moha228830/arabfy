@@ -128,8 +128,13 @@ export function entryObject(env: RenderEnv, entry: ContentEntryView): Obj {
   return { ...fieldObject(env, entry.fields), id: entry.id };
 }
 
+/** A plain-text body as its paragraphs: blocks separated by a blank line, the empty ones dropped. */
+export function paragraphsOf(body: string): string[] {
+  return body.split(/(?:\r?\n[ \t]*){2,}/u).map((block) => block.trim()).filter((block) => block !== '');
+}
+
 export function pageObject(view: PageView): Obj {
-  return { handle: view.handle, title: view.title, content: view.body, url: `/pages/${encodeURIComponent(view.handle)}` };
+  return { handle: view.handle, title: view.title, content: view.body, paragraphs: paragraphsOf(view.body), url: `/pages/${encodeURIComponent(view.handle)}` };
 }
 
 export function loadProduct(env: RenderEnv, handle: string): Promise<Obj | undefined> {

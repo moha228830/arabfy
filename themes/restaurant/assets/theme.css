@@ -34,6 +34,8 @@ main:focus { outline: none; }
 .muted { color: var(--color-muted); }
 .link { color: var(--color-primary); font-weight: 600; }
 .rte { white-space: pre-line; }
+.rte--paragraphs { white-space: normal; }
+.rte--paragraphs > p { margin: 0 0 1rem; }
 
 /* Buttons and forms */
 .button {

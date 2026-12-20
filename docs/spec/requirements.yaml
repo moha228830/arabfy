@@ -370,6 +370,7 @@
   text: "كل ثيم جاهز يجتاز البوابة كاملة، ومنها الضغط الفعلي على الإضافة للسلة وإتمام الطلب"
   tests:
     - test/themes/starters.test.ts
+    - test/themes/starters.browser.test.ts
 
 - id: THM-10
   milestone: m1

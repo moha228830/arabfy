@@ -1,12 +1,11 @@
 {
   "sections": {
     "hero": { "type": "hero", "settings": {} },
-    "new": { "type": "featured-collection", "settings": { "collection": "bestsellers", "count": 8 } },
+    "new": { "type": "featured-collection", "settings": { "collection": "all", "count": 8 } },
     "values": { "type": "values", "settings": {} },
     "about": { "type": "image-with-text", "settings": { "image_position": "start" } },
-    "all": { "type": "product-grid", "settings": { "collection": "gifts" } },
     "branches": { "type": "content-list", "settings": { "content_type": "branches" } },
     "faq": { "type": "faq", "settings": { "content_type": "faq" } }
   },
-  "order": ["hero", "new", "values", "about", "all", "branches", "faq"]
+  "order": ["hero", "new", "values", "about", "branches", "faq"]
 }
