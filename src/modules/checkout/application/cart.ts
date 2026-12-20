@@ -115,7 +115,7 @@ async function currencyOf(tx: CheckoutTx): Promise<CurrencyCode> {
 }
 
 /** The cart as the shopper sees it. Lines that can no longer be bought are removed here, and said so. */
-async function viewOf(tx: CheckoutTx, cartId: string | undefined): Promise<CartView> {
+export async function viewOf(tx: CheckoutTx, cartId: string | undefined): Promise<CartView> {
   const currency = await currencyOf(tx);
   const rows = cartId === undefined ? [] : await tx.lines(cartId);
   const facts = new Map((await tx.variants(rows.map((r) => r.variantId))).map((f) => [f.variantId, f]));

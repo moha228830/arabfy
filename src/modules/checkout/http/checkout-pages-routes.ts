@@ -1,0 +1,151 @@
+// The shopper's checkout pages (spec 10.2, 10.4), on the instance that serves the stores domain.
+//
+//   store host      POST /checkout            the theme's `{% form 'checkout' %}`: makes a session from the cart cookie
+//                                             and sends the browser to the checkout host (303)
+//   checkout host   GET  /c/:token            the page: lines, the server's totals, the form
+//                   POST /c/:token            places the order once; 303 to the tracking page
+//                   GET  /o/:store/:token     the order's tracking page (state, lines, zone; never the address)
+//                   GET  /track/:store        look an order up by its number and phone
+//                   POST /track/:store        the same lookup, one message for every miss, rate limited by orders
+//                   GET  /checkout.css        the one stylesheet (the pages have no inline style and no script)
+//
+// The checkout routes carry a host constraint: only `checkout.<stores domain>` reaches them; on any other host the
+// request falls through to the storefront as if they did not exist. The store is named in the path of the
+// tracking links (`/o/<store>/<token>`) because the host does not name one and a tracking token is unique per store.
+// The Idempotency-Key (spec 10.2) is read from its header when the request has one, else from the page's hidden
+// field `idempotency_key`; a submit with neither is refused. The page needs no script to send it.
+import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { AppError, isAppError } from '../../../kernel/errors.ts';
+import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
+import type { MessageCatalog } from '../../../kernel/http/messages.ts';
+import { checkoutOrigin, storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
+import type { CheckoutPages } from '../application/checkout-pages.ts';
+import { NO_STYLE } from '../application/page-style.ts';
+import type { CheckoutView } from '../application/sessions.ts';
+import { checkoutPageHtml } from './checkout-page-html.ts';
+import { fieldsOf } from './form-fields.ts';
+import { cookieValue, escapeRegExp, fromOtherSite, installFormParser, paramText, queryText, typedOf } from './pages-request.ts';
+import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
+import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
+import { trackingRoutes } from './tracking-routes.ts';
+
+export interface CheckoutPagesRouteDeps {
+  readonly pages: CheckoutPages;
+  readonly urls: UrlConfig;
+  /** Kernel, checkout, orders, catalog and pages dictionaries, merged by the composition root. */
+  readonly messages: MessageCatalog;
+}
+
+const BODY_LIMIT_BYTES = 16 * 1024;
+const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'payment_method', 'coupon'] as const;
+const KEY_MAX = 255;
+
+function plain(reply: FastifyReply, status: number, text: string): FastifyReply {
+  return reply.code(status).header('content-type', 'text/plain; charset=utf-8').send(text);
+}
+
+function render(deps: CheckoutPagesRouteDeps, replies: PageReplies, request: FastifyRequest, reply: FastifyReply, input: { readonly token: string; readonly view: CheckoutView; readonly status: number; readonly typed: Record<string, string>; readonly error: string | undefined }): FastifyReply {
+  const language = replies.languageOf(request);
+  const couponNotice = input.view.couponError === undefined ? undefined : replies.sentence(input.view.couponError, language);
+  const page = checkoutPageHtml({ view: input.view, language, say: replies.sayFor(language), token: input.token, typed: input.typed, error: input.error, couponNotice, storeUrl: `${storeOrigin(deps.urls, input.view.subdomain)}/cart` });
+  return replies.html(reply, input.status, page);
+}
+
+export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPluginAsync {
+  const { pages, urls } = deps;
+  const replies = pageReplies(urls, deps.messages);
+  const origin = checkoutOrigin(urls);
+  const onCheckoutHost = { host: new RegExp(`^checkout\\.${escapeRegExp(urls.storesDomain)}(:\\d+)?$`, 'iu') };
+
+  return async (app: FastifyInstance): Promise<void> => {
+    installFormParser(app);
+
+    // The store host's form: a session for the cart, and the browser goes to the checkout host.
+    app.post('/checkout', { bodyLimit: BODY_LIMIT_BYTES }, async (request, reply) => {
+      reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff');
+      const host = classifyHost(normalizeHostHeader(request.headers.host), urls);
+      if (host.kind !== 'store') return plain(reply, 404, 'Not found');
+      // A checkout started from a page of another site: refused. A request with no Origin is not a browser form.
+      const from = request.headers.origin;
+      if (from !== undefined && from !== storeOrigin(urls, host.subdomain)) return plain(reply, 403, 'Forbidden');
+      try {
+        const started = await pages.start({ subdomain: host.subdomain, cartToken: cookieValue(request.headers.cookie) });
+        return reply.code(303).header('location', started === undefined ? '/cart' : `${origin}/c/${started.token}`).send();
+      } catch (error) {
+        if (isAppError(error) && error.kind === 'not_found') return plain(reply, 404, 'Not found');
+        request.log.error({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.unhandled');
+        return plain(reply, 500, 'Internal error');
+      }
+    });
+
+    app.get(STYLESHEET_PATH, { constraints: onCheckoutHost }, async (request, reply) => {
+      // The store's accent colour and font, from its published theme's settings as data; the engine's own look when there are none.
+      const style = await pages.style(queryText(request, 's') ?? '').catch(() => NO_STYLE);
+      return reply.code(200).header('content-type', 'text/css; charset=utf-8').header('cache-control', 'public, max-age=60').header('x-content-type-options', 'nosniff').send(stylesheetFor(style));
+    });
+
+    app.get('/c/:token', { constraints: onCheckoutHost }, async (request, reply) => {
+      const token = paramText(request, 'token');
+      try {
+        const view = await pages.open(token, { zoneId: queryText(request, 'zone'), method: queryText(request, 'method') });
+        return render(deps, replies, request, reply, { token, view, status: 200, typed: {}, error: undefined });
+      } catch (error) {
+        return replies.problem(request, reply, error);
+      }
+    });
+
+    app.post('/c/:token', { constraints: onCheckoutHost, bodyLimit: BODY_LIMIT_BYTES }, async (request, reply) => {
+      const token = paramText(request, 'token');
+      const language = replies.languageOf(request);
+      if (fromOtherSite(request, origin)) return replies.problem(request, reply, new AppError('forbidden', 'csrf.origin'));
+      const fields = fieldsOf(request.body);
+      const typed = typedOf(fields, FIELDS);
+      const selection = { zoneId: typed['zone_id'], method: typed['payment_method'], coupon: typed['coupon'] };
+      // The preview button: the server's quote for what is typed, and nothing placed, held or consumed.
+      if (fields.first('intent') === 'preview') {
+        try {
+          return render(deps, replies, request, reply, { token, view: await pages.open(token, selection), status: 200, typed, error: undefined });
+        } catch (error) {
+          return replies.problem(request, reply, error);
+        }
+      }
+      const fromHeader = request.headers['idempotency-key'];
+      const key = (typeof fromHeader === 'string' ? fromHeader : (fields.first('idempotency_key') ?? '')).trim();
+      try {
+        if (key === '' || key.length > KEY_MAX) throw new AppError('invalid', 'pages.key_missing');
+        const placed = await pages.place({
+          token,
+          idempotencyKey: key,
+          ip: request.ip,
+          language,
+          form: {
+            name: typed['name'] ?? '',
+            phone: typed['phone'] ?? '',
+            email: typed['email'] ?? '',
+            city: typed['city'] ?? '',
+            line1: typed['line1'] ?? '',
+            line2: typed['line2'] ?? '',
+            notes: typed['notes'] ?? '',
+            zoneId: typed['zone_id'] ?? '',
+            method: typed['payment_method'] ?? '',
+            coupon: typed['coupon'] ?? '',
+            seenTotal: (typed['seen_total'] ?? '').trim(),
+          },
+        });
+        return reply.code(303).header('location', `/o/${placed.subdomain}/${placed.order.trackingToken}`).header('cache-control', 'no-store').send();
+      } catch (error) {
+        if (!isAppError(error) || error.kind === 'not_found' || error.kind === 'internal') return replies.problem(request, reply, error);
+        // A refusal the shopper can act on: the form again, what they typed in it, and the reason on top.
+        try {
+          const view = await pages.open(token, selection);
+          return render(deps, replies, request, reply, { token, view, status: STATUS[error.kind] ?? 400, typed, error: replies.sentence(error, language) });
+        } catch {
+          // The session is gone or used (a second submit with another order): the notice, with the original reason.
+          return replies.problem(request, reply, error);
+        }
+      }
+    });
+
+    await app.register(trackingRoutes({ pages, replies, onCheckoutHost }));
+  };
+}

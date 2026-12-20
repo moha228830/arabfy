@@ -1,0 +1,61 @@
+// What the checkout sessions need of a database (spec 10.2), in the module's own words.
+// A session is found by the SHA-256 of its token; the checkout host does not know the store
+// before it has looked the session up, so one question is asked with the platform role.
+import type { CheckoutTx } from './ports.ts';
+
+/** One line the session keeps: the variant and how many. The price is never kept (spec 10.1). */
+export interface SessionLine {
+  readonly variantId: string;
+  readonly quantity: number;
+}
+
+export interface SessionRecord {
+  readonly id: string;
+  readonly cartId: string | null;
+  /** The idempotency key the page puts in its hidden field. */
+  readonly formKey: string;
+  readonly lines: readonly SessionLine[];
+  readonly expiresAt: Date;
+  readonly consumedAt: Date | null;
+  /** The idempotency key of the request that made the order. */
+  readonly consumedKey: string | null;
+}
+
+/** What the pages print about the shop: its name, its currency and what the merchant wrote for a manual payment. */
+export interface ShopFacts {
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly currency: string | undefined;
+  readonly manualInstructions: string;
+}
+
+export interface SessionData {
+  /** Removes the cart's sessions that have not made an order: one open session per cart. */
+  deleteOpenSessions(cartId: string): Promise<void>;
+  insertSession(input: { readonly id: string; readonly cartId: string; readonly tokenHash: string; readonly formKey: string; readonly lines: readonly SessionLine[]; readonly at: Date; readonly expiresAt: Date }): Promise<void>;
+  /** The session with this token hash, its row locked until the transaction ends: two submits of one session take turns. */
+  lockSession(tokenHash: string): Promise<SessionRecord | undefined>;
+  consumeSession(id: string, key: string, at: Date): Promise<void>;
+  /** The cart's lines are gone once its order is made. */
+  clearCart(cartId: string): Promise<void>;
+  deleteExpiredSessions(before: Date): Promise<number>;
+  shopFacts(): Promise<ShopFacts>;
+  /** The text of the published theme's `config/settings_data.json`, when it has one. */
+  themeSettings(): Promise<string | undefined>;
+}
+
+export type SessionTx = CheckoutTx & SessionData;
+
+export interface SessionStore {
+  readonly storeId: string;
+  readonly subdomain: string;
+  readonly status: string;
+}
+
+export interface SessionRepository {
+  /** The store whose session has this token hash, with its subdomain and status, read with the platform role. */
+  storeOfSession(tokenHash: string): Promise<SessionStore | undefined>;
+  inStore<T>(storeId: string, fn: (tx: SessionTx) => Promise<T>): Promise<T>;
+  /** The stores that hold sessions that ended before `before` (the sweeper's list). */
+  storesWithExpiredSessions(before: Date): Promise<readonly string[]>;
+}

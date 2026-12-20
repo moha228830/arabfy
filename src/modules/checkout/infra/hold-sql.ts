@@ -58,6 +58,12 @@ export function holdMethods(tx: Tx, storeId: string): HoldData {
       return row === undefined ? undefined : couponOf(row);
     },
 
+    async couponByCode(code) {
+      const r = await sql<CouponRow>`SELECT ${COUPON_COLUMNS} FROM coupons WHERE store_id = ${storeId} AND lower(code) = lower(${code})`.execute(tx);
+      const row = r.rows[0];
+      return row === undefined ? undefined : couponOf(row);
+    },
+
     async heldUses(couponId) {
       const r = await sql<{ n: number }>`
         SELECT count(*)::integer AS n FROM coupon_redemptions
