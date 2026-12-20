@@ -4,6 +4,7 @@
 // replaced (a page already in a browser still needs its files); a preview
 // address, the version of its token and no other. A draft is nobody's else.
 import { isAppError } from '../../../../kernel/errors.ts';
+import { BRIDGE_FILE, previewBridgeScript } from './preview-bridge.ts';
 import { engineResponse, resolveTarget, RETRY_AFTER_SECONDS } from './target.ts';
 import type { AssetRequest, FileResponse, PageResponse, StorefrontDeps } from './types.ts';
 
@@ -39,6 +40,13 @@ export async function serveAsset(deps: StorefrontDeps, request: AssetRequest): P
   const file = safeAssetPath(request.file);
   const contentType = file === undefined ? undefined : contentTypeOf(file);
   if (file === undefined || contentType === undefined || !UUID.test(request.version)) return missing;
+
+  // The bridge is the preview host's own file (spec 11.4): the version of the token, from no theme, and on no store address.
+  if (file === BRIDGE_FILE) {
+    return target.preview && target.previewVersionId === request.version
+      ? { kind: 'file', status: 200, body: previewBridgeScript(deps.urls), contentType, cache: 'none', preview: true }
+      : missing;
+  }
 
   try {
     if (target.preview) {

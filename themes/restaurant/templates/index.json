@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "hero": { "type": "hero", "settings": {} },
+    "menu": { "type": "featured-collection", "settings": { "collection": "bestsellers", "count": 6 } },
+    "about": { "type": "image-with-text", "settings": { "image_position": "end" } },
+    "hours": { "type": "hours", "settings": {} },
+    "branches": { "type": "content-list", "settings": { "content_type": "branches" } },
+    "faq": { "type": "faq", "settings": { "content_type": "faq" } }
+  },
+  "order": ["hero", "menu", "about", "hours", "branches", "faq"]
+}

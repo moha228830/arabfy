@@ -1,0 +1,46 @@
+<!doctype html>
+{%- assign direction = 'ltr' -%}
+{%- if request.locale == 'ar' -%}{%- assign direction = 'rtl' -%}{%- endif -%}
+<html lang="{{ request.locale }}" dir="{{ direction }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{ content_for_header }}
+    {%- comment -%} Fonts come from the platform's own list, served at /_fonts/ (spec 11.5): the page's language font first, then the other one. {%- endcomment -%}
+    {%- assign picks = settings.font_ar | append: ',' | append: settings.font_en -%}
+    {%- if request.locale != 'ar' -%}{%- assign picks = settings.font_en | append: ',' | append: settings.font_ar -%}{%- endif -%}
+    {%- assign picks = picks | split: ',' -%}
+    {%- assign font_stack = '' -%}
+    {%- for pick in picks -%}
+      {%- if pick == 'system' or pick == blank -%}{%- continue -%}{%- endif -%}
+      {%- if forloop.last and pick == picks[0] -%}{%- continue -%}{%- endif -%}
+      <link rel="stylesheet" href="/_fonts/{{ pick | downcase | replace: ' ', '-' | url_encode }}.css">
+      {%- assign font_stack = font_stack | append: pick | append: ', ' -%}
+    {%- endfor -%}
+    {{ 'theme.css' | asset_url | stylesheet_tag }}
+    {% style %}
+      :root {
+        --color-background: {{ settings.color_background }};
+        --color-surface: {{ settings.color_surface }};
+        --color-text: {{ settings.color_text }};
+        --color-muted: {{ settings.color_muted }};
+        --color-primary: {{ settings.color_primary }};
+        --color-on-primary: {{ settings.color_on_primary }};
+        --color-accent: {{ settings.color_accent }};
+        --color-border: {{ settings.color_border }};
+        --logo-height: {{ settings.logo_height }}px;
+        --font-body: {{ font_stack }}system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+        --font-heading: {{ font_stack }}system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+      }
+    {% endstyle %}
+  </head>
+  <body class="template-{{ template.name | replace: '.', '-' }}">
+    <a class="skip-link" href="#main">{{ 'general.skip_to_content' | t }}</a>
+    {% section 'header' %}
+    <main id="main" tabindex="-1">
+      {{ content_for_layout }}
+    </main>
+    {% section 'footer' %}
+    {{ 'theme.js' | asset_url | script_tag }}
+  </body>
+</html>

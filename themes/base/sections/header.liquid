@@ -1,10 +1,11 @@
+{%- assign brand = settings.brand_name_en -%}{%- if request.locale == 'ar' -%}{%- assign brand = settings.brand_name_ar -%}{%- endif -%}{%- assign brand = brand | default: shop.name -%}
 <header class="header">
   <div class="container header__inner">
     <a class="header__brand" href="{{ routes.root_url }}">
       {%- if settings.logo != blank -%}
-        {{ settings.logo | image_url: width: 240 | img_tag: shop.name }}
+        {{ settings.logo | image_url: width: 240 | img_tag: brand }}
       {%- else -%}
-        <span class="header__name">{{ shop.name }}</span>
+        <span class="header__name">{{ brand }}</span>
       {%- endif -%}
     </a>
     <nav class="header__nav" aria-label="{{ 'general.main_menu' | t }}">

@@ -1,0 +1,38 @@
+{%- assign title_1 = 'values.one_title' | t -%}
+{%- assign text_1 = 'values.one_text' | t -%}
+{%- assign title_2 = 'values.two_title' | t -%}
+{%- assign text_2 = 'values.two_text' | t -%}
+{%- assign title_3 = 'values.three_title' | t -%}
+{%- assign text_3 = 'values.three_text' | t -%}
+<section class="values" aria-label="{{ 'values.label' | t }}">
+  <div class="container">
+    <ul class="values__list" role="list">
+      <li>
+        <h2 class="values__title">{{ section.settings.title_1 | default: title_1 }}</h2>
+        <p class="values__text">{{ section.settings.text_1 | default: text_1 }}</p>
+      </li>
+      <li>
+        <h2 class="values__title">{{ section.settings.title_2 | default: title_2 }}</h2>
+        <p class="values__text">{{ section.settings.text_2 | default: text_2 }}</p>
+      </li>
+      <li>
+        <h2 class="values__title">{{ section.settings.title_3 | default: title_3 }}</h2>
+        <p class="values__text">{{ section.settings.text_3 | default: text_3 }}</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Values strip",
+  "settings": [
+    { "type": "text", "id": "title_1", "label": "First title (empty uses the translated default)" },
+    { "type": "text", "id": "text_1", "label": "First text (empty uses the translated default)" },
+    { "type": "text", "id": "title_2", "label": "Second title (empty uses the translated default)" },
+    { "type": "text", "id": "text_2", "label": "Second text (empty uses the translated default)" },
+    { "type": "text", "id": "title_3", "label": "Third title (empty uses the translated default)" },
+    { "type": "text", "id": "text_3", "label": "Third text (empty uses the translated default)" }
+  ]
+}
+{% endschema %}

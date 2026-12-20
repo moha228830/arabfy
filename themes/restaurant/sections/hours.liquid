@@ -1,0 +1,23 @@
+{%- assign hours = settings.hours_en -%}
+{%- if request.locale == 'ar' -%}{%- assign hours = settings.hours_ar -%}{%- endif -%}
+{%- assign hours = section.settings.hours | default: hours -%}
+{%- assign heading_default = 'hours.heading' | t -%}
+{%- if hours != blank -%}
+  <section class="hours" aria-labelledby="hours-{{ section.id }}">
+    <div class="container">
+      <h2 id="hours-{{ section.id }}" class="hours__title">{{ section.settings.heading | default: heading_default }}</h2>
+      <p class="hours__text">{{ hours }}</p>
+      <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'hours.order' | t }}</a>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Opening hours",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading (empty uses the translated default)" },
+    { "type": "text", "id": "hours", "label": "Hours (empty uses the store's hours from the theme settings)" }
+  ]
+}
+{% endschema %}

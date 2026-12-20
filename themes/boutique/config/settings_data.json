@@ -1,0 +1,32 @@
+{
+  "current": {
+    "color_background": "#ffffff",
+    "color_surface": "#f4f3f0",
+    "color_text": "#161616",
+    "color_muted": "#5e5e5a",
+    "color_primary": "#161616",
+    "color_on_primary": "#ffffff",
+    "color_accent": "#a3213a",
+    "color_border": "#dcdad5",
+    "logo": "",
+    "logo_height": 40,
+    "sections": {
+      "header": {
+        "settings": {}
+      },
+      "footer": {
+        "settings": {
+          "about_url": "/pages/about",
+          "shipping_url": "/pages/shipping"
+        }
+      }
+    },
+    "font_ar": "Readex Pro",
+    "font_en": "Montserrat",
+    "brand_name_ar": "",
+    "brand_name_en": "",
+    "hours_ar": "",
+    "hours_en": "",
+    "whatsapp_number": ""
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "general": {
+    "skip_to_content": "Skip to content",
+    "main_menu": "Main menu",
+    "footer_menu": "Footer menu",
+    "home": "Home",
+    "collections": "Collections",
+    "all_products": "All products",
+    "search": "Search",
+    "cart": "Cart",
+    "continue_shopping": "Continue shopping",
+    "pagination": "Pages"
+  },
+  "hero": {
+    "heading": "Quiet elegance for every day",
+    "text": "A carefully chosen collection of new pieces. Order and we deliver to your door.",
+    "button": "Shop now"
+  },
+  "featured_collection": {
+    "view_all": "View all"
+  },
+  "product": {
+    "sold_out": "Sold out",
+    "from": "From",
+    "quantity": "Quantity",
+    "add_to_cart": "Add to cart",
+    "regular_price": "Regular price",
+    "sale_price": "Sale price"
+  },
+  "collection": {
+    "products_count": "products",
+    "empty": "There are no products in this collection yet."
+  },
+  "list_collections": {
+    "title": "Collections"
+  },
+  "cart": {
+    "title": "Your cart",
+    "empty": "Your cart is empty.",
+    "quantity": "Quantity",
+    "remove_hint": "Set a quantity of 0 to remove an item.",
+    "update": "Update cart",
+    "subtotal": "Subtotal",
+    "notice_sold_out": "“{{ title }}” sold out and was removed from your cart.",
+    "notice_unavailable": "“{{ title }}” is no longer available and was removed from your cart.",
+    "checkout": "Check out"
+  },
+  "search": {
+    "title": "Search",
+    "label": "Search the shop",
+    "submit": "Search",
+    "results_count": "results",
+    "no_results": "Nothing matched your search. Try other words.",
+    "prompt": "Type a word to search our products."
+  },
+  "not_found": {
+    "title": "Page not found",
+    "text": "The page you are looking for does not exist or has moved.",
+    "back_home": "Back to the home page"
+  },
+  "content_list": {
+    "heading": "Our branches",
+    "phone": "Phone:"
+  },
+  "faq": {
+    "heading": "Frequently asked questions"
+  },
+  "image_text": {
+    "heading": "Pieces that last",
+    "text": "We choose fabrics and details with care, so a piece stays with you season after season.",
+    "button": "Browse collections"
+  },
+  "footer": {
+    "tagline": "Fashion and accessories.",
+    "about": "About us",
+    "shipping": "Shipping and delivery",
+    "contact": "Contact us",
+    "email_us": "Email us",
+    "whatsapp": "WhatsApp",
+    "rights": "All rights reserved.",
+    "hours": "Opening hours"
+  },
+  "whatsapp": {
+    "order": "Order on WhatsApp",
+    "product_text": "Hello, I would like to order: {{ title }}",
+    "cart_text": "Hello, I would like to order: {{ items }}. Total: {{ total }}"
+  },
+  "values": {
+    "label": "Why us",
+    "one_title": "Carefully chosen",
+    "one_text": "Every piece is picked with care before it reaches the shop.",
+    "two_title": "Easy ordering",
+    "two_text": "Order on the site or on WhatsApp in minutes.",
+    "three_title": "Delivered to you",
+    "three_text": "We deliver your order to the address you give."
+  }
+}

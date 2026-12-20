@@ -6,6 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { BrowserContext, Route } from 'playwright';
 import type { BrowserRun } from '../../application/gate/types.ts';
+import { PLATFORM_FONTS_PREFIX, type PlatformFonts } from '../../application/platform-fonts.ts';
+import { PLATFORM_FONTS_DIR, createPlatformFonts } from '../fonts/platform-fonts.ts';
 import { GATE_CSP, GATE_ORIGIN } from './csp.ts';
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -29,9 +31,13 @@ export interface ServeState {
 export interface ServeOptions {
   readonly run: BrowserRun;
   readonly mediaDir: string;
+  /** The platform's own fonts, served at `/_fonts/` exactly as a store address serves them. */
+  readonly fonts?: PlatformFonts;
   readonly path: string;
   readonly html: string;
 }
+
+const defaultFonts = createPlatformFonts({ dir: PLATFORM_FONTS_DIR });
 
 const DOCUMENT_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': GATE_CSP, 'x-content-type-options': 'nosniff' };
 
@@ -84,6 +90,12 @@ async function answer(route: Route, state: ServeState, options: ServeOptions): P
     const body = await sampleMedia(options, url.pathname);
     if (body !== undefined) {
       await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body });
+      return;
+    }
+  } else if (url.pathname.startsWith(PLATFORM_FONTS_PREFIX)) {
+    const font = await (options.fonts ?? defaultFonts).read(url.pathname.slice(PLATFORM_FONTS_PREFIX.length));
+    if (font !== undefined) {
+      await route.fulfill({ status: 200, headers: { 'content-type': font.contentType, 'x-content-type-options': 'nosniff' }, body: font.body });
       return;
     }
   } else {

@@ -15,12 +15,15 @@ import {
   type SampleMedia,
   type Storefront,
 } from '../application/storefront/index.ts';
+import { PLATFORM_FONTS_PREFIX, type PlatformFonts } from '../application/platform-fonts.ts';
 
 export interface StorefrontRoutesDeps {
   readonly storefront: Storefront;
   readonly urls: UrlConfig;
   /** The sample store's pictures: wired in development and tests, never in production. */
   readonly sampleMedia?: SampleMedia;
+  /** The platform's own fonts, served at `/_fonts/<file>` on every store and preview address (spec 11.5). */
+  readonly platformFonts?: PlatformFonts;
 }
 
 const ALLOWED_METHODS = 'GET, HEAD';
@@ -141,6 +144,17 @@ export function storefrontRoutes(deps: StorefrontRoutesDeps): FastifyPluginAsync
           file === undefined
             ? page(request, reply)
             : reply.header('cache-control', 'public, max-age=3600').header('content-type', file.contentType).send(Buffer.from(file.body)),
+        ),
+      );
+    }
+
+    const fonts = deps.platformFonts;
+    if (fonts !== undefined) {
+      app.get<{ Params: { '*': string } }>(`${PLATFORM_FONTS_PREFIX}*`, (request, reply) =>
+        fonts.read(request.params['*']).then((file) =>
+          file === undefined
+            ? plain(reply, 404, 'Not found')
+            : reply.header('cache-control', 'public, max-age=86400').header('content-type', file.contentType).send(file.body),
         ),
       );
     }
