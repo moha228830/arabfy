@@ -4,7 +4,8 @@
 // language at the HTTP edge, never written here.
 
 export type ErrorKind =
-  | 'invalid' // input failed validation: 400 / 422
+  | 'invalid' // input failed validation: 400
+  | 'unprocessable' // well formed, but cannot be applied as sent (e.g. a reused idempotency key): 422
   | 'unauthenticated' // no valid session: 401
   | 'forbidden' // authenticated but not allowed: 403
   | 'not_found' // absent, or belongs to another store: 404
