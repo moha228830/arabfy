@@ -2,6 +2,7 @@
 // used, and the three CSV downloads. Kept apart from api.ts so the screen can be registered by one line
 // there (`plan: createPlanApi(http, download)`). `download` is the panel's authenticated fetch of a path
 // as a file: this file never calls `fetch` itself.
+import './zod-setup.ts';
 import { z } from 'zod';
 import type { Http } from './http.ts';
 

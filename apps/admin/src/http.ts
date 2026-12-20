@@ -1,5 +1,6 @@
 // The console's one door to /v1/admin: the session cookie travels by itself (same origin), every write
 // carries the CSRF token the server put in a readable cookie, and a refusal is read as { code, message }.
+import './zod-setup.ts';
 import { z } from 'zod';
 
 export class ApiError extends Error {

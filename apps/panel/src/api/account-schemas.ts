@@ -1,4 +1,5 @@
 // What the policy, notice and admin-access routes answer (spec 14, UI-9), checked before a screen sees it.
+import './zod-setup.ts';
 import { z } from 'zod';
 
 export const POLICY_KINDS = ['return', 'privacy', 'contact'] as const;

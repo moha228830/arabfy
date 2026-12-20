@@ -1,4 +1,5 @@
 // The panel's calls for the store policies, the notices and the log of the platform team's entries.
+import './zod-setup.ts';
 import type { Http } from './http.ts';
 import { z } from 'zod';
 import { AccessLog, Marked, NoticePage, PolicyList, PolicyView, ProjectList, type PolicyKind } from './account-schemas.ts';

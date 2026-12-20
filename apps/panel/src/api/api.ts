@@ -1,6 +1,7 @@
 // Every call the panel makes to /v1, typed. One group per area of the panel, each method one route of
 // docs/design/permissions.md. A store id and every other id in a path is encoded, so a value that came
 // from the address bar can never change which route is called.
+import './zod-setup.ts';
 import { z } from 'zod';
 import { createAccountApi } from './account-api.ts';
 import type { Http } from './http.ts';

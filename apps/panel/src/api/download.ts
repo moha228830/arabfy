@@ -1,6 +1,7 @@
 // The panel's authenticated download: a path fetched with the session, handed back as the file's text and
 // the name the server gave it. The text keeps its byte order mark (a decoder that strips it would make the
 // saved CSV open as garbage in Excel), and a refusal is read as the server's own words, like every call.
+import './zod-setup.ts';
 import { z } from 'zod';
 import { ApiError } from './http.ts';
 import type { Download } from './plan-api.ts';

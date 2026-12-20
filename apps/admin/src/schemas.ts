@@ -1,4 +1,5 @@
 // What the admin API answers, checked before a screen sees it. Dates arrive as ISO text.
+import './zod-setup.ts';
 import { z } from 'zod';
 
 const STATUS = z.enum(['pending_review', 'active', 'suspended', 'closed', 'deleted']);
