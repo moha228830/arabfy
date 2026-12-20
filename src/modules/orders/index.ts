@@ -1,0 +1,33 @@
+// The orders module's public surface (spec 5.2): its use cases and the shapes they take
+// and return. Postgres lives in infra/ and is built in the composition root, which also
+// hands in checkout's `CheckoutHold` (the price and the coupon, on the order's transaction).
+export { createOrdersService } from './application/service.ts';
+export type { OrdersService } from './application/service.ts';
+export type { OrdersDeps } from './application/context.ts';
+export type { OrdersRepository, OrdersTransaction } from './application/ports.ts';
+export type { CheckoutHold, Quote, QuoteRequest, QuotedLine, RequestedLine } from './application/checkout.ts';
+export type { PlaceOrderInput } from './application/place.ts';
+export type { ActionInput, ActionRequest } from './application/actions.ts';
+export { MERCHANT_ACTIONS } from './application/actions.ts';
+export type { ListOrdersInput } from './application/queries.ts';
+export type { SettingsPatch } from './application/settings.ts';
+export type { TrackOrderInput } from './application/shopper.ts';
+export { ACTIONS, TRANSITIONS, actionsFrom, applyTransition, derive, invariantProblems, transitionFor } from './domain/machines.ts';
+export type { FulfilmentStatus, OrderAction, OrderState, OrderStatus, PaymentStatus, Transition } from './domain/machines.ts';
+export { CHANNELS } from './domain/types.ts';
+export type {
+  BlockedPhone,
+  Channel,
+  CollectionList,
+  HistoryEntry,
+  OrderDetail,
+  OrderPage,
+  OrderSettings,
+  OrderSheet,
+  OrderSummary,
+  OrderView,
+  PaymentMethod,
+  PlacedOrder,
+  TrackingView,
+  WhatsappLink,
+} from './domain/types.ts';

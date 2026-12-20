@@ -1,6 +1,6 @@
 // Throw-away tenant tables built exactly as spec sections 6 and 7 require, so
-// the tenancy tests have something to bite on. m0 has no catalog or orders
-// tables of its own.
+// the tenancy tests have something to bite on. They are not the real catalog or orders
+// tables (shop_orders is named so as not to meet the orders module's table).
 import { randomUUID } from 'node:crypto';
 import type { TestDatabase } from './test-database.ts';
 
@@ -56,7 +56,7 @@ export async function createTenantTable(td: TestDatabase, spec: TenantTableSpec)
 export async function createShopTables(td: TestDatabase): Promise<void> {
   await createTenantTable(td, { name: 'products', columns: ['title text NOT NULL'] });
   await createTenantTable(td, {
-    name: 'orders',
+    name: 'shop_orders',
     columns: ['product_id uuid NOT NULL', 'note text'],
     foreignKeys: [{ column: 'product_id', references: 'products' }],
   });

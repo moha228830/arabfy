@@ -65,6 +65,7 @@ describe('TEN-3: isolation coverage', () => {
         'auth_attempts',
         'email_confirmations',
         'identity_settings',
+        'order_transitions',
         'recovery_codes',
         'schema_migrations',
         'sessions',

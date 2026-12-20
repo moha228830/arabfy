@@ -1,0 +1,121 @@
+// What the use cases need from storage. The Postgres implementation is in infra/ and is
+// built in the composition root; the use cases see only this. Every method runs inside
+// the one transaction `inStore` opened for one store.
+import type { Tx } from '../../../kernel/db/index.ts';
+import type { NewEvent } from '../../../kernel/events/envelope.ts';
+import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { FulfilmentStatus, OrderAction, OrderStatus, PaymentStatus } from '../domain/machines.ts';
+import type {
+  AddressInput,
+  BlockedPhone,
+  Channel,
+  CollectionList,
+  HistoryEntry,
+  Language,
+  OrderFilter,
+  OrderSettings,
+  OrderSummary,
+  OrderView,
+  PaymentMethod,
+  PlacedOrder,
+  TrackingView,
+  Who,
+} from '../domain/types.ts';
+import type { Quote } from './checkout.ts';
+
+/** What the transaction stamps on every change it makes: who, when, and (for a move) what and why. */
+export interface WorkContext {
+  readonly who: Who;
+  readonly at: Date;
+}
+
+export type KeyClaim =
+  | { readonly kind: 'fresh' }
+  | { readonly kind: 'replay'; readonly response: PlacedOrder }
+  | { readonly kind: 'mismatch' };
+
+export interface NewOrder {
+  readonly id: string;
+  readonly number: number;
+  readonly channel: Channel;
+  readonly paymentMethod: PaymentMethod;
+  readonly quote: Quote;
+  readonly phone: string;
+  readonly name: string;
+  readonly email: string;
+  readonly language: Language;
+  readonly address: AddressInput;
+  readonly ip: string;
+  readonly trackingToken: string;
+  readonly confirmDeadline: Date;
+  readonly lineIds: readonly string[];
+}
+
+/** One move of the three machines, written as the table says it ends (the database checks it again). */
+export interface OrderMove {
+  readonly orderId: string;
+  /** Who made the move: the history keeps it. */
+  readonly who: Who;
+  readonly action: OrderAction;
+  readonly reason: string;
+  readonly status: OrderStatus;
+  readonly fulfilment: FulfilmentStatus;
+  readonly payment: PaymentStatus;
+  readonly attempts: number;
+  /** Set when the move refunds: the amount is the order's total. */
+  readonly refundedAt: Date | null;
+  readonly restocked: boolean;
+  readonly courier: { readonly name: string; readonly trackingNumber: string } | null;
+}
+
+export interface TrackingLookup {
+  readonly kind: 'found' | 'miss' | 'limited';
+  readonly view?: TrackingView;
+}
+
+export interface OrdersTransaction {
+  /** The raw transaction, for the checkout contract that runs on it. */
+  readonly tx: Tx;
+  currency(): Promise<CurrencyCode>;
+  settings(): Promise<OrderSettings>;
+  saveSettings(patch: Partial<OrderSettings>): Promise<OrderSettings>;
+
+  claimKey(input: { session: string; key: string; hash: string; expiresAt: Date }): Promise<KeyClaim>;
+  finishKey(session: string, key: string, orderId: string, response: PlacedOrder): Promise<void>;
+
+  /** Takes the turns of the shopper's number and address, so two orders at once cannot both pass a cap. */
+  lockShopper(phone: string, ip: string): Promise<void>;
+  pendingFor(phone: string): Promise<number>;
+  fromIp(ip: string, since: Date): Promise<number>;
+  isBlocked(phone: string): Promise<boolean>;
+  phoneReturns(phone: string): Promise<number>;
+
+  reserve(input: { orderId: string; variantIds: readonly string[]; quantities: readonly number[] }): Promise<void>;
+  release(orderId: string, who: Who): Promise<void>;
+  nextNumber(): Promise<number>;
+  insertOrder(order: NewOrder): Promise<void>;
+
+  /** The order, its row locked until this transaction ends: confirm and expire take turns here. */
+  lockOrder(orderId: string): Promise<OrderView | undefined>;
+  order(orderId: string): Promise<OrderView | undefined>;
+  moveOrder(move: OrderMove): Promise<void>;
+  orders(filter: OrderFilter): Promise<{ readonly items: readonly OrderSummary[]; readonly total: number }>;
+  history(orderId: string): Promise<readonly HistoryEntry[]>;
+  collectionList(): Promise<CollectionList>;
+
+  blocked(): Promise<readonly BlockedPhone[]>;
+  block(input: { id: string; phone: string; reason: string }): Promise<BlockedPhone>;
+  unblock(id: string): Promise<boolean>;
+
+  /** Looks an order up for the tracking page. A miss is recorded, and too many misses from one source are `limited`. */
+  track(input: { token: string } | { number: number; phone: string }, ip: string, limit: { readonly misses: number; readonly windowMs: number }): Promise<TrackingLookup>;
+
+  /** Writes an event on this transaction: it commits or rolls back with the change it announces. */
+  announce(event: NewEvent): Promise<void>;
+}
+
+export interface OrdersRepository {
+  inStore<T>(storeId: string, context: WorkContext, fn: (tx: OrdersTransaction) => Promise<T>): Promise<T>;
+  /** The orders waiting for confirmation whose time is up, across stores (the worker's view; it can read nothing else). */
+  dueOrders(now: Date, limit: number): Promise<readonly { readonly storeId: string; readonly orderId: string }[]>;
+}
