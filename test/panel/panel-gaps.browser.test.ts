@@ -174,7 +174,8 @@ describe('the pictures of a product', () => {
 
   it('attaches a picture of the library, shown from the media host, and takes it off the choices', async () => {
     const choices = page.getByRole('list', { name: 'صور المكتبة التي لم تُرفق بعد' }).getByRole('button');
-    expect(await choices.count()).toBe(2);
+    // The library arrives with the screen's other requests; wait for it rather than count what is drawn so far.
+    await expect.poll(() => choices.count()).toBe(2);
     await page.getByRole('button', { name: 'أرفق الصورة 1 بالمنتج' }).click();
     const list = page.getByRole('list', { name: 'صور المنتج' });
     await list.waitFor();
