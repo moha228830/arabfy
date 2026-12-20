@@ -6,6 +6,7 @@
 // The paths sit under /sales so that they are orders' own: /orders, /customers and
 // /settings belong to the permission-table fixtures (test/support/http-fixture.ts).
 import { z } from 'zod';
+import { AppError } from '../../../kernel/errors.ts';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
 import type { OrderAction } from '../application/vocabulary.ts';
@@ -27,6 +28,7 @@ export type OrdersApi = Pick<
   | 'listBlocked'
   | 'blockPhone'
   | 'unblockPhone'
+  | 'eraseShopper'
 >;
 
 const ID = z.string().max(64);
@@ -54,6 +56,7 @@ const LIST = z.object({
 });
 const WHATSAPP = z.object({ kind: z.enum(['confirm', 'update']).default('update') });
 const BLOCK = z.strictObject({ phone: z.string().max(40), reason: z.string().max(300).optional() });
+const ERASE = z.strictObject({ phone: z.string().max(40) });
 const SETTINGS = z.strictObject({
   confirmTimeoutHours: z.number().int().optional(),
   lineQuantityCap: z.number().int().optional(),
@@ -125,6 +128,12 @@ export function ordersRoutes({ orders }: { readonly orders: OrdersApi }): RouteP
     });
     routes.delete(`${BASE}/blocklist/:entryId`, WRITE_CUSTOMERS, async ({ actor, request }) => {
       await orders.unblockPhone(actor, parseInput(ENTRY_PARAMS, request.params).entryId);
+    });
+
+    // Erasing a shopper (SEC-10) is the owner's alone, whatever scopes a staff member holds; the use case audits it without any detail of the shopper.
+    routes.post(`${BASE}/shoppers/erase`, WRITE_CUSTOMERS, ({ actor, request }) => {
+      if (actor.kind !== 'owner') throw new AppError('forbidden', 'orders.owner_only');
+      return orders.eraseShopper(actor, parseInput(ERASE, request.body));
     });
 
     routes.get(`${BASE}/settings`, READ_SETTINGS, ({ actor }) => orders.getSettings(actor));

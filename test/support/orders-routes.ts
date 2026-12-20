@@ -61,6 +61,7 @@ const ORDERS_DOUBLE: OrdersApi = {
   listBlocked: () => Promise.resolve([BLOCKED]),
   blockPhone: () => Promise.resolve(BLOCKED),
   unblockPhone: () => Promise.resolve(),
+  eraseShopper: () => Promise.resolve({ orders: 0 }),
 };
 
 export const ORDERS_ROUTE_PLUGINS: readonly RoutePlugin[] = [ordersRoutes({ orders: ORDERS_DOUBLE })];

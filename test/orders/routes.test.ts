@@ -151,4 +151,26 @@ describe('the order routes', () => {
     expect(refused.body).toMatchObject({ code: 'orders.owner_only' });
     expect((await call(ownerToken, 'POST', `${base()}/orders/${done.orderId}/uncollect`, { reason: 'x' })).status).toBe(200);
   });
+
+  it('erases a shopper for the owner alone, audited, and refuses staff whatever scopes they hold (SEC-10)', async () => {
+    const phone = freshPhone();
+    const placed = await place(rig, { variantId, phone, name: 'منى الخالدي' });
+    const staff = fx.join(ACCOUNT_B, actorOf('staff', ACCOUNT_B.id, rig.shop.storeId, OWNER_ALL));
+    const refused = await call(staff, 'POST', `${base()}/shoppers/erase`, { phone });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ code: 'orders.owner_only' });
+    expect((await call(undefined, 'POST', `${base()}/shoppers/erase`, { phone })).status).toBe(401);
+    expect((await call(ownerToken, 'POST', `${base()}/shoppers/erase`, { phone: 'abc' })).body).toMatchObject({ code: 'orders.phone_invalid' });
+    expect((await call(ownerToken, 'POST', `${base()}/shoppers/erase`, { phone, surprise: 1 })).status).toBe(400);
+    const named = await rig.admin.query<{ contact_name: string }>('SELECT contact_name FROM orders WHERE id = $1', [placed.orderId]);
+    expect(named.rows[0]?.contact_name).toBe('منى الخالدي');
+
+    const done = await call(ownerToken, 'POST', `${base()}/shoppers/erase`, { phone });
+    expect(done.status).toBe(200);
+    expect(done.body).toEqual({ orders: 1 });
+    const erased = await rig.admin.query<{ contact_name: string }>('SELECT contact_name FROM orders WHERE id = $1', [placed.orderId]);
+    expect(erased.rows[0]?.contact_name).toBe('—');
+    const audit = await rig.admin.query('SELECT 1 FROM audit_log WHERE store_id = $1 AND action = $2', [rig.shop.storeId, 'customer.erased']);
+    expect(audit.rows.length).toBeGreaterThan(0);
+  });
 });

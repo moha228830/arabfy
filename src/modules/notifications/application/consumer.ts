@@ -13,7 +13,7 @@ import type { MailKind, MailParams, MailRecipient, Locale, OrderFacts, PanelKind
 import type { NotificationsContext } from './context.ts';
 
 export const CONSUMER_NAME = 'notifications';
-export const HANDLED_TYPES = ['order.created', 'order.confirmed', 'order.status_changed', 'inventory.low', 'studio.job_finished'] as const;
+export const HANDLED_TYPES = ['order.created', 'order.confirmed', 'order.status_changed', 'inventory.low', 'studio.job_finished', 'plan.allowance_reached'] as const;
 
 export function totalText(order: OrderFacts): string {
   const minor = BigInt(order.totalMinor);
@@ -92,6 +92,27 @@ async function onOrderMoved(ctx: NotificationsContext, call: ConsumerContext, ki
   });
 }
 
+// The store used 80% or 100% of its monthly orders: the merchant is told once per threshold (the entity is the
+// cycle's allowance record, its version 1 for 80% and 2 for 100%, so the key is the event's own).
+async function onAllowanceReached(ctx: NotificationsContext, call: ConsumerContext): Promise<void> {
+  const threshold = numberOf(call.event.payload, 'threshold');
+  const used = numberOf(call.event.payload, 'used');
+  const allowance = numberOf(call.event.payload, 'allowance');
+  if (threshold === undefined || used === undefined || allowance === undefined) return;
+  const counts = { threshold, used, allowance };
+  await panel(ctx, call, 'plan_allowance', counts);
+  const merchant = await ctx.sources.merchant(call.tx);
+  if (merchant === undefined) return;
+  await mail(ctx, call, {
+    kind: 'plan_allowance',
+    recipient: 'merchant',
+    key: `plan_allowance:${call.event.entityId}:v${call.event.entityVersion}`,
+    to: merchant.email,
+    locale: merchant.locale,
+    params: { ...counts, storeName: merchant.storeName },
+  });
+}
+
 export function createNotificationConsumer(ctx: NotificationsContext): EventConsumer {
   return {
     name: CONSUMER_NAME,
@@ -118,6 +139,8 @@ export function createNotificationConsumer(ctx: NotificationsContext): EventCons
           const jobKind = tokenOf(event.payload, 'kind');
           return panel(ctx, call, 'build_result', { ...(outcome === undefined ? {} : { outcome }), ...(jobKind === undefined ? {} : { jobKind }) });
         }
+        case 'plan.allowance_reached':
+          return onAllowanceReached(ctx, call);
         default:
           return undefined;
       }

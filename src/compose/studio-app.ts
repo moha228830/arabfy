@@ -19,12 +19,14 @@ import type { ContentService } from '../modules/content/index.ts';
 import type { MediaService } from '../modules/media/index.ts';
 import { createJobDataCheck } from '../modules/studio/application/data/job-data-check.ts';
 import type { ExtractRunner } from '../modules/studio/application/extract/index.ts';
+import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import { createToolAuditLog } from '../modules/studio/infra/tools/audit-log.ts';
 import { STARTER_FONTS, createStarters } from '../modules/themes/index.ts';
 import { createFolderCatalog, THEMES_DIR } from '../modules/themes/infra/starters/folder-catalog.ts';
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
 import { createStudioUploads } from '../studio-uploads.ts';
+import { withRollbackRecorded } from './funnel-hooks.ts';
 import { logLine } from './log.ts';
 import { studioServers } from './studio.ts';
 
@@ -45,6 +47,8 @@ export interface StudioInput {
   readonly media: MediaService;
   readonly authenticator: { authenticate(token: string): Promise<Principal | undefined> };
   readonly options?: StudioOptions | undefined;
+  /** Where a revert that took is written as a funnel step (spec 18). */
+  readonly funnel: FunnelRecorder;
 }
 
 export interface ComposedStudio {
@@ -100,7 +104,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     newId: randomUUID,
   };
   return {
-    studio: runtime.studio,
+    studio: withRollbackRecorded(runtime.studio, input.funnel, systemClock),
     start,
     relay: servers.relay,
     tools: servers.tools,

@@ -38,7 +38,7 @@ beforeAll(async () => {
     extra: [
       (routes) => {
         routes.get('/v1/admin/overview', { kind: 'platform_admin', credential: 'admin_cookie' }, ({ principal }) => ({ id: principal.id }));
-        routes.post('/v1/admin/stores/:storeId/suspend', { kind: 'platform_admin', credential: 'admin_cookie' }, () => ({ suspended: true }));
+        routes.post('/v1/admin/stores/:storeId/freeze', { kind: 'platform_admin', credential: 'admin_cookie' }, () => ({ suspended: true }));
       },
     ],
   });
@@ -51,7 +51,7 @@ afterAll(async () => {
 function adminRequest(options: { method: 'GET' | 'POST'; token?: string; csrf?: string; origin?: string; host?: string; url?: string }) {
   return fx.server.app.inject({
     method: options.method,
-    url: options.url ?? (options.method === 'GET' ? '/v1/admin/overview' : `/v1/admin/stores/${randomUUID()}/suspend`),
+    url: options.url ?? (options.method === 'GET' ? '/v1/admin/overview' : `/v1/admin/stores/${randomUUID()}/freeze`),
     headers: {
       host: options.host ?? ADMIN_HOST,
       ...(options.token === undefined ? {} : { cookie: `__Host-session=${options.token}` }),

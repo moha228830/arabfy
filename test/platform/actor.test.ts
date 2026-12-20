@@ -45,7 +45,7 @@ describe('the audit of a write', () => {
             throw new AppError('conflict', 'gizmo.exists');
           });
           routes.post('/v1/me/password', { kind: 'principal' }, () => ({ ok: true }));
-          routes.post('/v1/admin/stores/:storeId/suspend', { kind: 'platform_admin' }, () => ({ ok: true }));
+          routes.post('/v1/admin/stores/:storeId/freeze', { kind: 'platform_admin' }, () => ({ ok: true }));
           routes.post('/v1/ping', { kind: 'public' }, () => ({ ok: true }));
         },
       ],
@@ -86,7 +86,7 @@ describe('the audit of a write', () => {
     await post('/v1/me/password', account);
     expect(fx.audit.entries.at(-1)).toMatchObject({ actorKind: 'account', actorId: ACCOUNT_A.id, action: 'POST /v1/me/password' });
     const admin = fx.login(ADMIN);
-    await post(`/v1/admin/stores/${STORE_A}/suspend`, admin);
+    await post(`/v1/admin/stores/${STORE_A}/freeze`, admin);
     expect(fx.audit.entries.at(-1)).toMatchObject({ actorKind: 'platform_admin', actorId: ADMIN.id });
   });
 

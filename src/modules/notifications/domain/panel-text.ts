@@ -7,12 +7,14 @@ const TEXT: Readonly<Record<Locale, Readonly<Record<PanelKind, string>>>> = {
     build_result: 'انتهت مهمة البناء: {outcome}',
     low_stock: 'المخزون منخفض: المتبقي {available} والحد {threshold}',
     overdue_order: 'الطلب رقم {number} مؤكَّد منذ أكثر من 7 أيام ولم يتقدّم',
+    plan_allowance: 'وصل متجرك إلى {threshold}% من حد الطلبات الشهري ({used} من {allowance})',
   },
   en: {
     new_order: 'New order {number}',
     build_result: 'The build job finished: {outcome}',
     low_stock: 'Stock is low: {available} left, the limit is {threshold}',
     overdue_order: 'Order {number} was confirmed over 7 days ago and has not moved',
+    plan_allowance: 'Your store has reached {threshold}% of its monthly order allowance ({used} of {allowance})',
   },
 };
 
@@ -26,6 +28,8 @@ export function panelMessage(kind: PanelKind, params: PanelParams, locale: Local
   if (params.number !== undefined) values.number = String(params.number);
   if (params.available !== undefined) values.available = String(params.available);
   if (params.threshold !== undefined) values.threshold = String(params.threshold);
+  if (params.used !== undefined) values.used = String(params.used);
+  if (params.allowance !== undefined) values.allowance = String(params.allowance);
   if (params.outcome !== undefined) values.outcome = OUTCOMES[locale][params.outcome] ?? params.outcome;
   return TEXT[locale][kind].replaceAll(/\{([a-zA-Z]+)\}/gu, (_hole, key: string) => values[key] ?? '');
 }
@@ -35,5 +39,6 @@ export const PANEL_KIND_SCOPE = {
   new_order: 'read_orders',
   overdue_order: 'read_orders',
   low_stock: 'read_inventory',
+  plan_allowance: 'read_settings',
   build_result: 'read_studio',
 } as const satisfies Readonly<Record<PanelKind, string>>;
