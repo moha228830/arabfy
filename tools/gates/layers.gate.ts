@@ -41,7 +41,7 @@ function isLayer(name: string | undefined): name is Layer {
 }
 
 /** The files that build modules' infrastructure into one running program (spec 5): main.ts, and the studio's own wiring beside it (the files merchants attach included). */
-const COMPOSITION_ROOTS: ReadonlySet<string> = new Set(['main.ts', 'studio-runtime.ts', 'studio-sql.ts', 'studio-contract.ts', 'studio-uploads.ts']);
+const COMPOSITION_ROOTS: ReadonlySet<string> = new Set(['main.ts', 'studio-runtime.ts', 'studio-sql.ts', 'studio-contract.ts', 'studio-uploads.ts', 'compose/log.ts', 'compose/limits.ts', 'compose/platform.ts', 'compose/storefront.ts', 'compose/studio.ts', 'compose/studio-app.ts']);
 
 // `path` is relative to src/ with forward slashes.
 function classify(path: string): Place {

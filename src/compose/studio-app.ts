@@ -1,0 +1,117 @@
+// The studio in the running program (spec 12, 13.3), composed once from the settings and the
+// platform's own services, only when the settings give the studio's keys: the build worker, the
+// attached files, the ready themes' start, the compatibility routes' studio and start dependencies,
+// and the relay and the tool door. Without the keys none of it exists; the merchant's page still
+// works and the routes it calls answer in the shapes of «not yet».
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { AppConfig, StudioConfig } from '../config.ts';
+import { systemClock } from '../kernel/clock.ts';
+import type { Principal } from '../kernel/actor.ts';
+import type { Database } from '../kernel/db/index.ts';
+import { createPostgresAudit } from '../kernel/http/postgres-audit.ts';
+import type { CatalogService } from '../modules/catalog/index.ts';
+import { createHitCounter } from '../modules/compat/application/rate-window.ts';
+import type { StartDeps } from '../modules/compat/application/start-ports.ts';
+import type { CompatStudio } from '../modules/compat/index.ts';
+import { createPostgresOperations, createPostgresRequests } from '../modules/compat/infra/postgres-requests.ts';
+import type { ContentService } from '../modules/content/index.ts';
+import type { MediaService } from '../modules/media/index.ts';
+import { createJobDataCheck } from '../modules/studio/application/data/job-data-check.ts';
+import type { ExtractRunner } from '../modules/studio/application/extract/index.ts';
+import { createToolAuditLog } from '../modules/studio/infra/tools/audit-log.ts';
+import { STARTER_FONTS, createStarters } from '../modules/themes/index.ts';
+import { createFolderCatalog, THEMES_DIR } from '../modules/themes/infra/starters/folder-catalog.ts';
+import type { RenderPool } from '../modules/themes/infra/render/index.ts';
+import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
+import { createStudioUploads } from '../studio-uploads.ts';
+import { logLine } from './log.ts';
+import { studioServers } from './studio.ts';
+
+/** Stand-ins a test may give instead of the real thing; the program refuses them in production. */
+export interface StudioOptions {
+  readonly seams?: StudioSeams;
+  /** A stand-in for the PDF and Office extraction workshop. */
+  readonly extractRunner?: ExtractRunner;
+}
+
+export interface StudioInput {
+  readonly config: AppConfig;
+  readonly studio: StudioConfig;
+  readonly db: Database;
+  readonly renderer: RenderPool;
+  readonly catalog: CatalogService;
+  readonly content: ContentService;
+  readonly media: MediaService;
+  readonly authenticator: { authenticate(token: string): Promise<Principal | undefined> };
+  readonly options?: StudioOptions | undefined;
+}
+
+export interface ComposedStudio {
+  /** What the compatibility routes are given as `studio`. */
+  readonly studio: CompatStudio;
+  /** What the three other ways in, and the error reports, are given. */
+  readonly start: StartDeps;
+  readonly relay: FastifyInstance;
+  readonly tools: FastifyInstance;
+  /** After the listeners are open: sweeps the extraction workshops a crash left, then takes jobs from the queue. */
+  begin(): Promise<void>;
+  /** Stops taking jobs and waits for the ones running (their doors are still open while they end). */
+  halt(): Promise<void>;
+  /** Closes what the doors hold, once the listeners are closed. */
+  close(): Promise<void>;
+}
+
+export function composeStudio(input: StudioInput): ComposedStudio {
+  const { config, studio, db } = input;
+  const uploads = createStudioUploads({ db, clock: systemClock, ...(input.options?.extractRunner === undefined ? {} : { runner: input.options.extractRunner }) });
+  const runtime = createStudioRuntime({
+    studio,
+    db,
+    renderer: input.renderer,
+    urls: config.urls,
+    ports: { relay: config.ports.relay, tools: config.ports.tools },
+    clock: systemClock,
+    uploads,
+    data: createJobDataCheck({ catalog: input.catalog, content: input.content }),
+    ...(input.options?.seams === undefined ? {} : { seams: input.options.seams }),
+    log: (line) => logLine('studio', { line }),
+  });
+  const starters = createStarters({
+    catalog: createFolderCatalog({ dir: THEMES_DIR }),
+    versions: runtime.themes,
+    publisher: runtime.publisher,
+    log: (event, details) => logLine(`starter.${event}`, details),
+  });
+  const toolAudit = createToolAuditLog(createPostgresAudit({ db, clock: systemClock }), { onError: (error) => logLine('tool.audit_failed', { name: error instanceof Error ? error.name : 'unknown' }) });
+  const servers = studioServers(studio, db, input.renderer, {
+    data: { catalog: input.catalog, content: input.content, uploads: uploads.reader },
+    audit: toolAudit.audit,
+  });
+  const start: StartDeps = {
+    starters,
+    fonts: STARTER_FONTS,
+    media: input.media,
+    operations: createPostgresOperations(db),
+    requests: createPostgresRequests(db),
+    hits: createHitCounter(systemClock),
+    authenticator: input.authenticator,
+    sourceSalt: config.sourceSalt,
+    newId: randomUUID,
+  };
+  return {
+    studio: runtime.studio,
+    start,
+    relay: servers.relay,
+    tools: servers.tools,
+    async begin() {
+      await uploads.sweepWorkshops().catch((error: unknown) => logLine('extract.sweep_failed', { name: error instanceof Error ? error.name : 'unknown' }));
+      runtime.start();
+    },
+    halt: () => runtime.stop(),
+    async close() {
+      await servers.close();
+      await toolAudit.settled();
+    },
+  };
+}

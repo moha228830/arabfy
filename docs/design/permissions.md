@@ -130,6 +130,7 @@
 
 | المسار | من يستدعيه |
 | --- | --- |
+| `DELETE /api/projects/:id/attachments` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `DELETE /api/projects/:id/delete` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/account/email` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/auth/providers` | أي أحد بلا جلسة |
@@ -142,10 +143,17 @@
 | `GET /api/notifications/whatsapp` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/plans` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/points` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /api/points/statement` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/pricing` | أي أحد بلا جلسة |
 | `GET /api/projects` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /api/projects/:id/attachments` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /api/projects/:id/events` | أي أحد بلا جلسة |
+| `GET /api/projects/:id/launch` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/projects/:id/slug` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /api/projects/:id/state` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /api/projects/:id/versions` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/sanono` | أي أحد بلا جلسة |
+| `GET /api/sanono/:id` | أي أحد بلا جلسة |
 | `GET /api/service-requests/mine` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/stacks` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/account` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
@@ -160,10 +168,18 @@
 | `POST /api/auth/register` | أي أحد بلا جلسة |
 | `POST /api/errors/client` | أي أحد بلا جلسة |
 | `POST /api/projects` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/projects/:id/attachments` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /api/projects/:id/open` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/projects/:id/prompt` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/projects/:id/publish` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /api/projects/:id/rename` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/projects/:id/revert` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /api/projects/:id/slug` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /api/projects/:id/star` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/projects/:id/stop` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/sanono/:id/start` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /api/service-requests` | أي أحد بلا جلسة |
+| `POST /api/service-requests/upload` | أي أحد بلا جلسة |
 | `POST /api/stream-ticket` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/email/start` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/email/verify` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
@@ -171,3 +187,5 @@
 | `POST /v1/account/password` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/recovery-codes` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/stores` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `PUT /api/projects/:id/launch` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `PUT /api/projects/:id/tier` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
