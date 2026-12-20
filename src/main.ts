@@ -43,6 +43,15 @@ import { createPostgresMedia } from './modules/media/infra/postgres-media.ts';
 import { createMediaService, mediaUrl, type MediaRepository, type MediaService } from './modules/media/index.ts';
 import { contentRoutes } from './modules/content/http/content-routes.ts';
 import { CONTENT_MESSAGES } from './modules/content/http/messages.ts';
+import { ORDERS_MESSAGES } from './modules/orders/http/messages.ts';
+import { ordersRoutes } from './modules/orders/http/orders-routes.ts';
+import { createPostgresOrders } from './modules/orders/infra/postgres-orders.ts';
+import { createOrdersService, type OrdersService } from './modules/orders/index.ts';
+import { CHECKOUT_MESSAGES } from './modules/checkout/http/messages.ts';
+import { merchantRoutes as checkoutRoutes } from './modules/checkout/http/merchant-routes.ts';
+import { storefrontCartRoutes } from './modules/checkout/http/storefront-cart-routes.ts';
+import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
+import { createCheckoutHold, createCheckoutService, type CheckoutHold, type StorefrontCheckout } from './modules/checkout/index.ts';
 import { storefrontFormRoutes } from './modules/content/http/storefront-form-routes.ts';
 import { createLogFormMailer } from './modules/content/infra/log-form-mailer.ts';
 import { createPostgresContent } from './modules/content/infra/postgres-content.ts';
@@ -52,7 +61,7 @@ import { STORES_MESSAGES } from './modules/stores/http/messages.ts';
 import { createPostgresStores } from './modules/stores/infra/postgres-stores.ts';
 import { createStoresService, type StoresService } from './modules/stores/index.ts';
 import { createPreviewTokens } from './modules/themes/application/preview-token.ts';
-import { createStorefront } from './modules/themes/application/storefront/index.ts';
+import { createPageCache, createStorefront } from './modules/themes/application/storefront/index.ts';
 import { storefrontRoutes } from './modules/themes/http/storefront-routes.ts';
 import { compatRoutes, merchantPage } from './modules/compat/http/routes.ts';
 import { panelPage } from './modules/compat/http/panel-page.ts';
@@ -138,6 +147,10 @@ export interface ApplicationOptions {
 
 export interface Application {
   readonly listeners: RunningListeners;
+  /** What orders call inside their order transaction to price the lines and hold the coupon (spec 10.2). */
+  readonly checkoutHold: CheckoutHold;
+  /** The orders use cases: checkout's page places the order, the worker expires them (the next wave wires both). */
+  readonly orders: OrdersService;
   stop(): Promise<void>;
 }
 
@@ -145,7 +158,10 @@ function quietFastify(): FastifyInstance {
   return Fastify({ logger: false });
 }
 
-function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService): FastifyInstance {
+/** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
+const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
+
+function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const storefront = createStorefront({
@@ -153,6 +169,7 @@ function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool,
     ...ports,
     previews,
     renderer,
+    cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
     log: { error: (event, fields) => logLine(event, fields) },
   });
   // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
@@ -162,6 +179,8 @@ function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool,
   installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
   // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
+  // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
+  void app.register(storefrontCartRoutes({ checkout: cart, urls: config.urls }));
   void app.register(storefrontRoutes({ storefront, urls: config.urls, ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
 }
@@ -270,6 +289,13 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const content = createContentService({ repository: createPostgresContent(db), mailer: createLogFormMailer(logLine), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
   const mediaRepository = createPostgresMedia(db);
   const catalog = createCatalogService({ repository: createPostgresCatalog(db, systemClock), media: catalogMedia(mediaRepository, config.urls), clock: systemClock });
+  // Checkout: the cart, coupons, zones and the pricing orders call on their own transaction (spec 10.1, 10.2).
+  const checkout = createCheckoutService({ repository: createPostgresCheckout(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
+  // Orders take THIS hold into their order transaction (`priceAndHold` / `releaseHold`): it is returned in `Application`.
+  const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock });
+  // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
+  // m5 wiring: the shopper's checkout pages that call `orders.placeOrder` and the worker that calls `orders.expireDue` are a later wave.
+  const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: checkoutHold, clock: systemClock });
   const media = createMediaService({
     repository: mediaRepository,
     blobs: createDiskBlobStore(config.mediaDir),
@@ -284,11 +310,11 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     storeActors: services.stores,
     audit: createPostgresAudit({ db, clock: systemClock }),
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
-  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }),
+  const plugins = [kernelRoutes, identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }),
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls }),
     merchantPage({ webRoot: WEB_ROOT }),
@@ -304,7 +330,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const studio = config.studio === undefined ? undefined : studioServers(config.studio, db, renderer);
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout),
     relay: studio?.relay,
     tools: studio?.tools,
   };
@@ -322,6 +348,8 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   return {
     listeners,
+    checkoutHold,
+    orders,
     async stop() {
       await listeners.close();
       await Promise.allSettled([renderer.close(), studio?.close(), db.close()]);

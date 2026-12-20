@@ -10,6 +10,8 @@ import { identityRoutes, type AccountApi } from '../../src/modules/identity/http
 import { catalogRoutes, type CatalogApi } from '../../src/modules/catalog/http/catalog-routes.ts';
 import { mediaRoutes, type MediaApi } from '../../src/modules/media/http/media-routes.ts';
 import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-routes.ts';
+import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
+import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
 import { COMPAT_ROUTE_PLUGINS } from './compat-routes.ts';
 import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
 import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
@@ -130,5 +132,7 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   catalogRoutes({ catalog: CATALOG_DOUBLE }),
   mediaRoutes({ media: MEDIA_DOUBLE, urls: { scheme: 'https', platformDomain: 'arabfy.test', storesDomain: 'stores.test' } }),
   ...CONTENT_ROUTE_PLUGINS,
+  ...CHECKOUT_ROUTE_PLUGINS,
+  ...ORDERS_ROUTE_PLUGINS,
   ...COMPAT_ROUTE_PLUGINS,
 ];
