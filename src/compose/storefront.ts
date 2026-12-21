@@ -29,7 +29,7 @@ import { createPostgresPreviewTokenStore } from '../modules/themes/infra/postgre
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createPostgresStorefrontPorts, createSampleMedia } from '../modules/themes/infra/storefront/index.ts';
 import { createCartReader } from '../storefront-cart.ts';
-import { fairUseOf, storeAdmission, STOREFRONT_IP_RULES } from './fair-use.ts';
+import { fairUseOf, storeAdmission, storefrontRefusalPage, STOREFRONT_IP_RULES } from './fair-use.ts';
 import { logLine } from './log.ts';
 
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
@@ -56,7 +56,8 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // What a shared cache in front of the stores may keep (SCL-2): a response with a cookie, or none that says, is private. Before any plugin: its hook runs first.
   installSharedCacheGuard(app);
   // The per-address caps on search, the cart, the checkout, tracking and the forms (spec 16), before any body is read.
-  installRouteLimits(app, { counter: fair, rules: STOREFRONT_IP_RULES });
+  // A browser is answered with a page in its language, as every other refusal of the store is; a script, with data.
+  installRouteLimits(app, { counter: fair, rules: STOREFRONT_IP_RULES, page: storefrontRefusalPage(config.urls) });
   // The media host (media.<stores domain>) is answered first; every other host goes on to the storefront.
   // A store whose pages are not shown does not show its files (SEC-11): the stores module says what its status is.
   installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });

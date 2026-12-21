@@ -75,3 +75,31 @@ export function enginePageHtml(kind: EnginePageKind): string {
 </html>
 `;
 }
+
+const TOO_MANY = {
+  ar: { title: 'طلبات كثيرة', text: (minutes: number): string => `وصلتنا منك طلبات كثيرة في وقت قصير. حاول مرة أخرى بعد ${String(minutes)} ${minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : minutes <= 10 ? 'دقائق' : 'دقيقة'}.` },
+  en: { title: 'Too many requests', text: (minutes: number): string => `We received too many requests from you in a short time. Please try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}.` },
+} as const;
+
+/** The page a shopper sees when one address goes past a per-address cap (spec 16): in the language of the page they were on, with the wait in minutes. */
+export function tooManyRequestsHtml(language: 'ar' | 'en', waitSeconds: number): string {
+  const said = TOO_MANY[language];
+  const minutes = Math.max(1, Math.ceil(waitSeconds / 60));
+  return `<!doctype html>
+<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>${escapeHtml(said.title)}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:#1b1b1b;background:#fff}main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.5rem;margin:0 0 .5rem}p{margin:0 0 1.5rem;color:#5c5650}</style>
+</head>
+<body data-engine-page="too_many_requests">
+<main>
+<h1>${escapeHtml(said.title)}</h1>
+<p>${escapeHtml(said.text(minutes))}</p>
+</main>
+</body>
+</html>
+`;
+}

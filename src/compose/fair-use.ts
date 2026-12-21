@@ -8,7 +8,10 @@ import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createSharedCounter, type SharedCounter } from '../kernel/fair-use.ts';
 import { createPostgresCounterStore } from '../kernel/fair-use-store.ts';
-import type { RouteLimit } from '../kernel/http/route-limits.ts';
+import type { RouteLimitDeps, RouteLimit } from '../kernel/http/route-limits.ts';
+import { setStorefrontHeaders } from '../kernel/http/storefront-headers.ts';
+import type { UrlConfig } from '../kernel/http/urls.ts';
+import { tooManyRequestsHtml } from '../modules/themes/application/storefront/engine-pages.ts';
 import type { StoreAdmission } from '../modules/themes/application/storefront/index.ts';
 import { logLine } from './log.ts';
 
@@ -28,6 +31,14 @@ export const STOREFRONT_IP_RULES: readonly RouteLimit[] = [
   rule('tracking', ['GET', 'HEAD', 'POST'], /^\/(?:track|o)\/.+$/u, 60),
   rule('form', ['POST'], /^\/(?:contact|newsletter)$/u, 20),
 ];
+
+/** What a browser over the per-address cap is shown on the store hosts: the engine's notice in its language, with the store hosts' own headers. */
+export function storefrontRefusalPage(urls: UrlConfig): NonNullable<RouteLimitDeps['page']> {
+  return (language, wait, reply) => {
+    setStorefrontHeaders(reply, urls);
+    return tooManyRequestsHtml(language, wait);
+  };
+}
 
 /** The caps on the application server: signing in, registering and recovering an account, and the platform team's own sign-in. */
 export const APP_IP_RULES: readonly RouteLimit[] = [
