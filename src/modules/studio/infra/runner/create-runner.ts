@@ -69,6 +69,9 @@ export interface StudioRunner {
   cancel(address: JobAddress): Promise<CancelResult>;
 }
 
+/** Where the engine finds the relay and the tool door on the private network: the composition root mounts them here. */
+export const DEFAULT_DOOR_PATHS = Object.freeze({ relay: '/v1', tools: '/tools' });
+
 export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
   const log = config.log ?? ((): void => undefined);
   const owner = config.owner ?? `${hostname()}-${String(process.pid)}`;
@@ -76,7 +79,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     owner,
     themeRoot: config.themeRoot ?? '/work/theme',
     ports: config.ports,
-    paths: config.paths ?? { relay: '/v1', tools: '' },
+    paths: config.paths ?? DEFAULT_DOOR_PATHS,
     modelId: config.modelId,
     heartbeatMs: config.heartbeatMs ?? JOB_LIMITS.heartbeatMs,
     retryDelayMs: config.retryDelayMs ?? 2000,

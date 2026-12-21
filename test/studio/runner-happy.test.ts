@@ -79,7 +79,7 @@ describe('a first build, from the claim to a published theme', () => {
     expect(input?.themeRoot).toBe('/work/theme');
     expect(input?.doors.modelId).toBe('test/pinned-model');
     expect(input?.doors.relayUrl).toMatch(/^http:\/\/\d+\.\d+\.\d+\.\d+:8080\/v1$/u);
-    expect(input?.doors.toolsUrl).toMatch(/^http:\/\/\d+\.\d+\.\d+\.\d+:8081$/u);
+    expect(input?.doors.toolsUrl).toMatch(/^http:\/\/\d+\.\d+\.\d+\.\d+:8081\/tools$/u);
     expect(input?.doors.token).toMatch(new RegExp(`^${storeId}\\.`, 'u'));
     expect(input?.doors.token).not.toBe(token);
   });
