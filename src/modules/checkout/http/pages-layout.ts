@@ -11,6 +11,9 @@ import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 
 export const STYLESHEET_PATH = '/checkout.css';
 
+/** The Arabic face of every page here: the platform's own Cairo (OFL, themes/_fonts), served by this host at /_fonts/, so no machine falls back to a monospace face. */
+export const PLATFORM_FONT_SHEET = '/_fonts/cairo.css';
+
 /** The stylesheet of a store's pages: the host's own file, with the store's name in the query. */
 export const stylesheetHref = (subdomain: string | undefined): string => (subdomain === undefined ? STYLESHEET_PATH : `${STYLESHEET_PATH}?s=${subdomain}`);
 
@@ -54,6 +57,7 @@ export function shell(page: Shell): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${esc(page.title)}${page.shopName === '' ? '' : ` | ${esc(page.shopName)}`}</title>
+<link rel="stylesheet" href="${PLATFORM_FONT_SHEET}">
 <link rel="stylesheet" href="${esc(stylesheetHref(page.subdomain))}">
 </head>
 <body>
@@ -66,7 +70,7 @@ ${page.shopName === '' ? '' : `<p class="shop">${esc(page.shopName)}</p>\n`}${pa
 }
 
 export const STYLESHEET = `*{box-sizing:border-box}
-body{margin:0;background:#f6f4f0;color:#1b1b1b;font-family:var(--font,system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif);line-height:1.6}
+body{margin:0;background:#f6f4f0;color:#1b1b1b;font-family:var(--font,"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif);line-height:1.6}
 :lang(ar),:lang(ar) *{letter-spacing:0}
 .page{max-width:40rem;margin:0 auto;padding:1.25rem 1rem 3rem}
 .shop{margin:0 0 .25rem;color:#5c5650;font-size:.95rem}
@@ -88,6 +92,9 @@ input[type=text],input[type=tel],input[type=email],select,textarea{width:100%;fo
 textarea{min-height:5rem}
 .choice{display:flex;align-items:center;gap:.5rem;font-weight:400;margin:.35rem 0}
 .choice input{margin:0}
+.choices{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.choices a,.choices strong{display:block;padding:.55rem .9rem;border:1px solid #b9b0a3;border-radius:.4rem;background:#fff;text-decoration:none}
+.choices strong{border-color:var(--accent,#5b2a3c);background:var(--accent,#5b2a3c);color:var(--on-accent,#fff)}
 button{margin-top:1.25rem;width:100%;font:inherit;font-weight:700;padding:.8rem 1rem;border:0;border-radius:.5rem;background:var(--accent,#5b2a3c);color:var(--on-accent,#fff);cursor:pointer}
 button.secondary{background:#fff;color:var(--accent,#5b2a3c);border:1px solid var(--accent,#5b2a3c);margin-top:.75rem}
 button:disabled{opacity:.5;cursor:not-allowed}
@@ -98,8 +105,8 @@ a.button{display:block;text-align:center;text-decoration:none;font-weight:700;pa
 `;
 
 const FONTS: Readonly<Record<'sans' | 'serif', string>> = {
-  sans: 'system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif',
-  serif: 'Georgia,"Noto Naskh Arabic","Times New Roman",serif',
+  sans: '"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif',
+  serif: 'Georgia,"Cairo","Noto Naskh Arabic","Times New Roman",serif',
 };
 
 /** The engine's stylesheet, with the store's accent colour and font as custom properties on top when it lends them. */

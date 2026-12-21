@@ -3,6 +3,7 @@
 // and row level security limits them to the session's store, so nothing here
 // filters by store or status; it shapes rows into what a theme may read.
 import { LOCALES, type Locale } from '../../domain/contract.ts';
+import { isMediaType, mediaPath } from '../../../media/index.ts';
 import type {
   CollectionView,
   ImageView,
@@ -16,7 +17,7 @@ import type {
 import { pickList, pickText, safeText } from './locale-text.ts';
 import { clampPage, emptyPage, paginated, type ClampedPage } from './page-request.ts';
 import type { FieldDecoder } from './postgres-fields.ts';
-import type { Profile } from './postgres-profile.ts';
+import type { Profile, ProfileRow } from './postgres-profile.ts';
 import type { RenderSession } from './render-session.ts';
 
 const HANDLE_MAX = 200;
@@ -106,7 +107,13 @@ export interface Catalog {
   collectionProducts(handle: string, page: PageRequest): Promise<Paginated<ProductView>>;
 }
 
-export function createCatalog(session: RenderSession, locale: Locale, fields: FieldDecoder, profile: Profile): Catalog {
+/** The logo of the profile as a picture on the media host (spec 4.2); none when the profile has none or the render knows no media host. */
+function logoOf(row: ProfileRow, storeId: string, name: string, mediaOrigin: string | undefined): ImageView | undefined {
+  if (mediaOrigin === undefined || row.logo_media_id === null || row.logo_content_type === null || !isMediaType(row.logo_content_type)) return undefined;
+  return { src: `${mediaOrigin}${mediaPath(storeId, { id: row.logo_media_id, contentType: row.logo_content_type })}`, alt: name, width: 0, height: 0 };
+}
+
+export function createCatalog(session: RenderSession, locale: Locale, fields: FieldDecoder, profile: Profile, storeId: string, mediaOrigin?: string): Catalog {
   async function toProducts(rows: readonly ProductRow[]): Promise<ProductView[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
@@ -213,6 +220,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
         phone: row.phone ?? undefined,
         whatsapp: row.whatsapp ?? undefined,
         description: pickText(locale, row.description_ar, row.description_en),
+        logo: logoOf(row, storeId, pickText(locale, row.name_ar, row.name_en), mediaOrigin),
       };
     },
 

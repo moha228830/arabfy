@@ -2,8 +2,9 @@
 <header class="header">
   <div class="container header__inner">
     <a class="header__brand" href="{{ routes.root_url }}">
-      {%- if settings.logo != blank -%}
-        {{ settings.logo | image_url: width: 240 | img_tag: brand }}
+      {%- assign logo = settings.logo | default: shop.logo -%}
+      {%- if logo != blank -%}
+        {{ logo | image_url: width: 240 | img_tag: brand }}
       {%- else -%}
         <span class="header__name">{{ brand }}</span>
       {%- endif -%}

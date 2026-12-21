@@ -99,6 +99,7 @@ function build(storeId: string, locale: Locale, calls: Int32Array | undefined): 
         phone: undefined,
         whatsapp: undefined,
         description: storeId === 'described' ? 'We sell hand-made soap.' : '',
+        logo: undefined,
       });
     },
     product: (handle) => {

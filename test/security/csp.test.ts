@@ -33,7 +33,7 @@ const storePolicy = (scheme: string): string =>
   ].join('; ');
 
 /** 17's table for the checkout host: its own site's styles only, nothing inline, framed by nobody. */
-const checkoutPolicy = (scheme: string): string => `default-src 'none'; style-src 'self'; img-src 'self' ${scheme}://media.stores.localhost; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
+const checkoutPolicy = (scheme: string): string => `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' ${scheme}://media.stores.localhost; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 interface Seen {
   readonly label: string;

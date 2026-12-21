@@ -8,7 +8,12 @@ export type ThemeSource = Readonly<Record<string, string>>;
 
 export type DataSourceRef =
   | { readonly kind: 'sample' }
-  | { readonly kind: 'store'; readonly storeId: string };
+  | {
+      readonly kind: 'store';
+      readonly storeId: string;
+      /** Where the store's uploaded pictures are served (the logo of its profile is printed with it); absent in a render that has no host (the gate). */
+      readonly mediaOrigin?: string;
+    };
 
 /** One line of the shopper's cart as the theme reads it. Money is minor units (a whole number), like every price a theme sees. */
 export interface CartSnapshotItem {

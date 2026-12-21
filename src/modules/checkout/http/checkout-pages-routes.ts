@@ -30,11 +30,21 @@ import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
 import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
 import { trackingRoutes } from './tracking-routes.ts';
 
+/** What the pages ask of the platform's font folder (themes/_fonts): a file by name, nothing else. The themes module's `PlatformFonts` fits it. */
+export interface PageFonts {
+  read(file: string): Promise<{ readonly body: Buffer; readonly contentType: string } | undefined>;
+}
+
+/** The path the fonts are served under, the same on every host of the stores domain. */
+const FONTS_PREFIX = '/_fonts/';
+
 export interface CheckoutPagesRouteDeps {
   readonly pages: CheckoutPages;
   readonly urls: UrlConfig;
   /** Kernel, checkout, orders, catalog and pages dictionaries, merged by the composition root. */
   readonly messages: MessageCatalog;
+  /** The platform's fonts, served under /_fonts/ on the checkout host too (the pages wear the platform's Arabic face). */
+  readonly platformFonts?: PageFonts;
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
@@ -91,11 +101,22 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       return replies.secure(reply).code(200).header('content-type', 'text/css; charset=utf-8').header('cache-control', 'public, max-age=60').send(stylesheetFor(style));
     });
 
+    const fonts = deps.platformFonts;
+    if (fonts !== undefined) {
+      app.get<{ Params: { '*': string } }>(`${FONTS_PREFIX}*`, { constraints: onCheckoutHost }, async (request, reply) => {
+        const file = await fonts.read(request.params['*']);
+        if (file === undefined) return plain(reply, 404, 'Not found');
+        return replies.secure(reply).code(200).header('content-type', file.contentType).header('cache-control', 'public, max-age=86400').send(file.body);
+      });
+    }
+
     app.get('/c/:token', { constraints: onCheckoutHost }, async (request, reply) => {
       const token = paramText(request, 'token');
       try {
-        const view = await pages.open(token, { zoneId: queryText(request, 'zone'), method: queryText(request, 'method') });
-        return render(deps, replies, request, reply, { token, view, status: 200, typed: {}, error: undefined });
+        // The links of the choices that move the total (zone, payment method) name their fields like the order form does; `zone` and `method` are the older spellings.
+        const coupon = queryText(request, 'coupon');
+        const view = await pages.open(token, { zoneId: queryText(request, 'zone_id') ?? queryText(request, 'zone'), method: queryText(request, 'payment_method') ?? queryText(request, 'method'), coupon });
+        return render(deps, replies, request, reply, { token, view, status: 200, typed: coupon === undefined ? {} : { coupon }, error: undefined });
       } catch (error) {
         return replies.problem(request, reply, error);
       }

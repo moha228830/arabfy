@@ -21,7 +21,7 @@ export interface PageReplies {
 }
 
 export function pageReplies(urls: UrlConfig, messages: MessageCatalog): PageReplies {
-  const policy = `default-src 'none'; style-src 'self'; img-src 'self' ${mediaOrigin(urls)}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
+  const policy = `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' ${mediaOrigin(urls)}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
   const replies: PageReplies = {
     policy,

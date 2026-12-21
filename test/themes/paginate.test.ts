@@ -174,7 +174,7 @@ describe('THM-15: the reading is paged in SQL', () => {
       close: () => real.close(),
     };
     const profile = createProfile(session);
-    return createCatalog(session, 'ar', createFieldDecoder(session, 'ar', () => profile.currency()), profile);
+    return createCatalog(session, 'ar', createFieldDecoder(session, 'ar', () => profile.currency()), profile, 'store');
   }
 
   it('reads one page of a collection of 2000 in a few statements, none of which returns more than the page', async () => {

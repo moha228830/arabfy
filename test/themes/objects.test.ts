@@ -228,7 +228,7 @@ describe('THM-8: each object has the fields of the contract and no others', () =
   const PRODUCT = ['available', 'compare_at_price', 'description', 'featured_image', 'fields', 'handle', 'id', 'images', 'options', 'price', 'price_max', 'price_min', 'selected_or_first_available_variant', 'title', 'url', 'variants'];
   const VARIANT = ['available', 'compare_at_price', 'id', 'options', 'price', 'sku', 'title'];
   const COLLECTION = ['description', 'fields', 'handle', 'id', 'image', 'products', 'products_count', 'title', 'url'];
-  const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'name', 'phone', 'whatsapp', 'whatsapp_digits'];
+  const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'logo', 'name', 'phone', 'whatsapp', 'whatsapp_digits'];
   const IMAGE = ['alt', 'height', 'src', 'width'];
 
   it('a product, its variants and its pictures', async () => {

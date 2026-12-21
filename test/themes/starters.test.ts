@@ -132,15 +132,13 @@ describe('THM-9: the three themes differ', () => {
 });
 
 describe('the fixed allow-list from choices to settings', () => {
-  it('maps palette, fonts, name, hours and WhatsApp to named settings and nothing else', () => {
+  it('maps palette, fonts, hours and WhatsApp to named settings and nothing else', () => {
     expect(settingsFor(CHOICES)).toEqual({
       color_primary: '#1f6f4a',
       color_on_primary: '#ffffff',
       color_accent: '#c2410c',
       font_ar: 'Cairo',
       font_en: 'Montserrat',
-      brand_name_ar: 'مطعم الندى',
-      brand_name_en: 'Al Nada',
       hours_ar: 'يوميًا ١٠ ص - ١١ م',
       hours_en: 'Daily 10am - 11pm',
       whatsapp_number: '+97455512345',
@@ -186,22 +184,23 @@ describe('applying a starter to a store', () => {
     expect(gateSeen[0]?.storeId).toBe(s.id);
   });
 
-  it('writes a logo choice into the logo setting', async () => {
+  it('does not copy the logo into the logo setting: the profile holds it (an override stays the merchant’s)', async () => {
     const s = await fresh('start-logo');
     const r = await starters.applyStarter(input(s.id, 'base', { ...CHOICES, logoMediaId: 'med_abc123' }));
     expect(r.ok).toBe(true);
     const saved = r.ok ? await versions.files(s.id, r.themeVersionId) : undefined;
-    expect(settingsOf(saved ?? {})['logo']).toBe('med_abc123');
+    expect(settingsOf(saved ?? {})['logo']).toBe('');
   });
 
-  it('leaves out what the merchant left out: no English name, no hours, no WhatsApp', async () => {
+  it('leaves out what the merchant left out: no hours, no WhatsApp', async () => {
     const s = await fresh('start-min');
     const choices: StarterChoices = { storeName: { ar: 'متجري' }, palette: CHOICES.palette, fonts: CHOICES.fonts, defaultLanguage: 'en' };
     const r = await starters.applyStarter(input(s.id, 'boutique', choices));
     expect(r.ok).toBe(true);
     const saved = r.ok ? await versions.files(s.id, r.themeVersionId) : undefined;
     const current = settingsOf(saved ?? {});
-    expect(current['brand_name_ar']).toBe('متجري');
+    // The name is the profile's (shop.name), not a copy that would outlive a rename.
+    expect(current['brand_name_ar']).toBe('');
     expect(current['brand_name_en']).toBe('');
     expect(current['whatsapp_number']).toBe('');
   });

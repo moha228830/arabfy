@@ -131,6 +131,7 @@ function build(locale: Locale): StorefrontData {
     phone: SAMPLE_SHOP.phone,
     whatsapp: SAMPLE_SHOP.whatsapp,
     description: pick(SAMPLE_SHOP.description, locale),
+    logo: undefined,
   };
 
   const searchable = [...published.values()].map((product) => ({

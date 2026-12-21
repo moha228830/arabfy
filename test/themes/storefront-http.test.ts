@@ -79,7 +79,7 @@ describe('routes and statuses', () => {
     const request = h.calls.renderRequests.at(-1);
     expect(request?.template).toBe(template);
     expect(request?.themeVersionId).toBe(alpha.versionId);
-    expect(request?.data).toEqual({ kind: 'store', storeId: alpha.id });
+    expect(request?.data).toEqual({ kind: 'store', storeId: alpha.id, mediaOrigin: 'http://media.stores.localhost' });
   });
 
   it('shows the product, in the store language, under the engine head', async () => {

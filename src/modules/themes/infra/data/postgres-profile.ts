@@ -13,6 +13,8 @@ export interface ProfileRow {
   readonly whatsapp: string | null;
   readonly description_ar: string;
   readonly description_en: string;
+  readonly logo_media_id: string | null;
+  readonly logo_content_type: string | null;
 }
 
 export interface Profile {
@@ -25,7 +27,7 @@ export function createProfile(session: RenderSession): Profile {
   function load(): Promise<ProfileRow> {
     loaded ??= session
       .query<ProfileRow>(
-        'SELECT name_ar, name_en, currency, locales, primary_locale, email, phone, whatsapp, description_ar, description_en FROM pub_stores_profile',
+        'SELECT name_ar, name_en, currency, locales, primary_locale, email, phone, whatsapp, description_ar, description_en, logo_media_id, logo_content_type FROM pub_stores_profile',
       )
       .then((r) => {
         const row = r.rows[0];
