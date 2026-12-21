@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type ReactElement }
 import type { MediaItem } from '../api/schemas.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { Empty, ErrorNotice, Loading, LoadFailed, PageHead } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 
 const PAGE = 48;
@@ -35,6 +36,7 @@ export function MediaScreen(): ReactElement {
     setView((was) => (was.state === 'ready' ? { state: 'ready', items: [...was.items, ...page.items], next: page.next } : was));
   }, [api, store.id]);
   const loadMore = useAction();
+  const confirm = useConfirm();
 
   async function choose(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const input = event.target;
@@ -48,7 +50,7 @@ export function MediaScreen(): ReactElement {
   }
 
   async function erase(id: string): Promise<void> {
-    if (!globalThis.confirm(tr('media.delete.confirm'))) return;
+    if (!(await confirm.ask(tr('media.delete.confirm')))) return;
     const done = await remove.run(async () => { await api.media.remove(store.id, id); return true; });
     if (done === undefined) return;
     notify(tr('media.deleted'));
@@ -57,6 +59,7 @@ export function MediaScreen(): ReactElement {
 
   return (
     <>
+      {confirm.dialog}
       <PageHead title={tr('media.title')} />
       <div className="card">
         <div className="field">

@@ -20,7 +20,6 @@ beforeAll(async () => {
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  page.on('dialog', (dialog) => void dialog.accept());
 });
 afterAll(async () => {
   await browser.close();
@@ -128,10 +127,12 @@ describe('custom content types, all field types', () => {
     await open('content/post');
     await page.getByRole('link', { name: /أول مقال/u }).click();
     await page.getByRole('button', { name: 'احذف الإدخال' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، تابع' }).click();
     await page.waitForURL(/\/content\/post$/u);
     await page.getByText('لا إدخالات بعد').waitFor();
     await open('content/post/edit');
     await page.getByRole('button', { name: 'احذف النوع' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، تابع' }).click();
     await page.waitForURL(/\/content$/u);
     await page.getByText('لا أنواع محتوى بعد').waitFor();
     expect(problems).toEqual([]);

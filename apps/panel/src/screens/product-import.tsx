@@ -28,13 +28,15 @@ export function ImportPanel({ onClose, onDone }: { readonly onClose: () => void;
     if (result === undefined) return;
     setReport(result);
     if (apply && result.applied) {
-      notify(tr('import.done', { products: result.products, variants: result.variants }));
+      notify(result.skippedCount > 0 ? tr('import.done.skipped', { products: result.products, variants: result.variants, skipped: result.skippedCount }) : tr('import.done', { products: result.products, variants: result.variants }));
       onDone();
       onClose();
     }
   }
 
   const clean = report !== undefined && !report.applied && report.errorCount === 0;
+  // Nothing to write when every product of the file is already in the store.
+  const something = clean && report.products > 0;
   return (
     <section className="card" aria-label={tr('import.title')}>
       <h2>{tr('import.title')}</h2>
@@ -48,7 +50,7 @@ export function ImportPanel({ onClose, onDone }: { readonly onClose: () => void;
         <button type="button" className="bordered" disabled={action.busy || csv === undefined} onClick={() => void run(false)}>
           {action.busy ? tr('import.previewing') : tr('import.preview')}
         </button>
-        <button type="button" className="primary" disabled={action.busy || !clean} onClick={() => void run(true)}>
+        <button type="button" className="primary" disabled={action.busy || !something} onClick={() => void run(true)}>
           {tr('import.apply')}
         </button>
         <button type="button" className="bordered" onClick={onClose}>
@@ -57,7 +59,32 @@ export function ImportPanel({ onClose, onDone }: { readonly onClose: () => void;
       </div>
       {report === undefined ? null : (
         <div role="status">
-          {clean ? <p className="notice">{tr('import.clean')} {tr('import.summary', { products: report.products, variants: report.variants })}</p> : null}
+          {clean ? <p className="notice">{tr('import.clean')} {something ? tr('import.summary', { products: report.products, variants: report.variants }) : tr('import.nothing_new')}</p> : null}
+          {report.skippedCount === 0 ? null : (
+            <>
+              <p className="notice">
+                {tr('import.skipped', { count: report.skippedCount })} {report.skipped.length < report.skippedCount ? tr('import.skipped.shown', { shown: report.skipped.length }) : ''}
+              </p>
+              <div className="table-wrap">
+                <table aria-label={tr('import.skipped.table')}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tr('import.col.line')}</th>
+                      <th scope="col">{tr('import.col.handle')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.skipped.map((skip) => (
+                      <tr key={`${String(skip.line)}-${skip.handle}`}>
+                        <td>{skip.line}</td>
+                        <td dir="ltr">{skip.handle}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
           {report.errorCount === 0 ? null : (
             <>
               <p className="notice warn">

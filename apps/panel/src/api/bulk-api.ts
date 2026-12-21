@@ -13,6 +13,9 @@ export const ImportReport = z.object({
   variants: z.number().int().nonnegative(),
   errors: z.array(z.object({ line: z.number().int().nonnegative(), code: z.string() })),
   errorCount: z.number().int().nonnegative(),
+  /** Products of the file the store already has (by handle): left out, not wrong. */
+  skipped: z.array(z.object({ line: z.number().int().nonnegative(), handle: z.string() })).default([]),
+  skippedCount: z.number().int().nonnegative().default(0),
 });
 export type ImportReport = z.infer<typeof ImportReport>;
 

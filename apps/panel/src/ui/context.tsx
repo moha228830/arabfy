@@ -13,6 +13,8 @@ export interface PanelContextValue {
   readonly notify: (message: string) => void;
   /** Asks again for the unread count the frame shows; a screen calls it after it marked notices read. */
   readonly refreshUnread?: () => void;
+  /** Asks again for the account's stores, for the name in the frame after a screen changed it. */
+  readonly refreshStores?: () => void;
 }
 
 export const PanelContext = createContext<PanelContextValue | undefined>(undefined);

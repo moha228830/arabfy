@@ -303,8 +303,8 @@ describe('form submissions', () => {
     await page.reload();
     await page.getByRole('row', { name: /سارة/u }).waitFor();
     await page.screenshot({ path: `${SHOTS}submissions.ar.png` });
-    page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'احذف الرسالة' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، تابع' }).click();
     await page.getByText('لا رسائل بعد').waitFor();
   });
 });
@@ -322,8 +322,8 @@ describe('the media library', () => {
     await page.screenshot({ path: `${SHOTS}media.ar.png` });
     const library = await api('/media', MediaPage);
     expect(library.items).toHaveLength(1);
-    page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'احذف الملف' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، تابع' }).click();
     await page.getByText('لا ملفات بعد').waitFor();
   });
 
@@ -349,8 +349,8 @@ describe('the staff screen', () => {
     await page.getByRole('button', { name: 'إغلاق' }).click();
     const invites = page.locator('table', { has: page.getByText('helper@example.com') });
     await invites.getByText('الطلبات والزبائن').waitFor();
-    page.once('dialog', (dialog) => void dialog.accept());
     await invites.getByRole('button', { name: 'إلغاء الدعوة' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، تابع' }).click();
     await page.getByText('helper@example.com').waitFor({ state: 'detached' });
   });
 

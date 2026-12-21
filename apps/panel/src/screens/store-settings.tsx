@@ -74,7 +74,7 @@ function AddressCard({ profile }: { readonly profile: StoreProfile }): ReactElem
 }
 
 function Form({ profile, onSaved }: { readonly profile: StoreProfile; readonly onSaved: (next: StoreProfile) => void }): ReactElement {
-  const { api, lang, tr, notify } = usePanel();
+  const { api, lang, tr, notify, refreshStores } = usePanel();
   const store = useStore();
   const [draft, setDraft] = useState<Draft>(() => draftOf(profile));
   const [problem, setProblem] = useState<'name' | 'languages' | undefined>(undefined);
@@ -120,6 +120,8 @@ function Form({ profile, onSaved }: { readonly profile: StoreProfile; readonly o
     );
     if (saved === undefined) return;
     onSaved(saved);
+    // The save renames the store too: the name in the sidebar is read from the list of stores, so ask for it again.
+    refreshStores?.();
     setDraft(draftOf(saved));
     notify(tr('general.saved'));
   }

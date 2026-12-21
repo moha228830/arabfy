@@ -73,9 +73,11 @@ export function Empty({ title, hint, children }: { readonly title?: string; read
   );
 }
 
-export function StatusPill({ status }: { readonly status: string }): ReactElement {
+/** The state of a product, a collection or an entry; `of="store"` is the state of the store itself (under review, suspended, closed). */
+export function StatusPill({ status, of = 'item' }: { readonly status: string; readonly of?: 'item' | 'store' }): ReactElement {
   const { lang } = usePanel();
-  return <span className={status === 'active' ? 'pill live' : status === 'archived' ? 'pill warn' : 'pill'}>{named(lang, 'status.', status)}</span>;
+  const warn = of === 'store' ? status === 'suspended' || status === 'closed' || status === 'pending_review' : status === 'archived';
+  return <span className={status === 'active' ? 'pill live' : warn ? 'pill warn' : 'pill'}>{named(lang, of === 'store' ? 'store.status.' : 'status.', status)}</span>;
 }
 
 /** The confirmation of a save, announced politely and shown for a few seconds. */

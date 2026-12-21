@@ -28,6 +28,8 @@ export interface StoreRecord {
 /** A store in an account's list, with what that account is in it. */
 export interface StoreListing extends StoreRecord {
   readonly role: MemberRole;
+  /** The staff groups the account holds in it (none for an owner). */
+  readonly groups: readonly StaffGroup[];
 }
 
 export interface MemberRecord {
@@ -43,6 +45,8 @@ export interface ProfilePatch {
   readonly nameEn?: string;
   /** In the stored form `+<code><national>`, or empty to clear. */
   readonly whatsapp?: string;
+  /** A picture of this store; refused (false) when it is not one. */
+  readonly logoMediaId?: string;
 }
 
 /** The profile as stored, with the type of the logo's file (the address of a picture needs it). */
@@ -116,7 +120,8 @@ export interface StoreTransaction {
   /** The store this transaction was opened for. */
   store(): Promise<StoreRecord | undefined>;
   rename(name: string): Promise<void>;
-  updateProfile(patch: ProfilePatch): Promise<void>;
+  /** False when the logo named is not a picture of this store; nothing is written then. */
+  updateProfile(patch: ProfilePatch): Promise<boolean>;
   profile(): Promise<ProfileRecord | undefined>;
   /** Writes the settings; false when the logo is not an image of this store's library. */
   saveProfile(save: ProfileSave, at: Date): Promise<boolean>;

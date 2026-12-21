@@ -6,10 +6,11 @@ import type { Coupon } from '../api/sales-schemas.ts';
 import { named, type Lang, type MessageKey } from '../lib/i18n.ts';
 import { digitsOf, formatMinor, minorToMajor } from '../lib/money.ts';
 import { cursorPages } from '../lib/paging.ts';
-import { couponBody, type CouponForm } from '../lib/sales-forms.ts';
+import { couponBody, percentText, type CouponForm } from '../lib/sales-forms.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { SelectField, TextField } from '../ui/fields.tsx';
 import { Empty, ErrorNotice, Loaded } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 
@@ -45,7 +46,7 @@ export function CouponsSection(): ReactElement {
 }
 
 function valueOf(coupon: Coupon, currency: string, lang: Lang, say: (key: MessageKey, gaps: Record<string, string>) => string): string {
-  if (coupon.kind === 'percent') return say('coupons.value.percent', { value: coupon.percent ?? '' });
+  if (coupon.kind === 'percent') return say('coupons.value.percent', { value: percentText(coupon.percent ?? '') });
   return coupon.amountMinor === null ? '' : formatMinor(coupon.amountMinor, currency, lang);
 }
 
@@ -53,9 +54,10 @@ function CouponTable({ coupons, chosen, onChoose, onDeleted }: { readonly coupon
   const { api, lang, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
+  const confirm = useConfirm();
 
   async function remove(coupon: Coupon): Promise<void> {
-    if (!globalThis.confirm(tr('coupons.delete.confirm'))) return;
+    if (!(await confirm.ask(tr('coupons.delete.confirm')))) return;
     const done = await action.run(async () => {
       await api.coupons.remove(store.id, coupon.id);
       return true;
@@ -67,6 +69,7 @@ function CouponTable({ coupons, chosen, onChoose, onDeleted }: { readonly coupon
 
   return (
     <>
+      {confirm.dialog}
       <ErrorNotice error={action.error} />
       <div className="table-wrap">
         <table aria-label={tr('coupons.table')}>
@@ -111,7 +114,7 @@ const formOf = (coupon: Coupon | undefined, digits: number): CouponForm =>
     : {
         code: coupon.code,
         kind: coupon.kind === 'fixed' ? 'fixed' : 'percent',
-        percent: coupon.percent ?? '',
+        percent: percentText(coupon.percent ?? ''),
         amount: coupon.amountMinor === null ? '' : minorToMajor(coupon.amountMinor, digits),
         maxUses: coupon.maxUses === null ? '' : String(coupon.maxUses),
         expires: coupon.expiresAt === null ? '' : coupon.expiresAt.slice(0, 10),
@@ -160,7 +163,8 @@ function CouponEditor({ coupon, onSaved }: { readonly coupon: Coupon | undefined
       )}
       <div className="field-pair">
         <TextField label={tr('coupons.maxUses')} value={form.maxUses} onChange={(maxUses) => change({ maxUses })} dir="ltr" inputMode="numeric" hint={tr('coupons.maxUses.hint')} error={say(errors.maxUses)} />
-        <TextField label={tr('coupons.expires')} value={form.expires} onChange={(expires) => change({ expires })} type="date" dir="ltr" hint={tr('coupons.expires.hint')} error={say(errors.expires)} />
+        {/* Written, not picked: a day picker is drawn in the browser's language, which may not be the panel's. */}
+        <TextField label={tr('coupons.expires')} value={form.expires} onChange={(expires) => change({ expires })} dir="ltr" inputMode="numeric" placeholder={tr('coupons.expires.placeholder')} maxLength={10} hint={tr('coupons.expires.hint')} error={say(errors.expires)} />
       </div>
       <ErrorNotice error={action.error} />
       <button type="submit" className="primary" disabled={action.busy}>

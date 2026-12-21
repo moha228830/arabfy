@@ -8,7 +8,7 @@ import { contextOf, requireAdmin, type AdminDeps } from './context.ts';
 import { platformMetrics } from './metrics.ts';
 import type { PlatformMetrics } from './metrics-types.ts';
 import { changeStorePlan, storePlan, type PlanChanged, type StorePlan } from './plan-change.ts';
-import { accessLog, currentEntry, enterStore, entryActors, entryAuthenticator, leaveStore, type Entry, type EntryInput, type EntryView } from './entry.ts';
+import { accessLog, currentEntry, enterStore, entryActors, entryAuthenticator, leaveEntry, leaveStore, type CurrentEntry, type Entry, type EntryInput } from './entry.ts';
 import {
   approveStore,
   auditLog,
@@ -52,7 +52,9 @@ export interface Admin {
   enterStore(principal: Principal | undefined, storeId: string, input: EntryInput): Promise<Entry>;
   leaveStore(principal: Principal | undefined, storeId: string): Promise<void>;
   /** The merchant panel's banner: the entry a bearer principal is inside. */
-  currentEntry(principal: Principal | undefined): Promise<EntryView | undefined>;
+  currentEntry(principal: Principal | undefined): Promise<CurrentEntry | undefined>;
+  /** The admin leaves with the entry token the panel holds. */
+  leaveEntry(principal: Principal | undefined): Promise<void>;
   /** What the merchant reads in their own log. */
   accessLog(principal: Principal | undefined, storeId: string): ReturnType<typeof accessLog>;
   /** The merchant surface's authenticator and actor resolver, taught the entry (wrap the identity and stores ones with these). */
@@ -94,6 +96,7 @@ export function createAdmin(deps: AdminDeps): Admin {
     enterStore: (p, id, input) => enterStore(ctx, p, id, input),
     leaveStore: (p, id) => leaveStore(ctx, p, id),
     currentEntry: (p) => currentEntry(ctx, p),
+    leaveEntry: (p) => leaveEntry(ctx, p),
     accessLog: (p, id) => accessLog(ctx, p, id),
     entryAuthenticator: (inner) => entryAuthenticator(ctx, inner),
     entryActors: (inner) => entryActors(ctx, inner),

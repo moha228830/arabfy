@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { createApi } from './api/api.ts';
 import { createDownload } from './api/download.ts';
 import { createHttp } from './api/http.ts';
+import { canOpen } from './lib/access.ts';
 import { assertNever } from './lib/never.ts';
 import type { StoreSummary } from './api/schemas.ts';
 import { t, type Lang } from './lib/i18n.ts';
 import { readEntryToken, readLanguage, readToken, writeLanguage, applyDocumentLanguage } from './lib/session.ts';
-import { useRoute } from './lib/use-route.ts';
+import { go, useRoute } from './lib/use-route.ts';
 import type { Route } from './lib/router.ts';
-import { NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
+import { NoAccessScreen, NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
 import { AdminAccessScreen } from './screens/admin-access.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
@@ -135,14 +136,30 @@ export function App(): ReactElement {
   }, [lang]);
 
   const signedIn = (readEntryToken(globalThis.sessionStorage) ?? readToken(globalThis.localStorage)) !== undefined;
-  const stores = useLoad<readonly StoreSummary[]>(() => (signedIn ? api.stores.list() : Promise.resolve([])), `stores:${String(signedIn)}`);
+  // The platform team inside a store (UI-9) has no stores of its own: its one store is the one the entry is inside.
+  const inEntry = readEntryToken(globalThis.sessionStorage) !== undefined;
+  const stores = useLoad<readonly StoreSummary[]>(
+    () => {
+      if (!signedIn) return Promise.resolve([]);
+      if (!inEntry) return api.stores.list();
+      return api.account.adminEntry().then((entry) => (entry.active && entry.store !== undefined ? [entry.store] : []));
+    },
+    `stores:${String(signedIn)}:${String(inEntry)}`,
+  );
   const account = useLoad(() => (signedIn ? api.account.me() : Promise.reject(new Error('no session'))), `account:${String(signedIn)}`);
   const email = account.load.state === 'ready' ? account.load.data.email : undefined;
 
   const storeId = 'storeId' in route ? route.storeId : undefined;
   const { unread, refresh: refreshUnread } = useUnread(api, signedIn && !expired ? storeId : undefined, route.screen);
-  const panel: PanelContextValue = useMemo(() => ({ api, lang, setLang, notify, refreshUnread }), [api, lang, setLang, notify, refreshUnread]);
+  const reloadStores = stores.reload;
+  const panel: PanelContextValue = useMemo(() => ({ api, lang, setLang, notify, refreshUnread, refreshStores: reloadStores }), [api, lang, setLang, notify, refreshUnread, reloadStores]);
   const store = stores.load.state === 'ready' && storeId !== undefined ? stores.load.data.find((s) => s.id === storeId) : undefined;
+
+  // An entry opens on the store it is inside, not on a list of stores that has only that one in it.
+  const entryStore = inEntry && stores.load.state === 'ready' ? stores.load.data[0] : undefined;
+  useEffect(() => {
+    if (entryStore !== undefined && route.screen === 'stores') go({ screen: 'home', storeId: entryStore.id });
+  }, [entryStore, route.screen]);
 
   let body: ReactElement;
   if (!signedIn || expired) body = route.screen === 'invite' && !expired ? <InviteSignIn /> : <SignInScreen expired={expired} />;
@@ -152,6 +169,7 @@ export function App(): ReactElement {
   else if (stores.load.state === 'loading') body = <Loading />;
   else if (stores.load.state === 'error') body = <LoadFailed error={stores.load.error} onRetry={stores.reload} />;
   else if (store === undefined) body = <NotFoundScreen />;
+  else if (!canOpen(store, route.screen)) body = <NoAccessScreen storeId={store.id} />;
   else body = <StoreContext.Provider value={store}>{screenOf(route, store)}</StoreContext.Provider>;
 
   return (

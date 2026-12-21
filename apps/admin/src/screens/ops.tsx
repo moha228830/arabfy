@@ -2,6 +2,7 @@
 import { useState, type ReactElement } from 'react';
 import { Allowlist, Health, JobPage, RequestPage, type RequestRow, Usage } from '../schemas.ts';
 import { CapForm } from './cap.tsx';
+import { requestNeed } from '../request-text.ts';
 import { money, named, useConsole } from '../i18n.ts';
 import { Empty, ErrorLine, Field, Loaded, Pager, StatusPill, useAction, useLoad, when } from '../ui.tsx';
 
@@ -57,7 +58,7 @@ export function RequestsScreen(): ReactElement {
                       <tr key={r.id}>
                         <td>
                           <strong>{r.name ?? ''}</strong> <small>{named(lang, 'kind.', r.kind)}</small>
-                          <div>{r.need}</div>
+                          <div>{requestNeed(lang, r.kind, r.need)}</div>
                           {r.accountEmail === null || r.accountEmail === undefined ? null : (
                             <small>
                               {tr('requests.account')}: <span dir="ltr">{r.accountEmail}</span>

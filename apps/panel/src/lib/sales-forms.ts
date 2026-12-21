@@ -33,6 +33,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const MAX_USES = 100_000_000;
 const BASIS_POINTS_IN_FULL = 1_000_000;
 
+/** A percent the server keeps with four decimals («10.0000»), as a person writes it («10»). */
+export function percentText(value: string): string {
+  return value.includes('.') ? value.replace(/\.?0+$/u, '') : value;
+}
+
 function percentOf(text: string): string | undefined {
   const normal = normaliseNumber(text);
   const match = PERCENT.exec(normal);

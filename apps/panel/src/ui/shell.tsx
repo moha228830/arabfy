@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { StoreSummary } from '../api/schemas.ts';
 import type { MessageKey } from '../lib/i18n.ts';
 import { hashOf, type Route } from '../lib/router.ts';
+import { canOpen } from '../lib/access.ts';
 import { usePanel } from './context.tsx';
 import { EntryBanner } from './entry-banner.tsx';
 import { MobileNav, type NavEntry } from './mobile-nav.tsx';
@@ -47,10 +48,12 @@ const BAR: readonly NavItem['label'][] = ['nav.home', 'nav.orders', 'nav.product
 export function Shell({ route, store, email, toast, unread, children }: { readonly unread?: number | undefined; readonly route: Route; readonly store: StoreSummary | undefined; readonly email: string | undefined; readonly toast: ReactNode; readonly children: ReactNode }): ReactElement {
   const { lang, setLang, tr } = usePanel();
   const other = lang === 'ar' ? 'en' : 'ar';
+  // Only the areas this account can open (spec 3): the sidebar, the phone bar and its menu all draw from this one list.
+  const reachable = store === undefined ? [] : NAV.filter((item) => canOpen(store, item.screens[0] ?? 'home'));
   const entries: readonly (NavEntry & { readonly name: NavItem['label'] })[] =
     store === undefined
       ? []
-      : NAV.map((item) => {
+      : reachable.map((item) => {
           const target = item.route(store.id);
           return { name: item.label, key: item.label, label: tr(item.label), href: hashOf(target), current: isHere(item, route), count: item.badge === true ? unread : undefined, soon: item.soon === true ? tr('nav.soon') : undefined };
         });
@@ -81,7 +84,7 @@ export function Shell({ route, store, email, toast, unread, children }: { readon
         {store === undefined ? null : (
           <nav className="nav" aria-label={tr('nav.label')}>
             <div className="store-name">{store.name}</div>
-            {NAV.map((item) => {
+            {reachable.map((item) => {
               const target = item.route(store.id);
               return (
                 <a key={item.label} href={hashOf(target)} {...(isHere(item, route) ? { 'aria-current': 'page' as const } : {})}>

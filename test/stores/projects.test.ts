@@ -2,8 +2,11 @@
 // Spec 13.2 and 13.3 (GET and POST /api/projects, rename, star, change link).
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { OWNER_SCOPES, scopesOfGroups } from '../../src/kernel/actor.ts';
 import { isAppError } from '../../src/kernel/errors.ts';
 import { account, admin, adminActor, createRig, makeActiveStore, makeStore, mustActor, ownerActor, START, DAY, type Rig } from './kit.ts';
+
+const sorted = (scopes: Iterable<string>): string[] => [...scopes].toSorted((x, y) => x.localeCompare(y));
 
 let rig: Rig;
 
@@ -39,6 +42,7 @@ describe('creating a store', () => {
       currency: 'KWD',
       locale: 'ar',
       role: 'owner',
+      scopes: [...OWNER_SCOPES].toSorted((a, b) => a.localeCompare(b)),
       createdAt: START,
     });
     const row = await rig.td.admin.query('SELECT owner_account_id, default_locale FROM stores WHERE id = $1', [store.id]);
@@ -89,6 +93,20 @@ describe('listing my stores', () => {
     const list = await rig.service.listMyStores(me);
     expect(list.map((s) => `${s.subdomain}:${s.role}`).toSorted((a, b) => a.localeCompare(b))).toEqual(['list-mine:owner', 'list-theirs:staff']);
     expect(list.find((s) => s.id === mine.store.id)).toEqual(mine.store);
+  });
+
+  it('says what the caller may do in each store: everything for the owner, the groups\' scopes for staff, nothing for a member with no group', async () => {
+    const me = account();
+    const mine = await makeStore(rig, me, { name: 'Mine', subdomain: 'scopes-mine' });
+    const a = await makeStore(rig, account(), { name: 'A', subdomain: 'scopes-a' });
+    const b = await makeStore(rig, account(), { name: 'B', subdomain: 'scopes-b' });
+    await rig.service.inviteStaff(ownerActor(a.owner, a.store.id), { accountId: me.id, groups: ['catalog'] });
+    await rig.service.inviteStaff(ownerActor(b.owner, b.store.id), { accountId: me.id, groups: [] });
+    const list = await rig.service.listMyStores(me);
+    expect(list.find((s) => s.id === mine.store.id)?.scopes).toEqual(sorted(OWNER_SCOPES));
+    expect(list.find((s) => s.id === a.store.id)?.scopes).toEqual(sorted(scopesOfGroups(['catalog'])));
+    expect(list.find((s) => s.id === a.store.id)?.scopes).not.toContain('read_orders');
+    expect(list.find((s) => s.id === b.store.id)?.scopes).toEqual([]);
   });
 
   it('puts starred stores first, then the newest', async () => {

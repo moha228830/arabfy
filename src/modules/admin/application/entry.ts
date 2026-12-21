@@ -5,13 +5,14 @@
 // table. While it lasts, the admin holds the platform admin's reading scopes in THAT store through a
 // bearer token that only the merchant panel takes, and writes nothing.
 import type { Actor, Principal } from '../../../kernel/actor.ts';
+import { PLATFORM_ADMIN_STORE_SCOPES } from '../../../kernel/permissions.ts';
+import type { StoreSummary } from '../../stores/index.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { SessionAuthenticator, StoreActorResolver } from '../../../kernel/http/auth.ts';
 import { ENTRY_MS, ENTRY_TOKEN_PREFIX, REASON_MAX, REASON_MIN } from '../domain/rules.ts';
 import { hashSecret, newToken } from '../domain/secrets.ts';
 import { acceptStep } from '../domain/totp.ts';
 import { knownStoreId, requireAdmin, type AdminContext } from './context.ts';
-import type { EntryRecord } from './ports.ts';
 import { mfaRefused } from './sign-in.ts';
 
 export interface EntryInput {
@@ -38,7 +39,6 @@ export interface EntryView {
   readonly endedAt: Date | undefined;
 }
 
-const view = (e: EntryRecord): EntryView => ({ id: e.id, storeId: e.storeId, reason: e.reason, startedAt: e.startedAt, expiresAt: e.expiresAt, endedAt: e.endedAt });
 
 export async function enterStore(ctx: AdminContext, principal: Principal | undefined, storeIdText: string, input: EntryInput): Promise<Entry> {
   const admin = await requireAdmin(ctx, principal);
@@ -100,15 +100,49 @@ export async function leaveStore(ctx: AdminContext, principal: Principal | undef
   });
 }
 
+/** An entry as the merchant panel needs it: the store too, drawn as the admin is in it (reading only), so the panel opens it. */
+export interface CurrentEntry extends Omit<EntryView, 'reason' | 'endedAt'> {
+  readonly store: StoreSummary;
+}
+
 /**
  * For the banner of the merchant panel: the entry the bearer principal is inside, or undefined for
  * everyone else. The principal came from the entry token, so this reads the one live entry of that admin.
+ * It names the store, because the panel lists "my stores" and an admin has none of his own.
  */
-export async function currentEntry(ctx: AdminContext, principal: Principal | undefined): Promise<EntryView | undefined> {
+export async function currentEntry(ctx: AdminContext, principal: Principal | undefined): Promise<CurrentEntry | undefined> {
   if (principal?.kind !== 'platform_admin') return undefined;
   const live = await ctx.entries.liveEntriesOf(principal.id, ctx.clock.now());
   const first = live[0];
-  return first === undefined ? undefined : view(first);
+  if (first === undefined) return undefined;
+  const found = await ctx.reader.storeDetail(first.storeId);
+  if (found === undefined) return undefined;
+  const store: StoreSummary = {
+    id: found.id,
+    name: found.name,
+    subdomain: found.subdomain,
+    status: found.status,
+    starred: false,
+    currency: found.currency,
+    locale: found.locale,
+    role: 'platform_admin',
+    scopes: [...PLATFORM_ADMIN_STORE_SCOPES].toSorted((a, b) => a.localeCompare(b)),
+    createdAt: found.createdAt,
+  };
+  return { id: first.id, storeId: first.storeId, startedAt: first.startedAt, expiresAt: first.expiresAt, store };
+}
+
+/** The admin leaves with the entry token the panel holds (the admin's own session is on another host): ends that entry. */
+export async function leaveEntry(ctx: AdminContext, principal: Principal | undefined): Promise<void> {
+  const admin = await requireAdmin(ctx, principal);
+  const now = ctx.clock.now();
+  for (const live of await ctx.entries.liveEntriesOf(admin.id, now)) {
+    await ctx.entries.inStore(live.storeId, async (tx) => {
+      if (await tx.endEntry(live.id, now)) {
+        await tx.audit({ id: ctx.newId(), adminAccountId: admin.id, action: 'admin.entry.ended', entryId: live.id, details: { by: 'admin' }, at: now });
+      }
+    });
+  }
 }
 
 /** What the merchant reads in their own log: every entry into their store, newest first. Owners only. */

@@ -5,18 +5,20 @@ import type { BulkAction, BulkResult } from '../api/bulk-api.ts';
 import { named } from '../lib/i18n.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 
 export function BulkBar({ ids, onClear, onDone }: { readonly ids: readonly string[]; readonly onClear: () => void; readonly onDone: () => void }): ReactElement {
   const { api, lang, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
+  const confirm = useConfirm();
   const [status, setStatus] = useState<'draft' | 'active' | 'archived'>('active');
   const [percent, setPercent] = useState('');
   const [skipped, setSkipped] = useState<BulkResult['skipped']>([]);
 
   async function apply(body: BulkAction, ask: string): Promise<void> {
-    if (!globalThis.confirm(ask)) return;
+    if (!(await confirm.ask(ask))) return;
     const result = await action.run(() => api.bulk.update(store.id, { ids, action: body }));
     if (result === undefined) return;
     notify(tr('bulk.done', { count: result.updated.length }));
@@ -27,6 +29,7 @@ export function BulkBar({ ids, onClear, onDone }: { readonly ids: readonly strin
 
   return (
     <section className="card" aria-label={tr('bulk.bar')}>
+      {confirm.dialog}
       <p role="status">{tr('bulk.selected', { count: ids.length })}</p>
       <div className="row">
         <button type="button" className="bordered" disabled={action.busy} onClick={() => void apply({ kind: 'status', status: 'archived' }, tr('bulk.archive.confirm', { count: ids.length }))}>

@@ -46,13 +46,17 @@ const EXACT = {
   'POST /v1/account/logout': 'audit.s.account.logout',
   'POST /v1/account/recovery-codes': 'audit.s.account.codes',
   'POST /v1/account/email/verify': 'audit.s.account.email',
+  'POST /v1/invites/preview': 'audit.s.invite.preview',
+  'POST /v1/invites/accept': 'audit.s.invite.accept',
+  'DELETE /v1/impersonation': 'audit.s.admin.leave',
 } as const satisfies Readonly<Record<string, Key>>;
 
 /** What the action filter offers: the lines that stand for something an admin or a merchant decided (the edge's refused attempts are left to the details). */
 export const AUDIT_ACTIONS: readonly string[] = Object.keys(EXACT).filter((action) => !action.startsWith('POST /v1/admin/stores/') && !action.startsWith('POST /v1/account/'));
 
-const NOUNS = ['products', 'collections', 'coupons', 'delivery-zones', 'orders', 'settings', 'checkout-settings', 'media', 'members', 'policies', 'blocklist', 'inventory', 'content'] as const;
+const NOUNS = ['products', 'collections', 'coupons', 'delivery-zones', 'orders', 'settings', 'checkout-settings', 'media', 'members', 'policies', 'blocklist', 'inventory', 'content', 'catalog'] as const;
 const ROUTE = /^(POST|PUT|PATCH|DELETE) \/v1\/stores\/:storeId\/([a-z-]+)(.*)$/u;
+const ANY_ROUTE = /^(POST|PUT|PATCH|DELETE) (\/[^\s]*)$/u;
 const MARK = '\u0001';
 const GAP = /\{([a-zA-Z]+)\}/gu;
 
@@ -68,6 +72,14 @@ function verbOf(method: string, rest: string): Key {
   if (method === 'DELETE') return 'audit.v.delete';
   // An action on a thing that exists (an order's confirm, a product's publish) is a change; a bare POST makes one.
   return method === 'POST' && rest === '' ? 'audit.v.add' : 'audit.v.change';
+}
+
+/** The words of a path that name a thing: no version, no surface, no placeholder («/api/projects/:id/attachments» is «projects attachments»). */
+function targetOf(path: string): string {
+  return path
+    .split('/')
+    .filter((part) => part !== '' && !part.startsWith(':') && part !== 'v1' && part !== 'api')
+    .join(' ');
 }
 
 function actorWord(lang: Lang, actorKind: string | null | undefined): string {
@@ -86,8 +98,17 @@ function parts(lang: Lang, line: AuditLine): { key: Key; gaps: Record<string, st
   const route = ROUTE.exec(line.action);
   if (route !== null) {
     gaps.verb = t(lang, verbOf(route[1] ?? '', route[3] ?? ''));
-    gaps.what = t(lang, nounKey(route[2] ?? ''));
-    return { key: 'audit.s.route', gaps };
+    const known = NOUNS.some((noun) => noun === route[2]);
+    gaps.what = known ? t(lang, nounKey(route[2] ?? '')) : (route[2] ?? '');
+    return { key: known ? 'audit.s.route' : 'audit.s.route.named', gaps };
+  }
+  // Any other route: the verb its method stands for and the words of its path («projects attachments»), so the line says what was done and to what.
+  const other = ANY_ROUTE.exec(line.action);
+  const target = other === null ? '' : targetOf(other[2] ?? '');
+  if (other !== null && target !== '') {
+    gaps.verb = t(lang, verbOf(other[1] ?? '', /\/:[A-Za-z]+/u.test(other[2] ?? '') ? '/x' : ''));
+    gaps.what = target;
+    return { key: line.action.includes('/v1/stores/') ? 'audit.s.other.target.store' : 'audit.s.other.target', gaps };
   }
   return { key: line.action.includes('/v1/stores/') ? 'audit.s.other.store' : 'audit.s.other', gaps };
 }

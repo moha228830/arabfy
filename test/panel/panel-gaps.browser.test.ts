@@ -245,10 +245,10 @@ describe('the pictures of a product', () => {
     const attached = (await pictures())[0];
     await openPanel('media');
     await page.locator('main img').first().waitFor();
-    page.once('dialog', (dialog) => void dialog.accept());
     const library = await call('GET', '/media', MediaPage);
     const index = library.items.findIndex((item) => item.id === attached?.mediaId);
     await page.getByRole('button', { name: `احذف الملف ${String(index + 1)}` }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، تابع' }).click();
     await expect.poll(async () => (await pictures()).length).toBe(0);
   });
 });

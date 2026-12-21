@@ -60,6 +60,12 @@ export const COMMON = {
   'notfound.title': { ar: 'الصفحة غير موجودة', en: 'Page not found' },
   'notfound.body': { ar: 'لا يوجد في اللوحة شيء بهذا العنوان.', en: 'There is nothing at this address in the panel.' },
   'notfound.link': { ar: 'إلى متاجري', en: 'Go to my stores' },
+  'confirm.title': { ar: 'تأكيد الإجراء', en: 'Confirm the action' },
+  'confirm.yes': { ar: 'نعم، تابع', en: 'Yes, go on' },
+  'confirm.no': { ar: 'إلغاء', en: 'Cancel' },
+  'noaccess.title': { ar: 'لا تملك صلاحية هذه الشاشة', en: 'You have no access to this screen' },
+  'noaccess.body': { ar: 'هذا الحساب لا يملك صلاحية فتح هذه الشاشة في هذا المتجر. اطلب من مالك المتجر إضافة الصلاحية إن احتجتها.', en: 'This account has no permission to open this screen in this store. Ask the store owner to add the permission if you need it.' },
+  'noaccess.link': { ar: 'إلى الرئيسية', en: 'Go to the overview' },
 
   'state.loading': { ar: 'جارٍ التحميل…', en: 'Loading…' },
   'state.retry': { ar: 'أعد المحاولة', en: 'Try again' },

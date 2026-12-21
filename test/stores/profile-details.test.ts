@@ -3,6 +3,7 @@
 // storefront shows (spec 12.1, 13.2). Owner only; the number is read by the store's own country.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { account, adminActor, admin, confirmEmail, createRig, ownerActor, uniqueSubdomain, type Rig } from './kit.ts';
+import { createMediaRow } from './settings-kit.ts';
 
 let rig: Rig;
 beforeAll(async () => {
@@ -61,3 +62,26 @@ describe('updateProfile', () => {
     expect(await profileOf(b.storeId)).toMatchObject({ name_en: '', whatsapp: null });
   });
 });
+
+async function logoOf(storeId: string): Promise<string | null | undefined> {
+  const r = await rig.td.admin.query<{ logo: string | null }>('SELECT logo_media_id::text AS logo FROM store_profile WHERE store_id = $1', [storeId]);
+  return r.rows[0]?.logo;
+}
+
+describe('updateProfile with a logo (a start from a ready theme)', () => {
+  it('keeps a picture of the store as its logo, which the themes show as shop.logo', async () => {
+    const { owner, storeId } = await made();
+    const media = await createMediaRow(rig.td, storeId, 'image/png');
+    await rig.service.updateProfile(ownerActor(owner, storeId), { logoMediaId: media });
+    expect(await logoOf(storeId)).toBe(media);
+  });
+
+  it('refuses a picture of another store, and leaves the logo as it was', async () => {
+    const a = await made();
+    const b = await made();
+    const theirs = await createMediaRow(rig.td, b.storeId, 'image/png');
+    await expect(rig.service.updateProfile(ownerActor(a.owner, a.storeId), { logoMediaId: theirs })).rejects.toMatchObject({ code: 'store.logo_invalid' });
+    expect(await logoOf(a.storeId)).toBeNull();
+  });
+});
+

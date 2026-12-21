@@ -42,6 +42,23 @@ export function StoresScreen({ stores }: { readonly stores: Loader<readonly Stor
   );
 }
 
+/** A screen the account's permissions do not reach: said plainly, not as a failed load. */
+export function NoAccessScreen({ storeId }: { readonly storeId: string }): ReactElement {
+  const { tr } = usePanel();
+  return (
+    <>
+      <PageHead title={tr('noaccess.title')} />
+      <Empty hint={tr('noaccess.body')}>
+        <p>
+          <a className="btn bordered" href={hashOf({ screen: 'home', storeId })}>
+            {tr('noaccess.link')}
+          </a>
+        </p>
+      </Empty>
+    </>
+  );
+}
+
 export function NotFoundScreen(): ReactElement {
   const { tr } = usePanel();
   return (

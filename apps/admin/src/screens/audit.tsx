@@ -45,10 +45,9 @@ function Line({ row }: { readonly row: AuditRow }): ReactElement {
         </details>
       </td>
       <td>
-        {actor}
+        <div>{actor}</div>
         {row.actorEmail === null || row.actorEmail === undefined ? null : (
-          <small dir="ltr">
-            {' '}
+          <small dir="ltr" className="audit-email" style={{ display: 'block' }}>
             {row.actorEmail}
           </small>
         )}

@@ -12,7 +12,7 @@ import { adminAccessRoutes } from '../../src/modules/admin/http/access-routes.ts
 import { adminRoutes } from '../../src/modules/admin/http/admin-routes.ts';
 import { adminOpsRoutes } from '../../src/modules/admin/http/ops-routes.ts';
 import { createFixture, type Fixture } from '../support/http-fixture.ts';
-import { code, createAdminRig, makeAdminAccount, merchantStore, MINUTE, PASSWORD, freshIp, type AdminRig } from './kit.ts';
+import { code, createAdminRig, makeAdminAccount, merchantStore, PASSWORD, freshIp, type AdminRig } from './kit.ts';
 import { totpCode } from '../../src/modules/admin/domain/totp.ts';
 
 const URLS: UrlConfig = { scheme: 'https', platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost' };
@@ -176,14 +176,16 @@ describe('the entry over HTTP', () => {
     expect(token.startsWith('imp_')).toBe(true);
 
     const banner = await fx.server.app.inject({ method: 'GET', url: '/v1/impersonation', headers: { authorization: `Bearer ${token}` } });
-    expect(banner.json()).toMatchObject({ active: true, storeId: made.store.id });
+    expect(banner.json()).toMatchObject({ active: true, storeId: made.store.id, store: { id: made.store.id, role: 'platform_admin', name: made.store.name } });
     expect((await fx.server.app.inject({ method: 'GET', url: '/v1/impersonation', headers: { authorization: 'Bearer owner-token' } })).json()).toEqual({ active: false });
 
     const log = await fx.server.app.inject({ method: 'GET', url: `/v1/account/stores/${made.store.id}/admin-access`, headers: { authorization: 'Bearer owner-token' } });
     expect(log.statusCode).toBe(200);
     expect(JSON.stringify(log.json())).toContain('checking an order');
 
-    rig.stores.clock.advance(30 * MINUTE + 1000);
+    // Leaving from the panel, with the token it holds: the entry ends there and then.
+    const left = await fx.server.app.inject({ method: 'DELETE', url: '/v1/impersonation', headers: { authorization: `Bearer ${token}` } });
+    expect(left.statusCode).toBeLessThan(300);
     expect((await fx.server.app.inject({ method: 'GET', url: '/v1/impersonation', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(401);
   });
 });

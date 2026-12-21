@@ -68,8 +68,8 @@ export function toStoreRecord(row: StoreRow): StoreRecord {
   };
 }
 
-export function toListing(row: StoreRow & { readonly role: string }): StoreListing {
-  return { ...toStoreRecord(row), role: toRole(row.role) };
+export function toListing(row: StoreRow & { readonly role: string; readonly staff_groups: readonly string[] | null }): StoreListing {
+  return { ...toStoreRecord(row), role: toRole(row.role), groups: toGroups(row.staff_groups ?? []) };
 }
 
 export function toMemberRecord(row: MemberRow): MemberRecord {

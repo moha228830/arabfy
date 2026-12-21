@@ -5,6 +5,7 @@ import { named } from '../lib/i18n.ts';
 import { firstPages } from '../lib/paging.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { Empty, ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 
@@ -15,9 +16,10 @@ export function SubmissionsScreen(): ReactElement {
   const [size, setSize] = useState(1);
   const list = useLoad(() => firstPages(size, (at, pageSize) => api.content.submissions(store.id, { page: at, pageSize })), `${store.id}|${String(size)}`);
   const action = useAction();
+  const confirm = useConfirm();
 
   async function remove(id: string): Promise<void> {
-    if (!globalThis.confirm(tr('submissions.delete.confirm'))) return;
+    if (!(await confirm.ask(tr('submissions.delete.confirm')))) return;
     const done = await action.run(async () => { await api.content.deleteSubmission(store.id, id); return true; });
     if (done === undefined) return;
     notify(tr('submissions.deleted'));
@@ -26,6 +28,7 @@ export function SubmissionsScreen(): ReactElement {
 
   return (
     <>
+      {confirm.dialog}
       <PageHead title={tr('submissions.title')} />
       <ErrorNotice error={action.error} />
       <Loaded loader={list}>

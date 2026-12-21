@@ -82,5 +82,5 @@ export async function audit(
 /** The store as the caller sees it: what the caller is in it is the actor's kind. */
 export function summaryFor(store: StoreRecord, actor: Actor): StoreSummary {
   const role = actor.kind === 'owner' ? 'owner' : actor.kind === 'staff' ? 'staff' : 'platform_admin';
-  return toSummary(store, role);
+  return toSummary(store, role, actor.scopes);
 }

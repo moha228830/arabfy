@@ -1,6 +1,6 @@
 // What a store is, as the page and the other modules see it (spec 13.2, 17).
 // Pure code: parsing of the few fields a merchant types, and the shapes.
-import type { StaffGroup } from '../../../kernel/actor.ts';
+import type { Scope, StaffGroup } from '../../../kernel/actor.ts';
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { StoreStatus } from './lifecycle.ts';
 
@@ -30,6 +30,8 @@ export interface StoreSummary {
   readonly currency: CurrencyCode;
   readonly locale: StoreLocale;
   readonly role: StoreRole;
+  /** What the caller may do in it: the panel hides what the caller cannot reach (spec 3). */
+  readonly scopes: readonly Scope[];
   readonly createdAt: Date;
 }
 
