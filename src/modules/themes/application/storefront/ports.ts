@@ -20,6 +20,8 @@ export interface ThemeStore {
   versionStatus(storeId: string, versionId: string): Promise<VersionStatus | undefined>;
   /** Every text file of the version by path, or undefined when the store has no such version. */
   files(storeId: string, versionId: string): Promise<ThemeSource | undefined>;
+  /** One binary file of the version (an image, a font) by its path, e.g. "assets/hero.jpg"; undefined when the version has no such file. */
+  binary(storeId: string, versionId: string, path: string): Promise<Uint8Array | undefined>;
 }
 
 /** What the cookie names: the shopper's cart at one store, as the theme will read it (spec 10.1). */

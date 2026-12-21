@@ -4,6 +4,7 @@
 // replaced (a page already in a browser still needs its files); a preview
 // address, the version of its token and no other. A draft is nobody's else.
 import { isAppError } from '../../../../kernel/errors.ts';
+import { binaryContentType } from '../../domain/theme-binaries.ts';
 import { BRIDGE_FILE, previewBridgeScript } from './preview-bridge.ts';
 import { engineResponse, resolveTarget, RETRY_AFTER_SECONDS } from './target.ts';
 import type { AssetRequest, FileResponse, PageResponse, StorefrontDeps } from './types.ts';
@@ -12,8 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 const FILE_MAX = 255;
 
-// Only what a text column can hold. Images and fonts are binary: they will be
-// served from the media store (m4), not from theme_files.
+// Text files come from theme_files; images and fonts (binaryContentType) from theme_binaries.
 const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -38,7 +38,8 @@ export async function serveAsset(deps: StorefrontDeps, request: AssetRequest): P
   const missing = engineResponse('not_found', target.preview);
 
   const file = safeAssetPath(request.file);
-  const contentType = file === undefined ? undefined : contentTypeOf(file);
+  const binaryType = file === undefined ? undefined : binaryContentType(file);
+  const contentType = file === undefined ? undefined : (contentTypeOf(file) ?? binaryType);
   if (file === undefined || contentType === undefined || !UUID.test(request.version)) return missing;
 
   // The bridge is the preview host's own file (spec 11.4): the version of the token, from no theme, and on no store address.
@@ -54,6 +55,12 @@ export async function serveAsset(deps: StorefrontDeps, request: AssetRequest): P
     } else {
       const status = await deps.themes.versionStatus(target.storeId, request.version);
       if (status !== 'published' && status !== 'superseded') return missing;
+    }
+    // The kind of file says where it is kept; the same version rules decided above whether this host may ask.
+    if (binaryType !== undefined) {
+      const bytes = await deps.themes.binary(target.storeId, request.version, `assets/${file}`);
+      if (bytes === undefined) return missing;
+      return { kind: 'file', status: 200, body: bytes, contentType, cache: target.preview ? 'none' : 'immutable', preview: target.preview };
     }
     const files = await deps.themes.files(target.storeId, request.version);
     const body = files === undefined || !Object.hasOwn(files, `assets/${file}`) ? undefined : files[`assets/${file}`];

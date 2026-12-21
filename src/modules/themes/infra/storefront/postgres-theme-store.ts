@@ -6,6 +6,7 @@ import type { Database } from '../../../../kernel/db/index.ts';
 import { LIMITS } from '../../domain/contract.ts';
 import { VERSION_STATUSES, type VersionStatus } from '../../application/publish-ports.ts';
 import type { ThemeStore } from '../../application/storefront/index.ts';
+import { createThemeBinaryCache } from './theme-binary-cache.ts';
 import { createThemeFileCache } from './theme-file-cache.ts';
 
 /** About two dozen full themes: files are at most 30 MB a theme, and a render needs one at a time. */
@@ -15,8 +16,12 @@ function toStatus(value: string): VersionStatus | undefined {
   return VERSION_STATUSES.find((status) => status === value);
 }
 
+/** Pictures and fonts are read one at a time; this many bytes of them stay in memory. */
+export const DEFAULT_BINARY_CACHE_BYTES = 32 * 1024 * 1024;
+
 export interface PostgresThemeStoreOptions {
   readonly cacheBytes?: number;
+  readonly binaryCacheBytes?: number;
 }
 
 export function createPostgresThemeStore(db: Database, options: PostgresThemeStoreOptions = {}): ThemeStore {
@@ -36,6 +41,17 @@ export function createPostgresThemeStore(db: Database, options: PostgresThemeSto
     { maxBytes: options.cacheBytes ?? DEFAULT_THEME_CACHE_BYTES },
   );
 
+  const binaries = createThemeBinaryCache(
+    (storeId, versionId, path) =>
+      db.withStore(storeId, async (tx) => {
+        const r = await sql<{ content: Buffer }>`
+          SELECT content FROM theme_binaries WHERE store_id = ${storeId} AND version_id = ${versionId} AND path = ${path}`.execute(tx);
+        const row = r.rows[0];
+        return row === undefined ? undefined : new Uint8Array(row.content);
+      }),
+    { maxBytes: options.binaryCacheBytes ?? DEFAULT_BINARY_CACHE_BYTES },
+  );
+
   return {
     publishedVersionId: (storeId) =>
       db.withStore(storeId, async (tx) => {
@@ -53,5 +69,7 @@ export function createPostgresThemeStore(db: Database, options: PostgresThemeSto
       }),
 
     files: (storeId, versionId) => cache.get(storeId, versionId),
+
+    binary: (storeId, versionId, path) => binaries.get(storeId, versionId, path),
   };
 }

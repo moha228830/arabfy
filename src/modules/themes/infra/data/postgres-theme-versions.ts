@@ -7,8 +7,8 @@ import { sql } from 'kysely';
 import type { Database } from '../../../../kernel/db/index.ts';
 import type { ThemeVersionStore } from '../../application/save-version.ts';
 
-function sha256Hex(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex');
+function sha256Hex(data: string | Uint8Array): string {
+  return typeof data === 'string' ? createHash('sha256').update(data, 'utf8').digest('hex') : createHash('sha256').update(data).digest('hex');
 }
 
 export function createPostgresThemeVersions(db: Pick<Database, 'withStore'>): ThemeVersionStore {
@@ -22,6 +22,11 @@ export function createPostgresThemeVersions(db: Pick<Database, 'withStore'>): Th
           await sql`
             INSERT INTO theme_files (store_id, version_id, path, content, size, sha256)
             VALUES (${draft.storeId}, ${draft.id}, ${path}, ${content}, ${Buffer.byteLength(content, 'utf8')}, ${sha256Hex(content)})`.execute(tx);
+        }
+        for (const [path, bytes] of Object.entries(draft.binaries)) {
+          await sql`
+            INSERT INTO theme_binaries (store_id, version_id, path, content, size, sha256)
+            VALUES (${draft.storeId}, ${draft.id}, ${path}, ${Buffer.from(bytes)}, ${bytes.byteLength}, ${sha256Hex(bytes)})`.execute(tx);
         }
       }),
 
@@ -40,6 +45,16 @@ export function createPostgresThemeVersions(db: Pick<Database, 'withStore'>): Th
         const r = await sql<{ path: string; content: string }>`
           SELECT path, content FROM theme_files WHERE store_id = ${storeId} AND version_id = ${versionId} ORDER BY path`.execute(tx);
         return Object.fromEntries(r.rows.map((row) => [row.path, row.content]));
+      }),
+
+    binaries: (storeId, versionId) =>
+      db.withStore(storeId, async (tx) => {
+        const version = await sql`SELECT 1 FROM theme_versions WHERE store_id = ${storeId} AND id = ${versionId}`.execute(tx);
+        if (version.rows.length === 0) return undefined;
+        const r = await sql<{ path: string; content: Buffer }>`
+          SELECT path, content FROM theme_binaries WHERE store_id = ${storeId} AND version_id = ${versionId} ORDER BY path`.execute(tx);
+        // A copy, not the driver's Buffer: it may be a view into a larger shared allocation.
+        return Object.fromEntries(r.rows.map((row) => [row.path, new Uint8Array(row.content)]));
       }),
 
     publishedId: (storeId) =>

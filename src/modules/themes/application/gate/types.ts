@@ -4,15 +4,10 @@
 import type { Locale } from '../../domain/contract.ts';
 import type { GateProblem } from '../../domain/gate-types.ts';
 import type { Renderer, ThemeSource } from '../../domain/render-types.ts';
+import type { BinaryFile, BinarySniff } from '../../domain/binary-sniff.ts';
 import type { ThemeBinaries } from '../../domain/theme-binaries.ts';
 
-/** What the first bytes of a binary file say it is. */
-export type BinarySniff = 'png' | 'jpeg' | 'webp' | 'avif' | 'woff2' | 'svg' | 'unknown';
-
-export interface BinaryFile {
-  readonly bytes: number;
-  readonly sniff: BinarySniff;
-}
+export type { BinaryFile, BinarySniff };
 
 /** The theme as the gate sees it: text files as strings, binaries by size and sniffed type. */
 export interface GateTheme {
@@ -31,6 +26,8 @@ export interface GateInput extends GateTheme {
   readonly storeId?: string | undefined;
   /** The currently published version's files: the baseline for THM-24. */
   readonly publishedFiles?: ThemeSource | undefined;
+  /** The published version's binary files: the baseline's browser needs them as much as the new version's does. */
+  readonly publishedBinaries?: ThemeBinaries | undefined;
   /** Run only the publish re-checks (b2, b3, b6): spec §11.4. */
   readonly recheckOnly?: boolean | undefined;
 }

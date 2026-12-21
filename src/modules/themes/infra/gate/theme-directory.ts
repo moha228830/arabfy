@@ -4,25 +4,24 @@
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BinarySniff, GateInput } from '../../application/gate/types.ts';
+import { sniffBinary } from '../../domain/binary-sniff.ts';
+import { LIMITS } from '../../domain/contract.ts';
+import { binaryContentType } from '../../domain/theme-binaries.ts';
 import { extensionOf } from './problem.ts';
 
 const TEXT_EXTENSIONS = new Set(['.liquid', '.json', '.css', '.js', '.html', '.txt', '.md']);
 
-/** What the first bytes say a file is, whatever its name says. */
-export function sniffBinary(bytes: Uint8Array): BinarySniff {
-  const head = (n: number): string => Buffer.from(bytes.subarray(0, n)).toString('latin1');
-  if (head(8) === '\x89PNG\r\n\x1a\n') return 'png';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpeg';
-  if (head(4) === 'RIFF' && Buffer.from(bytes.subarray(8, 12)).toString('latin1') === 'WEBP') return 'webp';
-  if (Buffer.from(bytes.subarray(4, 12)).toString('latin1') === 'ftypavif') return 'avif';
-  if (head(4) === 'wOF2') return 'woff2';
-  if (/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/iu.test(Buffer.from(bytes.subarray(0, 512)).toString('utf8'))) return 'svg';
-  return 'unknown';
+export { sniffBinary };
+
+/** Under assets/, a type that is served, and small enough for theme_binaries (0038): the gate refuses the rest by its own checks. */
+function isStorable(path: string, bytes: Uint8Array): boolean {
+  return path.startsWith('assets/') && binaryContentType(path) !== undefined && bytes.byteLength <= LIMITS.imageFileBytes;
 }
 
 export async function readThemeDirectory(root: string, extra: { readonly extraTemplates?: readonly string[] } = {}): Promise<GateInput> {
   const files: Record<string, string> = {};
   const binaries: Record<string, { bytes: number; sniff: BinarySniff }> = {};
+  const binaryContents: Record<string, Uint8Array> = {};
   const symlinks: string[] = [];
   async function walk(directory: string, prefix: string): Promise<void> {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -35,9 +34,11 @@ export async function readThemeDirectory(root: string, extra: { readonly extraTe
       else {
         const bytes = await readFile(full);
         binaries[path] = { bytes: bytes.byteLength, sniff: sniffBinary(bytes) };
+        // Only what a version may store: a stray file (a .DS_Store, an .svg) stays in `binaries`, where the gate refuses it, and never reaches the database.
+        if (isStorable(path, bytes)) binaryContents[path] = bytes;
       }
     }
   }
   await walk(root, '');
-  return { files, binaries, symlinks, extraTemplates: extra.extraTemplates ?? [] };
+  return { files, binaries, binaryContents, symlinks, extraTemplates: extra.extraTemplates ?? [] };
 }

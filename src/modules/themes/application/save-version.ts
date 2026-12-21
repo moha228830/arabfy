@@ -8,25 +8,29 @@ import { newId } from '../../../kernel/ids.ts';
 import { CONTRACT_VERSION } from '../domain/contract.ts';
 import { gatePassed, type GateResult } from '../domain/gate-types.ts';
 import type { ThemeSource } from '../domain/render-types.ts';
+import { NO_BINARIES, type ThemeBinaries } from '../domain/theme-binaries.ts';
 import type { GateInput, GateTheme } from './gate/types.ts';
 
-/** A version as it is first written: a draft with its text files. */
+/** A version as it is first written: a draft with its text files and its binaries. */
 export interface NewDraft {
   readonly storeId: string;
   readonly id: string;
   readonly parentId: string | undefined;
   readonly contractVersion: number;
   readonly files: ThemeSource;
+  readonly binaries: ThemeBinaries;
 }
 
 /** The theme versions of a store, in the database. The status rules themselves are the database's. */
 export interface ThemeVersionStore {
-  /** The draft and all its files in one transaction: all of it, or none. */
+  /** The draft and all its files and binaries in one transaction: all of it, or none. */
   createDraft(draft: NewDraft): Promise<void>;
   /** draft -> passed | failed with the result; false when the version was not a draft. */
   seal(storeId: string, versionId: string, status: 'passed' | 'failed', result: GateResult): Promise<boolean>;
   /** The text files of a version, or undefined when the store has no such version. */
   files(storeId: string, versionId: string): Promise<ThemeSource | undefined>;
+  /** The binary files of a version (images, fonts), or undefined when the store has no such version. */
+  binaries(storeId: string, versionId: string): Promise<ThemeBinaries | undefined>;
   /** The store's published version, if any. */
   publishedId(storeId: string): Promise<string | undefined>;
 }
@@ -49,6 +53,8 @@ export interface ThemeVersions {
   /** Writes a draft, runs the full gate on it, and records its verdict. A gate that throws leaves the draft a draft. */
   save(input: SaveVersionInput): Promise<SavedVersion>;
   files(storeId: string, versionId: string): Promise<ThemeSource | undefined>;
+  /** The binary files of a version, or undefined when the store has no such version. */
+  binaries(storeId: string, versionId: string): Promise<ThemeBinaries | undefined>;
   publishedId(storeId: string): Promise<string | undefined>;
 }
 
@@ -71,10 +77,12 @@ export function createThemeVersions(deps: ThemeVersionsDeps): ThemeVersions {
         parentId: input.parentId,
         contractVersion: CONTRACT_VERSION,
         files: input.theme.files,
+        binaries: input.theme.binaryContents ?? NO_BINARIES,
       });
       const publishedId = await store.publishedId(input.storeId);
       const publishedFiles = publishedId === undefined ? undefined : await store.files(input.storeId, publishedId);
-      const gateResult = await deps.gate({ ...input.theme, storeId: input.storeId, publishedFiles });
+      const publishedBinaries = publishedId === undefined ? undefined : await store.binaries(input.storeId, publishedId);
+      const gateResult = await deps.gate({ ...input.theme, storeId: input.storeId, publishedFiles, publishedBinaries });
 
       // The database mirrors gatePassed(); this decides the status from the same rule, so it is never a constraint error.
       const status = gateResult.passed && gatePassed(gateResult.checks) ? 'passed' : 'failed';
@@ -83,6 +91,7 @@ export function createThemeVersions(deps: ThemeVersionsDeps): ThemeVersions {
       return { versionId: id, status, result };
     },
     files: (storeId, versionId) => store.files(storeId, versionId),
+    binaries: (storeId, versionId) => store.binaries(storeId, versionId),
     publishedId: (storeId) => store.publishedId(storeId),
   };
 }

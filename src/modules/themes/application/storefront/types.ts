@@ -89,7 +89,8 @@ export interface PageResponse {
 export interface FileResponse {
   readonly kind: 'file';
   readonly status: 200;
-  readonly body: string;
+  /** Text for a stylesheet or a script, bytes for an image or a font. */
+  readonly body: string | Uint8Array;
   readonly contentType: string;
   readonly cache: CachePolicy;
   readonly preview: boolean;
