@@ -29,7 +29,7 @@ function realSubject(owner: string): ContractSubject {
   const alive = new Set<string>();
   return {
     workDir: '/work',
-    uid: '1000',
+    uid: '1001',
     urlPattern: /^https:\/\/8123-[a-z0-9]+\.e2b\.[a-z]+$/u,
     async create(over = {}) {
       const ws = await provider.create({ jobId: 'smoke', storeId: 'smoke', env: {}, ...over });
@@ -42,7 +42,16 @@ function realSubject(owner: string): ContractSubject {
     },
     sweep: (options) => provider.sweep(options),
     other: () => realSubject(`${owner}-other`),
-    exists: async (ws) => (await sdk.list({ arabfy_owner: owner })).some((box) => box.id === ws.id),
+    // E2B's listing lags a kill by a few seconds, so a killed sandbox is waited out (up to 20 s) before it counts
+    // as still there. A live one is listed at once and stays, so this changes nothing for it but the wait.
+    async exists(ws) {
+      const listed = async (): Promise<boolean> => (await sdk.list({ arabfy_owner: owner })).some((box) => box.id === ws.id);
+      for (let waited = 0; waited < 20_000; waited += 2_000) {
+        if (!(await listed())) return false;
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      }
+      return listed();
+    },
   };
 }
 

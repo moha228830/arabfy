@@ -3,6 +3,7 @@
 // requirement. A sandbox made from it is created with NO internet access (the provider asks for it), so nothing
 // here is fetched at run time and nothing can be sent out.
 import { Template } from 'e2b';
+import { E2B_SANDBOX_USER } from '../sandbox-user.ts';
 
 /** The staged copy of docker/extract, next to this file. */
 export const EXTRACT_CONTEXT = 'context';
@@ -19,7 +20,7 @@ export function extractTemplate(): FinalTemplate {
   return (
     Template()
       .fromPythonImage('3.12')
-      .runCmd('mkdir -p /opt/arabfy-extract /work && chown 1000:1000 /work', { user: 'root' })
+      .runCmd(`mkdir -p /opt/arabfy-extract /work && chown ${E2B_SANDBOX_USER}:${E2B_SANDBOX_USER} /work`, { user: 'root' })
       .copyItems([{ src: staged('requirements.txt'), dest: '/tmp/requirements.txt', user: 'root' }])
       // Only the library, from the hashed requirement. `--no-deps`: pypdfium2 has none, and nothing else may come with it.
       // `--only-binary`: nothing is compiled on this machine.
