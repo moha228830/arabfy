@@ -73,6 +73,7 @@ input, select, textarea {
 .header__search { display: flex; align-items: center; }
 .header__search input { inline-size: clamp(10rem, 44vw, 11rem); }
 .header__cart { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; min-block-size: 2.75rem; padding-inline: 0.5rem; text-decoration: none; }
+.lang-switch a { letter-spacing: 0; display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: 0.5rem; text-decoration: none; font-weight: 600; }
 .header__count {
   min-inline-size: 1.4rem; padding-inline: 0.3rem; border-radius: 999px; text-align: center;
   background: var(--color-primary); color: var(--color-on-primary); font-size: 0.8125rem; font-weight: 700;

@@ -192,6 +192,9 @@ export interface TrackingView {
   readonly totalMinor: string;
   readonly zoneId: string | null;
   readonly createdAt: Date;
+  /** What the merchant typed when handing the order to a courier; empty when nothing was typed. */
+  readonly courierName: string;
+  readonly trackingNumber: string;
   readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number; readonly unitPriceMinor: string }[];
 }
 

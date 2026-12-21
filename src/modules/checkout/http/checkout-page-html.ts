@@ -70,7 +70,7 @@ function pickHtml(input: CheckoutPageInput): string {
   const { view, say, language, typed } = input;
   const coupon = typed['coupon'] ?? '';
   const href = (zoneId: string | undefined, method: string): string => {
-    const query = [`zone_id=${encodeURIComponent(zoneId ?? '')}`, `payment_method=${method}`, ...(coupon === '' ? [] : [`coupon=${encodeURIComponent(coupon)}`])].join('&');
+    const query = [`zone_id=${encodeURIComponent(zoneId ?? '')}`, `payment_method=${method}`, ...(coupon === '' ? [] : [`coupon=${encodeURIComponent(coupon)}`]), `lang=${language}`].join('&');
     return esc(`/c/${input.token}?${query}`);
   };
   const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}`, href(z.id, view.method), z.id === view.zoneId));
@@ -85,8 +85,8 @@ ${view.methods.length > 1 ? `<h2>${esc(say('pages.payment'))}</h2>\n<ul class="c
 }
 
 function formHtml(input: CheckoutPageInput): string {
-  const { view, say, typed } = input;
-  return `<form method="post" action="/c/${esc(input.token)}" class="card" accept-charset="utf-8">
+  const { view, say, typed, language } = input;
+  return `<form method="post" action="/c/${esc(input.token)}?lang=${language}" class="card" accept-charset="utf-8">
 <input type="hidden" name="idempotency_key" value="${esc(view.formKey)}">
 ${view.totals === undefined ? '' : hidden('seen_total', view.totals.totalMinor)}
 ${hidden('zone_id', view.zoneId ?? '')}

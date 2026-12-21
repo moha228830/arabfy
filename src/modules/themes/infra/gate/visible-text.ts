@@ -21,7 +21,9 @@ export function visibleFragments(html: string): string[] {
   const stripped = body
     .replace(/<!--[\s\S]*?-->/gu, ' ')
     .replace(/<script[\s\S]*?<\/script\s*>/giu, ' ')
-    .replace(/<style[\s\S]*?<\/style\s*>/giu, ' ');
+    .replace(/<style[\s\S]*?<\/style\s*>/giu, ' ')
+    // A language's own name, written in that language and marked with it (`<a hreflang lang>`): the switcher, not the page's text.
+    .replace(/<a\b[^>]*\shreflang\s*=[^>]*\slang\s*=[^>]*>[\s\S]*?<\/a\s*>/giu, ' ');
   const fragments: string[] = [];
   for (const tag of stripped.matchAll(/<[a-zA-Z][^>]*>/gu)) {
     for (const name of SHOWN_ATTRIBUTES) {

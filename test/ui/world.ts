@@ -296,7 +296,8 @@ export async function buildWorld(): Promise<World> {
     const baseShopper = shoppers.base;
     await baseShopper.locator('form[action="/checkout"] button').click();
     await baseShopper.waitForURL(/checkout\.stores\.localhost:\d+\/c\//u);
-    const checkoutUrl = baseShopper.url();
+    // The page, not the language the shopper's storefront page named: each sweep opens it in its own language.
+    const checkoutUrl = baseShopper.url().split('?')[0] ?? '';
     await baseShopper.goto(`${base.origin}/cart`);
     await baseShopper.evaluate(() => undefined);
     // A message through the store's contact form.

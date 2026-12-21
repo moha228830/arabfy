@@ -9,7 +9,8 @@
     "search": "Search",
     "cart": "Cart",
     "continue_shopping": "Continue shopping",
-    "pagination": "Pages"
+    "pagination": "Pages",
+    "language": "Language"
   },
   "hero": {
     "heading": "Welcome to {{ name }}",
@@ -75,6 +76,7 @@
     "about": "About us",
     "shipping": "Shipping and delivery",
     "contact": "Contact us",
+    "contact_us": "Contact us",
     "email_us": "Email us",
     "whatsapp": "WhatsApp",
     "rights": "All rights reserved.",

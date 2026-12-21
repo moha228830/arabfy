@@ -11,7 +11,8 @@
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { isAppError, type AppError } from '../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
-import { KERNEL_MESSAGES, createMessageCatalog, messageFor, pickLanguage } from '../../../kernel/http/messages.ts';
+import { languageChoice, withLanguage } from '../../../kernel/http/language.ts';
+import { KERNEL_MESSAGES, createMessageCatalog, messageFor, pickLanguage, type Language } from '../../../kernel/http/messages.ts';
 import { mergeMessages } from '../../../kernel/http/merge-messages.ts';
 import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
 import { fromOtherSite } from '../../../kernel/http/same-origin.ts';
@@ -70,16 +71,22 @@ function failurePage(language: 'ar' | 'en', text: string, back: string): string 
 `;
 }
 
-function refuse(request: FastifyRequest, reply: FastifyReply, error: AppError, back = '/'): FastifyReply {
+/** The page's own language when its form named one (a hidden field the engine adds), else the browser's. */
+function languageOf(request: FastifyRequest, fields: Readonly<Record<string, string>>): Language {
+  return languageChoice(fields['lang']) ?? pickLanguage(request.headers['accept-language']);
+}
+
+function refuse(request: FastifyRequest, reply: FastifyReply, error: AppError, fields: Readonly<Record<string, string>> = {}): FastifyReply {
+  const language = languageOf(request, fields);
+  const back = withLanguage(returnPath(fields), languageChoice(fields['lang']));
   const status = STATUS[error.kind] ?? 500;
-  const text = status === 500 ? 'Internal error' : messageFor(messages, error.kind, error.code, pickLanguage(request.headers['accept-language']));
+  const text = status === 500 ? 'Internal error' : messageFor(messages, error.kind, error.code, language);
   if (error.kind === 'limit') {
     const wait = error.details?.['retryAfterSeconds'];
     if (typeof wait === 'number') reply.header('retry-after', String(wait));
   }
   if (wantsJson(request)) return reply.code(status).send({ code: status === 500 ? 'internal_error' : error.code, message: text });
   if (wantsHtml(request) && status !== 500) {
-    const language = pickLanguage(request.headers['accept-language']);
     return reply.code(status).header('content-type', 'text/html; charset=utf-8').send(failurePage(language, text, back));
   }
   return reply.code(status).header('content-type', 'text/plain; charset=utf-8').send(text);
@@ -99,9 +106,10 @@ function doorFor(deps: StorefrontFormDeps, kind: FormKind): (request: FastifyReq
       const accepted = await deps.intake.submit({ subdomain: host.subdomain, kind, ip: request.ip, fields });
       if (wantsJson(request)) return reply.code(200).send({ ok: true, id: accepted.id });
       const path = returnPath(fields);
-      return reply.code(303).header('location', `${path}${path.includes('?') ? '&' : '?'}form=${kind}&sent=1`).send();
+      const lang = languageChoice(fields['lang']);
+      return reply.code(303).header('location', `${path}${path.includes('?') ? '&' : '?'}form=${kind}&sent=1${lang === undefined || /[?&]lang=/u.test(path) ? '' : `&lang=${lang}`}`).send();
     } catch (error) {
-      if (isAppError(error)) return refuse(request, reply, error, returnPath(fields));
+      if (isAppError(error)) return refuse(request, reply, error, fields);
       request.log.error({ err: error }, 'content.form.unhandled');
       return reply.code(500).header('content-type', 'text/plain; charset=utf-8').send('Internal error');
     }

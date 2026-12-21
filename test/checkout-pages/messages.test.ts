@@ -10,6 +10,8 @@ import { listFilesRecursive } from '../support/list-files.ts';
 const ROOT = fileURLToPath(new URL('../../src/modules/checkout/', import.meta.url));
 const STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned'];
 const FULFILMENT = ['unfulfilled', 'preparing', 'out_for_delivery', 'delivered', 'delivery_failed', 'returned_to_merchant'];
+/** The sentences under the order number on the tracking page, picked by the order's state (`leadCodeOf`). */
+const LEADS = ['confirmed', 'out_for_delivery', 'delivered', 'delivery_failed', 'returned_to_merchant', 'returned', 'rejected', 'expired', 'cancelled'];
 const PAYMENT = ['pending', 'collected', 'voided', 'refunded'];
 
 describe('the pages of the checkout host', () => {
@@ -18,7 +20,7 @@ describe('the pages of the checkout host', () => {
   });
 
   it('have a sentence for every static code in their source, and for every state of an order', async () => {
-    const used = new Set<string>([...STATUSES.map((s) => `pages.status.${s}`), ...FULFILMENT.map((s) => `pages.fulfilment.${s}`), ...PAYMENT.map((s) => `pages.payment_status.${s}`), 'pages.method.cod', 'pages.method.manual']);
+    const used = new Set<string>([...STATUSES.map((s) => `pages.status.${s}`), ...FULFILMENT.map((s) => `pages.fulfilment.${s}`), ...PAYMENT.map((s) => `pages.payment_status.${s}`), 'pages.method.cod', 'pages.method.manual', ...LEADS.map((s) => `pages.lead.${s}`)]);
     for (const file of (await listFilesRecursive(ROOT)).filter((f) => f.endsWith('.ts') && !f.endsWith('pages-messages.ts'))) {
       for (const match of readFileSync(file, 'utf8').matchAll(/'(pages\.[a-z_0-9]+)'/gu)) used.add(match[1] ?? '');
     }

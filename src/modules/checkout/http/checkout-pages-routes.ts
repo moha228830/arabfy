@@ -17,6 +17,7 @@
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { AppError, isAppError } from '../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
+import { languageChoice, withLanguage } from '../../../kernel/http/language.ts';
 import type { MessageCatalog } from '../../../kernel/http/messages.ts';
 import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
 import { checkoutOrigin, storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
@@ -58,7 +59,7 @@ function plain(reply: FastifyReply, status: number, text: string): FastifyReply 
 function render(deps: CheckoutPagesRouteDeps, replies: PageReplies, request: FastifyRequest, reply: FastifyReply, input: { readonly token: string; readonly view: CheckoutView; readonly status: number; readonly typed: Record<string, string>; readonly error: string | undefined; readonly waitMinutes?: number | undefined }): FastifyReply {
   const language = replies.languageOf(request);
   const couponNotice = input.view.couponError === undefined ? undefined : replies.sentence(input.view.couponError, language);
-  const page = checkoutPageHtml({ view: input.view, language, say: replies.sayFor(language), token: input.token, typed: input.typed, error: input.error, waitMinutes: input.waitMinutes, couponNotice, storeUrl: `${storeOrigin(deps.urls, input.view.subdomain)}/cart` });
+  const page = checkoutPageHtml({ view: input.view, language, say: replies.sayFor(language), token: input.token, typed: input.typed, error: input.error, waitMinutes: input.waitMinutes, couponNotice, storeUrl: `${storeOrigin(deps.urls, input.view.subdomain)}/cart?lang=${language}` });
   return replies.html(reply, input.status, page);
 }
 
@@ -87,7 +88,9 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       if (fromOtherSite(request, storeOrigin(urls, host.subdomain))) return plain(reply, 403, 'Forbidden');
       try {
         const started = await pages.start({ subdomain: host.subdomain, cartToken: cookieValue(request.headers.cookie) });
-        return reply.code(303).header('location', started === undefined ? '/cart' : `${origin}/c/${started.token}`).send();
+        // The page the shopper pressed it on says its language (a hidden field the engine adds to the form); the checkout page keeps it.
+        const language = languageChoice(fieldsOf(request.body).first('lang'));
+        return reply.code(303).header('location', started === undefined ? withLanguage('/cart', language) : withLanguage(`${origin}/c/${started.token}`, language)).send();
       } catch (error) {
         if (isAppError(error) && error.kind === 'not_found') return plain(reply, 404, 'Not found');
         request.log.error({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.unhandled');
@@ -160,7 +163,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
             seenTotal: (typed['seen_total'] ?? '').trim(),
           },
         });
-        return reply.code(303).header('location', `/o/${placed.subdomain}/${placed.order.trackingToken}`).header('cache-control', 'no-store').send();
+        return reply.code(303).header('location', withLanguage(`/o/${placed.subdomain}/${placed.order.trackingToken}`, languageChoice(queryText(request, 'lang')))).header('cache-control', 'no-store').send();
       } catch (error) {
         if (!isAppError(error) || error.kind === 'not_found' || error.kind === 'internal') return replies.problem(request, reply, error);
         // A refusal the shopper can act on: the form again, what they typed in it, and the reason on top.

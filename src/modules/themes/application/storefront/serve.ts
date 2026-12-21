@@ -7,12 +7,14 @@ import { createHash } from 'node:crypto';
 import { isAppError } from '../../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../../kernel/http/hosts.ts';
 import { mediaOrigin } from '../../../../kernel/http/urls.ts';
+import { languageChoice } from '../../../../kernel/http/language.ts';
 import { LIMITS, type Locale } from '../../domain/contract.ts';
 import type { CartSnapshot, RenderFailure } from '../../domain/render-types.ts';
 import type { ThemeSource } from '../../domain/render-types.ts';
 import type { EnginePageKind } from './engine-pages.ts';
 import { buildContentForHeader, type HeadSubject } from './head.ts';
 import type { HeadFacts, LocalizedText } from './ports.ts';
+import { carryLanguage } from './localize.ts';
 import { pageCacheKey } from './page-cache.ts';
 import { matchRoute } from './routes.ts';
 import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
@@ -52,6 +54,15 @@ export function failureKind(failure: RenderFailure): EnginePageKind {
   return passing ? 'unavailable' : 'error';
 }
 
+/**
+ * The language of a page: `?lang=` when the store has enabled it, the store's primary language otherwise
+ * (a language the store did not enable is not an error, it is ignored). `primary` is where a bad value falls back to.
+ */
+export function localeOf(search: string, shop: HeadFacts['shop']): Locale {
+  const asked = languageChoice(new URLSearchParams(search).get('lang') ?? undefined);
+  return asked !== undefined && shop.locales.includes(asked) ? asked : shop.primaryLocale;
+}
+
 interface Plan {
   readonly template: string;
   readonly handle: string | undefined;
@@ -71,8 +82,8 @@ function plan(
   route: ReturnType<typeof matchRoute>,
   facts: HeadFacts,
   files: ThemeSource,
+  locale: Locale,
 ): Plan {
-  const locale = facts.shop.primaryLocale;
   let template = route.template;
   let handle = route.handle;
   let subject: HeadSubject | undefined;
@@ -102,6 +113,8 @@ function plan(
     urls: deps.urls,
     subdomain: target.subdomain,
     locale,
+    primaryLocale: facts.shop.primaryLocale,
+    locales: facts.shop.locales,
     shopName: pick(locale, facts.shop.name),
     path: template === '404' ? '/' : route.path,
     subject: template === '404' ? undefined : subject,
@@ -148,7 +161,8 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   // An old product address goes to the new one, before any file of the theme is read (CAT-7).
   if (route.subject === 'product' && facts.subject.status === 'moved') return redirectResponse(target, `/products/${encodeURIComponent(facts.subject.handle)}`);
   // The cart is read before the cache is asked: a shopper with something in it is never answered from, nor stored in, the cache.
-  const cart = await cartOf(deps, target, request, facts.shop.primaryLocale);
+  const locale = localeOf(request.search, facts.shop);
+  const cart = await cartOf(deps, target, request, locale);
   const personal = isPersonal(route, cart);
   // A page already rendered for this very request, under this very revision, is the page (spec 11.6).
   // Previews are never kept, a search page is asked about something new nearly every time,
@@ -161,7 +175,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
           revision: facts.revision,
           versionId,
           subdomain: target.subdomain,
-          locale: facts.shop.primaryLocale,
+          locale,
           path: route.path,
           query: route.query,
         });
@@ -175,7 +189,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   // The version is gone (a preview of a deleted draft).
   if (files === undefined) return engineResponse('not_found', target.preview);
 
-  const chosen = plan(target, deps, route, facts, files);
+  const chosen = plan(target, deps, route, facts, files, locale);
   const result = await deps.renderer.render({
     themeVersionId: versionId,
     files,
@@ -205,14 +219,15 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   }
 
   const status = chosen.template === '404' ? 404 : 200;
+  const carried = carryLanguage({ html: result.html, locale, primary: facts.shop.primaryLocale, multilingual: facts.shop.locales.length > 1 });
   const page: PageResponse = {
     kind: 'page',
     status,
-    html: target.preview ? withBridge(result.html, versionId) : result.html,
+    html: target.preview ? withBridge(carried, versionId) : carried,
     cache: target.preview ? 'none' : personal ? 'private' : 'revalidate',
     preview: target.preview,
     noindex: chosen.noindex,
-    etag: target.preview || personal ? undefined : weakEtag(versionId, result.html),
+    etag: target.preview || personal ? undefined : weakEtag(versionId, carried),
     retryAfterSeconds: undefined,
     location: undefined,
     engine: undefined,

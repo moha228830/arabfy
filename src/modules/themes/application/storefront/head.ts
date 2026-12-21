@@ -22,6 +22,9 @@ export interface HeadInput {
   readonly urls: UrlConfig;
   readonly subdomain: string;
   readonly locale: Locale;
+  /** The store's own language and every language it has enabled: with more than one, the head links each (hreflang). Default: just `locale`. */
+  readonly primaryLocale?: Locale;
+  readonly locales?: readonly Locale[];
   readonly shopName: string;
   /** The clean path of the page; the canonical address is the store's, even on a preview address. */
   readonly path: string;
@@ -77,19 +80,25 @@ export function buildContentForHeader(input: HeadInput): string {
   const pageTitle = subject?.title === undefined || subject.title === '' ? input.shopName : subject.title;
   const description = subject === undefined ? '' : plainDescription(subject.description);
   const image = imageAddress(subject?.imageSrc, origin, mediaOrigin(input.urls));
-  const href = escapeHtml(url);
+  const primary = input.primaryLocale ?? input.locale;
+  const locales = input.locales ?? [input.locale];
+  // The primary language keeps the clean address; another is the same address with `?lang=` (spec 11.3), so each is shareable.
+  const plainAddressOf = (locale: Locale): string => (locale === primary ? url : `${url}?lang=${locale}`);
+  const addressOf = (locale: Locale): string => escapeHtml(plainAddressOf(locale));
+  const href = addressOf(input.locale);
 
   const lines = [`<title>${escapeHtml(title)}</title>`];
   if (description !== '') lines.push(meta('name', 'description', description));
   if (input.noindex) lines.push(meta('name', 'robots', 'noindex'));
   lines.push(`<link rel="canonical" href="${href}">`);
-  // Only the language this address serves: the others get their own addresses with the language routes.
-  lines.push(`<link rel="alternate" hreflang="${input.locale}" href="${href}">`);
-  lines.push(`<link rel="alternate" hreflang="x-default" href="${href}">`);
+  // Each language the store has enabled has its own address; a store with one language links only itself.
+  const offered = locales.length > 1 ? locales : [input.locale];
+  for (const locale of offered) lines.push(`<link rel="alternate" hreflang="${locale}" href="${addressOf(locale)}">`);
+  lines.push(`<link rel="alternate" hreflang="x-default" href="${addressOf(primary)}">`);
   lines.push(meta('property', 'og:title', pageTitle));
   if (description !== '') lines.push(meta('property', 'og:description', description));
   lines.push(meta('property', 'og:type', subject?.kind ?? 'website'));
-  lines.push(meta('property', 'og:url', url));
+  lines.push(meta('property', 'og:url', plainAddressOf(input.locale)));
   lines.push(meta('property', 'og:site_name', input.shopName));
   lines.push(meta('property', 'og:locale', OG_LOCALE[input.locale]));
   if (image !== undefined) lines.push(meta('property', 'og:image', image));
