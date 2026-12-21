@@ -19,6 +19,7 @@ export function toGateInput(files: readonly ToolFile[]): ThemeInput {
   const problems: ToolProblem[] = [];
   const text: Record<string, string> = {};
   const binaries: Record<string, { bytes: number; sniff: BinarySniff }> = {};
+  const binaryContents: Record<string, Uint8Array> = {};
   const extraTemplates: string[] = [];
   const seen = new Set<string>();
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -82,8 +83,10 @@ export function toGateInput(files: readonly ToolFile[]): ThemeInput {
       if (name !== undefined && !(REQUIRED_TEMPLATES as readonly string[]).includes(name)) extraTemplates.push(name);
     } else {
       binaries[file.path] = { bytes: bytes.byteLength, sniff: sniffBinary(bytes) };
+      // The bytes go to the gate's browser exactly as they do for the platform's own save, so the AI's check and the gate agree.
+      binaryContents[file.path] = bytes;
     }
   }
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, input: { files: text, binaries, symlinks: [], extraTemplates } };
+  return { ok: true, input: { files: text, binaries, binaryContents, symlinks: [], extraTemplates } };
 }

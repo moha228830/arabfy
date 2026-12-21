@@ -38,4 +38,17 @@ describe('binary theme assets in the browser', () => {
     expect(failed(result)).toEqual(['b7']);
     expect(codesOf(result, 'b7')).toContain('b7.broken_image');
   }, 170_000);
+
+  it("serves the run's own bytes with no readBinary at all, and the published baseline its own", async () => {
+    const own = { 'assets/pic.png': bytes };
+    const stored: GateInput = { ...theme, binaryContents: own };
+    const result = await runGate(stored, createGateDeps({ renderer, browser: createPlaywrightChecks() }));
+    expect(failed(result)).toEqual([]);
+    expect(result.passed).toBe(true);
+
+    // The published version is checked in the browser too; its pictures are its own, not the new version's.
+    const withBaseline: GateInput = { ...stored, publishedFiles: stored.files, publishedBinaries: own };
+    const again = await runGate(withBaseline, createGateDeps({ renderer, browser: createPlaywrightChecks() }));
+    expect(failed(again)).toEqual([]);
+  }, 170_000);
 });

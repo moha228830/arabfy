@@ -18,6 +18,7 @@ import { createDockerApi } from '../../src/modules/studio/infra/workshop/docker-
 import { createDockerWorkshopProvider, type DockerWorkshopProvider } from '../../src/modules/studio/infra/workshop/provider.ts';
 import { createStudioRunner, type StudioRunner, type StudioRunnerConfig } from '../../src/modules/studio/infra/runner/create-runner.ts';
 import { createGateRecheck } from '../../src/modules/themes/application/gate/recheck.ts';
+import { loadStoredTheme } from '../../src/modules/themes/application/stored-theme.ts';
 import { createThemePublisher } from '../../src/modules/themes/application/publish.ts';
 import { createThemeVersions, type ThemeVersions } from '../../src/modules/themes/application/save-version.ts';
 import type { BrowserChecks, GateDeps, GateInput, GateOptions } from '../../src/modules/themes/application/gate/types.ts';
@@ -100,10 +101,7 @@ export async function createRunnerKit(options: KitOptions = {}): Promise<RunnerK
         store: createPostgresPublishStore(h.td.db),
         recheck: createGateRecheck({
           gate: gateDeps,
-          loadTheme: async (storeId, versionId) => {
-            const files = await store.files(storeId, versionId);
-            return files === undefined ? undefined : { files, binaries: {}, symlinks: [], extraTemplates: [] };
-          },
+          loadTheme: (storeId, versionId) => loadStoredTheme(store, storeId, versionId),
         }),
       });
       return createStudioRunner({

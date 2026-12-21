@@ -69,3 +69,28 @@ export { STARTER_THEMES } from './domain/starter-catalog.ts';
 export { checkChoices, settingsFor } from './domain/starter-choices.ts';
 export { createStarters } from './application/starters.ts';
 export type { StarterCatalog, StartersDeps } from './application/starters.ts';
+
+export { NO_BINARIES, binaryContentType } from './domain/theme-binaries.ts';
+export type { ThemeBinaries } from './domain/theme-binaries.ts';
+export { describeBinaries, sniffBinary } from './domain/binary-sniff.ts';
+export { loadStoredTheme } from './application/stored-theme.ts';
+
+// The theme editor (spec 13.4, 11.4.1). The working draft's save, publish and discard plug in through `ThemeEditorDraftPort`.
+export { createThemeEditor } from './application/theme-editor/service.ts';
+export type { EditorState, SavedDraft, StagedUpload, ThemeEditor, ThemeEditorDeps } from './application/theme-editor/service.ts';
+export type {
+  DraftPublishResult,
+  DraftSaveInput,
+  DraftSaveResult,
+  EditorBuildActivity,
+  EditorHead,
+  EditorPreviewAddress,
+  ThemeEditorDraftPort,
+  ThemeEditorHeads,
+  ThemeEditorPreviews,
+} from './application/theme-editor/ports.ts';
+export { createUploadStage } from './application/theme-editor/upload-stage.ts';
+export type { UploadStage } from './application/theme-editor/upload-stage.ts';
+export { applyEdit, checkEdit, EDITABLE_FILES } from './domain/editor/edit.ts';
+export type { ApplyOptions, EditProblem, ThemeEdit } from './domain/editor/edit.ts';
+export { checkThemeImage } from './domain/editor/image.ts';

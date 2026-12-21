@@ -13,8 +13,8 @@ export function createFolderCatalog(options: { readonly dir: string }): StarterC
   return {
     async load(id): Promise<GateTheme | undefined> {
       if (!STARTER_THEMES.some((s) => s.id === id)) return undefined;
-      const { files, binaries, symlinks, extraTemplates } = await readThemeDirectory(join(options.dir, id));
-      return { files, binaries, symlinks, extraTemplates };
+      const { files, binaries, binaryContents, symlinks, extraTemplates } = await readThemeDirectory(join(options.dir, id));
+      return { files, binaries, binaryContents, symlinks, extraTemplates };
     },
   };
 }

@@ -17,6 +17,7 @@ import { LIMITS } from '../../domain/contract.ts';
 import { CONTRACT_VERSION } from '../../domain/contract.ts';
 import { GATE_CHECKS, PUBLISH_RECHECKS, gatePassed, type GateCheckId, type GateCheckResult, type GateOutcome, type GateProblem, type GateResult } from '../../domain/gate-types.ts';
 import type { ThemeSource } from '../../domain/render-types.ts';
+import type { ThemeBinaries } from '../../domain/theme-binaries.ts';
 import { baselineKeys, judgeFindings, runBrowser, type CheckVerdict } from './gate-browser.ts';
 import { failureKeys, judgeRenders, measureSpeed, renderPages, type PageRender, type RenderVerdict } from './gate-render.ts';
 import { checkTimeout, notRechecked, notRun, skipped, totalTimeout } from './messages.ts';
@@ -185,7 +186,12 @@ export async function runGate(input: GateInput, deps: GateDeps): Promise<GateRes
     skip('b8', why);
   } else {
     const since = performance.now();
-    const readBinary = deps.readBinary ?? (() => Promise.resolve(undefined));
+    // A version's own bytes come with it (stored beside its text files); `deps.readBinary` is for what a caller keeps elsewhere, e.g. a directory on disk.
+    const fallback = deps.readBinary ?? (() => Promise.resolve(undefined));
+    const readerFor = (contents: ThemeBinaries | undefined) => async (path: string): Promise<Uint8Array | undefined> =>
+      contents !== undefined && Object.hasOwn(contents, path) ? contents[path] : fallback(path);
+    const readBinary = readerFor(input.binaryContents);
+    const publishedReadBinary = readerFor(input.publishedBinaries);
     const timed = await run.within('b7', options.browserCheckMs, async (signal) => {
       const found = await runBrowser({ browser: deps.browser, versionId, files: input.files, pages: verdict.pages, readBinary, signal });
       const baseline = async (): Promise<ReadonlySet<string> | undefined> => {
@@ -193,7 +199,7 @@ export async function runGate(input: GateInput, deps: GateDeps): Promise<GateRes
         publishedStore ??= renderPages(deps.renderer, versionIdOf(input.publishedFiles), input.publishedFiles, 'store', input.storeId, storeTargets, signal);
         const pages = judgeRenders(await publishedStore, undefined).pages;
         if (pages.length === 0) return undefined;
-        return baselineKeys(await runBrowser({ browser: deps.browser, versionId: versionIdOf(input.publishedFiles), files: input.publishedFiles, pages, readBinary, signal }));
+        return baselineKeys(await runBrowser({ browser: deps.browser, versionId: versionIdOf(input.publishedFiles), files: input.publishedFiles, pages, readBinary: publishedReadBinary, signal }));
       };
       return judgeFindings(found, baseline);
     });

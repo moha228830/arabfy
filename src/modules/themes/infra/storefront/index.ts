@@ -22,6 +22,7 @@ export function createPostgresStorefrontPorts(db: Database, options: PostgresThe
       publishedVersionId: (storeId) => orUnavailable(() => themes.publishedVersionId(storeId)),
       versionStatus: (storeId, versionId) => orUnavailable(() => themes.versionStatus(storeId, versionId)),
       files: (storeId, versionId) => orUnavailable(() => themes.files(storeId, versionId)),
+      binary: (storeId, versionId, path) => orUnavailable(() => themes.binary(storeId, versionId, path)),
     },
     head: { load: (storeId, subject, headOptions) => orUnavailable(() => head.load(storeId, subject, headOptions)) },
   };

@@ -13,7 +13,7 @@ import type { Database } from './kernel/db/index.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
 import type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier, TierChoices } from './modules/compat/index.ts';
 import { Refusal } from './modules/compat/application/refusal.ts';
-import { createGateRecheck, createThemeEditorSave, createThemePublisher, createThemeVersions, LIMITS, runGate, type ThemeEditorSave, type ThemePublisher, type ThemeVersions } from './modules/themes/index.ts';
+import { createGateRecheck, createThemeEditorSave, createThemePublisher, createThemeVersions, LIMITS, loadStoredTheme, runGate, type ThemeEditorSave, type ThemePublisher, type ThemeVersions } from './modules/themes/index.ts';
 import { createPostgresBuildJobActivity } from './modules/themes/infra/postgres-build-job-activity.ts';
 import { createPreviewTokens } from './modules/themes/application/preview-token.ts';
 import { createPostgresThemeVersions } from './modules/themes/infra/data/postgres-theme-versions.ts';
@@ -127,11 +127,11 @@ function versionsOf(themes: ThemeVersions, editor: ThemeEditorSave, list: Compat
       return result.ok ? { ok: true } : { ok: false, reason: result.reason };
     },
     async revertTo(storeId, versionId) {
-      const files = await themes.files(storeId, versionId);
-      if (files === undefined) return { ok: false, reason: 'not_found' };
+      const theme = await loadStoredTheme(themes, storeId, versionId);
+      if (theme === undefined) return { ok: false, reason: 'not_found' };
       // The earlier files become a new version, judged by the same gate: nothing is erased, and the draft moves back.
       // The merchant's own save: refused with a 409 while a build job runs on the store, because the job builds on the version it started from.
-      const result = await editor.save({ storeId, parentId: versionId, theme: { files, binaries: {}, symlinks: [], extraTemplates: [] } });
+      const result = await editor.save({ storeId, parentId: versionId, theme });
       if (!result.ok) throw new Refusal(409, BUILD_RUNNING);
       const saved = result.saved;
       return saved.status === 'passed' ? { ok: true, versionId: saved.versionId } : { ok: false, reason: 'gate_failed' };
@@ -157,10 +157,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     store: createPostgresPublishStore(db),
     recheck: createGateRecheck({
       gate: gateDeps,
-      loadTheme: async (storeId, versionId) => {
-        const files = await themeStore.files(storeId, versionId);
-        return files === undefined ? undefined : { files, binaries: {}, symlinks: [], extraTemplates: [] };
-      },
+      loadTheme: (storeId, versionId) => loadStoredTheme(themeStore, storeId, versionId),
     }),
   });
 
