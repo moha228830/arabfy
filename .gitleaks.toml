@@ -5,4 +5,4 @@ useDefault = true
 
 [allowlist]
 description = "Sample values in tests"
-regexes = ['''header-key-0123456789''', '''k-0123456789abcdef''']
+regexes = ['''header-key-0123456789''', '''k-0123456789abcdef''', '''inv_abc-DEF_123''']
