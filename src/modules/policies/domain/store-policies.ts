@@ -53,18 +53,32 @@ export function checkBody(text: string): string {
   return text;
 }
 
+/** Used in an English sentence when the store has no English name: the Arabic name in the middle of English words reads wrongly. */
+const NAME_FALLBACK_EN = 'our store';
+
 function nameOf(profile: PolicyProfile, lang: PolicyLanguage): string {
-  const own = lang === 'ar' ? profile.nameAr : profile.nameEn;
-  const other = lang === 'ar' ? profile.nameEn : profile.nameAr;
-  return (own.trim() === '' ? other : own).trim();
+  const own = (lang === 'ar' ? profile.nameAr : profile.nameEn).trim();
+  if (own !== '') return own;
+  return lang === 'ar' ? profile.nameEn.trim() : NAME_FALLBACK_EN;
+}
+
+const LRI = '\u2066';
+const PDI = '\u2069';
+
+/**
+ * A phone number or an e-mail inside text of the other direction, as one left-to-right unit: in Arabic text «+966…» would
+ * otherwise be drawn «966…+». The isolate is in the text itself, so the theme page, the panel's textarea and a copy all read it right.
+ */
+export function isolated(value: string): string {
+  return `${LRI}${value}${PDI}`;
 }
 
 function contactLines(profile: PolicyProfile, lang: PolicyLanguage): string {
   const labels = lang === 'ar' ? { email: 'البريد الإلكتروني', phone: 'الهاتف', whatsapp: 'واتساب' } : { email: 'E-mail', phone: 'Phone', whatsapp: 'WhatsApp' };
   const lines: string[] = [];
-  if (profile.email !== null && profile.email !== '') lines.push(`${labels.email}: ${profile.email}`);
-  if (profile.phone !== null && profile.phone !== '') lines.push(`${labels.phone}: ${profile.phone}`);
-  if (profile.whatsapp !== null && profile.whatsapp !== '') lines.push(`${labels.whatsapp}: ${profile.whatsapp}`);
+  if (profile.email !== null && profile.email !== '') lines.push(`${labels.email}: ${isolated(profile.email)}`);
+  if (profile.phone !== null && profile.phone !== '') lines.push(`${labels.phone}: ${isolated(profile.phone)}`);
+  if (profile.whatsapp !== null && profile.whatsapp !== '') lines.push(`${labels.whatsapp}: ${isolated(profile.whatsapp)}`);
   return lines.join('\n');
 }
 
