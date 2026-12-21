@@ -2,6 +2,7 @@
 // languages beside each other; this file joins the catalogues, refuses a key written twice, and
 // answers `t(lang, key, gaps)`.
 import { CATALOG } from '../strings/catalog.ts';
+import { CUSTOMIZE } from '../strings/customize.ts';
 import { COMMON, type Sentence } from '../strings/common.ts';
 import { CONTENT } from '../strings/content.ts';
 import { ENTRY } from '../strings/entry.ts';
@@ -26,11 +27,11 @@ function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[])
   }
 }
 
-type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES & typeof ENTRY & typeof PLAN & typeof POLICIES & typeof NOTICES & typeof ERASURE & typeof HOME & typeof STAFF & typeof BULK;
+type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES & typeof ENTRY & typeof PLAN & typeof POLICIES & typeof NOTICES & typeof ERASURE & typeof HOME & typeof STAFF & typeof BULK & typeof CUSTOMIZE;
 
 /** The two catalogues are typed apart and joined here, so `MessageKey` is every key of every screen. */
-export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES, ...ENTRY, ...PLAN, ...POLICIES, ...NOTICES, ...ERASURE, ...HOME, ...STAFF, ...BULK };
-assertDistinct(COMMON, CATALOG, CONTENT, SALES, ENTRY, PLAN, POLICIES, NOTICES, ERASURE, HOME, STAFF, BULK);
+export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES, ...ENTRY, ...PLAN, ...POLICIES, ...NOTICES, ...ERASURE, ...HOME, ...STAFF, ...BULK, ...CUSTOMIZE };
+assertDistinct(COMMON, CATALOG, CONTENT, SALES, ENTRY, PLAN, POLICIES, NOTICES, ERASURE, HOME, STAFF, BULK, CUSTOMIZE);
 
 export type MessageKey = keyof Catalogue;
 export type { Lang };

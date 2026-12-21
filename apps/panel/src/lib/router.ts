@@ -36,6 +36,7 @@ export type Route =
   | { readonly screen: 'notifications'; readonly storeId: string }
   | { readonly screen: 'admin-access'; readonly storeId: string }
   | { readonly screen: 'staff'; readonly storeId: string }
+  | { readonly screen: 'customize'; readonly storeId: string }
   /** The address a staff invitation mail links to: outside every store, since the person is not in one yet. */
   | { readonly screen: 'invite'; readonly token: string };
 
@@ -66,6 +67,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'low-stock') return { screen: 'low-stock', storeId };
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
+  if (area === 'customize') return { screen: 'customize', storeId };
   return area === 'staff' ? { screen: 'staff', storeId } : NOT_FOUND;
 }
 
@@ -157,6 +159,7 @@ export function hashOf(route: Route): string {
     case 'policies':
     case 'notifications':
     case 'admin-access':
+    case 'customize':
       return `#/stores/${route.storeId}/${route.screen}`;
     case 'staff':
       return `#/stores/${route.storeId}/staff`;

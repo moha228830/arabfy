@@ -4,6 +4,7 @@
 // it all, and the storefront serves it from that moment (the page revision moves with the save).
 import { useRef, useState, type ChangeEvent, type ReactElement } from 'react';
 import type { StoreProfile } from '../api/home-schemas.ts';
+import { hashOf } from '../lib/router.ts';
 import { currencyName } from '../lib/money.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField, SelectField, TextField } from '../ui/fields.tsx';
@@ -67,8 +68,12 @@ function AddressCard({ profile }: { readonly profile: StoreProfile }): ReactElem
       <p>
         <a className="btn primary" href={`/#/p/${encodeURIComponent(store.id)}`}>
           {tr('general.editor')}
+        </a>{' '}
+        <a className="btn bordered" href={hashOf({ screen: 'customize', storeId: store.id })}>
+          {tr('customize.open')}
         </a>
       </p>
+      <p className="hint">{tr('customize.openHint')}</p>
     </section>
   );
 }

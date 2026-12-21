@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createAccountApi } from './account-api.ts';
 import { createBulkApi } from './bulk-api.ts';
 import { createStaffApi } from './staff-api.ts';
+import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
@@ -166,6 +167,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     ...createAccountApi(http),
     ...createStaffApi(http),
     ...createBulkApi(http),
+    themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
