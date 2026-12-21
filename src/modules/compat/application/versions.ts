@@ -3,6 +3,7 @@
 // saves an earlier version's files as a new version, so nothing is ever erased (the page says so).
 import type { Principal } from '../../../kernel/actor.ts';
 import { storeOrigin } from '../../../kernel/http/urls.ts';
+import type { StoreSummary } from '../../stores/index.ts';
 import * as words from '../domain/studio-messages.ts';
 import type { CompatDeps } from './deps.ts';
 import { bodyOf, stringField } from './input.ts';
@@ -44,14 +45,20 @@ export async function revertVersion(deps: CompatDeps, principal: Principal, rawI
   return { version: { id: reverted.versionId } };
 }
 
-export async function publishDraft(deps: CompatDeps, principal: Principal, rawId: string): Promise<{ liveUrl: string }> {
+/** What «انشر» answers: the address, and the store's standing, so the page does not say "live" of a store the platform has not approved yet. */
+export interface PublishAnswer {
+  readonly liveUrl: string;
+  readonly storeStatus: StoreSummary['status'];
+}
+
+export async function publishDraft(deps: CompatDeps, principal: Principal, rawId: string): Promise<PublishAnswer> {
   const actor = await actorOf(deps, principal, rawId);
   if (actor.kind !== 'owner') throw new Refusal(403, 'هذا الإجراء لصاحب المتجر وحده.');
   const studio = studioOf(deps);
   const [draft] = await studio.versions.list(actor.storeId);
   if (draft === undefined) throw new Refusal(409, words.PUBLISH_NOTHING);
   const store = await summaryOf(deps, principal, actor.storeId);
-  if (draft.status === 'published') return { liveUrl: storeOrigin(deps.urls, store.subdomain) };
+  if (draft.status === 'published') return { liveUrl: storeOrigin(deps.urls, store.subdomain), storeStatus: store.status };
   const outcome = await studio.versions.publish(actor.storeId, draft.id);
   if (!outcome.ok) {
     const refusal = {
@@ -63,5 +70,5 @@ export async function publishDraft(deps: CompatDeps, principal: Principal, rawId
     const [status, message] = refusal[outcome.reason];
     throw new Refusal(status, message);
   }
-  return { liveUrl: storeOrigin(deps.urls, store.subdomain) };
+  return { liveUrl: storeOrigin(deps.urls, store.subdomain), storeStatus: store.status };
 }

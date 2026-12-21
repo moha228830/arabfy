@@ -18,7 +18,7 @@ import type { AdminSessionGuard } from './admin-session.ts';
 import type { AuditLog } from './audit.ts';
 import type { SessionAuthenticator, StoreActorResolver } from './auth.ts';
 import { audited, authenticate, identities, type AuthDeps, type Identity } from './auth-hook.ts';
-import { installErrorHandling } from './error-handler.ts';
+import { installErrorHandling, type NotFoundPageFor } from './error-handler.ts';
 import { redactingLogger } from './log-options.ts';
 import type { MessageCatalog } from './messages.ts';
 import {
@@ -47,6 +47,8 @@ export interface HttpServerOptions {
   readonly logger?: FastifyServerOptions['logger'];
   /** The proxies whose X-Forwarded-For is believed (request.ip is then the client). Absent: nobody is, and request.ip is the connection. */
   readonly trustProxy?: readonly string[];
+  /** The page an unmatched request is answered with, where there is one for it (the platform host's 404 page). */
+  readonly notFoundPage?: NotFoundPageFor;
 }
 
 export interface HttpServer {
@@ -115,7 +117,7 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
     done();
   });
   installSecurityHeaders(app);
-  installErrorHandling(app, options.messages);
+  installErrorHandling(app, options.messages, options.notFoundPage);
 
   const auth: AuthDeps = {
     authenticator: options.authenticator,

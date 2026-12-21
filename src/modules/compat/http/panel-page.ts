@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { FastifyReply } from 'fastify';
+import { sendPacked } from '../../../kernel/http/packed-files.ts';
 import type { RoutePlugin } from '../../../kernel/http/routes.ts';
 
 export interface PanelPageOptions {
@@ -79,13 +79,6 @@ export function panelPolicy(mediaOrigin: string | undefined): string {
   ].join('; ');
 }
 
-function send(reply: FastifyReply, ifNoneMatch: string | undefined, file: Served, extra: Readonly<Record<string, string>> = {}): FastifyReply {
-  void reply.header('etag', file.etag).header('cache-control', file.cache).header('x-content-type-options', 'nosniff');
-  for (const [name, value] of Object.entries(extra)) void reply.header(name, value);
-  if (ifNoneMatch === file.etag) return reply.code(304).send();
-  return reply.type(file.type).send(file.bytes);
-}
-
 export function panelPage(options: PanelPageOptions): RoutePlugin {
   return async (routes) => {
     if (options.mediaOrigin !== undefined && !ORIGIN.test(options.mediaOrigin)) {
@@ -103,14 +96,14 @@ export function panelPage(options: PanelPageOptions): RoutePlugin {
     const page: Served = { path: '/panel/', bytes, type: 'text/html; charset=utf-8', cache: REVALIDATE, etag: etagOf(bytes) };
     const pageHeaders = { 'content-security-policy': policy, 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
     for (const path of ['/panel/', '/panel/index.html']) {
-      routes.get(path, { kind: 'public' }, ({ request, reply }) => send(reply, request.headers['if-none-match'], page, pageHeaders));
+      routes.get(path, { kind: 'public' }, ({ request, reply }) => sendPacked(reply, request, page, pageHeaders));
     }
     routes.get('/panel', { kind: 'public' }, ({ reply }) => reply.code(301).header('location', '/panel/').send());
 
     for (const name of await filesUnder(options.distRoot, 'assets')) {
       const content = await readFile(join(options.distRoot, name));
       const file: Served = { path: `/panel/${name}`, bytes: content, type: TYPES[extensionOf(name)] ?? 'application/octet-stream', cache: IMMUTABLE, etag: etagOf(content) };
-      routes.get(file.path, { kind: 'public' }, ({ request, reply }) => send(reply, request.headers['if-none-match'], file));
+      routes.get(file.path, { kind: 'public' }, ({ request, reply }) => sendPacked(reply, request, file));
     }
   };
 }

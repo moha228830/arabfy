@@ -112,6 +112,8 @@ export interface StudioRig {
   readonly runtime: StudioRuntime;
   /** An account, a signed-in session and a store. */
   merchant(email: string, projectName?: string): Promise<Merchant>;
+  /** Puts a store in a standing (the review that approves it is not what these tests are about). */
+  setStoreStatus(projectId: string, status: 'active' | 'pending_review'): Promise<void>;
   /** A raw request to the platform host, with the merchant's session. */
   api(merchant: Merchant, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }>;
   /** Every request the storefront side answered, `host path`. */
@@ -246,6 +248,9 @@ export async function startStudioRig(options: StudioRigOptions): Promise<StudioR
       return Number((await admin.query<{ n: string }>('SELECT count(*)::text AS n FROM preview_tokens WHERE store_id = $1', [storeId])).rows[0]?.n ?? '0');
     },
     store: (host, path) => request(`${host}:${String(urls.port)}`, 'GET', path, {}),
+    async setStoreStatus(projectId, status) {
+      await admin.query('UPDATE stores SET status = $1 WHERE id = $2', [status, projectId]);
+    },
     async merchant(email, projectName = 'متجر العطور') {
       const registered = await api({ token: '' }, 'POST', '/api/auth/register', { email, password: 'correct horse battery' });
       const token = textOf(pick(registered.body, 'sessionToken'));

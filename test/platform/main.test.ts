@@ -2,6 +2,7 @@
 // rule allows, answers through the one server, and stops cleanly on SIGTERM.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../../src/config.ts';
@@ -12,6 +13,18 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FREE_PORTS = { APP_PORT: '0', STOREFRONT_PORT: '0' };
 
 let running: Application | undefined;
+
+/** One GET with a Host of our own (fetch ignores the header). */
+function getAs(port: number | undefined, host: string, path: string): Promise<{ status: number; type: string }> {
+  return new Promise((resolve, reject) => {
+    const call = request({ host: '127.0.0.1', port, path, headers: { host, accept: 'text/html' } }, (res) => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, type: res.headers['content-type'] ?? '' }));
+    });
+    call.on('error', reject);
+    call.end();
+  });
+}
 afterEach(async () => {
   await running?.stop();
   running = undefined;
@@ -35,6 +48,11 @@ describe('startApplication', () => {
     const unknown = await fetch(`http://127.0.0.1:${String(port)}/v1/stores/${crypto.randomUUID()}/products`);
     expect(unknown.status).toBe(404);
     expect(await unknown.json()).toMatchObject({ code: 'route.not_found' });
+    // On the platform host a path a person could type is the styled page; the same path on another host stays the problem.
+    const page = await getAs(port, 'arabfy.localhost', '/nothing-here');
+    expect(page.status).toBe(404);
+    expect(page.type).toContain('text/html');
+    expect((await getAs(port, 'admin.arabfy.localhost', '/nothing-here')).type).toContain('application/json');
   }, 60_000);
 
   it('does not open the relay or the tool door without the studio keys', async () => {

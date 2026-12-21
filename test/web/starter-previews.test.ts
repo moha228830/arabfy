@@ -1,6 +1,7 @@
 // Audit item 20: each ready theme's card has a real picture. The catalogue says `hasPreview` for exactly the themes that
 // have one, the page's address for it answers a small WebP, and the frame the page opens for «معاينة» shows the same picture.
-import { readdir, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -73,5 +74,30 @@ describe('the addresses', () => {
       expect(String(ar.headers['content-security-policy'])).toContain("default-src 'none'");
       expect((await get('/example-previews/base/1/?lang=en')).body).toContain('shot-en.webp');
     });
+  });
+});
+
+const imageOf = (card: { exampleId: string; version: number }, language: 'ar' | 'en'): string => `/example-previews/${card.exampleId}/${String(card.version)}/shot-${language}.webp`;
+
+describe('no two cards of a tab share a picture (audit item 3)', () => {
+  it('gives every card of every tab its own picture address, in both languages', () => {
+    for (const section of catalogOf(STARTER_THEMES).sections) {
+      for (const language of ['ar', 'en'] as const) {
+        const addresses = section.themes.filter((card) => card.hasPreview).map((card) => imageOf(card, language));
+        expect(new Set(addresses).size, `${section.id} ${language}`).toBe(addresses.length);
+      }
+    }
+  });
+
+  it('is not undone by two starters whose files are the same picture: each starter\'s WebP is its own bytes', async () => {
+    for (const language of ['ar', 'en']) {
+      const seen = new Map<string, string>();
+      for (const id of IDS) {
+        const bytes = await readFile(join(DIR, id, `shot-${language}.webp`));
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        expect(seen.get(hash), `${id} (${language}) is the same picture as ${seen.get(hash) ?? ''}`).toBeUndefined();
+        seen.set(hash, id);
+      }
+    }
   });
 });

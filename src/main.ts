@@ -62,7 +62,7 @@ import { createPostgresContent } from './modules/content/infra/postgres-content.
 import { createContentService } from './modules/content/index.ts';
 import { storeRoutes } from './modules/stores/http/store-routes.ts';
 import { STORES_MESSAGES } from './modules/stores/http/messages.ts';
-import { compatRoutes, installAttachmentBody, merchantPage, previewFrameSource, starterPreviews, STREAM_TIMINGS } from './modules/compat/http/routes.ts';
+import { compatRoutes, installAttachmentBody, merchantPage, platformNotFound, previewFrameSource, starterPreviews, STREAM_TIMINGS } from './modules/compat/http/routes.ts';
 import { installServiceUploadBody } from './modules/compat/http/start-routes.ts';
 import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
@@ -148,6 +148,8 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     ...m7.server,
     audit: createPostgresAudit({ db, clock: systemClock }),
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
+    // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
+    notFoundPage: platformNotFound(config.urls),
     messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },

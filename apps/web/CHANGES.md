@@ -31,3 +31,8 @@ Not yet changed, and owed to m6 with the editor: the tab-bar button «متجري
 ## Start form font samples (audit 23)
 
 The start form drew its font samples from fonts.googleapis.com, which the page policy (font-src 'self') refuses. It now links `/_fonts/<family>.css`, the platform's own OFL fonts (themes/_fonts), served on the page's host.
+
+## The publish sheet says what is true of a store the platform has not approved (audit, editor 15)
+
+- `index.html` — `openPublishConfirm`: «موقعك يعمل» is said only when the store is active. `POST /api/projects/:id/publish` answers one more field besides `liveUrl`: `storeStatus` (`active`, `pending_review`, `suspended`, `closed`). For `pending_review` the sheet reads «نُشر موقعك وهو بانتظار مراجعة المنصّة» with the sentence that the site goes live at its address once the platform approves it; for any other status that is not active it reads «نُشر موقعك، لكنّ متجرك غير متاح للزوّار الآن». A reply without the field (nobel's own shape) keeps «موقعك يعمل».
+- `i18n/page-screens-2.js` — the English of those three sentences.

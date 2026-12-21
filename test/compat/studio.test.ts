@@ -287,6 +287,23 @@ describe('versions, revert and publish', () => {
   });
 });
 
+describe('what publishing says about the store\'s standing', () => {
+  it('tells the page the store is still waiting for the platform\'s review, so it does not claim the site is live', async () => {
+    w.studio.addVersion({});
+    const done = await w.call('POST', `${base()}/publish`);
+    expect(done.status).toBe(200);
+    expect(field(done.body, 'storeStatus')).toBe('pending_review');
+  });
+
+  it('tells the page the store is active once the platform approved it', async () => {
+    const approved = w.fakes.addStore(ACCOUNT_A.id, { subdomain: 'approved', status: 'active' });
+    w.studio.addVersion({});
+    const done = await w.call('POST', `/api/projects/${approved.id}/publish`);
+    expect(done.status).toBe(200);
+    expect(field(done.body, 'storeStatus')).toBe('active');
+  });
+});
+
 describe('the balance, the statement and the tiers', () => {
   it('tells the balance in the page\'s units (1000 to the dollar) and the build floor', async () => {
     w.studio.ledger.push({ at: NOW, storeId: w.storeId, jobId: 'j', kind: 'model', costMicroUsd: 1_000_000n });
