@@ -27,6 +27,7 @@ import { createCatalogService } from '../../src/modules/catalog/index.ts';
 import { mediaImagesOf } from '../catalog/kit.ts';
 import { compatRoutes, merchantPage } from '../../src/modules/compat/http/routes.ts';
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
+import { composePanelHome } from '../../src/compose/panel-home.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
 import { notificationsRoutes } from '../../src/modules/notifications/http/notifications-routes.ts';
 import { createPostgresNotifications } from '../../src/modules/notifications/infra/create-notifications.ts';
@@ -50,6 +51,9 @@ import { createPostgresMedia } from '../../src/modules/media/infra/postgres-medi
 import { createMediaService } from '../../src/modules/media/index.ts';
 import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
+import { staffRoutes } from '../../src/modules/stores/http/staff-routes.ts';
+import { createPostgresInvites } from '../../src/modules/stores/infra/postgres-invites.ts';
+import { createStaffService } from '../../src/modules/stores/index.ts';
 import { createStoresService } from '../../src/modules/stores/index.ts';
 import { createPostgresStores } from '../../src/modules/stores/infra/postgres-stores.ts';
 import { adminClient, adminPool, dropDatabase } from '../support/admin.ts';
@@ -146,9 +150,20 @@ export async function startPanelRig(): Promise<PanelRig> {
   await server.register(compatRoutes({ identity, stores, clock, urls }));
   await server.register(identityRoutes({ identity }));
   await server.register(storeRoutes({ stores }));
+  // The team and its invitations, composed as src/compose/m9.ts composes them; the mail is dropped.
+  const staff = createStaffService({
+    repository: createPostgresInvites(db, clock),
+    directory: { emailsOf: (ids) => identity.emailsOf(ids) },
+    mailer: { send: () => Promise.resolve() },
+    links: { accept: (token) => `http://arabfy.localhost/panel/#/invite/${encodeURIComponent(token)}` },
+    clock,
+  });
+  await server.register(staffRoutes({ staff }));
   await server.register(catalogRoutes({ catalog }));
   await server.register(contentRoutes({ content }));
   await server.register(mediaRoutes({ media, urls }));
+  // The panel home's numbers and the general settings, composed as src/main.ts composes them.
+  for (const plugin of composePanelHome({ db, stores, urls, clock })) await server.register(plugin);
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
   await server.register(merchantPage({ webRoot: WEB_ROOT }));

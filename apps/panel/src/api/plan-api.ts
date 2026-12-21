@@ -31,6 +31,8 @@ export const PlanOverview = z.object({
     stores: z.number().int().nonnegative(),
     storageBytes: z.number().int().nonnegative(),
   }),
+  ai: z.object({ usedMicroUsd: z.number().int().nonnegative(), limitMicroUsd: Limit, monthStart: z.string(), monthEnd: z.string() }),
+  upgradeRequestedAt: z.string().nullable(),
 });
 export type PlanOverview = z.infer<typeof PlanOverview>;
 
@@ -42,6 +44,8 @@ export type Download = (path: string) => Promise<{ readonly filename: string; re
 export interface PlanApi {
   overview(storeId: string): Promise<PlanOverview>;
   exportFile(storeId: string, kind: ExportKind, lang: 'ar' | 'en'): ReturnType<Download>;
+  /** The owner asks the platform for a better plan; refused while an earlier request is open. */
+  requestUpgrade(storeId: string): Promise<{ readonly requestedAt: string }>;
 }
 
 const store = (storeId: string): string => `/v1/stores/${encodeURIComponent(storeId)}`;
@@ -50,5 +54,6 @@ export function createPlanApi(http: Http, download: Download): PlanApi {
   return {
     overview: (storeId) => http.json('GET', `${store(storeId)}/plan`, { schema: PlanOverview }),
     exportFile: (storeId, kind, lang) => download(`${store(storeId)}/export/${kind}?lang=${lang}`),
+    requestUpgrade: (storeId) => http.json('POST', `${store(storeId)}/plan/upgrade-request`, { schema: z.object({ requestedAt: z.string() }) }),
   };
 }

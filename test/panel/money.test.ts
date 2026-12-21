@@ -1,9 +1,9 @@
 // Money in the panel: a merchant types 149.99 and the API wants "14999" (spec 6: an integer
 // in the smallest unit, a string of digits). The conversion is the one place a price can go wrong.
 import { describe, expect, it } from 'vitest';
-import { CURRENCIES } from '../../src/kernel/money/currencies.ts';
+import { ARABIC_SYMBOLS as KERNEL_SYMBOLS, CURRENCIES } from '../../src/kernel/money/currencies.ts';
 import { t } from '../../apps/panel/src/lib/i18n.ts';
-import { CURRENCY_DIGITS, currencyName, digitsOf, formatMinor, majorToMinor, minorToMajor } from '../../apps/panel/src/lib/money.ts';
+import { ARABIC_SYMBOLS, CURRENCY_DIGITS, currencyName, digitsOf, formatMinor, majorToMinor, minorToMajor } from '../../apps/panel/src/lib/money.ts';
 
 describe('majorToMinor', () => {
   it('turns what a merchant types into the smallest unit', () => {
@@ -60,8 +60,8 @@ describe('currencies', () => {
   });
 
   it('formats an amount with its currency', () => {
-    expect(formatMinor('14999', 'SAR')).toBe('149.99 SAR');
-    expect(formatMinor('1500', 'KWD')).toBe('1.500 KWD');
+    expect(formatMinor('14999', 'SAR')).toBe('SAR 149.99');
+    expect(formatMinor('1500', 'KWD')).toBe('KWD 1.500');
   });
 
   it('writes the currency in Arabic letters on an Arabic screen, and keeps a code it has no short form for', () => {
@@ -70,5 +70,11 @@ describe('currencies', () => {
     expect(currencyName('en', 'SAR')).toBe('SAR');
     expect(t('ar', 'money.hint', { currency: 'SAR' })).toBe('المبلغ بعملة المتجر: ر.س');
     expect(t('en', 'money.hint', { currency: 'SAR' })).toBe('The amount is in the store currency: SAR');
+  });
+});
+
+describe('the Arabic short forms', () => {
+  it('are the server table (a copy, so a drift fails here)', () => {
+    expect(ARABIC_SYMBOLS).toEqual(KERNEL_SYMBOLS);
   });
 });

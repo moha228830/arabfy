@@ -3,6 +3,7 @@
 // composition root.
 export { createStoresService } from './application/service.ts';
 export type { ProfileInput } from './application/profile.ts';
+export type { SaveProfileInput } from './application/store-settings.ts';
 export type { StoresService } from './application/service.ts';
 export type { StoresDeps } from './application/context.ts';
 export type { CreateStoreInput } from './application/create-store.ts';
@@ -11,4 +12,10 @@ export type { AccountEmailStatus, StoreRepository } from './application/ports.ts
 
 export { canMoveStore, isPubliclyVisible, LIFECYCLE_TRANSITIONS, STORE_STATUSES } from './domain/lifecycle.ts';
 export type { LifecycleCaller, StoreStatus } from './domain/lifecycle.ts';
-export type { Member, MemberRole, StoreLocale, StoreRole, StoreSummary } from './domain/store.ts';
+export type { Member, MemberRole, StoreLocale, StoreProfile, StoreRole, StoreSummary } from './domain/store.ts';
+
+// Staff invitations by e-mail (spec 3).
+export { createStaffService } from './application/staff.ts';
+export type { StaffDeps, StaffService } from './application/staff.ts';
+export type { AccountDirectory, InviteLinks, InviteMail, InviteMailer, InviteRepository } from './application/invite-ports.ts';
+export type { InviteCreated, InvitePreview, InviteView, Team, TeamMember } from './domain/invite.ts';

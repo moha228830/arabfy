@@ -29,7 +29,7 @@ const SEO_TITLE = 200;
 const SEO_DESCRIPTION = 500;
 
 /** A handle nobody uses: the slug of the title, then slug-2, slug-3, or a random one. */
-async function freeHandle(ctx: CatalogContext, tx: CatalogTransaction, titleEn: string): Promise<string> {
+export async function freeHandle(ctx: CatalogContext, tx: CatalogTransaction, titleEn: string): Promise<string> {
   const slug = slugOf(titleEn);
   if (slug === '') return `p-${Buffer.from(ctx.random(4)).toString('hex')}`;
   for (let n = 1; n < 50; n += 1) {

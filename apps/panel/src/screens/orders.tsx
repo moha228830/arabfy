@@ -4,7 +4,7 @@
 import { useState, type ReactElement } from 'react';
 import type { OrderSummary } from '../api/sales-schemas.ts';
 import { formatMinor } from '../lib/money.ts';
-import { hashOf } from '../lib/router.ts';
+import { hashOf, type OrderPreset } from '../lib/router.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField } from '../ui/fields.tsx';
 import { Empty, Loaded, PageHead } from '../ui/parts.tsx';
@@ -12,6 +12,8 @@ import { useLoad } from '../ui/use-load.ts';
 import { Pills } from './order-parts.tsx';
 
 const PAGE = 50;
+/** The hour after which an order waiting for confirmation is late: the last reminder (spec 14). The server holds the same number. */
+const LATE_HOURS = 12;
 const ORDER_STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned'] as const;
 const PAYMENT_STATUSES = ['pending', 'collected', 'voided', 'refunded'] as const;
 
@@ -73,15 +75,22 @@ export function OrdersTable({ storeId, orders }: { readonly storeId: string; rea
   );
 }
 
-export function OrdersScreen(): ReactElement {
+/** What a card of the home opens the list showing: the filters it starts with. */
+function startOf(preset: OrderPreset | undefined): { readonly status: string; readonly payment: string; readonly late: boolean } {
+  return { status: preset === 'pending' ? 'pending_confirmation' : '', payment: preset === 'collected' ? 'collected' : '', late: preset === 'late' };
+}
+
+export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undefined }): ReactElement {
   const { api, tr } = usePanel();
   const store = useStore();
-  const [status, setStatus] = useState('');
-  const [payment, setPayment] = useState('');
+  const start = startOf(preset);
+  const [status, setStatus] = useState(start.status);
+  const [payment, setPayment] = useState(start.payment);
+  const [lateConfirm, setLateConfirm] = useState(start.late);
   const [overdue, setOverdue] = useState(false);
   const [phone, setPhone] = useState('');
   const [pageNo, setPageNo] = useState(0);
-  const filtered = status !== '' || payment !== '' || overdue || phone.trim() !== '';
+  const filtered = status !== '' || payment !== '' || overdue || lateConfirm || phone.trim() !== '';
   const reset = (change: () => void): void => {
     change();
     setPageNo(0);
@@ -94,10 +103,11 @@ export function OrdersScreen(): ReactElement {
         ...(payment === '' ? {} : { paymentStatus: payment }),
         ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
         ...(overdue ? { overdue: true } : {}),
+        ...(lateConfirm ? { lateConfirm: true } : {}),
         limit: PAGE,
         offset: pageNo * PAGE,
       }),
-    `${store.id}|${status}|${payment}|${String(overdue)}|${phone.trim()}|${String(pageNo)}`,
+    `${store.id}|${status}|${payment}|${String(overdue)}|${String(lateConfirm)}|${phone.trim()}|${String(pageNo)}`,
   );
 
   return (
@@ -132,6 +142,7 @@ export function OrdersScreen(): ReactElement {
           <input id="order-phone" type="search" dir="ltr" inputMode="tel" value={phone} onChange={(event) => reset(() => setPhone(event.target.value))} />
         </div>
         <CheckField label={tr('orders.filter.overdue')} checked={overdue} onChange={(checked) => reset(() => setOverdue(checked))} />
+        <CheckField label={tr('orders.filter.late', { hours: LATE_HOURS })} checked={lateConfirm} onChange={(checked) => reset(() => setLateConfirm(checked))} />
       </div>
       <Loaded loader={shown}>
         {(page) =>

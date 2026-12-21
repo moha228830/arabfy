@@ -11,10 +11,12 @@ import { t, type Lang } from './lib/i18n.ts';
 import { readEntryToken, readLanguage, readToken, writeLanguage, applyDocumentLanguage } from './lib/session.ts';
 import { useRoute } from './lib/use-route.ts';
 import type { Route } from './lib/router.ts';
-import { HomeScreen, NotFoundScreen, SignInScreen, SoonScreen, StoresScreen } from './screens/basic.tsx';
+import { NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
 import { AdminAccessScreen } from './screens/admin-access.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
+import { HomeScreen } from './screens/home.tsx';
+import { LowStockScreen } from './screens/low-stock.tsx';
 import { MediaScreen } from './screens/media.tsx';
 import { NotificationsScreen } from './screens/notifications.tsx';
 import { PlanUsageScreen } from './screens/plan-usage.tsx';
@@ -25,6 +27,9 @@ import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
 import { ProductScreen } from './screens/product.tsx';
 import { ProductsScreen } from './screens/products.tsx';
 import { SalesSettingsScreen } from './screens/sales-settings.tsx';
+import { InviteScreen, InviteSignIn } from './screens/invite.tsx';
+import { StaffScreen } from './screens/staff.tsx';
+import { StoreSettingsScreen } from './screens/store-settings.tsx';
 import { SubmissionsScreen } from './screens/submissions.tsx';
 import { ContentScreen, TypeScreen } from './screens/types.tsx';
 import { PanelContext, StoreContext, type PanelContextValue } from './ui/context.tsx';
@@ -64,7 +69,7 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
     case 'media':
       return <MediaScreen />;
     case 'orders':
-      return <OrdersScreen />;
+      return <OrdersScreen key={route.preset ?? 'all'} preset={route.preset} />;
     case 'to-collect':
       return <CollectScreen />;
     case 'order':
@@ -73,6 +78,10 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <SheetScreen key={route.orderId} orderId={route.orderId} />;
     case 'sales-settings':
       return <SalesSettingsScreen />;
+    case 'store-settings':
+      return <StoreSettingsScreen />;
+    case 'low-stock':
+      return <LowStockScreen />;
     case 'plan':
       return <PlanUsageScreen />;
     case 'policies':
@@ -81,8 +90,9 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <NotificationsScreen />;
     case 'admin-access':
       return <AdminAccessScreen />;
-    case 'soon':
-      return <SoonScreen storeId={route.storeId} area={route.area} />;
+    case 'staff':
+      return <StaffScreen />;
+    case 'invite':
     case 'stores':
     case 'notFound':
       return <NotFoundScreen />;
@@ -135,7 +145,8 @@ export function App(): ReactElement {
   const store = stores.load.state === 'ready' && storeId !== undefined ? stores.load.data.find((s) => s.id === storeId) : undefined;
 
   let body: ReactElement;
-  if (!signedIn || expired) body = <SignInScreen expired={expired} />;
+  if (!signedIn || expired) body = route.screen === 'invite' && !expired ? <InviteSignIn /> : <SignInScreen expired={expired} />;
+  else if (route.screen === 'invite') body = <InviteScreen token={route.token} />;
   else if (route.screen === 'notFound') body = <NotFoundScreen />;
   else if (route.screen === 'stores') body = <StoresScreen stores={stores} />;
   else if (stores.load.state === 'loading') body = <Loading />;

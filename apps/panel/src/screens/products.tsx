@@ -7,6 +7,8 @@ import { hashOf } from '../lib/router.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { Empty, Loaded, PageHead, StatusPill } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
+import { BulkBar } from './product-bulk.tsx';
+import { ImportPanel } from './product-import.tsx';
 
 const PAGE = 50;
 
@@ -31,6 +33,8 @@ export function ProductsScreen(): ReactElement {
   const [status, setStatus] = useState('');
   const [query, setQuery] = useState('');
   const [pageNo, setPageNo] = useState(0);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [importing, setImporting] = useState(false);
   const searching = query.trim() !== '';
 
   const shown = useLoad<Shown>(
@@ -45,10 +49,18 @@ export function ProductsScreen(): ReactElement {
   return (
     <>
       <PageHead title={tr('products.title')}>
+        <button type="button" className="bordered" onClick={() => setImporting((on) => !on)}>
+          {tr('import.open')}
+        </button>
+        <button type="button" className="bordered" onClick={() => setImporting((on) => !on)}>
+          {tr('import.open')}
+        </button>
         <a className="btn primary" href={hashOf({ screen: 'product-new', storeId: store.id })}>
           {tr('products.new')}
         </a>
       </PageHead>
+      {importing ? <ImportPanel onClose={() => setImporting(false)} onDone={shown.reload} /> : null}
+      {picked.size === 0 ? null : <BulkBar ids={[...picked]} onClear={() => setPicked(new Set())} onDone={shown.reload} />}
       <div className="row">
         <div className="field">
           <label htmlFor="product-search">{tr('products.search')}</label>
@@ -78,6 +90,9 @@ export function ProductsScreen(): ReactElement {
                 <table aria-label={tr('products.table')}>
                   <thead>
                     <tr>
+                      <th scope="col">
+                        <input type="checkbox" aria-label={tr('bulk.select.all')} checked={rows.length > 0 && rows.every((row) => picked.has(row.id))} onChange={(event) => setPicked(event.target.checked ? new Set([...picked, ...rows.map((row) => row.id)]) : new Set([...picked].filter((id) => !rows.some((row) => row.id === id))))} />
+                      </th>
                       <th scope="col">{tr('products.col.title')}</th>
                       <th scope="col">{tr('products.col.status')}</th>
                       <th scope="col">{tr('products.col.variants')}</th>
@@ -87,6 +102,9 @@ export function ProductsScreen(): ReactElement {
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.id}>
+                        <td>
+                          <input type="checkbox" aria-label={tr('bulk.select.row', { title: pick(lang, row.titleAr, row.titleEn) })} checked={picked.has(row.id)} onChange={(event) => setPicked((now) => { const next = new Set(now); if (event.target.checked) next.add(row.id); else next.delete(row.id); return next; })} />
+                        </td>
                         <td>
                           <a href={hashOf({ screen: 'product', storeId: store.id, productId: row.id })}>{pick(lang, row.titleAr, row.titleEn)}</a>
                         </td>

@@ -53,7 +53,7 @@ export function principalOf(principal: Principal | undefined): Principal {
   return requirePrincipal(principal);
 }
 
-export async function theStore(tx: StoreTransaction): Promise<StoreRecord> {
+export async function theStore(tx: Pick<StoreTransaction, 'store'>): Promise<StoreRecord> {
   const store = await tx.store();
   // A deleted store is gone as far as its people are concerned.
   if (store === undefined || store.status === 'deleted') throw new AppError('not_found', 'store.not_found');
@@ -61,8 +61,8 @@ export async function theStore(tx: StoreTransaction): Promise<StoreRecord> {
 }
 
 export async function audit(
-  ctx: StoresContext,
-  tx: StoreTransaction,
+  ctx: Pick<StoresContext, 'newId'>,
+  tx: Pick<StoreTransaction, 'audit'>,
   who: { readonly kind: string; readonly id: string | undefined },
   entry: Pick<AuditEntry, 'action' | 'entityType' | 'entityId'> & { readonly details?: Readonly<Record<string, string>> | undefined },
   at: Date,

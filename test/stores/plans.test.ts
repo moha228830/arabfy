@@ -129,6 +129,7 @@ describe('over HTTP', () => {
         plans: () => plans.listPlans(adminPrincipal()),
         overviewOf: () => Promise.resolve(undefined),
         setPlan: () => Promise.resolve('ok'),
+        requestUpgrade: () => Promise.resolve('created'),
       },
     });
     const exports = createExportService({ repository: { rows: () => Promise.resolve([['=x', 'قميص']]) } });
@@ -142,22 +143,20 @@ describe('over HTTP', () => {
     await fx.server.close();
   });
 
-  it('serves the plan to the store, the list and the change to an admin only', async () => {
+  it('serves the plan to the store and the list to an admin only, and has no plan change without a reason', async () => {
     const owner = { kind: 'account', id: randomUUID() } as const;
     const token = fx.join(owner, { kind: 'owner', id: owner.id, storeId: STORE, scopes: OWNER_SCOPES });
     const app = fx.server.app;
     expect((await app.inject({ method: 'GET', url: `/v1/stores/${STORE}/plan`, headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(404);
     expect((await app.inject({ method: 'GET', url: '/v1/admin/plans', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(403);
-    expect((await app.inject({ method: 'PUT', url: '/v1/admin/account-plan', headers: { authorization: `Bearer ${token}` }, payload: { accountId: owner.id, plan: 'growth' } })).statusCode).toBe(403);
 
     const adminToken = fx.login(ADMIN);
     const listed = await app.inject({ method: 'GET', url: '/v1/admin/plans', headers: { authorization: `Bearer ${adminToken}` } });
     expect(listed.statusCode).toBe(200);
     expect((listed.json<{ code: string }[]>()).map((p) => p.code)).toEqual([...PLAN_CODES]);
-    const changed = await app.inject({ method: 'PUT', url: '/v1/admin/account-plan', headers: { authorization: `Bearer ${adminToken}` }, payload: { accountId: owner.id, plan: 'growth' } });
-    expect(changed.statusCode).toBe(200);
-    const bad = await app.inject({ method: 'PUT', url: '/v1/admin/account-plan', headers: { authorization: `Bearer ${adminToken}` }, payload: { accountId: owner.id, plan: 'growth', extra: 1 } });
-    expect(bad.statusCode).toBe(400);
+    // The old route changed a plan with no reason and no line in the store's log; the store page's route replaces it.
+    const old = await app.inject({ method: 'PUT', url: '/v1/admin/account-plan', headers: { authorization: `Bearer ${adminToken}` }, payload: { accountId: owner.id, plan: 'growth' } });
+    expect(old.statusCode).toBe(404);
   });
 
   it('downloads the export as a UTF-8 CSV with the mark, for the store the actor belongs to', async () => {

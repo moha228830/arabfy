@@ -17,11 +17,11 @@ export const EXPORT_SCOPE: Readonly<Record<ExportKind, Scope>> = {
   shoppers: 'read_customers',
 };
 
-/** The column keys, in file order. The English header is the key itself. */
+/** The column keys, in file order. The English header is the key itself. A money column holds an ordinary amount (`45.00`), the currency in the column before it. */
 export const COLUMNS: Readonly<Record<ExportKind, readonly string[]>> = {
-  products: ['handle', 'status', 'title_ar', 'title_en', 'variant_ar', 'variant_en', 'sku', 'currency', 'price_minor', 'compare_at_minor', 'available', 'created_at'],
-  orders: ['number', 'created_at', 'status', 'fulfilment_status', 'payment_status', 'payment_method', 'currency', 'subtotal_minor', 'discount_minor', 'delivery_minor', 'cod_fee_minor', 'total_minor', 'name', 'phone', 'email', 'city', 'address', 'channel'],
-  shoppers: ['name', 'phone', 'email', 'orders', 'currency', 'total_minor', 'first_order_at', 'last_order_at'],
+  products: ['handle', 'status', 'title_ar', 'title_en', 'variant_ar', 'variant_en', 'sku', 'currency', 'price', 'compare_at', 'available', 'created_at'],
+  orders: ['number', 'created_at', 'status', 'fulfilment_status', 'payment_status', 'payment_method', 'currency', 'subtotal', 'discount', 'delivery', 'cod_fee', 'total', 'name', 'phone', 'email', 'city', 'address', 'channel'],
+  shoppers: ['name', 'phone', 'email', 'orders', 'currency', 'total', 'first_order_at', 'last_order_at'],
 };
 
 const AR: Readonly<Record<string, string>> = {
@@ -33,19 +33,19 @@ const AR: Readonly<Record<string, string>> = {
   variant_en: 'الخيار بالإنجليزية',
   sku: 'رمز المنتج',
   currency: 'العملة',
-  price_minor: 'السعر (بأصغر وحدة)',
-  compare_at_minor: 'السعر قبل الخصم (بأصغر وحدة)',
+  price: 'السعر',
+  compare_at: 'السعر قبل الخصم',
   available: 'المتوفر',
   created_at: 'تاريخ الإنشاء',
   number: 'رقم الطلب',
   fulfilment_status: 'حالة التجهيز',
   payment_status: 'حالة الدفع',
   payment_method: 'طريقة الدفع',
-  subtotal_minor: 'المجموع الفرعي (بأصغر وحدة)',
-  discount_minor: 'الخصم (بأصغر وحدة)',
-  delivery_minor: 'التوصيل (بأصغر وحدة)',
-  cod_fee_minor: 'رسم الدفع عند الاستلام (بأصغر وحدة)',
-  total_minor: 'الإجمالي (بأصغر وحدة)',
+  subtotal: 'المجموع الفرعي',
+  discount: 'الخصم',
+  delivery: 'التوصيل',
+  cod_fee: 'رسم الدفع عند الاستلام',
+  total: 'الإجمالي',
   name: 'الاسم',
   phone: 'الجوال',
   email: 'البريد',

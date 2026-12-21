@@ -12,7 +12,9 @@ import type {
   SearchHit,
   StockView,
 } from '../domain/model.ts';
+import { bulkUpdate, type BulkAction, type BulkResult } from './bulk.ts';
 import { reviewJobDrafts, type DraftReport } from './drafts.ts';
+import { importProducts, type ImportInput, type ImportReport } from './import.ts';
 import { createCollection, listCollections, setCollectionProducts, updateCollection, type CollectionInput } from './collections.ts';
 import { contextOf, type CatalogDeps } from './context.ts';
 import {
@@ -71,6 +73,10 @@ export interface CatalogService {
   untrackStock(actor: Actor | undefined, variantId: string): Promise<StockView>;
   reserveStock(actor: Actor | undefined, input: ReserveInput): Promise<readonly Taken[]>;
   releaseStock(actor: Actor | undefined, input: { readonly orderId: string }): Promise<readonly Taken[]>;
+  /** Status or price by percent for many products in one transaction; the products it skipped are named with the reason. */
+  bulkUpdate(actor: Actor | undefined, input: { readonly ids: readonly string[]; readonly action: BulkAction }): Promise<BulkResult>;
+  /** A dry run of a CSV import, or the import itself in one transaction (nothing is written when any row is wrong). */
+  importProducts(actor: Actor | undefined, input: ImportInput): Promise<ImportReport>;
   /** What an AI job made, judged as publishing would judge it (the studio's data check). */
   reviewJobDrafts(actor: Actor | undefined, jobId: string): Promise<DraftReport>;
 }
@@ -104,6 +110,8 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     untrackStock: (actor, variantId) => untrackStock(ctx, actor, variantId),
     reserveStock: (actor, input) => reserveStock(ctx, actor, input),
     releaseStock: (actor, input) => releaseStock(ctx, actor, input),
+    bulkUpdate: (actor, input) => bulkUpdate(ctx, actor, input),
+    importProducts: (actor, input) => importProducts(ctx, actor, input),
     reviewJobDrafts: (actor, jobId) => reviewJobDrafts(ctx, actor, jobId),
   };
 }

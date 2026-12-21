@@ -6,6 +6,7 @@ import { App } from './app.tsx';
 import { applyDocumentLanguage, captureEntryFragment, readLanguage } from './lib/session.ts';
 import './styles/tokens.css';
 import './styles/panel.css';
+import './styles/home.css';
 
 // Light only for now, as the page is (#212): set before anything paints, so a dark system never flashes.
 document.documentElement.setAttribute('data-theme', 'light');

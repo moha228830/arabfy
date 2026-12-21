@@ -45,7 +45,7 @@ describe('the list of orders', () => {
     expect(html).toContain(t('en', 'ostatus.pending_confirmation'));
     expect(html).toContain(t('en', 'fstatus.delivery_failed'));
     expect(html).toContain(t('en', 'pstatus.collected'));
-    expect(html).toContain('150.00 SAR');
+    expect(html).toContain('SAR 150.00');
   });
 
   it('marks only the late order', () => {
@@ -71,7 +71,7 @@ describe('the actions of an order', () => {
     const html = draw(createElement(OrderActions, { order: order({ allowedActions: ['cancel'] }), role: 'owner', onChanged: () => undefined, initialOpen: 'cancel' }), 'en');
     expect(html).toContain('type="checkbox"');
     expect(html).toContain(t('en', 'order.refund.tick'));
-    expect(html).toContain('145.00 SAR');
+    expect(html).toContain('SAR 145.00');
     expect(buttons(html)).toContain(t('en', 'order.act.confirm.cancel'));
   });
 
@@ -100,7 +100,7 @@ describe('the actions of an order', () => {
 describe('the order itself', () => {
   it('shows the lines, the server’s totals, the customer and the address, and warns of returns', () => {
     const html = draw(createElement(OrderFacts, { order: order({ phoneReturns: 3 }) }), 'en');
-    for (const text of ['Cotton shirt', 'Blue / M', '140.00 SAR', '10.00 SAR', '15.00 SAR', '145.00 SAR', 'sara@example.com', '+966500000001']) expect(html, text).toContain(text);
+    for (const text of ['Cotton shirt', 'Blue / M', 'SAR 140.00', 'SAR 10.00', 'SAR 15.00', 'SAR 145.00', 'sara@example.com', '+966500000001']) expect(html, text).toContain(text);
     expect(html).toContain('جدة');
     expect(html).toContain(t('en', 'order.returns.warn', { count: 3 }));
   });
@@ -138,7 +138,7 @@ describe('the print sheet', () => {
 
   it('carries the number, the customer, the address, the lines and the total', () => {
     const html = draw(createElement(SheetView, { sheet }), 'en');
-    for (const text of ['1001', 'سارة العلي', 'شارع الأمير سلطان', 'Cotton shirt', '145.00 SAR']) expect(html, text).toContain(text);
+    for (const text of ['1001', 'سارة العلي', 'شارع الأمير سلطان', 'Cotton shirt', 'SAR 145.00']) expect(html, text).toContain(text);
   });
 });
 
