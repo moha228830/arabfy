@@ -113,6 +113,8 @@ export interface OrderFilter {
   readonly phone?: string | undefined;
   readonly number?: number | undefined;
   readonly overdue?: boolean | undefined;
+  /** Only the orders still waiting for confirmation after CONFIRM_LATE_HOURS (the panel home's "late" card). */
+  readonly lateConfirm?: boolean | undefined;
   readonly limit: number;
   readonly offset: number;
 }

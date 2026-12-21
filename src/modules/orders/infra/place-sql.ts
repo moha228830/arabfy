@@ -11,7 +11,7 @@ import { placedOf } from './rows.ts';
 
 type PlaceMethods = Pick<
   OrdersTransaction,
-  'currency' | 'settings' | 'saveSettings' | 'claimKey' | 'finishKey' | 'lockShopper' | 'pendingFor' | 'fromIp' | 'isBlocked' | 'phoneReturns' | 'reserve' | 'release' | 'nextNumber' | 'insertOrder'
+  'currency' | 'settings' | 'saveSettings' | 'claimKey' | 'finishKey' | 'lockShopper' | 'pendingFor' | 'placedTimes' | 'isBlocked' | 'phoneReturns' | 'reserve' | 'release' | 'nextNumber' | 'insertOrder'
 >;
 
 interface SettingsRow {
@@ -106,9 +106,12 @@ export function placeMethods(tx: Tx, storeId: string, who: Who, at: Date): Place
       return Number(r.rows[0]?.n ?? 0);
     },
 
-    async fromIp(ip, since) {
-      const r = await sql<{ n: string }>`SELECT count(*) AS n FROM orders WHERE store_id = ${storeId} AND placed_ip = ${ip} AND created_at > ${since}::timestamptz`.execute(tx);
-      return Number(r.rows[0]?.n ?? 0);
+    async placedTimes(ip, phone, since) {
+      const r =
+        phone === undefined
+          ? await sql<{ created_at: Date }>`SELECT created_at FROM orders WHERE store_id = ${storeId} AND placed_ip = ${ip} AND created_at > ${since}::timestamptz ORDER BY created_at`.execute(tx)
+          : await sql<{ created_at: Date }>`SELECT created_at FROM orders WHERE store_id = ${storeId} AND placed_ip = ${ip} AND phone = ${phone} AND created_at > ${since}::timestamptz ORDER BY created_at`.execute(tx);
+      return r.rows.map((row) => row.created_at);
     },
 
     async isBlocked(phone) {

@@ -29,7 +29,7 @@
 | `MEDIA_DIR` | text | `./var/media` | لا | مجلد الصور والخطوط المرفوعة: يجب أن يكون على قرص دائم ويدخل في النسخ الاحتياطي. (The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory.) |
 | `MAIL_TRANSPORT` | z | `log` | لا | log فقط حتى يختار المالك مزوّد البريد. (How confirmation mail leaves the program. Only 'log' exists until the mail provider lands (m7).) |
 | `STORE_RENDERS_PER_SECOND` | z | `60` | لا |  (How many pages one store may have rendered per second before ITS visitors are told to wait (spec 16, fair use). Pages the page cache answers are not counted.) |
-| `TRUST_PROXY` | z | - | لا | عناوين الوسيط العكسي (CIDR)، مفصولة بفاصلة. بلا قيمة لا يُصدَّق X-Forwarded-For. لا true ولا شبكة الجميع. |
+| `TRUST_PROXY` | z | - | لا | عناوين الوسيط العكسي (CIDR)، مفصولة بفاصلة. بلا قيمة لا يُصدَّق X-Forwarded-For. لا true ولا شبكة الجميع. يلزم ضبطه في الإنتاج خلف وسيط: منه يُؤخذ عنوان الزبون في حدود الدخول وحدّ الطلبات (ORD-16: خمسة في الساعة لكل جهاز، أي العنوان مع الجوال، وثلاثون للعنوان الواحد)، وبدونه يرى الخادم عنوان الوسيط لكل الزبائن. |
 
 ## متغيرات يقرؤها غير `config.ts`
 

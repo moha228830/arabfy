@@ -87,7 +87,7 @@ const isFormType = (name: string): name is FormType => FORM_TYPES.some((t) => t 
  */
 const DECOY_FIELD =
   '<div aria-hidden="true" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">' +
-  '<input type="text" name="website_url" value="" tabindex="-1" autocomplete="off"></div>';
+  '<input type="text" style="width:1px;height:1px;padding:0;border:0" name="website_url" value="" tabindex="-1" autocomplete="off"></div>';
 
 const FORMS_WITH_DECOY: readonly FormType[] = ['contact', 'newsletter'];
 
@@ -112,7 +112,10 @@ export class FormTag extends Tag {
         `<input type="hidden" name="form_type" value="${type}">` +
         (FORMS_WITH_DECOY.includes(this.type) ? DECOY_FIELD : ''),
     );
-    ctx.push({ form: { type: this.type, errors: [], posted_successfully: false } });
+    // The door sends the shopper back with `?form=<type>&sent=1` once it has taken the form (routes.ts keeps just that of the query).
+    const query = envOf(ctx).request.query;
+    const posted = query['form'] === this.type && query['sent'] === '1';
+    ctx.push({ form: { type: this.type, errors: [], posted_successfully: posted } });
     try {
       yield this.liquid.renderer.renderTemplates(this.body, ctx, emitter);
     } finally {

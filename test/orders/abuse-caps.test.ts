@@ -2,6 +2,8 @@
 // refused. Beside them, the hourly cap per address. Every cap is counted under the shopper's turn,
 // so orders made at the same moment cannot both pass. A refusal leaves no stock, no key, no order.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isAppError } from '../../src/kernel/errors.ts';
+import { MAX_ORDERS_PER_IP_PER_HOUR } from '../../src/modules/orders/application/place.ts';
 import { HOUR_MS, closeRig, countOf, createOrdersRig, freshIp, freshPhone, makeVariant, perform, place, stockOf, type OrdersRig } from './kit.ts';
 
 let rig: OrdersRig;
@@ -60,34 +62,54 @@ describe('ORD-16: the pending cap per number', () => {
   });
 });
 
-describe('ORD-16: the cap per address and hour', () => {
-  it('refuses the sixth order in an hour from one address, whoever orders', async () => {
+/** Five orders from one device, each answered, so they count against the hour and not as five waiting ones. */
+async function fiveConfirmed(variantId: string, ip: string, phone: string): Promise<void> {
+  for (let i = 0; i < 5; i += 1) await perform(rig, (await place(rig, { variantId, ip, phone })).orderId, { action: 'confirm' });
+}
+
+describe('ORD-16: the cap per device (address and number together) and the ceiling per address', () => {
+  it('refuses the sixth order in an hour from one address AND one number, and says how long to wait', async () => {
     const variantId = await makeVariant(rig, { stock: 20 });
     const ip = freshIp();
-    for (let i = 0; i < 5; i += 1) await place(rig, { variantId, ip });
-    await expect(place(rig, { variantId, ip })).rejects.toMatchObject({ kind: 'limit', code: 'orders.ip_cap' });
+    const phone = freshPhone();
+    await fiveConfirmed(variantId, ip, phone);
+    rig.advance(20 * 60 * 1000);
+    const refused = await place(rig, { variantId, ip, phone }).catch((e: unknown) => e);
+    expect(refused).toMatchObject({ kind: 'limit', code: 'orders.ip_cap' });
+    // The first of the five leaves the hour in 40 minutes.
+    expect(isAppError(refused) ? refused.details : undefined).toEqual({ retryAfterSeconds: 40 * 60 });
     expect(await stockOf(rig, variantId)).toBe(15);
-    // Another address is not affected.
-    await expect(place(rig, { variantId })).resolves.toMatchObject({ status: 'pending_confirmation' });
+    // Another number on the same address is not the same device.
+    await expect(place(rig, { variantId, ip })).resolves.toMatchObject({ status: 'pending_confirmation' });
+    // The same number from another address is not either.
+    await expect(place(rig, { variantId, phone })).resolves.toMatchObject({ status: 'pending_confirmation' });
   });
 
-  it('lets the address order again when the hour has passed', async () => {
+  it('lets the device order again when the first of its five has left the hour', async () => {
     const variantId = await makeVariant(rig, { stock: 20 });
     const ip = freshIp();
-    for (let i = 0; i < 5; i += 1) await place(rig, { variantId, ip });
+    const phone = freshPhone();
+    await fiveConfirmed(variantId, ip, phone);
     rig.advance(HOUR_MS - 1);
-    await expect(place(rig, { variantId, ip })).rejects.toMatchObject({ code: 'orders.ip_cap' });
+    await expect(place(rig, { variantId, ip, phone })).rejects.toMatchObject({ code: 'orders.ip_cap' });
     rig.advance(2);
-    await expect(place(rig, { variantId, ip })).resolves.toMatchObject({ status: 'pending_confirmation' });
+    await expect(place(rig, { variantId, ip, phone })).resolves.toMatchObject({ status: 'pending_confirmation' });
   });
 
-  it('lets exactly five of many orders made at the same moment from one address through', async () => {
-    const variantId = await makeVariant(rig, { stock: 30 });
+  it('does not block a shared address: shoppers with their own numbers keep ordering up to the per-address ceiling', async () => {
+    const variantId = await makeVariant(rig, { stock: 60 });
     const ip = freshIp();
-    const results = await Promise.allSettled(Array.from({ length: 12 }, () => place(rig, { variantId, ip })));
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(5);
-    expect(await stockOf(rig, variantId)).toBe(25);
-  });
+    for (let i = 0; i < MAX_ORDERS_PER_IP_PER_HOUR; i += 1) await place(rig, { variantId, ip });
+    await expect(place(rig, { variantId, ip })).rejects.toMatchObject({ kind: 'limit', code: 'orders.ip_cap' });
+  }, 60_000);
+
+  it('lets exactly the ceiling through when many shoppers of one address order at the same moment', async () => {
+    const variantId = await makeVariant(rig, { stock: 80 });
+    const ip = freshIp();
+    const results = await Promise.allSettled(Array.from({ length: MAX_ORDERS_PER_IP_PER_HOUR + 8 }, () => place(rig, { variantId, ip })));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(MAX_ORDERS_PER_IP_PER_HOUR);
+    expect(await stockOf(rig, variantId)).toBe(80 - MAX_ORDERS_PER_IP_PER_HOUR);
+  }, 60_000);
 });
 
 describe('ORD-16: the quantity limit', () => {

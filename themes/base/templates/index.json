@@ -4,7 +4,8 @@
     "latest": { "type": "featured-collection", "settings": { "collection": "all", "count": 8 } },
     "about": { "type": "image-with-text", "settings": { "image_position": "start" } },
     "branches": { "type": "content-list", "settings": { "content_type": "branches" } },
-    "faq": { "type": "faq", "settings": { "content_type": "faq" } }
+    "faq": { "type": "faq", "settings": { "content_type": "faq" } },
+    "contact": { "type": "contact-form", "settings": {} }
   },
-  "order": ["hero", "latest", "about", "branches", "faq"]
+  "order": ["hero", "latest", "about", "branches", "faq", "contact"]
 }

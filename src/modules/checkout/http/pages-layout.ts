@@ -4,7 +4,8 @@
 // The shop's name is the only thing a store lends them (its theme's colours are not read: they live in files of
 // the theme, which this host never opens).
 import type { Language, MessageCatalog } from '../../../kernel/http/messages.ts';
-import { formatMoney, money } from '../../../kernel/money/money.ts';
+import { formatMoneyFor } from '../../../kernel/money/display.ts';
+import { money } from '../../../kernel/money/money.ts';
 import { onAccent, type PageStyle } from '../application/page-style.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 
@@ -26,12 +27,9 @@ export function sayIn(messages: MessageCatalog, language: Language): Say {
   return (code) => messages.lookup(code, language) ?? code;
 }
 
-/** The short form of each currency in Arabic, as the themes write it (a page in Arabic carries no Latin letter). */
-const ARABIC_SYMBOLS: Readonly<Record<string, string>> = { QAR: 'ر.ق', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك', BHD: 'د.ب', OMR: 'ر.ع', EGP: 'ج.م', USD: '$' };
-
+/** An amount as the storefront and the panel write it: «45.00 ر.س» in Arabic, «SAR 45.00» in English (kernel/money/display.ts). */
 export function amount(minor: string, currency: string, language: Language = 'en'): string {
-  const name = language === 'ar' ? (ARABIC_SYMBOLS[currency] ?? currency) : currency;
-  return isCurrencyCode(currency) ? `${formatMoney(money(BigInt(minor), currency))} ${name}` : `${minor} ${name}`;
+  return isCurrencyCode(currency) ? formatMoneyFor(money(BigInt(minor), currency), language) : `${minor} ${currency}`;
 }
 
 export function pick(language: Language, ar: string, en: string): string {
@@ -94,6 +92,7 @@ button{margin-top:1.25rem;width:100%;font:inherit;font-weight:700;padding:.8rem 
 button.secondary{background:#fff;color:var(--accent,#5b2a3c);border:1px solid var(--accent,#5b2a3c);margin-top:.75rem}
 button:disabled{opacity:.5;cursor:not-allowed}
 a{color:var(--accent,#5b2a3c)}
+a.button{display:block;text-align:center;text-decoration:none;font-weight:700;padding:.8rem 1rem;border-radius:.5rem;background:var(--accent,#5b2a3c);color:var(--on-accent,#fff)}
 .status{font-size:1.15rem;font-weight:700;margin:.25rem 0}
 .instructions{white-space:pre-wrap;word-break:break-word}
 `;

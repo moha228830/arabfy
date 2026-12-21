@@ -53,7 +53,7 @@ main:focus { outline: none; }
 }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; margin-block-end: 1rem; }
 .field label, .search-form label { font-weight: 600; }
-input, select {
+input, select, textarea {
   min-inline-size: 0; min-block-size: 2.75rem; padding: 0.5rem 0.75rem;
   border: 1px solid var(--color-muted); border-radius: var(--radius);
   background: var(--color-background); color: var(--color-text); font: inherit;
@@ -223,3 +223,10 @@ body { font-size: 1.0625rem; }
 
 /* Arabic letters join only when nothing spreads them: no spacing, whatever a rule above asks for. */
 :lang(ar) * { letter-spacing: 0 !important; }
+
+/* A product with no picture, and the contact form */
+.placeholder { display: block; inline-size: 100%; aspect-ratio: 1; color: var(--color-text); background: var(--color-surface); }
+.product__image .placeholder { border-radius: 0.25rem; }
+textarea { inline-size: 100%; min-inline-size: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--color-muted); border-radius: 0.25rem; background: var(--color-background); color: var(--color-text); font: inherit; }
+.contact__inner { max-inline-size: 40rem; }
+.contact .field { margin-block-end: 1rem; }

@@ -129,7 +129,9 @@ describe('a store that is not open', () => {
     await h.td.admin.query("UPDATE stores SET status = 'suspended', suspended_at = now() WHERE id = $1", [alpha.id]);
     try {
       const res = await h.get(previewHost(token, 'alpha-shop'), '/');
-      expect(res.statusCode).toBe(404);
+      expect(res.statusCode).toBe(503);
+      expect(res.body).toContain('هذا المتجر غير متاح حاليًا');
+      expect(res.body).not.toContain('data-version="draft"');
       expectNeverStored(res);
     } finally {
       await h.td.admin.query("UPDATE stores SET status = 'active', suspended_at = NULL WHERE id = $1", [alpha.id]);

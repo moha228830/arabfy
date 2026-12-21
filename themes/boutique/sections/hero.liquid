@@ -1,10 +1,11 @@
-{%- assign heading_default = 'hero.heading' | t -%}
+{%- assign brand = settings.brand_name_en -%}{%- if request.locale == 'ar' -%}{%- assign brand = settings.brand_name_ar -%}{%- endif -%}{%- assign brand = brand | default: shop.name -%}
+{%- assign heading_default = 'hero.heading' | t: name: brand -%}
 {%- assign text_default = 'hero.text' | t -%}
 {%- assign button_default = 'hero.button' | t -%}
 <section class="hero" aria-labelledby="hero-{{ section.id }}">
   <div class="container hero__inner">
     <h1 id="hero-{{ section.id }}" class="hero__title">{{ section.settings.heading | default: heading_default }}</h1>
-    <p class="hero__text">{{ section.settings.text | default: text_default }}</p>
+    <p class="hero__text">{{ section.settings.text | default: shop.description | default: text_default }}</p>
     <a class="button" href="{{ section.settings.button_link | default: routes.all_products_collection_url }}">
       {{ section.settings.button_label | default: button_default }}
     </a>
@@ -15,8 +16,8 @@
 {
   "name": "Hero",
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading (empty uses the translated default)" },
-    { "type": "textarea", "id": "text", "label": "Text (empty uses the translated default)" },
+    { "type": "text", "id": "heading", "label": "Heading (empty welcomes shoppers to the store by name)" },
+    { "type": "textarea", "id": "text", "label": "Text (empty uses the store description, then a neutral line)" },
     { "type": "text", "id": "button_label", "label": "Button label (empty uses the translated default)" },
     { "type": "url", "id": "button_link", "label": "Button link (empty opens all products)" }
   ]

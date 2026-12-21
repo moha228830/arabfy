@@ -55,14 +55,14 @@ export interface PostOptions {
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 export const sessionHash = hashOf;
 
-export async function startPages(): Promise<Pages> {
+export async function startPages(setup: { readonly trustProxy?: readonly string[] } = {}): Promise<Pages> {
   const rig = await createCheckoutRig();
   const td = rig.catalog.stores.td;
   const clock = rig.clock;
   const orders = createOrdersService({ repository: createPostgresOrders(td.db, clock), checkout: rig.hold, clock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(td.db), stores: { resolve: (subdomain) => td.db.resolveStore(subdomain) }, orders, clock });
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES));
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, ...(setup.trustProxy === undefined ? {} : { trustProxy: [...setup.trustProxy] }) });
   await app.register(storefrontCartRoutes({ checkout: rig.service, urls: URLS }));
   await app.register(checkoutPagesRoutes({ pages, urls: URLS, messages }));
   await app.ready();

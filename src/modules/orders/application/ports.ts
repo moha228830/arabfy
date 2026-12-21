@@ -86,7 +86,8 @@ export interface OrdersTransaction {
   /** Takes the turns of the shopper's number and address, so two orders at once cannot both pass a cap. */
   lockShopper(phone: string, ip: string): Promise<void>;
   pendingFor(phone: string): Promise<number>;
-  fromIp(ip: string, since: Date): Promise<number>;
+  /** When the orders of this address were placed since `since`, oldest first; with a number, only that number's (a device). */
+  placedTimes(ip: string, phone: string | undefined, since: Date): Promise<readonly Date[]>;
   isBlocked(phone: string): Promise<boolean>;
   phoneReturns(phone: string): Promise<number>;
 

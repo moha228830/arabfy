@@ -56,7 +56,10 @@ function decodeHandle(segment: string): string | undefined {
   return decoded;
 }
 
-/** `q` and `page`, cleaned; a bad value is dropped, not an error. */
+/** The forms the door takes; `form=<kind>&sent=1` is how it sends a shopper back after accepting one (content/http/storefront-form-routes.ts). */
+const SENT_FORMS: readonly string[] = ['contact', 'newsletter'];
+
+/** `q`, `page` and the pair `form` and `sent`, cleaned; a bad value is dropped, not an error. */
 export function cleanQuery(search: string): Readonly<Record<string, string>> {
   const params = new URLSearchParams(search);
   const query: Record<string, string> = {};
@@ -67,6 +70,11 @@ export function cleanQuery(search: string): Readonly<Record<string, string>> {
   }
   const q = params.get('q')?.trim();
   if (q !== undefined && q !== '') query['q'] = q.slice(0, SEARCH_MAX);
+  const form = params.get('form');
+  if (form !== null && params.get('sent') === '1' && SENT_FORMS.includes(form)) {
+    query['form'] = form;
+    query['sent'] = '1';
+  }
   return query;
 }
 

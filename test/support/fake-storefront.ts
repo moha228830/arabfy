@@ -59,6 +59,7 @@ function product(handle: string, title: string, n: number): ProductView {
 }
 
 const MANY: readonly ProductView[] = Array.from({ length: 100 }, (_, i) => product(`product-${i + 1}`, `Product ${i + 1}`, i + 1));
+const NO_PICTURES: readonly ProductView[] = MANY.slice(0, 12).map((p) => ({ ...p, images: [] }));
 const EVIL: readonly ProductView[] = [
   product('evil', '<script>alert(1)</script>', 1),
   product('quote', '" onerror="alert(1)', 2),
@@ -82,7 +83,7 @@ function collectionView(handle: string, count: number): CollectionView {
 const known = (handle: string): boolean => /^[a-z0-9-]{1,40}$/u.test(handle) && handle !== 'missing';
 
 function build(storeId: string, locale: Locale, calls: Int32Array | undefined): StorefrontData {
-  const products = storeId === 'xss' ? EVIL : MANY;
+  const products = storeId === 'xss' ? EVIL : storeId === 'nopics' ? NO_PICTURES : MANY;
   const hit = (): void => {
     if (calls !== undefined) Atomics.add(calls, COUNTER.calls, 1);
   };
@@ -97,6 +98,7 @@ function build(storeId: string, locale: Locale, calls: Int32Array | undefined): 
         email: undefined,
         phone: undefined,
         whatsapp: undefined,
+        description: storeId === 'described' ? 'We sell hand-made soap.' : '',
       });
     },
     product: (handle) => {

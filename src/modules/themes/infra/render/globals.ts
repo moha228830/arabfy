@@ -81,6 +81,7 @@ export function buildGlobals(env: RenderEnv): Obj {
       email: shop.email,
       phone: shop.phone,
       whatsapp: shop.whatsapp,
+      description: shop.description,
       // The number alone, for a wa.me link: the merchant may have written it with a plus, spaces or dashes.
       whatsapp_digits: (shop.whatsapp ?? '').replace(/\D/gu, ''),
     })),

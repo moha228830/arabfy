@@ -41,7 +41,7 @@ function slice<T>(items: readonly T[], request: PageRequest): Paginated<T> {
 export function openStorefrontData(ref: DataSourceRef, locale: Locale): Promise<OpenedStorefront> {
   const products = ref.kind === 'store' && ref.storeId === 'fresh-3' ? THREE : [];
   const data: StorefrontData = {
-    shop: () => Promise.resolve({ name: locale === 'ar' ? 'متجر الورد' : 'Rose Shop', currency: 'QAR', locales: ['ar', 'en'], primaryLocale: 'ar', email: undefined, phone: undefined, whatsapp: '+97450001234' }),
+    shop: () => Promise.resolve({ name: locale === 'ar' ? 'متجر الورد' : 'Rose Shop', currency: 'QAR', locales: ['ar', 'en'], primaryLocale: 'ar', email: undefined, phone: undefined, whatsapp: '+97450001234', description: '' }),
     product: (handle) => Promise.resolve(products.find((p) => p.handle === handle)),
     collection: () => Promise.resolve(undefined),
     collections: (page) => Promise.resolve(slice([], page)),

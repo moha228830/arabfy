@@ -6,6 +6,8 @@
     <div class="card__media">
       {%- if product.featured_image -%}
         {{ product.featured_image | image_url: width: 480 | img_tag: product.featured_image.alt }}
+      {%- else -%}
+        {% render 'placeholder' %}
       {%- endif -%}
       {%- unless product.available -%}<span class="badge">{{ 'product.sold_out' | t }}</span>{%- endunless -%}
     </div>

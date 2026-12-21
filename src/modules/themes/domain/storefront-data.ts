@@ -33,6 +33,8 @@ export interface ShopView {
   readonly email: string | undefined;
   readonly phone: string | undefined;
   readonly whatsapp: string | undefined;
+  /** What the merchant wrote about the store in the language asked for (the other one when it is empty); '' when nothing. */
+  readonly description: string;
 }
 
 export interface VariantView {

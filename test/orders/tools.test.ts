@@ -2,6 +2,7 @@
 // order with what it may do now, the ready-made WhatsApp link, the printed sheet that says it is
 // not a tax invoice, the list of cash still to collect, the late flag, the settings and their limits.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CONFIRM_LATE_HOURS } from '../../src/modules/orders/index.ts';
 import { DAY, OWNER_ALL, actorWith, closeRig, createOrdersRig, drive, freshPhone, makeVariant, normalised, perform, place, type OrdersRig } from './kit.ts';
 
 let rig: OrdersRig;
@@ -60,6 +61,21 @@ describe('reading orders', () => {
     expect(late).toMatchObject({ overdue: true, status: 'confirmed' });
     expect((await rig.orders.listOrders(rig.owner, { overdue: true })).items.map((o) => o.id)).toContain(placed.orderId);
     expect((await rig.orders.listOrders(rig.owner, { overdue: false })).items.map((o) => o.id)).not.toContain(placed.orderId);
+  });
+
+  it('lists the orders late for confirmation: pending for longer than the last reminder (12 hours), and no other', async () => {
+    const variantId = await makeVariant(rig, { stock: 50 });
+    const waiting = await place(rig, { variantId });
+    const answered = await place(rig, { variantId });
+    await perform(rig, answered.orderId, { action: 'confirm' });
+    rig.advance(CONFIRM_LATE_HOURS * 60 * 60 * 1000 - 1);
+    expect((await rig.orders.listOrders(rig.owner, { lateConfirm: true })).items.map((o) => o.id)).not.toContain(waiting.orderId);
+    rig.advance(1);
+    const fresh = await place(rig, { variantId });
+    const late = (await rig.orders.listOrders(rig.owner, { lateConfirm: true, limit: 100 })).items.map((o) => o.id);
+    expect(late).toContain(waiting.orderId);
+    expect(late).not.toContain(answered.orderId);
+    expect(late).not.toContain(fresh.orderId);
   });
 
   it('shows the phone returns of the number on its orders', async () => {

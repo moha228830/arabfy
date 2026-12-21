@@ -72,6 +72,8 @@ export interface CheckoutView {
   /** Absent when there is nothing to buy or nowhere to deliver. */
   readonly totals: PageTotals | undefined;
   readonly formKey: string;
+  /** The merchant's WhatsApp number, '' when none. */
+  readonly whatsapp: string;
   /** Why the typed coupon does not apply (the totals are then without it); absent when none was typed or it applies. */
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
 }
@@ -214,6 +216,7 @@ async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string,
         ? undefined
         : { discountMinor: totals.discountMinor.toString(), subtotalMinor: totals.subtotalMinor.toString(), deliveryMinor: totals.deliveryMinor.toString(), codFeeMinor: totals.codFeeMinor.toString(), totalMinor: totals.totalMinor.toString() },
     formKey: session.formKey,
+    whatsapp: facts.whatsappNumber,
     couponError: coupon.kind === 'refused' ? { kind: coupon.error.kind, code: coupon.error.code } : undefined,
   };
 }

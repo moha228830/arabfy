@@ -68,12 +68,13 @@ export function sessionMethods(tx: Tx, storeId: string): SessionData {
 
     async shopFacts() {
       const profile = await sql<{ name_ar: string; name_en: string; currency: string }>`SELECT name_ar, name_en, currency FROM store_profile WHERE store_id = ${storeId}`.execute(tx);
-      const settings = await sql<{ manual_payment_instructions: string }>`SELECT manual_payment_instructions FROM order_settings WHERE store_id = ${storeId}`.execute(tx);
+      const settings = await sql<{ manual_payment_instructions: string; whatsapp_number: string }>`SELECT manual_payment_instructions, whatsapp_number FROM order_settings WHERE store_id = ${storeId}`.execute(tx);
       return {
         nameAr: profile.rows[0]?.name_ar ?? '',
         nameEn: profile.rows[0]?.name_en ?? '',
         currency: profile.rows[0]?.currency,
         manualInstructions: settings.rows[0]?.manual_payment_instructions ?? '',
+        whatsappNumber: settings.rows[0]?.whatsapp_number ?? '',
       };
     },
   };

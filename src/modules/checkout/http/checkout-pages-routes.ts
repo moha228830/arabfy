@@ -45,11 +45,17 @@ function plain(reply: FastifyReply, status: number, text: string): FastifyReply 
   return reply.code(status).header('content-type', 'text/plain; charset=utf-8').send(text);
 }
 
-function render(deps: CheckoutPagesRouteDeps, replies: PageReplies, request: FastifyRequest, reply: FastifyReply, input: { readonly token: string; readonly view: CheckoutView; readonly status: number; readonly typed: Record<string, string>; readonly error: string | undefined }): FastifyReply {
+function render(deps: CheckoutPagesRouteDeps, replies: PageReplies, request: FastifyRequest, reply: FastifyReply, input: { readonly token: string; readonly view: CheckoutView; readonly status: number; readonly typed: Record<string, string>; readonly error: string | undefined; readonly waitMinutes?: number | undefined }): FastifyReply {
   const language = replies.languageOf(request);
   const couponNotice = input.view.couponError === undefined ? undefined : replies.sentence(input.view.couponError, language);
-  const page = checkoutPageHtml({ view: input.view, language, say: replies.sayFor(language), token: input.token, typed: input.typed, error: input.error, couponNotice, storeUrl: `${storeOrigin(deps.urls, input.view.subdomain)}/cart` });
+  const page = checkoutPageHtml({ view: input.view, language, say: replies.sayFor(language), token: input.token, typed: input.typed, error: input.error, waitMinutes: input.waitMinutes, couponNotice, storeUrl: `${storeOrigin(deps.urls, input.view.subdomain)}/cart` });
   return replies.html(reply, input.status, page);
+}
+
+/** ORD-16: the minutes a shopper must wait, when the refusal is the hourly cap (orders say the seconds). */
+function waitMinutesOf(error: AppError): number | undefined {
+  const seconds = error.code === 'orders.ip_cap' ? error.details?.['retryAfterSeconds'] : undefined;
+  return typeof seconds === 'number' ? Math.max(1, Math.ceil(seconds / 60)) : undefined;
 }
 
 export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPluginAsync {
@@ -139,7 +145,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
         // A refusal the shopper can act on: the form again, what they typed in it, and the reason on top.
         try {
           const view = await pages.open(token, selection);
-          return render(deps, replies, request, reply, { token, view, status: STATUS[error.kind] ?? 400, typed, error: replies.sentence(error, language) });
+          return render(deps, replies, request, reply, { token, view, status: STATUS[error.kind] ?? 400, typed, error: replies.sentence(error, language), waitMinutes: waitMinutesOf(error) });
         } catch {
           // The session is gone or used (a second submit with another order): the notice, with the original reason.
           return replies.problem(request, reply, error);

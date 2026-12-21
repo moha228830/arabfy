@@ -1,0 +1,41 @@
+{%- assign heading_default = 'contact.heading' | t -%}
+{%- assign intro_default = 'contact.intro' | t -%}
+<section class="block contact" id="contact" aria-labelledby="contact-{{ section.id }}">
+  <div class="container contact__inner">
+    <h2 id="contact-{{ section.id }}" class="block__title">{{ section.settings.heading | default: heading_default }}</h2>
+    <p class="muted">{{ section.settings.text | default: intro_default }}</p>
+    {% form 'contact' %}
+      {%- if form.posted_successfully -%}
+        <p class="notice" role="status">{{ 'contact.sent' | t }}</p>
+      {%- endif -%}
+      <input type="hidden" name="return_to" value="{{ request.path }}">
+      <div class="field">
+        <label for="contact-name-{{ section.id }}">{{ 'contact.name' | t }}</label>
+        <input id="contact-name-{{ section.id }}" type="text" name="name" autocomplete="name" maxlength="100">
+      </div>
+      <div class="field">
+        <label for="contact-email-{{ section.id }}">{{ 'contact.email' | t }}</label>
+        <input id="contact-email-{{ section.id }}" type="email" name="email" autocomplete="email" maxlength="254">
+      </div>
+      <div class="field">
+        <label for="contact-phone-{{ section.id }}">{{ 'contact.phone' | t }}</label>
+        <input id="contact-phone-{{ section.id }}" type="tel" name="phone" autocomplete="tel" maxlength="40">
+      </div>
+      <div class="field">
+        <label for="contact-message-{{ section.id }}">{{ 'contact.message' | t }}</label>
+        <textarea id="contact-message-{{ section.id }}" name="message" rows="5" maxlength="5000" required></textarea>
+      </div>
+      <button class="button" type="submit">{{ 'contact.submit' | t }}</button>
+    {% endform %}
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Contact form",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading (empty uses the translated default)" },
+    { "type": "textarea", "id": "text", "label": "Text under the heading (empty uses the translated default)" }
+  ]
+}
+{% endschema %}
