@@ -71,14 +71,14 @@ describe('the happy path', () => {
     const manual = await kit.shop({ manual: 'حوّل إلى الحساب 123 ثم أرسل الإيصال' });
     const { path, key } = await open(manual);
     const page = await kit.get(CHECKOUT_HOST, path);
-    expect(page.body).toContain('payment_method=manual');
+    expect(page.body).toContain('name="pick_method" value="manual"');
     const reply = await kit.post(CHECKOUT_HOST, path, formFor(manual, key, { payment_method: 'manual' }));
     expect(reply.statusCode).toBe(303);
     const tracking = await kit.get(CHECKOUT_HOST, String(reply.headers['location']));
     expect(tracking.body).toContain('حوّل إلى الحساب 123');
     // A store with no instructions offers cash on delivery only, and refuses a manual order.
     const plain = await open(shop);
-    expect((await kit.get(CHECKOUT_HOST, plain.path)).body).not.toContain('payment_method=manual');
+    expect((await kit.get(CHECKOUT_HOST, plain.path)).body).not.toContain('name="pick_method" value="manual"');
     const refused = await kit.post(CHECKOUT_HOST, plain.path, formFor(shop, plain.key, { payment_method: 'manual' }));
     expect(refused.statusCode).toBe(400);
   });

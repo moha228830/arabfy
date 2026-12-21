@@ -15,6 +15,12 @@ export function leadCodeOf(view: Pick<TrackedPage['view'], 'status' | 'fulfilmen
   return status === 'confirmed' ? 'pages.lead.confirmed' : 'pages.thanks';
 }
 
+/** The title of the card: what the order is now. A confirmed order is only «confirmed» until the store moves it on; then the title is where its delivery stands. */
+export function cardCodeOf(view: Pick<TrackedPage['view'], 'status' | 'fulfilmentStatus'>): string {
+  if (view.status !== 'confirmed' || view.fulfilmentStatus === 'unfulfilled') return `pages.status.${view.status}`;
+  return `pages.status.${view.fulfilmentStatus}`;
+}
+
 export function trackingPageHtml(page: TrackedPage, language: Language, say: Say): string {
   const { view } = page;
   const lines = view.lines.map((l) => {
@@ -28,7 +34,7 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
   const body = `<h1>${esc(say('pages.order_number'))} #${view.number}</h1>
 <p class="lead">${esc(say(leadCodeOf(view)))} ${esc(say('pages.keep_link'))}</p>
 <section class="card">
-<p class="status">${esc(say(`pages.status.${view.status}`))}</p>
+<p class="status">${esc(say(cardCodeOf(view)))}</p>
 <p class="muted">${esc(say(`pages.fulfilment.${view.fulfilmentStatus}`))} &middot; ${esc(say(`pages.payment_status.${view.paymentStatus}`))} &middot; ${esc(say(`pages.method.${view.paymentMethod}`))}</p>
 ${courier}</section>
 ${instructions}

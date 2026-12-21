@@ -56,41 +56,39 @@ ${row('pages.total', t.totalMinor, 'grand')}
 }
 
 /**
- * The page has no script, so a choice that moves the total (the delivery zone, the payment method) is a LINK: following it
- * asks the server again (?zone_id=..&payment_method=..) and the page comes back with that choice marked and its total.
- * There is no pending selection to forget: what the shopper sees chosen is what the form below carries, together with the total
- * it was quoted for, so the first press of "place order" is accepted (spec 10.2).
+ * The page has no script, so a choice that moves the total (the delivery zone, the payment method) is a SUBMIT BUTTON of the order
+ * form itself: pressing it posts what the shopper has typed so far together with the choice, the server quotes the new total, and
+ * the page comes back with that choice marked, its total, and every typed value still in its field. Nothing is stored on the way
+ * (the typed values travel in the request and the answer only). What the shopper sees chosen is what the form carries, together
+ * with the total it was quoted for, so the first press of "place order" is accepted (spec 10.2).
  */
-const item = (label: string, target: string, current: boolean): string =>
-  `<li>${current ? `<strong aria-current="true">${label}</strong>` : `<a href="${target}">${label}</a>`}</li>`;
+const item = (label: string, press: { readonly name: string; readonly value: string } | undefined): string =>
+  `<li>${press === undefined ? `<strong aria-current="true">${label}</strong>` : `<button type="submit" name="${press.name}" value="${esc(press.value)}" class="choice-button" formnovalidate>${label}</button>`}</li>`;
 
 const hidden = (name: string, value: string): string => `<input type="hidden" name="${name}" value="${esc(value)}">`;
 
 function pickHtml(input: CheckoutPageInput): string {
-  const { view, say, language, typed } = input;
-  const coupon = typed['coupon'] ?? '';
-  const href = (zoneId: string | undefined, method: string): string => {
-    const query = [`zone_id=${encodeURIComponent(zoneId ?? '')}`, `payment_method=${method}`, ...(coupon === '' ? [] : [`coupon=${encodeURIComponent(coupon)}`]), `lang=${language}`].join('&');
-    return esc(`/c/${input.token}?${query}`);
-  };
-  const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}`, href(z.id, view.method), z.id === view.zoneId));
-  const methods = view.methods.map((m) => item(esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual')), href(view.zoneId, m), m === view.method));
-  return `<section class="card picks" aria-label="${esc(say('pages.zone'))}">
+  const { view, say, language } = input;
+  const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}`, z.id === view.zoneId ? undefined : { name: 'pick_zone', value: z.id }));
+  const methods = view.methods.map((m) => item(esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual')), m === view.method ? undefined : { name: 'pick_method', value: m }));
+  return `<div class="picks">
 <h2>${esc(say('pages.zone'))}</h2>
 <ul class="choices" role="list">
 ${zones.join('\n')}
 </ul>
 ${view.methods.length > 1 ? `<h2>${esc(say('pages.payment'))}</h2>\n<ul class="choices" role="list">\n${methods.join('\n')}\n</ul>` : ''}
-</section>`;
+</div>`;
 }
 
 function formHtml(input: CheckoutPageInput): string {
   const { view, say, typed, language } = input;
   return `<form method="post" action="/c/${esc(input.token)}?lang=${language}" class="card" accept-charset="utf-8">
+<button type="submit" name="intent" value="update" class="default-action" tabindex="-1" aria-hidden="true" formnovalidate></button>
 <input type="hidden" name="idempotency_key" value="${esc(view.formKey)}">
 ${view.totals === undefined ? '' : hidden('seen_total', view.totals.totalMinor)}
 ${hidden('zone_id', view.zoneId ?? '')}
 ${hidden('payment_method', view.method)}
+${pickHtml(input)}
 <h2>${esc(say('pages.your_details'))}</h2>
 ${field(say, typed, 'name', 'pages.name', 'text', 'name', true)}
 ${field(say, typed, 'phone', 'pages.phone', 'tel', 'tel', true)}
@@ -100,7 +98,7 @@ ${field(say, typed, 'line1', 'pages.address', 'text', 'address-line1', true)}
 ${field(say, typed, 'line2', 'pages.address2', 'text', 'address-line2', false)}
 ${field(say, typed, 'coupon', 'pages.coupon', 'text', 'off', false)}
 ${input.couponNotice === undefined ? '' : `<p class="error" role="alert">${esc(input.couponNotice)}</p>`}
-<button type="submit" name="intent" value="preview" class="secondary">${esc(say('pages.preview'))}</button>
+<button type="submit" name="intent" value="preview" class="secondary" formnovalidate>${esc(say('pages.preview'))}</button>
 <label for="f-notes">${esc(say('pages.notes'))}</label>
 <textarea id="f-notes" name="notes" maxlength="1000">${esc(typed['notes'] ?? '')}</textarea>
 <button type="submit" name="intent" value="place">${esc(say('pages.place_order'))}</button>
@@ -128,7 +126,6 @@ ${error}${warning}<section class="card" aria-label="${esc(say('pages.order_summa
 ${linesHtml(input)}
 ${totalsHtml(input)}
 </section>
-${closed ? '' : pickHtml(input)}
 ${closed ? '' : formHtml(input)}
 <p><a href="${esc(input.storeUrl)}">${esc(say('pages.back_to_cart'))}</a></p>`;
   return shell({ language, title: say('pages.checkout_title'), shopName: pick(language, view.shop.nameAr, view.shop.nameEn), subdomain: view.subdomain, body });

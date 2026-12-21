@@ -3,7 +3,8 @@
 //   store host      POST /checkout            the theme's `{% form 'checkout' %}`: makes a session from the cart cookie
 //                                             and sends the browser to the checkout host (303)
 //   checkout host   GET  /c/:token            the page: lines, the server's totals, the form
-//                   POST /c/:token            places the order once; 303 to the tracking page
+//                   POST /c/:token            places the order once (303 to the tracking page), or, for the preview button and the
+//                                             zone and payment-method buttons, quotes again and draws the page with what was typed
 //                   GET  /o/:store/:token     the order's tracking page (state, lines, zone; never the address)
 //                   GET  /track/:store        look an order up by its number and phone
 //                   POST /track/:store        the same lookup, one message for every miss, rate limited by orders
@@ -132,10 +133,14 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       const fields = fieldsOf(request.body);
       const typed = typedOf(fields, FIELDS);
       const selection = { zoneId: typed['zone_id'], method: typed['payment_method'], coupon: typed['coupon'] };
-      // The preview button: the server's quote for what is typed, and nothing placed, held or consumed.
-      if (fields.first('intent') === 'preview') {
+      // The preview button, and the buttons of the choices that move the total (a zone, a payment method): the server's quote for what is
+      // typed with the choice applied, the page again with every typed value in it, and nothing placed, held, consumed or kept.
+      const pickedZone = fields.first('pick_zone');
+      const pickedMethod = fields.first('pick_method');
+      if (fields.first('intent') === 'preview' || fields.first('intent') === 'update' || pickedZone !== undefined || pickedMethod !== undefined) {
         try {
-          return render(deps, replies, request, reply, { token, view: await pages.open(token, selection), status: 200, typed, error: undefined });
+          const quoted = { ...selection, zoneId: pickedZone ?? selection.zoneId, method: pickedMethod ?? selection.method };
+          return render(deps, replies, request, reply, { token, view: await pages.open(token, quoted), status: 200, typed, error: undefined });
         } catch (error) {
           return replies.problem(request, reply, error);
         }
