@@ -152,6 +152,12 @@ export interface CatalogTransaction {
   /** One page, and how many products the filter matches in all. */
   products(filter: ProductFilter): Promise<{ readonly items: readonly ProductSummary[]; readonly total: number }>;
   handleInUse(handle: string): Promise<boolean>;
+  /** Which of these handles a product of the store already has (the import's check, one query for the file). */
+  handlesInUse(handles: readonly string[]): Promise<ReadonlySet<string>>;
+  /** Which of these SKUs (compared without case) a variant of the store already has. */
+  skusInUse(skus: readonly string[]): Promise<ReadonlySet<string>>;
+  /** How many products the store has and how many its plan allows (null is unlimited). */
+  productCapacity(): Promise<{ readonly used: number; readonly limit: number | null }>;
   /** The products an AI job made, oldest first. */
   jobProductIds(jobId: string): Promise<readonly string[]>;
   /** The collections an AI job made, oldest first. */

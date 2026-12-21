@@ -2,7 +2,7 @@
 import { STAFF_GROUP_NAMES, type StaffGroup } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
-import type { MemberRecord, StoreListing, StoreRecord } from '../application/ports.ts';
+import type { MemberRecord, ProfileRecord, StoreListing, StoreRecord } from '../application/ports.ts';
 import { toStaffGroups } from '../domain/groups.ts';
 import { STORE_STATUSES, type ClosedFrom, type StoreStatus } from '../domain/lifecycle.ts';
 import { MEMBER_ROLES, parseLocale, type MemberRole } from '../domain/store.ts';
@@ -80,4 +80,33 @@ export function toClosedFrom(value: string | null): ClosedFrom | undefined {
   if (value === null) return undefined;
   if (value === 'active' || value === 'suspended') return value;
   throw corrupt('closed_from', value);
+}
+
+export interface ProfileRow {
+  readonly name_ar: string;
+  readonly name_en: string;
+  readonly description_ar: string;
+  readonly description_en: string;
+  readonly currency: string;
+  readonly locales: readonly string[];
+  readonly primary_locale: string;
+  readonly logo_media_id: string | null;
+  readonly logo_content_type: string | null;
+}
+
+export function toProfileRecord(row: ProfileRow): ProfileRecord {
+  const currency = isCurrencyCode(row.currency) ? row.currency : undefined;
+  const primary = parseLocale(row.primary_locale);
+  if (currency === undefined) throw corrupt('currency', row.currency);
+  if (primary === undefined) throw corrupt('primary_locale', row.primary_locale);
+  return {
+    nameAr: row.name_ar,
+    nameEn: row.name_en,
+    descriptionAr: row.description_ar,
+    descriptionEn: row.description_en,
+    currency,
+    locales: row.locales.flatMap((l) => parseLocale(l) ?? []),
+    primaryLocale: primary,
+    logo: row.logo_media_id === null || row.logo_content_type === null ? null : { mediaId: row.logo_media_id, contentType: row.logo_content_type },
+  };
 }

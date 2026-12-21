@@ -29,3 +29,10 @@ export type {
   StockView,
   VariantView,
 } from './domain/model.ts';
+
+// Bulk work on the product list and the CSV import (spec 9.1).
+export type { BulkAction, BulkResult, SkipReason } from './application/bulk.ts';
+export { BULK_MAX_IDS } from './application/bulk.ts';
+export type { ImportInput, ImportReport } from './application/import.ts';
+export { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from './domain/csv-import.ts';
+export type { ImportIssue } from './domain/csv-import.ts';

@@ -14,9 +14,9 @@ import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
 import type { StoreRepository, StoreTransaction } from '../application/ports.ts';
 import { translate } from './errors.ts';
-import { toListing, toMemberRecord, toStatus, toStoreRecord, toGroups, toRole, type MemberRow, type StoreRow } from './rows.ts';
+import { toListing, toMemberRecord, toProfileRecord, type ProfileRow, toStatus, toStoreRecord, toGroups, toRole, type MemberRow, type StoreRow } from './rows.ts';
 
-function transaction(tx: Tx, storeId: string, clock: Clock): StoreTransaction {
+export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTransaction {
   const memberRows = (accountId?: string) =>
     sql<MemberRow>`
       SELECT account_id, role, staff_groups, created_at FROM store_members
@@ -48,6 +48,30 @@ function transaction(tx: Tx, storeId: string, clock: Clock): StoreTransaction {
                whatsapp = CASE WHEN ${patch.whatsapp !== undefined} THEN NULLIF(${patch.whatsapp ?? ''}, '') ELSE whatsapp END,
                updated_at = ${clock.now()}::timestamptz
          WHERE store_id = ${storeId}`.execute(tx);
+    },
+
+    async profile() {
+      const r = await sql<ProfileRow>`
+        SELECT name_ar, name_en, description_ar, description_en, currency, locales, primary_locale, logo_media_id, logo_content_type
+          FROM pub_stores_profile WHERE store_id = ${storeId}`.execute(tx);
+      const row = r.rows[0];
+      return row === undefined ? undefined : toProfileRecord(row);
+    },
+
+    async saveProfile(save, at) {
+      const logo = save.logoMediaId;
+      if (logo !== null) {
+        const found = await sql`SELECT 1 FROM media_objects WHERE store_id = ${storeId} AND id::text = ${logo} AND kind = 'image'`.execute(tx);
+        if (found.rows.length === 0) return false;
+      }
+      await sql`
+        UPDATE store_profile
+           SET name_ar = ${save.nameAr}, name_en = ${save.nameEn},
+               description_ar = ${save.descriptionAr}, description_en = ${save.descriptionEn},
+               locales = ${[...save.locales]}::text[], primary_locale = ${save.primaryLocale},
+               logo_media_id = ${logo}::uuid, updated_at = ${at}::timestamptz
+         WHERE store_id = ${storeId}`.execute(tx);
+      return true;
     },
 
     async setStarred(starred) {
@@ -103,7 +127,7 @@ export function createPostgresStores(db: Database, clock: Clock = systemClock): 
   return {
     async inStore(storeId, fn) {
       try {
-        return await db.withStore(storeId, (tx) => fn(transaction(tx, storeId, clock)));
+        return await db.withStore(storeId, (tx) => fn(storeTransaction(tx, storeId, clock)));
       } catch (error) {
         throw translate(error);
       }

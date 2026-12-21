@@ -1,0 +1,35 @@
+/* The panel home's cards, the general settings and the phone navigation (spec 13.4, 13.6). Logical properties only. */
+.home-cards { margin-block-end: var(--s5); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--s4); }
+.stat { display: flex; flex-direction: column; gap: var(--s1); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-md); box-shadow: var(--lift); padding: var(--s4); text-decoration: none; color: var(--ink); min-inline-size: 0; }
+a.stat:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); }
+.stat-title { font-size: var(--t-ui); font-weight: 600; color: var(--ink-soft); }
+.stat-value { font-size: 1.6rem; font-weight: 800; line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.stat.urgent { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); background: var(--accent-wash); }
+.stat.urgent .stat-value { color: var(--accent-ink); }
+.section-title { margin-block: var(--s5) var(--s3); }
+
+.address-row { flex-wrap: wrap; }
+.address-row input { flex: 1 1 14rem; }
+.logo-preview { display: block; max-inline-size: 12rem; max-block-size: 8rem; object-fit: contain; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--panel-2); margin-block-end: var(--s3); }
+
+/* The phone: the sections are a bar at the bottom of the screen and a menu that opens over the page. */
+.mobile-nav, .menu-backdrop, .menu-drawer { display: none; }
+@media (max-width: 64rem) {
+  .nav { display: none; }
+  main { padding-block-end: calc(var(--s7) + 3.6rem); }
+  .mobile-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 15; background: var(--panel); border-block-start: 1px solid var(--rule); box-shadow: var(--float); padding-block-end: env(safe-area-inset-bottom); }
+  .mobile-nav a, .mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-block-size: 3.4rem; padding: .35rem .2rem; border-radius: 0; font-size: var(--t-micro); font-weight: 600; color: var(--ink-soft); text-decoration: none; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+  .mobile-nav [aria-current="page"], .mobile-nav [aria-expanded="true"] { color: var(--accent-ink); background: var(--accent-wash); }
+  .mobile-nav .count { margin-inline-start: 0; min-inline-size: 1.2rem; padding-inline: .3rem; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: var(--t-micro); font-weight: 700; }
+  .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 16; background: color-mix(in srgb, var(--night) 45%, transparent); border: 0; border-radius: 0; }
+  .menu-drawer { display: flex; flex-direction: column; gap: var(--s1); position: fixed; inset-block: 0; inset-inline-start: 0; inline-size: min(20rem, 86vw); z-index: 17; background: var(--panel); box-shadow: var(--raise); padding: var(--s4) var(--s3); overflow-y: auto; }
+  .menu-drawer .store-name { font-size: var(--t-meta); color: var(--ink-faint); font-weight: 600; padding: 0 var(--s2) var(--s2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu-drawer a { display: flex; align-items: center; gap: var(--s2); padding: .7rem var(--s2); border-radius: var(--r-sm); color: var(--ink-soft); font-size: var(--t-body); font-weight: 500; text-decoration: none; }
+  .menu-drawer a[aria-current="page"] { background: var(--accent-wash); color: var(--accent-ink); font-weight: 700; }
+  .menu-drawer .soon { margin-inline-start: auto; font-size: var(--t-micro); color: var(--ink-faint); }
+  .menu-drawer .count { margin-inline-start: auto; min-inline-size: 1.4rem; padding-inline: .4rem; text-align: center; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: var(--t-meta); font-weight: 700; }
+  .menu-drawer .close { align-self: flex-end; }
+  .toast { inset-block-end: calc(var(--s5) + 3.6rem); }
+}
+@media print { .mobile-nav, .menu-backdrop, .menu-drawer { display: none !important; } }

@@ -4,7 +4,9 @@
 
 import { assertNever } from './never.ts';
 
-export type SoonArea = 'staff';
+/** What the cards of the home open the orders list showing: the ones waiting, the late ones, the ones whose cash was collected. */
+export const ORDER_PRESETS = ['pending', 'late', 'collected'] as const;
+export type OrderPreset = (typeof ORDER_PRESETS)[number];
 
 export type Route =
   | { readonly screen: 'stores' }
@@ -22,16 +24,20 @@ export type Route =
   | { readonly screen: 'entry'; readonly storeId: string; readonly handle: string; readonly entryId: string }
   | { readonly screen: 'submissions'; readonly storeId: string }
   | { readonly screen: 'media'; readonly storeId: string }
-  | { readonly screen: 'orders'; readonly storeId: string }
+  | { readonly screen: 'orders'; readonly storeId: string; readonly preset?: OrderPreset }
   | { readonly screen: 'to-collect'; readonly storeId: string }
   | { readonly screen: 'order'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'order-sheet'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'sales-settings'; readonly storeId: string }
+  | { readonly screen: 'store-settings'; readonly storeId: string }
+  | { readonly screen: 'low-stock'; readonly storeId: string }
   | { readonly screen: 'plan'; readonly storeId: string }
   | { readonly screen: 'policies'; readonly storeId: string }
   | { readonly screen: 'notifications'; readonly storeId: string }
   | { readonly screen: 'admin-access'; readonly storeId: string }
-  | { readonly screen: 'soon'; readonly storeId: string; readonly area: SoonArea };
+  | { readonly screen: 'staff'; readonly storeId: string }
+  /** The address a staff invitation mail links to: outside every store, since the person is not in one yet. */
+  | { readonly screen: 'invite'; readonly token: string };
 
 const NOT_FOUND: Route = { screen: 'notFound' };
 const ID = /^[A-Za-z0-9_-]{1,64}$/u;
@@ -39,9 +45,7 @@ const HANDLE = /^[a-z][a-z0-9_]{0,62}$/u;
 /** A content type cannot be named with a leading underscore, so this word never collides with a handle. */
 const NEW_TYPE = '_new';
 
-const isSoon = (word: string): word is SoonArea => word === 'staff';
-
-function inStore(storeId: string, rest: readonly string[]): Route {
+function inStore(storeId: string, rest: readonly string[], query: URLSearchParams): Route {
   const [area, first, second, third, ...more] = rest;
   if (more.length > 0) return NOT_FOUND;
   if (area === undefined) return first === undefined ? { screen: 'home', storeId } : NOT_FOUND;
@@ -52,20 +56,29 @@ function inStore(storeId: string, rest: readonly string[]): Route {
     return ID.test(first) ? { screen: 'product', storeId, productId: first } : NOT_FOUND;
   }
   if (area === 'content') return inContent(storeId, first, second, third);
-  if (area === 'orders') return inOrders(storeId, first, second, third);
+  if (area === 'orders') return inOrders(storeId, first, second, third, query);
   if (first !== undefined) return NOT_FOUND;
   if (area === 'collections') return { screen: 'collections', storeId };
   if (area === 'submissions') return { screen: 'submissions', storeId };
   if (area === 'media') return { screen: 'media', storeId };
   if (area === 'settings') return { screen: 'sales-settings', storeId };
+  if (area === 'general') return { screen: 'store-settings', storeId };
+  if (area === 'low-stock') return { screen: 'low-stock', storeId };
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
-  return isSoon(area) ? { screen: 'soon', storeId, area } : NOT_FOUND;
+  return area === 'staff' ? { screen: 'staff', storeId } : NOT_FOUND;
 }
 
-function inOrders(storeId: string, first: string | undefined, second: string | undefined, third: string | undefined): Route {
+function presetOf(query: URLSearchParams): OrderPreset | undefined {
+  return ORDER_PRESETS.find((p) => p === query.get('show'));
+}
+
+function inOrders(storeId: string, first: string | undefined, second: string | undefined, third: string | undefined, query: URLSearchParams): Route {
   if (third !== undefined) return NOT_FOUND;
-  if (first === undefined) return { screen: 'orders', storeId };
+  if (first === undefined) {
+    const preset = presetOf(query);
+    return preset === undefined ? { screen: 'orders', storeId } : { screen: 'orders', storeId, preset };
+  }
   if (first === 'to-collect') return second === undefined ? { screen: 'to-collect', storeId } : NOT_FOUND;
   if (!ID.test(first)) return NOT_FOUND;
   if (second === undefined) return { screen: 'order', storeId, orderId: first };
@@ -84,12 +97,15 @@ function inContent(storeId: string, first: string | undefined, second: string | 
 }
 
 export function parseHash(hash: string): Route {
-  const path = hash.replace(/^#/u, '').replace(/\/+$/u, '');
+  // A query is only the orders list's preset; the path in front of it is the address.
+  const [address = '', queryText = ''] = hash.replace(/^#/u, '').split('?', 2);
+  const path = address.replace(/\/+$/u, '');
   if (path === '' ) return { screen: 'stores' };
   const parts = path.replace(/^\//u, '').split('/');
   const [head, storeId, ...rest] = parts;
+  if (head === 'invite') return storeId !== undefined && rest.length === 0 && ID.test(storeId) ? { screen: 'invite', token: storeId } : NOT_FOUND;
   if (head !== 'stores' || storeId === undefined || !ID.test(storeId)) return NOT_FOUND;
-  return inStore(storeId, rest);
+  return inStore(storeId, rest, new URLSearchParams(queryText));
 }
 
 export function hashOf(route: Route): string {
@@ -124,7 +140,7 @@ export function hashOf(route: Route): string {
     case 'media':
       return `#/stores/${route.storeId}/media`;
     case 'orders':
-      return `#/stores/${route.storeId}/orders`;
+      return `#/stores/${route.storeId}/orders${route.preset === undefined ? '' : `?show=${route.preset}`}`;
     case 'to-collect':
       return `#/stores/${route.storeId}/orders/to-collect`;
     case 'order':
@@ -133,13 +149,19 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
     case 'sales-settings':
       return `#/stores/${route.storeId}/settings`;
+    case 'store-settings':
+      return `#/stores/${route.storeId}/general`;
+    case 'low-stock':
+      return `#/stores/${route.storeId}/low-stock`;
     case 'plan':
     case 'policies':
     case 'notifications':
     case 'admin-access':
       return `#/stores/${route.storeId}/${route.screen}`;
-    case 'soon':
-      return `#/stores/${route.storeId}/${route.area}`;
+    case 'staff':
+      return `#/stores/${route.storeId}/staff`;
+    case 'invite':
+      return `#/invite/${route.token}`;
   }
   return assertNever(route);
 }

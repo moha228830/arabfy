@@ -116,6 +116,50 @@ describe('EXP-1: what the file holds', () => {
   });
 });
 
+describe('EXP-1: money is written as an ordinary amount with its currency beside it', () => {
+  it('writes 45.00, not 4500, in the three files, and names no minor unit in any header', async () => {
+    const shop = await makeShop(rig.catalog);
+    const variantId = await makeVariant(rig, { shop });
+    await rig.admin.query('UPDATE catalog_variants SET price_amount = 4500, compare_at_amount = 6000 WHERE id = $1', [variantId]);
+    await place(rig, { variantId, storeId: shop.storeId, phone: freshPhone(), name: 'Nora' });
+
+    for (const language of ['en', 'ar'] as const) {
+      for (const kind of ['products', 'orders', 'shoppers'] as const) {
+        const header = parse((await exports.exportCsv(shop.owner, kind, language)).body.slice(1))[0] ?? [];
+        expect(header.join('|')).not.toMatch(/minor|بأصغر وحدة/u);
+        expect(header).toContain(language === 'en' ? 'currency' : 'العملة');
+      }
+    }
+    const products = parse((await exports.exportCsv(shop.owner, 'products', 'en')).body.slice(1));
+    const pHead = products[0] ?? [];
+    expect(products[1]?.[pHead.indexOf('price')]).toBe('45.00');
+    expect(products[1]?.[pHead.indexOf('compare_at')]).toBe('60.00');
+    expect(products[1]?.[pHead.indexOf('currency')]).toBe('SAR');
+
+    const orders = parse((await exports.exportCsv(shop.owner, 'orders', 'en')).body.slice(1));
+    const oHead = orders[0] ?? [];
+    const row = orders[1] ?? [];
+    for (const column of ['subtotal', 'discount', 'delivery', 'cod_fee', 'total']) expect(row[oHead.indexOf(column)], column).toMatch(/^\d+\.\d{2}$/u);
+    expect(row[oHead.indexOf('subtotal')]).toBe('45.00');
+    expect(row[oHead.indexOf('currency')]).toBe('SAR');
+
+    const shoppers = parse((await exports.exportCsv(shop.owner, 'shoppers', 'en')).body.slice(1));
+    expect(shoppers[1]?.[(shoppers[0] ?? []).indexOf('total')]).toMatch(/^\d+\.\d{2}$/u);
+  });
+
+  it('uses the currency\'s own digits: a dinar has three', async () => {
+    const shop = await makeShop(rig.catalog);
+    await rig.admin.query("UPDATE store_profile SET currency = 'KWD' WHERE store_id = $1", [shop.storeId]);
+    await rig.admin.query("UPDATE stores SET currency = 'KWD' WHERE id = $1", [shop.storeId]);
+    const product = await rig.catalog.catalog.createProduct(shop.owner, { titleEn: 'Oud', handle: 'oud-kwd' });
+    await rig.catalog.catalog.generateVariants(shop.owner, product.id, { priceMinor: '12500' });
+    const products = parse((await exports.exportCsv(shop.owner, 'products', 'en')).body.slice(1));
+    const head = products[0] ?? [];
+    expect(products[1]?.[head.indexOf('price')]).toBe('12.500');
+    expect(products[1]?.[head.indexOf('currency')]).toBe('KWD');
+  });
+});
+
 describe('EXP-2: a formula is text', () => {
   it.each(['=1+1', '+966500000000', '-5', '@SUM(A1)', '=HYPERLINK(A1)'])('writes %s with an apostrophe in front', (value) => {
     expect(cellText(value)).toBe(`'${value}`);

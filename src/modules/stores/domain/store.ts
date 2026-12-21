@@ -15,6 +15,8 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 export type StoreRole = MemberRole | 'platform_admin';
 
 export const STORE_NAME_MAX = 80;
+/** The short description of the store, in each language (spec 13.4). */
+export const STORE_DESCRIPTION_MAX = 500;
 /** The name of the location every store is born with (spec 15.1); the panel shows it translated. */
 export const DEFAULT_LOCATION_NAME = 'main';
 
@@ -59,4 +61,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function parseUuid(raw: string): string | undefined {
   const id = raw.toLowerCase();
   return UUID.test(id) ? id : undefined;
+}
+
+/** What the general settings screen shows and saves about the store itself (spec 13.4). */
+export interface StoreProfile {
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly descriptionAr: string;
+  readonly descriptionEn: string;
+  /** Fixed when the store is made: every price is kept in this currency's smallest unit. */
+  readonly currency: CurrencyCode;
+  readonly locales: readonly StoreLocale[];
+  readonly primaryLocale: StoreLocale;
+  readonly subdomain: string;
+  readonly status: StoreStatus;
+  readonly logo: { readonly mediaId: string; readonly contentType: string } | null;
+}
+
+/** The languages offered, without repeats, in the order of STORE_LOCALES; undefined when empty or not ours. */
+export function parseLocales(raw: readonly string[]): readonly StoreLocale[] | undefined {
+  const known = STORE_LOCALES.filter((l) => raw.includes(l));
+  if (known.length === 0 || known.length !== new Set(raw).size) return undefined;
+  return known;
 }

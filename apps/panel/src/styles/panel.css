@@ -126,9 +126,6 @@ td input, td select { min-inline-size: 6rem; }
 
 @media (max-width: 64rem) {
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .nav { flex-direction: row; overflow-x: auto; border-inline-end: 0; border-block-end: 1px solid var(--rule); padding: var(--s2) var(--s3); gap: var(--s2); }
-  .nav .store-name { display: none; }
-  .nav a { white-space: nowrap; }
   .split { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 40rem) {

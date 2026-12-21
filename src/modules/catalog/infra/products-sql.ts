@@ -15,6 +15,9 @@ type ProductMethods = Pick<
   | 'product'
   | 'products'
   | 'handleInUse'
+  | 'handlesInUse'
+  | 'skusInUse'
+  | 'productCapacity'
   | 'jobProductIds'
   | 'jobCollectionIds'
   | 'lookupHandle'
@@ -98,6 +101,24 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
     async handleInUse(handle) {
       const r = await sql`SELECT 1 FROM catalog_products WHERE store_id = ${storeId} AND handle = ${handle}`.execute(tx);
       return (r.rows.length) > 0;
+    },
+
+    async handlesInUse(handles) {
+      if (handles.length === 0) return new Set();
+      const r = await sql<{ handle: string }>`SELECT handle FROM catalog_products WHERE store_id = ${storeId} AND handle = ANY(${[...handles]}::text[])`.execute(tx);
+      return new Set(r.rows.map((row) => row.handle));
+    },
+
+    async skusInUse(skus) {
+      if (skus.length === 0) return new Set();
+      const r = await sql<{ sku: string }>`SELECT lower(sku) AS sku FROM catalog_variants WHERE store_id = ${storeId} AND lower(sku) = ANY(${skus.map((s) => s.toLowerCase())}::text[])`.execute(tx);
+      return new Set(r.rows.map((row) => row.sku));
+    },
+
+    async productCapacity() {
+      const used = await sql<{ n: number }>`SELECT count(*)::int AS n FROM catalog_products WHERE store_id = ${storeId}`.execute(tx);
+      const cap = await sql<{ cap: number | null }>`SELECT o_max_products AS cap FROM plan_of_store(${storeId}::uuid)`.execute(tx);
+      return { used: used.rows[0]?.n ?? 0, limit: cap.rows[0]?.cap ?? null };
     },
 
     async jobProductIds(jobId) {

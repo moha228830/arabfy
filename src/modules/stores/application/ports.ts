@@ -45,6 +45,30 @@ export interface ProfilePatch {
   readonly whatsapp?: string;
 }
 
+/** The profile as stored, with the type of the logo's file (the address of a picture needs it). */
+export interface ProfileRecord {
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly descriptionAr: string;
+  readonly descriptionEn: string;
+  readonly currency: CurrencyCode;
+  readonly locales: readonly StoreLocale[];
+  readonly primaryLocale: StoreLocale;
+  readonly logo: { readonly mediaId: string; readonly contentType: string } | null;
+}
+
+/** Everything the general settings save, written together. */
+export interface ProfileSave {
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly descriptionAr: string;
+  readonly descriptionEn: string;
+  readonly locales: readonly StoreLocale[];
+  readonly primaryLocale: StoreLocale;
+  /** A picture of this store's library, or null for none. */
+  readonly logoMediaId: string | null;
+}
+
 export interface NewStore {
   readonly id: string;
   readonly name: string;
@@ -64,7 +88,7 @@ export interface AuditEntry {
   readonly actorKind: string;
   readonly actorId: string | undefined;
   readonly action: string;
-  readonly entityType: 'store' | 'member';
+  readonly entityType: 'store' | 'member' | 'invite';
   readonly entityId: string;
   readonly details: Readonly<Record<string, string>>;
   readonly at: Date;
@@ -93,6 +117,9 @@ export interface StoreTransaction {
   store(): Promise<StoreRecord | undefined>;
   rename(name: string): Promise<void>;
   updateProfile(patch: ProfilePatch): Promise<void>;
+  profile(): Promise<ProfileRecord | undefined>;
+  /** Writes the settings; false when the logo is not an image of this store's library. */
+  saveProfile(save: ProfileSave, at: Date): Promise<boolean>;
   setStarred(starred: boolean): Promise<void>;
   changeSubdomain(subdomain: string, at: Date): Promise<void>;
   /** One move; the database judges it against the life cycle table. */

@@ -25,7 +25,14 @@ const CASES: readonly (readonly [string, Route])[] = [
   [`#/stores/${S}/orders/o_1`, { screen: 'order', storeId: S, orderId: 'o_1' }],
   [`#/stores/${S}/orders/o_1/sheet`, { screen: 'order-sheet', storeId: S, orderId: 'o_1' }],
   [`#/stores/${S}/settings`, { screen: 'sales-settings', storeId: S }],
-  [`#/stores/${S}/staff`, { screen: 'soon', storeId: S, area: 'staff' }],
+  [`#/stores/${S}/staff`, { screen: 'staff', storeId: S }],
+  ['#/invite/inv_abc-DEF_123', { screen: 'invite', token: 'inv_abc-DEF_123' }],
+  [`#/stores/${S}/general`, { screen: 'store-settings', storeId: S }],
+  [`#/stores/${S}/low-stock`, { screen: 'low-stock', storeId: S }],
+  // The cards of the home open the orders list already filtered.
+  [`#/stores/${S}/orders?show=pending`, { screen: 'orders', storeId: S, preset: 'pending' }],
+  [`#/stores/${S}/orders?show=late`, { screen: 'orders', storeId: S, preset: 'late' }],
+  [`#/stores/${S}/orders?show=collected`, { screen: 'orders', storeId: S, preset: 'collected' }],
 ];
 
 describe('parseHash and hashOf', () => {
@@ -51,6 +58,13 @@ describe('parseHash and hashOf', () => {
     for (const hash of ['#/nope', `#/stores/${S}/nope`, '#/stores/a b/products', `#/stores/${S}/products/a/b`, `#/stores/${S}/content/Bad Handle`, '#/stores//products', `#/stores/${S}/content/x/entries`, `#/stores/${S}/orders/o_1/nope`, `#/stores/${S}/orders/a/b/c`, `#/stores/${S}/settings/x`]) {
       expect(parseHash(hash), hash).toEqual({ screen: 'notFound' });
     }
+  });
+
+  it('does not know a preset it was not given, and ignores one on a screen that has no use for it', () => {
+    expect(parseHash(`#/stores/${S}/orders?show=whatever`)).toEqual({ screen: 'orders', storeId: S });
+    expect(parseHash(`#/stores/${S}/orders?other=1`)).toEqual({ screen: 'orders', storeId: S });
+    expect(parseHash(`#/stores/${S}/products?show=late`)).toEqual({ screen: 'products', storeId: S });
+    expect(parseHash(`#/stores/${S}/general/x`)).toEqual({ screen: 'notFound' });
   });
 
   it('keeps an Arabic or encoded id out: ids are plain', () => {

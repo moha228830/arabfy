@@ -4,6 +4,9 @@
 import './zod-setup.ts';
 import { z } from 'zod';
 import { createAccountApi } from './account-api.ts';
+import { createBulkApi } from './bulk-api.ts';
+import { createStaffApi } from './staff-api.ts';
+import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
@@ -89,6 +92,8 @@ export interface OrderQuery {
   readonly phone?: string;
   readonly number?: number;
   readonly overdue?: boolean;
+  /** Only the orders still waiting for confirmation after the last reminder. */
+  readonly lateConfirm?: boolean;
   readonly limit?: number;
   readonly offset?: number;
 }
@@ -158,6 +163,9 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
   return {
     plan: createPlanApi(http, download),
     ...createAccountApi(http),
+    ...createStaffApi(http),
+    ...createBulkApi(http),
+    ...createHomeApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
       adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),
@@ -220,7 +228,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     orders: {
       list: (storeId: string, query: OrderQuery) =>
         http.json('GET', `${sales(storeId)}/orders`, {
-          query: { status: query.status, fulfilmentStatus: query.fulfilmentStatus, paymentStatus: query.paymentStatus, phone: query.phone, number: query.number, overdue: query.overdue === undefined ? undefined : String(query.overdue), limit: query.limit, offset: query.offset },
+          query: { status: query.status, fulfilmentStatus: query.fulfilmentStatus, paymentStatus: query.paymentStatus, phone: query.phone, number: query.number, overdue: query.overdue === undefined ? undefined : String(query.overdue), lateConfirm: query.lateConfirm === true ? 'true' : undefined, limit: query.limit, offset: query.offset },
           schema: OrderPage,
         }),
       toCollect: (storeId: string) => http.json('GET', `${sales(storeId)}/orders/to-collect`, { schema: CollectionList }),

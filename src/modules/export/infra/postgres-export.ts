@@ -1,12 +1,21 @@
 // ExportRepository on Postgres: one read-only SELECT per file, inside the store's own transaction
 // (withStore), so row level security holds the file to this store; every statement names the store as well.
-// The columns come out in the order of domain/kinds.ts. Amounts are minor units (the currency is a column).
+// The columns come out in the order of domain/kinds.ts. Amounts are written as ordinary amounts (`45.00`, the digits of the
+// currency), the currency being the column before them (spec 14, audit item 15).
 import { sql } from 'kysely';
 import type { Database } from '../../../kernel/db/index.ts';
+import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
+import { formatMoney, money } from '../../../kernel/money/money.ts';
 import type { ExportRepository } from '../application/ports.ts';
 import type { Cell } from '../domain/csv.ts';
 
 const big = (value: string | null): Cell => (value === null ? null : BigInt(value));
+
+/** An amount in the smallest unit as the ordinary amount a person reads in a spreadsheet: `4500` in SAR is `45.00`. */
+function amount(minor: string | null, currency: string): Cell {
+  if (minor === null) return null;
+  return isCurrencyCode(currency) ? formatMoney(money(BigInt(minor), currency)) : minor;
+}
 
 interface ProductRow {
   handle: string;
@@ -68,7 +77,7 @@ export function createPostgresExport(db: Pick<Database, 'withStore'>): ExportRep
               LEFT JOIN catalog_variants v ON v.store_id = p.store_id AND v.product_id = p.id
              WHERE p.store_id = ${storeId}
              ORDER BY p.created_at, p.id, v.position, v.id`.execute(tx);
-          return r.rows.map((x): Cell[] => [x.handle, x.status, x.title_ar, x.title_en, x.variant_ar, x.variant_en, x.sku, x.currency, big(x.price), big(x.compare_at), x.available, x.created_at]);
+          return r.rows.map((x): Cell[] => [x.handle, x.status, x.title_ar, x.title_en, x.variant_ar, x.variant_en, x.sku, x.currency, amount(x.price, x.currency), amount(x.compare_at, x.currency), x.available, x.created_at]);
         }
         if (kind === 'orders') {
           const r = await sql<OrderRow>`
@@ -80,7 +89,7 @@ export function createPostgresExport(db: Pick<Database, 'withStore'>): ExportRep
               LEFT JOIN order_addresses a ON a.store_id = o.store_id AND a.order_id = o.id
              WHERE o.store_id = ${storeId}
              ORDER BY o.number`.execute(tx);
-          return r.rows.map((x): Cell[] => [big(x.number), x.created_at, x.status, x.fulfilment_status, x.payment_status, x.payment_method, x.currency, big(x.subtotal), big(x.discount), big(x.delivery), big(x.cod_fee), big(x.total), x.contact_name, x.phone, x.contact_email, x.city, x.address, x.channel]);
+          return r.rows.map((x): Cell[] => [big(x.number), x.created_at, x.status, x.fulfilment_status, x.payment_status, x.payment_method, x.currency, amount(x.subtotal, x.currency), amount(x.discount, x.currency), amount(x.delivery, x.currency), amount(x.cod_fee, x.currency), amount(x.total, x.currency), x.contact_name, x.phone, x.contact_email, x.city, x.address, x.channel]);
         }
         // A shopper is a phone number: the name and the e-mail are the latest the number gave.
         const r = await sql<ShopperRow>`
@@ -91,7 +100,7 @@ export function createPostgresExport(db: Pick<Database, 'withStore'>): ExportRep
                  min(created_at) AS first_order_at, max(created_at) AS last_order_at
             FROM orders WHERE store_id = ${storeId}
            GROUP BY phone ORDER BY min(created_at), phone`.execute(tx);
-        return r.rows.map((x): Cell[] => [x.name, x.phone, x.email, big(x.orders), x.currency, big(x.total), x.first_order_at, x.last_order_at]);
+        return r.rows.map((x): Cell[] => [x.name, x.phone, x.email, big(x.orders), x.currency, amount(x.total, x.currency), x.first_order_at, x.last_order_at]);
       }),
   };
 }

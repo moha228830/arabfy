@@ -2,7 +2,7 @@
 // The edge, the worker and the other modules call these and nothing deeper.
 import type { Actor, Principal } from '../../../kernel/actor.ts';
 import type { StoreActorResolver } from '../../../kernel/http/auth.ts';
-import type { Member, StoreSummary } from '../domain/store.ts';
+import type { Member, StoreProfile, StoreSummary } from '../domain/store.ts';
 import { actorIn } from './actor-resolver.ts';
 import { contextOf, type StoresDeps } from './context.ts';
 import { createStore, type CreateStoreInput } from './create-store.ts';
@@ -10,6 +10,7 @@ import { approveStore, closeStore, deleteClosedStores, reopenStore, suspendStore
 import { listMyStores } from './list-stores.ts';
 import { changeGroups, inviteStaff, listMembers, removeMember } from './members.ts';
 import { changeSubdomain, renameStore, starStore, updateProfile, type ProfileInput } from './profile.ts';
+import { getProfile, saveProfile, type SaveProfileInput } from './store-settings.ts';
 import { storefrontVisibility, type StorefrontVisibility } from './visibility.ts';
 
 export interface StoresService extends StoreActorResolver {
@@ -19,6 +20,10 @@ export interface StoresService extends StoreActorResolver {
   renameStore(actor: Actor, input: { readonly name: string }): Promise<StoreSummary>;
   /** The names the storefront shows in each language and its WhatsApp number. */
   updateProfile(actor: Actor, input: ProfileInput): Promise<void>;
+  /** What the general settings screen shows (spec 13.4): the settings group's right to read. */
+  getProfile(actor: Actor | undefined): Promise<StoreProfile>;
+  /** The general settings in one save: names, descriptions, languages and logo (the settings group's right to write). */
+  saveProfile(actor: Actor | undefined, input: SaveProfileInput): Promise<void>;
   starStore(actor: Actor, input: { readonly starred: boolean }): Promise<StoreSummary>;
   changeSubdomain(actor: Actor, input: { readonly subdomain: string }): Promise<StoreSummary>;
   closeStore(actor: Actor): Promise<StoreSummary>;
@@ -45,6 +50,8 @@ export function createStoresService(deps: StoresDeps): StoresService {
     listMyStores: (principal) => listMyStores(ctx, principal),
     renameStore: (actor, input) => renameStore(ctx, actor, input),
     updateProfile: (actor, input) => updateProfile(ctx, actor, input),
+    getProfile: (actor) => getProfile(ctx, actor),
+    saveProfile: (actor, input) => saveProfile(ctx, actor, input),
     starStore: (actor, input) => starStore(ctx, actor, input),
     changeSubdomain: (actor, input) => changeSubdomain(ctx, actor, input),
     closeStore: (actor) => closeStore(ctx, actor),

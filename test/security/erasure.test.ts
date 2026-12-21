@@ -4,6 +4,8 @@
 // is the only door: the application role cannot rewrite those columns itself.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
+import { isCurrencyCode } from '../../src/kernel/money/currencies.ts';
+import { formatMoney, money } from '../../src/kernel/money/money.ts';
 import { createExportService } from '../../src/modules/export/index.ts';
 import { createPostgresExport } from '../../src/modules/export/infra/postgres-export.ts';
 import { actorWith, closeRig, completedOrder, countOf, createOrdersRig, freshPhone, makeVariant, normalised, otherShop, place, type OrdersRig } from '../orders/kit.ts';
@@ -95,10 +97,13 @@ describe('SEC-10: erasing a shopper', () => {
     const phone = freshPhone();
     const unique = 'نورة الشمري';
     const placed = await place(rig, { variantId: variant, phone, name: unique, quantity: 3 });
-    const total = (await rig.admin.query<{ number: string; total_minor: string }>('SELECT number::text, total_minor::text FROM orders WHERE id = $1', [placed.orderId])).rows[0];
+    const total = (await rig.admin.query<{ number: string; total_minor: string; currency: string }>('SELECT number::text, total_minor::text, currency FROM orders WHERE id = $1', [placed.orderId])).rows[0];
     if (total === undefined) throw new Error('no order');
+    if (!isCurrencyCode(total.currency)) throw new Error('unknown currency ' + total.currency);
+    // The export writes amounts as a person reads them (`45.00`), not in the smallest unit.
+    const written = formatMoney(money(BigInt(total.total_minor), total.currency));
     const lines = async (kind: 'orders' | 'shoppers'): Promise<string[]> => (await exports.exportCsv(rig.owner, kind)).body.split('\r\n');
-    const orderRow = async (): Promise<string> => (await lines('orders')).find((line) => line.includes(',' + total.total_minor + ',')) ?? '';
+    const orderRow = async (): Promise<string> => (await lines('orders')).find((line) => line.includes(',' + written + ',')) ?? '';
 
     // The scan means something: before the erasure the files hold the shopper.
     for (const piece of [unique, normalised(phone), ADDRESS_LINE, 'الرياض']) expect(await orderRow(), piece).toContain(piece);
@@ -109,7 +114,7 @@ describe('SEC-10: erasing a shopper', () => {
     for (const piece of [unique, normalised(phone), phone]) expect(everything, piece).not.toContain(piece);
     // The order is still a row of the file, with its amount and without its address.
     const row = await orderRow();
-    expect(row).toContain(total.total_minor);
+    expect(row).toContain(',' + written + ',');
     expect(row.startsWith(total.number + ',')).toBe(true);
     for (const piece of [ADDRESS_LINE, 'الرياض']) expect(row, piece).not.toContain(piece);
   });

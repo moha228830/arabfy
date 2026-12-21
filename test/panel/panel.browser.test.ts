@@ -337,13 +337,21 @@ describe('the media library', () => {
   });
 });
 
-describe('the other areas', () => {
-  it('say plainly that they come later, and leave the rest working', async () => {
-    for (const [area, name] of [['staff', 'الموظفون']] as const) {
-      await openPanel(area);
-      expect(await page.textContent('main h1')).toBe(name);
-      await page.getByText('قريبًا').first().waitFor();
-    }
+describe('the staff screen', () => {
+  it('invites by e-mail with the chosen permissions, lists the open invitation, and revokes it', async () => {
+    await openPanel('staff');
+    expect(await page.textContent('main h1')).toBe('الموظفون');
+    await page.getByText('أعضاء الفريق').first().waitFor();
+    await page.getByLabel('البريد الإلكتروني للموظف').fill('helper@example.com');
+    await page.getByRole('checkbox', { name: 'الطلبات والزبائن' }).check();
+    await page.getByRole('button', { name: 'أرسل الدعوة' }).click();
+    await page.getByText('رابط الدعوة').first().waitFor();
+    await page.getByRole('button', { name: 'إغلاق' }).click();
+    const invites = page.locator('table', { has: page.getByText('helper@example.com') });
+    await invites.getByText('الطلبات والزبائن').waitFor();
+    page.once('dialog', (dialog) => void dialog.accept());
+    await invites.getByRole('button', { name: 'إلغاء الدعوة' }).click();
+    await page.getByText('helper@example.com').waitFor({ state: 'detached' });
   });
 
   it('say so for an address that is not a screen', async () => {

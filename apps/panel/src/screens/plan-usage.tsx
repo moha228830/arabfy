@@ -8,6 +8,7 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
+import { AiCredit, UpgradeRequest } from './plan-credit.tsx';
 
 const MB = 1024 * 1024;
 const EXPORTS: readonly { readonly kind: ExportKind; readonly label: MessageKey }[] = [
@@ -61,6 +62,7 @@ function Usage({ overview }: { readonly overview: PlanOverview }): ReactElement 
       <Meter label={tr('plan.staff')} used={usage.staff} limit={plan.limits.staff} />
       <Meter label={tr('plan.stores')} used={usage.stores} limit={plan.limits.stores} />
       <Meter label={tr('plan.storage')} used={Math.ceil(usage.storageBytes / MB)} limit={plan.limits.storageBytes === null ? null : Math.floor(plan.limits.storageBytes / MB)} />
+      <AiCredit ai={overview.ai} />
     </div>
   );
 }
@@ -104,7 +106,14 @@ export function PlanUsageScreen(): ReactElement {
   return (
     <>
       <PageHead title={tr('plan.title')} />
-      <Loaded loader={loader}>{(overview) => <Usage overview={overview} />}</Loaded>
+      <Loaded loader={loader}>
+        {(overview) => (
+          <>
+            <Usage overview={overview} />
+            <UpgradeRequest requestedAt={overview.upgradeRequestedAt} onSent={loader.reload} />
+          </>
+        )}
+      </Loaded>
       <Exports />
     </>
   );
