@@ -1,0 +1,61 @@
+/* The store customizer (spec 13.4): the list and form beside the live preview. Logical properties only, so the
+   same sheet reads right in Arabic and in English; below 64rem the two columns become two tabs. */
+.cz { display: flex; flex-direction: column; gap: var(--s3); }
+.cz-state { margin: 0; }
+.cz-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) 0; position: sticky; inset-block-start: 0; z-index: 3; background: var(--ground); }
+.cz-banner { align-items: flex-start; flex-wrap: wrap; }
+.cz-verdict ul { margin: var(--s2) 0; padding-inline-start: var(--s5); }
+.cz-tabs { display: none; gap: var(--s2); }
+
+.cz-layout { display: grid; grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.cz-side { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-md); padding: var(--s4); min-inline-size: 0; max-block-size: calc(100vh - 9rem); overflow: auto; }
+.cz-fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.cz-fieldset:disabled { opacity: .7; }
+.cz-list h2 { font-size: var(--t-ui); color: var(--ink-soft); margin-block: var(--s4) var(--s2); }
+.cz-sections { list-style: none; margin: 0 0 var(--s3); padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.cz-row { display: flex; align-items: center; gap: var(--s2); border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--panel); padding: var(--s1) var(--s2); }
+.cz-row.off .cz-name { text-decoration: line-through; color: var(--ink-faint); }
+.cz-row[draggable="true"] { cursor: grab; }
+.cz-pick { flex: 1; display: flex; align-items: center; gap: var(--s2); border: 0; background: transparent; text-align: start; min-inline-size: 0; padding: var(--s2); }
+.cz-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cz-grip { color: var(--ink-faint); letter-spacing: -.2em; }
+.cz-actions { display: flex; gap: var(--s1); flex: none; }
+.cz-actions button { padding: .2rem .5rem; min-inline-size: 2rem; }
+.cz-add-panel ul { list-style: none; margin: var(--s2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.cz-theme { inline-size: 100%; }
+
+.cz-detail-head { display: flex; align-items: center; gap: var(--s3); margin-block-end: var(--s3); }
+.cz-detail-head h2 { font-size: var(--t-h2); margin: 0; }
+.cz-group { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: var(--s3); margin: 0 0 var(--s3); min-inline-size: 0; }
+.cz-group > legend { padding-inline: var(--s2); font-weight: 700; }
+.cz-blocks h3 { font-size: var(--t-ui); margin-block: var(--s3) var(--s2); }
+.cz-blocks ol { list-style: none; margin: 0; padding: 0; }
+.cz-block { padding: var(--s3); margin-block-end: var(--s3); }
+.cz-block-head { display: flex; align-items: center; gap: var(--s1); margin-block-end: var(--s2); }
+.cz-range-row, .cz-colour-row { display: flex; align-items: center; gap: var(--s3); }
+.cz-range-row input[type="range"] { flex: 1; }
+.cz-colour-row input[type="color"] { inline-size: 2.5rem; block-size: 2.25rem; padding: 0; border: 1px solid var(--rule); border-radius: var(--r-sm); background: none; }
+.cz-colour-row input[type="text"] { flex: 1; }
+.cz-image-row { display: flex; align-items: center; gap: var(--s3); }
+.cz-image-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.cz-thumb { inline-size: 4.5rem; block-size: 4.5rem; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--rule); background: var(--panel-2); display: flex; align-items: center; justify-content: center; font-size: var(--t-micro); color: var(--ink-faint); text-align: center; }
+.cz-image-label { font-weight: 500; }
+.cz-image input[type="file"]:focus-visible + button, .cz-image label.btn:focus-within { outline: 2px solid var(--accent); }
+
+.cz-preview { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-md); padding: var(--s3); min-inline-size: 0; position: sticky; inset-block-start: 3.5rem; }
+.cz-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.cz-devices { display: flex; gap: var(--s1); }
+.cz-devices button[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-ink); }
+.cz-stage { display: flex; justify-content: center; background: var(--panel-2); border-radius: var(--r-sm); padding: var(--s2); }
+.cz-stage iframe { inline-size: 100%; block-size: calc(100vh - 14rem); min-block-size: 24rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; }
+.cz-stage.mobile iframe { inline-size: 390px; max-inline-size: 100%; }
+
+@media (max-width: 64rem) {
+  .cz-layout { grid-template-columns: minmax(0, 1fr); }
+  .cz-tabs { display: flex; }
+  .cz-tabs button[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-ink); }
+  .cz[data-tab="edit"] .cz-preview { display: none; }
+  .cz[data-tab="preview"] .cz-side { display: none; }
+  .cz-side { max-block-size: none; }
+  .cz-preview { position: static; }
+}

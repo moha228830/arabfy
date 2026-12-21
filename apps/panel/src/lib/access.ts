@@ -44,6 +44,8 @@ export function needOf(screen: Screen): Need {
     case 'policies':
     case 'plan':
       return 'read_settings';
+    case 'customize':
+      return 'read_themes';
     case 'admin-access':
     case 'staff':
       return 'owner';

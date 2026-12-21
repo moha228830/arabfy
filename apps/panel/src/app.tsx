@@ -15,6 +15,7 @@ import type { Route } from './lib/router.ts';
 import { NoAccessScreen, NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
 import { AdminAccessScreen } from './screens/admin-access.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
+import { CustomizeScreen } from './screens/customize.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
 import { HomeScreen } from './screens/home.tsx';
 import { LowStockScreen } from './screens/low-stock.tsx';
@@ -93,6 +94,8 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <AdminAccessScreen />;
     case 'staff':
       return <StaffScreen />;
+    case 'customize':
+      return <CustomizeScreen />;
     case 'invite':
     case 'stores':
     case 'notFound':

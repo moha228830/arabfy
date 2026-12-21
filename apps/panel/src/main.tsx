@@ -7,6 +7,7 @@ import { applyDocumentLanguage, captureEntryFragment, readLanguage } from './lib
 import './styles/tokens.css';
 import './styles/panel.css';
 import './styles/home.css';
+import './styles/customize.css';
 
 // Light only for now, as the page is (#212): set before anything paints, so a dark system never flashes.
 document.documentElement.setAttribute('data-theme', 'light');
