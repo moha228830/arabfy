@@ -157,6 +157,20 @@ describe('the storefront page', () => {
     expect(en.body).toContain('lang="en"');
   });
 
+  it('shows the title in the page\'s language only: the other language is offered by its own name, not by a second title', async () => {
+    await kit.call(token(a), 'PUT', url(a, 'return'), { bodyAr: 'نص الإرجاع', bodyEn: 'Return text' });
+    const en = (await kit.get(kit.storefront, a.host, '/policies/return?lang=en')).body;
+    const links = /<nav>([\s\S]*?)<\/nav>/u.exec(en)?.[1] ?? '';
+    expect(links).toContain('hreflang="ar" lang="ar">العربية</a>');
+    // Everything the shopper reads outside that link is English: no Arabic title beside «Return policy».
+    expect(en.replace(/<nav>[\s\S]*?<\/nav>/u, '').replace(/<style>[\s\S]*?<\/style>/u, '')).not.toMatch(/[\u0600-\u06FF]/u);
+    expect(en).toContain('<h1>Return policy');
+    const ar = (await kit.get(kit.storefront, a.host, '/policies/return')).body;
+    expect(/<nav>([\s\S]*?)<\/nav>/u.exec(ar)?.[1]).toContain('hreflang="en" lang="en">English</a>');
+    expect(ar).toContain('<h1>سياسة الإرجاع');
+    expect(ar.replace(/<nav>[\s\S]*?<\/nav>/u, '')).not.toContain('Return policy');
+  });
+
   it('serves the template, prefilled, for a policy the merchant has not touched', async () => {
     const c = await kit.base.newStore({ email: 'hello@fresh-shop.test' });
     await kit.activate(c.id);
