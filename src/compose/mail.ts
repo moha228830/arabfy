@@ -1,0 +1,50 @@
+// How mail leaves the program (MAIL_TRANSPORT): the one place the three mailers are chosen, so one switch moves identity mail
+// (the confirmation code), notification mail (the outbox's) and content mail (a store's form notices) together.
+//   log   writes who a mail was for and what kind, never what it says; delivers nothing.
+//   http  posts to the provider (src/kernel/mail/http-mail.ts).
+// The outbox retries a failed notification itself, so the notification mailer makes one attempt; the other two have no
+// outbox behind them and make two.
+import type { MailConfig } from '../config.ts';
+import { createHttpMailPost, type HttpMailPost, type MailTraceLog } from '../kernel/mail/http-mail.ts';
+import type { FormMailer } from '../modules/content/index.ts';
+import { createLogFormMailer } from '../modules/content/infra/log-form-mailer.ts';
+import type { MailSender } from '../modules/identity/index.ts';
+import { createLogMailSender } from '../modules/identity/infra/log-mail-sender.ts';
+import type { Mailer } from '../modules/notifications/index.ts';
+import { createLogMailer } from '../modules/notifications/infra/log-mailer.ts';
+
+export interface Mailers {
+  readonly confirmations: MailSender;
+  readonly notifications: Mailer;
+  readonly forms: FormMailer;
+}
+
+const KIND_WORDS: Readonly<Record<string, string>> = { contact: 'رسالة تواصل', newsletter: 'اشتراك في النشرة' };
+
+
+export function composeMail(config: MailConfig, log: MailTraceLog, fetchImpl?: typeof fetch): Mailers {
+  if (config.transport === 'log') {
+    return { confirmations: createLogMailSender(log), notifications: createLogMailer(log), forms: createLogFormMailer(log) };
+  }
+  const make = (attempts: number): HttpMailPost => createHttpMailPost({ url: config.url, key: config.key, from: config.from, attempts, log, ...(fetchImpl === undefined ? {} : { fetchImpl }) });
+  const once = make(1);
+  const twice = make(2);
+  return {
+    confirmations: {
+      sendConfirmationCode: (message) =>
+        twice({
+          to: message.to,
+          subject: 'رمز تأكيد بريدك في عربفاي / Your Arabfy confirmation code',
+          text: `رمز التأكيد: ${message.code}\nينتهي ${message.expiresAt.toISOString()}\nإن لم تطلبه فتجاهل هذه الرسالة.\n\nYour confirmation code: ${message.code}\nIt expires ${message.expiresAt.toISOString()}. If you did not ask for it, ignore this message.\n`,
+        }),
+    },
+    notifications: { send: (mail) => once({ to: mail.to, subject: mail.subject, text: mail.text }) },
+    forms: {
+      send: (mail) => {
+        const { submission } = mail;
+        const lines = [`${KIND_WORDS[submission.kind] ?? 'رسالة'} من متجرك «${mail.storeName}»`, '', `الاسم: ${submission.name}`, `البريد: ${submission.email}`, ...(submission.phone === '' ? [] : [`الجوال: ${submission.phone}`]), '', submission.message];
+        return twice({ to: mail.to, subject: `${KIND_WORDS[submission.kind] ?? 'رسالة'} جديدة: ${mail.storeName}`, text: lines.join('\n') });
+      },
+    },
+  };
+}
