@@ -51,7 +51,7 @@ function ask(method: RouteMethod, url: string, token: string) {
 
 /** The member got in: the handler answered, or its own schema refused the empty body this test sends (a 400 from the handler, not from the door). */
 function wasLetIn(response: Awaited<ReturnType<typeof ask>>): boolean {
-  if (response.statusCode === 200 || response.statusCode === 204) return true;
+  if (response.statusCode === 200 || response.statusCode === 201 || response.statusCode === 204) return true;
   return response.statusCode === 400 && response.json<{ code?: string }>().code === 'request.invalid';
 }
 

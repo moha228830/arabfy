@@ -206,6 +206,10 @@ export async function buildWorld(): Promise<World> {
         "INSERT INTO content_pages (store_id, id, handle, status, title_ar, title_en, body_ar, body_en, template) VALUES ($1, $2, $3, 'active', $4, $5, $6, $7, 'page')",
         [id, randomUUID(), pageHandle, 'من نحن وقصتنا مع الشموع المعطّرة', 'About us and our story with scented candles', `${LONG_AR}.\n\n${LONG_AR}.`, `${LONG_EN}.\n\n${LONG_EN}.`],
       );
+      await arabfy.admin.query(
+        "INSERT INTO content_pages (store_id, id, handle, status, title_ar, title_en, body_ar, body_en, template) VALUES ($1, $2, $3, 'active', 'اتصل بنا', 'Contact us', 'يسعدنا سماعك.', 'We would love to hear from you.', 'page.contact')",
+        [id, randomUUID(), `contact-${theme}`],
+      );
       return { id, subdomain: subdomains[theme], origin: arabfy.storeOrigin(subdomains[theme]), theme, productHandle: made.handle, productId: made.productId, collectionHandle: made.collectionHandle, pageHandle };
     };
     const stores: Record<ThemeId, Store> = { base: await makeStore('base'), restaurant: await makeStore('restaurant'), boutique: await makeStore('boutique') };

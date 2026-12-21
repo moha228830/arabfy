@@ -15,6 +15,7 @@ import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
 import { NOTIFICATIONS_ROUTE_PLUGINS } from './notifications-routes.ts';
 import { COMPAT_ROUTE_PLUGINS } from './compat-routes.ts';
 import { M7_ROUTE_PLUGINS } from './m7-routes.ts';
+import { M9_ROUTE_PLUGINS } from './m9-routes.ts';
 import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
 import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
 import type { Member, StoreSummary } from '../../src/modules/stores/domain/store.ts';
@@ -108,6 +109,8 @@ const CATALOG_DOUBLE: CatalogApi = {
   untrackStock: () => Promise.resolve({ variantId: ID, total: null, levels: [] }),
   reserveStock: () => Promise.resolve([]),
   releaseStock: () => Promise.resolve([]),
+  bulkUpdate: () => Promise.resolve({ updated: [], skipped: [] }),
+  importProducts: () => Promise.resolve({ applied: false, products: 0, variants: 0, errors: [], errorCount: 0 }),
 };
 
 const MEDIA_OBJECT = {
@@ -139,4 +142,5 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...NOTIFICATIONS_ROUTE_PLUGINS,
   ...COMPAT_ROUTE_PLUGINS,
   ...M7_ROUTE_PLUGINS,
+  ...M9_ROUTE_PLUGINS,
 ];

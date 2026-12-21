@@ -21,3 +21,16 @@ export async function platformAdminOf(ctx: IdentityContext, accountId: string): 
   const account = await ctx.store.transaction((tx) => tx.accountById(accountId.toLowerCase()));
   return account?.isPlatformAdmin === true ? { kind: 'platform_admin', id: account.id } : undefined;
 }
+
+/** The addresses of these accounts (the staff screen names its members by them); an id that is not an account is left out. */
+export async function emailsOf(ctx: IdentityContext, accountIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  const wanted = [...new Set(accountIds.filter((id) => UUID.test(id)).map((id) => id.toLowerCase()))];
+  return ctx.store.transaction(async (tx) => {
+    const found = new Map<string, string>();
+    for (const id of wanted) {
+      const account = await tx.accountById(id);
+      if (account !== undefined) found.set(account.id, account.email);
+    }
+    return found;
+  });
+}

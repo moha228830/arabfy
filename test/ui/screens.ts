@@ -71,11 +71,14 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   order: { hash: (w) => inStore(w, `/orders/${w.orderId}`), extra: { missing: (w) => inStore(w, `/orders/${MISSING}`) } },
   'order-sheet': { hash: (w) => inStore(w, `/orders/${w.orderId}/sheet`) },
   'sales-settings': { hash: (w) => inStore(w, '/settings') },
+  'store-settings': { hash: (w) => inStore(w, '/general') },
+  'low-stock': { hash: (w) => inStore(w, '/low-stock') },
   plan: { hash: (w) => inStore(w, '/plan') },
   policies: { hash: (w) => inStore(w, '/policies') },
   notifications: { hash: (w) => inStore(w, '/notifications') },
   'admin-access': { hash: (w) => inStore(w, '/admin-access') },
-  soon: { hash: (w) => inStore(w, '/staff') },
+  staff: { hash: (w) => inStore(w, '/staff') },
+  invite: { hash: () => '#/invite/inv_noSuchInvitation' },
 };
 
 async function openPanel(world: World, lang: Lang, hash: string): Promise<Page> {
@@ -113,7 +116,7 @@ function panelScreens(): Screen[] {
 
 // ---------------------------------------------------------------- admin
 
-const ADMIN_SECTIONS = ['stores', 'requests', 'allowlist', 'jobs', 'audit', 'health'] as const;
+const ADMIN_SECTIONS = ['stores', 'requests', 'allowlist', 'jobs', 'metrics', 'audit', 'health'] as const;
 
 async function openAdmin(world: World, lang: Lang, hash: string): Promise<Page> {
   const page = world.admin.page;
@@ -248,6 +251,7 @@ const TEMPLATE_PATH: Readonly<Record<string, (store: World['stores'][ThemeId]) =
   cart: () => '/cart',
   search: () => '/search?q=%D8%B4%D9%85%D8%B9%D8%A9',
   page: (s) => `/pages/${s.pageHandle}`,
+  'page.contact': (s) => `/pages/contact-${s.theme}`,
   '404': () => '/this-page-does-not-exist',
 };
 
