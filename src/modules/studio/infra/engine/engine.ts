@@ -47,7 +47,7 @@ const DEFAULT_MAX_TURN_MS = 25 * 60_000;
 
 const realDeps: DshEngineDeps = {
   launch: launchDsh,
-  openSession: async (server, cwd, options) => DshSession.open(await DshWire.login(server.baseUrl, server.token), cwd, options),
+  openSession: async (server, cwd, options) => DshSession.open(await DshWire.login(server.baseUrl, server.token, fetch, server.headers), cwd, options),
   stop: (workshop, hard) => stopDsh(workshop, { hard }),
 };
 

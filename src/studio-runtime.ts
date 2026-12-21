@@ -65,6 +65,8 @@ export interface StudioRuntimeInput {
   readonly ports: { readonly relay: number; readonly tools: number };
   readonly clock?: Clock;
   readonly workshopImage?: string;
+  /** The deployed workshop provider (E2B). Absent: the local Docker one. Unlike a seam, this is allowed in production. */
+  readonly workshopProvider?: WorkshopProvider | undefined;
   readonly seams?: StudioSeams;
   /** The durable attachments and tier choices (createStudioUploads). Without them both live in memory, lost at a restart. */
   readonly uploads?: Pick<StudioUploads, 'attachments' | 'tierChoices'>;
@@ -163,7 +165,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
   });
 
   const workshops =
-    seams.workshops ?? createDockerWorkshopProvider({ image: input.workshopImage ?? process.env['ARABFY_WORKSHOP_IMAGE'] ?? 'arabfy-workshop:dev' }, createDockerApi({ socketPath: '/var/run/docker.sock' }));
+    seams.workshops ?? input.workshopProvider ?? createDockerWorkshopProvider({ image: input.workshopImage ?? process.env['ARABFY_WORKSHOP_IMAGE'] ?? 'arabfy-workshop:dev' }, createDockerApi({ socketPath: '/var/run/docker.sock' }));
   const engine = seams.engine ?? createDshBuildEngine({ contract, log: input.log ?? ((): void => undefined) });
   const runner = createStudioRunner({
     db,

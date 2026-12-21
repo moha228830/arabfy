@@ -57,6 +57,8 @@ export interface DshServer {
   readonly baseUrl: string;
   /** The launch token printed in the readiness line; exchanged for a cookie. */
   readonly token: string;
+  /** Sent with every request to `baseUrl`: an E2B workshop answers only a request that carries its traffic token. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_DEADLINE_MS = 120_000;
@@ -137,7 +139,7 @@ export async function launchDsh(workshop: Workshop, options: DshLaunchOptions): 
   for (;;) {
     const log = await readLog(workshop, paths.log);
     const banner = detectDshBanner(log);
-    if (banner !== undefined) return { baseUrl, token: banner.token };
+    if (banner !== undefined) return { baseUrl, token: banner.token, ...(workshop.reachHeaders === undefined ? {} : { headers: workshop.reachHeaders }) };
     if (options.signal?.aborted === true) throw new Error('stopped while dsh was starting');
     if (!(await alive(workshop, DSH_PROCESS))) throw new Error(`dsh exited before announcing itself: ${lastLines(log)}`);
     if (Date.now() + pollMs > giveUpAt) throw new Error(`dsh did not announce itself in time: ${lastLines(log)}`);

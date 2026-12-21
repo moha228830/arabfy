@@ -64,6 +64,15 @@ export interface Workshop {
    * "http://10.0.5.2". The platform's address on this workshop's own network.
    */
   readonly platformAddress: string;
+  /**
+   * Set when the workshop is not on a private network with the platform (E2B): the
+   * FULL urls of the platform's two doors as this workshop reaches them, over the
+   * public internet and behind the job token. They replace `platformAddress` plus
+   * the listener ports.
+   */
+  readonly doors?: { readonly relayUrl: string; readonly toolsUrl: string };
+  /** Headers the platform sends with every request to `urlFor(port)` (E2B's traffic access token). */
+  readonly reachHeaders?: Readonly<Record<string, string>>;
   /** Destroys the workshop and everything in it. Idempotent. */
   kill(): Promise<void>;
 }
