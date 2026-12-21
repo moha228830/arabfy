@@ -2,12 +2,16 @@
 // from drifting apart. Nothing here builds a template or calls E2B: the builders only describe one.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { Template } from 'e2b';
 import { describe, expect, it } from 'vitest';
 import { EXTRACT_FILES, EXTRACT_PROGRAMS, extractTemplate } from '../../e2b/extract/template.ts';
+import { E2B_SANDBOX_USER } from '../../e2b/sandbox-user.ts';
 import { pinOf, WORKSHOP_FILES, workshopTemplate } from '../../e2b/workshop/template.ts';
 
 const path = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const read = (p: string): string => readFileSync(path(p), 'utf8');
+/** The template's steps as text. JSON.stringify of a template is '{}', so a check on it would pass on anything. */
+const steps = (template: Parameters<typeof Template.toDockerfile>[0]): string => Template.toDockerfile(template);
 
 describe('the build workshop template', () => {
   it('reads the engine pin from the Dockerfile and from nowhere else', () => {
@@ -26,7 +30,8 @@ describe('the build workshop template', () => {
 
   it('describes a template without touching the network, and puts no key in it', () => {
     const template = workshopTemplate(pinOf(read('docker/workshop/Dockerfile')));
-    expect(JSON.stringify(template)).not.toMatch(/E2B_API_KEY|OPENROUTER|FAL_API_KEY/u);
+    expect(steps(template)).toContain('npm ci --omit=dev');
+    expect(steps(template)).not.toMatch(/E2B_API_KEY|OPENROUTER|FAL_API_KEY/u);
   });
 });
 
@@ -41,6 +46,25 @@ describe('the extraction template', () => {
 
   it('describes a template with no node, no engine and no key', () => {
     const template = extractTemplate();
-    expect(JSON.stringify(template)).not.toMatch(/E2B_API_KEY|OPENROUTER|FAL_API_KEY|dsh|npm/u);
+    expect(steps(template)).toContain('pip install');
+    expect(steps(template)).not.toMatch(/E2B_API_KEY|OPENROUTER|FAL_API_KEY|dsh|npm/u);
   });
+});
+
+// E2B runs every command as its own sandbox user (`user`, uid 1001 on the node image, whose uid 1000 is
+// `node`). The first trial build failed on `mkdir /work/theme: Permission denied` because /work was given
+// to uid 1000. Each template must hand /work to the user the commands really run as.
+describe('the work directory of both templates', () => {
+  const templates = {
+    workshop: () => workshopTemplate(pinOf(read('docker/workshop/Dockerfile'))),
+    extract: () => extractTemplate(),
+  };
+  for (const [name, make] of Object.entries(templates)) {
+    it(`${name}: /work belongs to the sandbox user E2B runs commands as`, () => {
+      const text = steps(make());
+      expect(E2B_SANDBOX_USER).toBe('user');
+      expect(text).toContain(`chown ${E2B_SANDBOX_USER}:${E2B_SANDBOX_USER} /work`);
+      expect(text).not.toMatch(/chown 1000/u);
+    });
+  }
 });
