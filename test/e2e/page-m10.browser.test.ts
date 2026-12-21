@@ -168,6 +168,56 @@ describe('the weight of the landing page (audit 22)', () => {
   });
 });
 
+/** WCAG contrast of two rgb() strings, from what is drawn. */
+const luminance = (rgb: string): number => {
+  const [r = 0, g = 0, b = 0] = (rgb.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string): number => {
+  const [la, lb] = [luminance(a), luminance(b)];
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+};
+
+/** One theme in the shape `GET /api/sanono` answers. */
+const themeCard = (id: string): object => ({ id, name: { ar: id, en: id }, blurb: { ar: 'قالب', en: 'A theme' }, available: true, tier: 'free', tierLabel: { ar: 'مجاني', en: 'Free' }, exampleId: id, version: 1, priceUnits: 0, hasPreview: false });
+
+describe('the selected category tab of «كل القوالب» (audit 4)', () => {
+  for (const language of ['ar', 'en'] as const) {
+    it(`stays readable while the pointer is on it, in ${language}`, async () => {
+      const { context, page } = await open(language, true);
+      // The studio rig draws no theme catalogue, so the page is given two sections.
+      await page.route(/\/api\/sanono$/u, (route) =>
+        route.fulfill({
+          json: {
+            defaultSection: 'restaurant',
+            startable: true,
+            sections: [
+              { id: 'restaurant', label: { ar: 'مطاعم', en: 'Restaurants' }, soon: 0, themes: [themeCard('r1')] },
+              { id: 'fashion', label: { ar: 'أزياء', en: 'Fashion' }, soon: 0, themes: [themeCard('f1')] },
+            ],
+          },
+        }),
+      );
+      await page.goto(`${rig.origin}/`);
+      await page.click('#home-all-templates');
+      await page.waitForSelector('#view-sanono:not(.hidden) .sanono-tab[aria-selected="true"]');
+      const tab = page.locator('#view-sanono .sanono-tab[aria-selected="true"]').first();
+      const drawn = async (): Promise<{ color: string; background: string }> =>
+        tab.evaluate((el) => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }));
+      const rest = await drawn();
+      await tab.hover();
+      await page.waitForTimeout(400);
+      const hovered = await drawn();
+      expect(contrast(hovered.color, hovered.background), `hovered: ${hovered.color} on ${hovered.background}`).toBeGreaterThanOrEqual(4.5);
+      expect(hovered, 'the look is the same as at rest').toEqual(rest);
+      await context.close();
+    });
+  }
+});
+
 describe('the page', () => {
   it('had no script error', () => {
     expect(problems).toEqual([]);

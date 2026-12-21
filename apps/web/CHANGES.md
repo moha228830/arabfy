@@ -36,3 +36,7 @@ The start form drew its font samples from fonts.googleapis.com, which the page p
 
 - `index.html` — `openPublishConfirm`: «موقعك يعمل» is said only when the store is active. `POST /api/projects/:id/publish` answers one more field besides `liveUrl`: `storeStatus` (`active`, `pending_review`, `suspended`, `closed`). For `pending_review` the sheet reads «نُشر موقعك وهو بانتظار مراجعة المنصّة» with the sentence that the site goes live at its address once the platform approves it; for any other status that is not active it reads «نُشر موقعك، لكنّ متجرك غير متاح للزوّار الآن». A reply without the field (nobel's own shape) keeps «موقعك يعمل».
 - `i18n/page-screens-2.js` — the English of those three sentences.
+
+## The selected category tab stays readable under the pointer (audit 4, templates 2)
+
+- `sawiha-2026.css` — `.sanono-tab[aria-selected="true"]:hover:not(:disabled)` keeps the selected tab's own background and text. In nobel's page the general `button:hover:not(:disabled)` (a light grey background) is more specific than the selected tab's rule, so the white text of the selected tab of «كل القوالب» sat on light grey (contrast 1.1) while the pointer was on it. The look at rest is unchanged.
