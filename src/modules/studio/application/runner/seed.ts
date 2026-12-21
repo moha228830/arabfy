@@ -1,5 +1,5 @@
-// The theme a run starts from (spec 12.3): the job's own base version, else the
-// store's published one, else the platform's base theme. The truth is in the
+// The theme a run starts from (spec 12.3, 11.4.1): the job's own base version (the head when it was queued), else
+// the head of the store's working draft now, else the platform's base theme. The truth is in the
 // database; the workshop only receives a copy.
 import { posix } from 'node:path';
 import { NO_BINARIES, type ThemeBinaries, type ThemeSource } from '../../../themes/index.ts';
@@ -16,14 +16,13 @@ export interface Seed {
 }
 
 export async function loadSeed(deps: RunnerDeps, job: JobRecord): Promise<Seed> {
-  const { versions } = deps;
   if (job.baseThemeVersionId !== undefined) {
     const seed = await seedOf(deps, job.storeId, job.baseThemeVersionId);
     if (seed !== undefined) return seed;
   }
-  const publishedId = await versions.publishedId(job.storeId);
-  if (publishedId !== undefined) {
-    const seed = await seedOf(deps, job.storeId, publishedId);
+  const head = await deps.drafts.head(job.storeId);
+  if (head !== undefined) {
+    const seed = await seedOf(deps, job.storeId, head.versionId);
     if (seed !== undefined) return seed;
   }
   return { files: await deps.baseTheme(), binaries: NO_BINARIES, versionId: undefined };

@@ -90,7 +90,7 @@ export function createStartFakes(
       if (failure === 'throw') return Promise.reject(new Error('renderer down'));
       if (failure === 'gate_failed') return Promise.resolve({ ok: false, reason: 'gate_failed' });
       if (!themes.some((theme) => theme.id === input.starterId)) return Promise.resolve({ ok: false, reason: 'unknown_starter' });
-      return Promise.resolve({ ok: true, themeVersionId: randomUUID() });
+      return Promise.resolve({ ok: true, themeVersionId: randomUUID(), published: true });
     },
   };
 

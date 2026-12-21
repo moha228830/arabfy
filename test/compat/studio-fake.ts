@@ -24,6 +24,8 @@ export interface FakeStudio {
   /** Sets the state of a job and, when given, adds an event (the way the runner would). */
   move(jobId: string, state: JobState, event?: { kind: JobEventRecord['kind']; payload: Record<string, unknown> }): void;
   addVersion(row: Partial<VersionRow>): VersionRow;
+  /** Names the head the page shows and publishes, when it is not simply the newest version (a working draft older than an orphan). */
+  setHead(id: string, kind: 'working' | 'published'): void;
 }
 
 export function createFakeStudio(): FakeStudio {
@@ -40,6 +42,7 @@ export function createFakeStudio(): FakeStudio {
   let seq = 0;
   const self: { cap: bigint } = { cap: 5_000_000n };
   let clock = 0;
+  let headed: { id: string; kind: 'working' | 'published' } | undefined;
 
   const put = (job: JobRecord): void => {
     const at = jobs.findIndex((one) => one.id === job.id);
@@ -59,7 +62,7 @@ export function createFakeStudio(): FakeStudio {
         const job: JobRecord = {
           storeId: input.storeId, id: randomUUID(), accountId: input.accountId, kind: input.kind, state: 'queued', request: input.request,
           failureReason: undefined, lastReason: undefined, summary: undefined, attempt: 0, repairCount: 0, modelRequests: 0, themeChanged: false, dataChanged: false,
-          baseThemeVersionId: undefined, resultThemeVersionId: undefined, leaseOwner: undefined, heartbeatAt: undefined,
+          baseThemeVersionId: undefined, uiLocale: input.uiLocale, resultThemeVersionId: undefined, leaseOwner: undefined, heartbeatAt: undefined,
           createdAt: new Date(1_900_000_000_000), stateSince: new Date(1_900_000_000_000), workMs: 0, workStartedAt: undefined,
         };
         put(job);
@@ -94,6 +97,12 @@ export function createFakeStudio(): FakeStudio {
     spentOnJob: (_store, jobId) => Promise.resolve(ledger.filter((row) => row.jobId === jobId).reduce((sum, row) => sum + row.costMicroUsd, 0n)),
     versions: {
       list: () => Promise.resolve(versions),
+      // The head is the newest passed version, the way these tests have always read «the draft».
+      head: () => {
+        if (headed !== undefined) return Promise.resolve(headed);
+        const [newest] = versions;
+        return Promise.resolve(newest === undefined ? undefined : { id: newest.id, kind: newest.status === 'published' ? ('published' as const) : ('working' as const) });
+      },
       publish: (_store, versionId) => {
         const found = versions.find((row) => row.id === versionId);
         if (found === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
@@ -144,6 +153,9 @@ export function createFakeStudio(): FakeStudio {
       put({ ...job, state });
       note(jobId, 'state', { from: job.state, to: state, reason: 'claimed', attempt: 0 });
       if (event !== undefined) note(jobId, event.kind, event.payload);
+    },
+    setHead(id, kind) {
+      headed = { id, kind };
     },
     addVersion(row) {
       const made: VersionRow = { id: randomUUID(), status: 'passed', at: new Date(1_900_000_100_000), label: undefined, changedFiles: undefined, ...row };

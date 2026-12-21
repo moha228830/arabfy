@@ -14,7 +14,10 @@ export interface CreateJobInput {
   readonly kind: JobKind;
   readonly request: string;
   readonly scopes: readonly JobScope[];
+  /** The head of the store's working draft (or the published version) when the job is queued: what the build starts from. */
   readonly baseThemeVersionId?: string;
+  /** The page language the merchant asked in. */
+  readonly uiLocale?: 'ar' | 'en';
 }
 
 export type CreateJobResult =
@@ -38,6 +41,8 @@ export async function createJob(ctx: JobsContext, input: CreateJobInput): Promis
   }
   const now = ctx.clock.now();
   const id = ctx.newId();
+  // Read before the transaction: the head is the themes' to say, and a job that starts from an older one is refused later by the base rule.
+  const base = input.baseThemeVersionId ?? (await ctx.headOf?.(input.storeId));
   return ctx.store.inTransaction(input.storeId, async (tx): Promise<CreateJobResult> => {
     const inserted = await tx.insertJob({
       id,
@@ -45,7 +50,8 @@ export async function createJob(ctx: JobsContext, input: CreateJobInput): Promis
       accountId: input.accountId,
       kind: input.kind,
       request: input.request,
-      baseThemeVersionId: input.baseThemeVersionId,
+      baseThemeVersionId: base,
+      uiLocale: input.uiLocale,
       createdAt: now,
     });
     if (!inserted) return { ok: false, reason: 'active_job_exists' };

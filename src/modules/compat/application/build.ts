@@ -9,6 +9,7 @@ import type { CompatDeps } from './deps.ts';
 import { bodyOf, stringField } from './input.ts';
 import { Refusal } from './refusal.ts';
 import { requestOf } from './job-view.ts';
+import { languageOfRequest } from '../domain/step-words.ts';
 import { actorOf, studioOf } from './studio-access.ts';
 
 /** Every scope an owner may ask a job for (spec 12.5): the editor's merchant is the owner. */
@@ -49,7 +50,11 @@ export async function sendPrompt(deps: CompatDeps, principal: Principal, rawId: 
   // What the files say is not put in the request: the job reads them through read_upload, as data (spec 12.5).
   const waiting = (await studio.attachments.list(storeId)).length;
   const request = waiting === 0 ? text : `${text}\n\n${ATTACHMENTS_MARK}: ${String(waiting)}. ${ATTACHED_NOTE}`;
-  const created = await studio.jobs.createJob({ storeId, accountId, kind: built ? 'edit' : 'build', request, scopes: OWNER_JOB_SCOPES });
+  // The page's own language, as the page says it (`ui`); the words typed are the guess only when it says nothing.
+  const ui = stringField(body, 'ui');
+  const uiLocale = ui === 'ar' || ui === 'en' ? ui : languageOfRequest(text);
+  // The job's base (the head at this moment) is recorded by the jobs service itself, so every way of queueing a job gets it.
+  const created = await studio.jobs.createJob({ storeId, accountId, kind: built ? 'edit' : 'build', request, scopes: OWNER_JOB_SCOPES, uiLocale });
   if (!created.ok) throw new Refusal(created.reason === 'active_job_exists' ? 409 : 400, created.reason === 'active_job_exists' ? words.JOB_ACTIVE : words.PROMPT_TOO_LONG);
   if (waiting > 0) await studio.attachments.assign(storeId, created.job.id);
   return { status: ACCEPTED, body: { accepted: true } };

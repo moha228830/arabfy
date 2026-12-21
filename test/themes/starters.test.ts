@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createStarters } from '../../src/modules/themes/application/starters.ts';
 import { createThemeVersions, type ThemeVersions } from '../../src/modules/themes/application/save-version.ts';
-import { createThemePublisher, type ThemePublisher } from '../../src/modules/themes/application/publish.ts';
+import { createWorkingDraft } from '../../src/modules/themes/application/working-draft.ts';
 import type { GateInput } from '../../src/modules/themes/application/gate/types.ts';
 import type { GateResult } from '../../src/modules/themes/domain/gate-types.ts';
 import { checkChoices, settingsFor } from '../../src/modules/themes/domain/starter-choices.ts';
@@ -41,7 +41,6 @@ const CHOICES: StarterChoices = {
 let td: TestDatabase;
 let pool: RenderPool;
 let versions: ThemeVersions;
-let publisher: ThemePublisher;
 let gateAnswer: GateResult;
 let gateSeen: GateInput[];
 let starters: Starters;
@@ -57,8 +56,8 @@ beforeAll(async () => {
       return Promise.resolve(gateAnswer);
     },
   });
-  publisher = createThemePublisher({ store: createPostgresPublishStore(td.db), recheck: () => Promise.resolve({ passed: true }) });
-  starters = createStarters({ catalog, versions, publisher });
+  const drafts = createWorkingDraft({ versions, store: createPostgresPublishStore(td.db), recheck: () => Promise.resolve({ passed: true }) });
+  starters = createStarters({ catalog, drafts });
 }, 120_000);
 afterAll(async () => {
   await pool.close();
@@ -205,15 +204,18 @@ describe('applying a starter to a store', () => {
     expect(current['whatsapp_number']).toBe('');
   });
 
-  it('refuses a store that already has a published theme, and writes nothing', async () => {
+  // Spec 11.4.1 changed this: a store that is live used to be refused (`store_has_theme`); now a ready theme on a
+  // live store is a working draft, and the live theme changes only when the merchant publishes (EDT-6, working-draft.test.ts).
+  it('on a store that is live, makes a working draft and leaves the published theme as it was', async () => {
     const s = await fresh('start-twice');
     const first = await starters.applyStarter(input(s.id, 'base'));
-    expect(first.ok).toBe(true);
-    const seen = gateSeen.length;
-    expect(await starters.applyStarter(input(s.id, 'restaurant'))).toEqual({ ok: false, reason: 'store_has_theme' });
-    expect(gateSeen).toHaveLength(seen);
-    const count = await td.admin.query<{ n: string }>('SELECT count(*) AS n FROM theme_versions WHERE store_id = $1', [s.id]);
-    expect(count.rows[0]?.n).toBe('1');
+    expect(first).toMatchObject({ ok: true, published: true });
+    const second = await starters.applyStarter(input(s.id, 'restaurant'));
+    expect(second).toMatchObject({ ok: true, published: false });
+    const firstId = first.ok ? first.themeVersionId : '';
+    const secondId = second.ok ? second.themeVersionId : '';
+    expect(await statusOf(td, s.id, firstId)).toBe('published');
+    expect(await statusOf(td, s.id, secondId)).toBe('passed');
   });
 
   it('refuses an unknown starter, including one that tries to leave the themes folder', async () => {

@@ -19,6 +19,8 @@ import { composeBackground, type BackgroundIntervals } from './compose/backgroun
 import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
 import { composePanelHome } from './compose/panel-home.ts';
+import { composeThemeEditor } from './compose/theme-editor.ts';
+import { THEME_EDITOR_MESSAGES } from './modules/themes/http/theme-editor-messages.ts';
 import { catalogMedia, composePlatform, type PlatformServices } from './compose/platform.ts';
 import { logLine } from './compose/log.ts';
 import { APP_IP_RULES, fairUseOf } from './compose/fair-use.ts';
@@ -152,14 +154,14 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
     // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
     notFoundPage: platformNotFound(config.urls),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).

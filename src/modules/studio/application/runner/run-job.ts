@@ -124,6 +124,7 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
   let workshop: Workshop | undefined;
   try {
     workshop = await deps.workshops.create({ jobId, storeId, env: deps.config.workshopEnv });
+    const seed = await loadSeed(deps, job);
     const ctx: RunContext = {
       deps,
       storeId,
@@ -131,7 +132,8 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
       owner,
       signal: controller.signal,
       workshop,
-      seed: await loadSeed(deps, job),
+      seed,
+      saveBase: { current: seed.versionId },
       job,
       doors: doorsFor(deps.config, workshop, await deps.tokens.issue(job)),
       sink: createEventSink(deps, storeId, jobId, controller.signal),

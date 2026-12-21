@@ -12,7 +12,7 @@ const VERSION = '22222222-2222-4222-8222-222222222222';
 const clock = createFixedClock('2030-01-01T00:00:00.000Z');
 
 function studioReverting(outcome: RevertOutcome): { readonly versions: CompatVersions } {
-  return { versions: { list: () => Promise.resolve([]), publish: () => Promise.reject(new Error('not asked')), revertTo: () => Promise.resolve(outcome) } };
+  return { versions: { list: () => Promise.resolve([]), head: () => Promise.resolve(undefined), publish: () => Promise.reject(new Error('not asked')), revertTo: () => Promise.resolve(outcome) } };
 }
 
 function recorder(fails = false): { readonly funnel: FunnelRecorder; readonly written: FunnelEvent[] } {

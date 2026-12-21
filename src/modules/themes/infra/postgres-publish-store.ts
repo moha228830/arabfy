@@ -51,6 +51,18 @@ function publishTransaction(tx: Tx, storeId: string): PublishTransaction {
       return row === undefined ? undefined : toRecord(row);
     },
 
+    async workingId() {
+      // A pointer at a version that is no longer `passed` (another path published it) is no draft at all.
+      const r = await sql<{ id: string }>`
+        SELECT v.id FROM theme_state s JOIN theme_versions v ON v.store_id = s.store_id AND v.id = s.working_version_id
+        WHERE s.store_id = ${storeId} AND v.status = 'passed'`.execute(tx);
+      return r.rows[0]?.id;
+    },
+
+    async setWorkingId(id) {
+      await sql`UPDATE theme_state SET working_version_id = ${id ?? null}::uuid, updated_at = now() WHERE store_id = ${storeId}`.execute(tx);
+    },
+
     async transition(id, from, to) {
       const r = await sql`
         UPDATE theme_versions SET status = ${to}

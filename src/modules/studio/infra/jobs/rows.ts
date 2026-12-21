@@ -8,7 +8,7 @@ import { EVENT_KINDS, TRANSITION_REASONS, type EventKind, type EventPayload, typ
 /** The columns of a job, in the order JobRow lists them. */
 export const JOB_COLUMNS = sql.raw(
   `store_id, id, account_id, kind, state, request, failure_reason, last_reason, attempt, repair_count,
-   model_requests, theme_changed, data_changed, base_theme_version_id, result_theme_version_id,
+   model_requests, theme_changed, data_changed, base_theme_version_id, ui_locale, result_theme_version_id,
    lease_owner, heartbeat_at, created_at, state_since, work_ms, work_started_at, summary`,
 );
 
@@ -27,6 +27,7 @@ export interface JobRow {
   readonly theme_changed: boolean;
   readonly data_changed: boolean;
   readonly base_theme_version_id: string | null;
+  readonly ui_locale: string | null;
   readonly result_theme_version_id: string | null;
   readonly lease_owner: string | null;
   readonly heartbeat_at: Date | null;
@@ -81,6 +82,7 @@ export function toJobRecord(row: JobRow): JobRecord {
     themeChanged: row.theme_changed,
     dataChanged: row.data_changed,
     baseThemeVersionId: row.base_theme_version_id ?? undefined,
+    uiLocale: row.ui_locale === 'ar' || row.ui_locale === 'en' ? row.ui_locale : undefined,
     resultThemeVersionId: row.result_theme_version_id ?? undefined,
     leaseOwner: row.lease_owner ?? undefined,
     heartbeatAt: row.heartbeat_at ?? undefined,

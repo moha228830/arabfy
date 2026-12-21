@@ -2,6 +2,8 @@
 // edit build, an editor save, a restore and a start from a template: each of them makes a new version, and a version
 // that forgot the images would put broken pictures on a live store. Real Postgres and Docker workshop, real gate
 // (b7 is the stand-in, as in the runner tests); the pictures' own serving is in theme-binaries.test.ts.
+import { createPostgresPublishStore } from '../../src/modules/themes/infra/postgres-publish-store.ts';
+import { createWorkingDraft } from '../../src/modules/themes/application/working-draft.ts';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -142,8 +144,7 @@ describe('a start from a template', () => {
       const storeId = await kit.store('carry-starter');
       const starters = createStarters({
         catalog: createFolderCatalog({ dir: root }),
-        versions: kit.versions,
-        publisher: { publish: (_store, versionId) => Promise.resolve({ ok: true as const, versionId, supersededId: undefined, alreadyPublished: false }) },
+        drafts: createWorkingDraft({ versions: kit.versions, store: createPostgresPublishStore(kit.h.td.db), recheck: () => Promise.resolve({ passed: true }) }),
       });
       await starters.applyStarter({
         storeId,

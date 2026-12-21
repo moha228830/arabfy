@@ -38,6 +38,11 @@ export interface RunContext {
   readonly signal: AbortSignal;
   readonly workshop: Workshop;
   readonly seed: Seed;
+  /**
+   * The head this run's next save goes on top of (spec 11.4.1): the version it started from, then its own last
+   * passed version. A repair round after a passed theme is the same job's work, not somebody else's edit.
+   */
+  readonly saveBase: { current: string | undefined };
   readonly job: JobRecord;
   readonly doors: EngineDoors;
   readonly sink: EventSink;
