@@ -23,6 +23,6 @@ export function cartObject(cart: CartSnapshot | undefined, shopCurrency: string)
     })),
     total_price: cart.totalPrice,
     currency: cart.currency,
-    notices: cart.notices.map((notice) => ({ code: notice.code, variant_id: notice.variantId, title: notice.title })),
+    notices: cart.notices.map((notice) => ({ code: notice.code, variant_id: notice.variantId, title: notice.title, max: notice.max ?? 0 })),
   };
 }

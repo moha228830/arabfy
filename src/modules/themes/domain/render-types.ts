@@ -31,9 +31,11 @@ export interface CartSnapshotItem {
 
 /** A line that left the cart on its own since the shopper last looked (archived, or sold out). */
 export interface CartSnapshotNotice {
-  readonly code: 'line_removed_unavailable' | 'line_removed_sold_out';
+  readonly code: 'line_removed_unavailable' | 'line_removed_sold_out' | 'quantity_capped';
   readonly variantId: string;
   readonly title: string;
+  /** For a line brought down to what can be ordered: that most. */
+  readonly max?: number;
 }
 
 /**
