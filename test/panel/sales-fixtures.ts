@@ -67,7 +67,7 @@ export const HISTORY = [
   { at: '2030-01-05T11:00:00.000Z', actorKind: 'owner', actorId: 'a1', machine: 'order', from: 'pending_confirmation', to: 'confirmed', action: 'confirm', reason: '' },
 ];
 
-export const ORDER_SETTINGS = { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: 'حوّل المبلغ إلى الحساب', whatsappButton: false, whatsappNumber: '' };
+export const ORDER_SETTINGS = { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: 'حوّل المبلغ إلى الحساب', manualPaymentInstructionsEn: 'Transfer to the account', whatsappButton: false, whatsappNumber: '' };
 
 export const ZONE = { id: 'z1', nameAr: 'جدة', nameEn: 'Jeddah', feeMinor: '1500', freeThresholdMinor: '30000', active: true, createdAt: AT };
 export const COUPON = { id: 'c1', code: 'WELCOME10', kind: 'percent', percent: '10', amountMinor: null, maxUses: 100, usedCount: 3, expiresAt: '2030-12-31T23:59:59.000Z', createdAt: AT };

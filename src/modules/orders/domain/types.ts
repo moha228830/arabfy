@@ -143,7 +143,9 @@ export interface OrderSettings {
   /** The most of one line a shopper may order. */
   readonly lineQuantityCap: number;
   readonly autoConfirm: boolean;
+  /** What the shopper follows to pay by transfer, in Arabic and in English; a language with no text shows the other (instructionsIn). */
   readonly manualPaymentInstructions: string;
+  readonly manualPaymentInstructionsEn: string;
   readonly whatsappButton: boolean;
   readonly whatsappNumber: string;
 }
@@ -153,6 +155,7 @@ export const DEFAULT_SETTINGS: OrderSettings = {
   lineQuantityCap: 10,
   autoConfirm: false,
   manualPaymentInstructions: '',
+  manualPaymentInstructionsEn: '',
   whatsappButton: false,
   whatsappNumber: '',
 };

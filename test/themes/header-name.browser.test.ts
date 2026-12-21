@@ -12,6 +12,8 @@ const WIDTHS = [320, 390, 1440] as const;
 const NAMES = {
   short: { ar: 'متجر الأناقة', en: 'ELEGANCE BOUTIQUE' },
   long: { ar: 'متجر الأناقة والجمال للأزياء الراقية العالمية', en: 'Elegance Boutique International Fashion House' },
+  // One word longer than the line (34 Latin letters; 26 Arabic letters at 320 px): the last resort breaks inside it, the page never scrolls sideways.
+  oneWord: { ar: 'متجرالأناقةوالجمالللأزياءالراقية', en: 'Elegantboutiqueinternationalfashionhouse' },
 } as const;
 const catalog = createFolderCatalog({ dir: THEMES_DIR });
 let h: Harness;
@@ -35,7 +37,7 @@ describe.each(IDS)('the %s theme header', (id) => {
     const theme = await catalog.load(id);
     if (theme === undefined) throw new Error(`no theme ${id}`);
     for (const [size, names] of Object.entries(NAMES)) {
-      const shop = await h.seedLiveStore(`hn-${id}-${language}-${size}`, { files: theme.files, nameAr: names.ar, nameEn: names.en });
+      const shop = await h.seedLiveStore(`hn-${id}-${language}-${size.toLowerCase()}`, { files: theme.files, nameAr: names.ar, nameEn: names.en });
       for (const width of WIDTHS) {
         const context = await browser.newContext({ viewport: { width, height: 844 }, locale: language });
         const page = await context.newPage();
@@ -65,7 +67,8 @@ describe.each(IDS)('the %s theme header', (id) => {
         await context.close();
         const where = `${id}/${language}/${size}/${String(width)}`;
         expect(seen, `${where}: the header shows the name as text`).toBeDefined();
-        expect(seen?.split, `${where}: words broken across lines in «${seen?.text ?? ''}»`).toEqual([]);
+        // A word that is itself wider than the line may be broken as a last resort; every other word stays whole.
+        if (size !== 'oneWord') expect(seen?.split, `${where}: words broken across lines in «${seen?.text ?? ''}»`).toEqual([]);
         expect(seen?.scroll, `${where}: the page is wider than the window`).toBeLessThanOrEqual(seen?.window ?? 0);
         expect(seen?.overlaps, `${where}: the name runs under the cart icon`).toBe(false);
         expect(seen?.left, `${where}: the name starts left of the window`).toBeGreaterThanOrEqual(0);

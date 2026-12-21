@@ -64,6 +64,19 @@ describe('the cart global', () => {
     expect(badgeOf(again)).toBe(1);
   });
 
+  it('brings 50 down to what an order may hold and says so on the cart page, once (audit round 5)', async () => {
+    const shop = await seedShopWithProduct(h, 'cg-capped');
+    await h.td.admin.query('UPDATE catalog_variants SET available = 100 WHERE store_id = $1 AND id = $2', [shop.storeId, shop.variantId]);
+    const shopper = new Shopper(h, shop.subdomain);
+    await shopper.add(shop.variantId, 50);
+    const page = await shopper.get('/cart');
+    expect(page.body).toMatch(/name="updates\[\]" value="10"/u);
+    expect(badgeOf(page)).toBe(10);
+    expect(text(page.body)).toContain('أقصى كمية يمكن طلبها من «عود» هي 10');
+    expect(page.body).toContain('class="notice"');
+    expect(text((await shopper.get('/cart')).body)).not.toContain('أقصى كمية');
+  });
+
   it('tells a shopper whose line sold out, in the shop\'s language', async () => {
     const shop = await seedShopWithProduct(h, 'cg-soldout');
     const shopper = new Shopper(h, shop.subdomain);

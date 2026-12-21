@@ -4,6 +4,7 @@
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { CartData } from '../application/ports.ts';
+import { DEFAULT_LINE_QUANTITY_CAP } from '../domain/totals.ts';
 
 export function cartMethods(tx: Tx, storeId: string): CartData {
   return {
@@ -48,6 +49,11 @@ export function cartMethods(tx: Tx, storeId: string): CartData {
       await sql`
         DELETE FROM cart_lines
          WHERE store_id = ${storeId} AND cart_id = ${cartId}::uuid AND variant_id = ANY(${[...variantIds]}::uuid[])`.execute(tx);
+    },
+
+    async lineQuantityCap() {
+      const r = await sql<{ line_quantity_cap: number }>`SELECT line_quantity_cap FROM order_settings WHERE store_id = ${storeId}`.execute(tx);
+      return r.rows[0]?.line_quantity_cap ?? DEFAULT_LINE_QUANTITY_CAP;
     },
 
     async deleteIdleCarts(before) {

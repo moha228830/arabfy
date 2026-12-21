@@ -44,6 +44,7 @@
     "update": "Update cart",
     "subtotal": "Subtotal",
     "notice_sold_out": "“{{ title }}” sold out and was removed from your cart.",
+    "notice_quantity_capped": "The most you can order of “{{ title }}” is {{ max }}, so its quantity in your cart was lowered.",
     "notice_unavailable": "“{{ title }}” is no longer available and was removed from your cart.",
     "checkout": "Check out"
   },

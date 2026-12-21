@@ -101,6 +101,8 @@ describe('adding to the cart', () => {
   });
 
   it('refuses to grow a line past 1000, and the cart is left as it was', async () => {
+    // The merchant lets a line hold up to 1000, so the limit under test is the cart's own.
+    await kit.h.td.admin.query('INSERT INTO order_settings (store_id, line_quantity_cap) VALUES ($1, 1000) ON CONFLICT (store_id) DO UPDATE SET line_quantity_cap = 1000', [shop.storeId]);
     const v = await kit.variant(shop, { priceMinor: 100n });
     const token = tokenOf(await kit.checkout.addToCart({ ...asShopper(shop.subdomain, undefined), variantId: v.variantId, quantity: 600 }));
     expect(await refusedWith(kit.checkout.addToCart({ ...asShopper(shop.subdomain, token), variantId: v.variantId, quantity: 600 }))).toBe('checkout.quantity_invalid');
@@ -267,5 +269,57 @@ describe('the delivery zones a shopper may choose from', () => {
     const zones = await kit.checkout.activeZones(mine.subdomain);
     expect(zones.map((z) => z.nameEn)).toEqual(['North']);
     expect(await refusedWith(kit.checkout.activeZones('no-such-store'))).toBe('store.not_found');
+  });
+});
+
+const capTo = (storeId: string, cap: number): Promise<unknown> => kit.h.td.admin.query('INSERT INTO order_settings (store_id, line_quantity_cap) VALUES ($1, $2) ON CONFLICT (store_id) DO UPDATE SET line_quantity_cap = $2', [storeId, cap]);
+
+describe('a line is held to what an order may hold (audit round 5)', () => {
+  it('brings 50 down to the per-line cap of 10, in the answer and in the cart, and says so on the first read', async () => {
+    const merchant = await kit.newMerchant();
+    await capTo(merchant.storeId, 10);
+    const v = await kit.variant(merchant, { priceMinor: 100n });
+    const added = await kit.checkout.addToCart({ ...asShopper(merchant.subdomain, undefined), variantId: v.variantId, quantity: 50 });
+    expect(added.cart.lines[0]?.quantity).toBe(10);
+    expect(added.cart.subtotalMinor).toBe('1000');
+    expect(added.cart.notices).toMatchObject([{ code: 'checkout.cart_quantity_capped', variantId: v.variantId, max: 10 }]);
+    // The browser that was redirected after the change reads the page: the notice is still there for it, once.
+    const token = tokenOf(added);
+    const page = await kit.checkout.readCart(asShopper(merchant.subdomain, token));
+    expect(page.cart.lines[0]?.quantity).toBe(10);
+    expect(page.cart.notices.map((n) => n.code)).toEqual(['checkout.cart_quantity_capped']);
+    expect((await kit.checkout.readCart(asShopper(merchant.subdomain, token))).cart.notices).toEqual([]);
+    const stored = await kit.h.td.admin.query<{ quantity: number }>('SELECT quantity FROM cart_lines WHERE store_id = $1', [merchant.storeId]);
+    expect(stored.rows.map((r) => r.quantity)).toEqual([10]);
+  });
+
+  it('holds a change and an update to it too, and a line within it is left alone', async () => {
+    const merchant = await kit.newMerchant();
+    await capTo(merchant.storeId, 5);
+    const v = await kit.variant(merchant, { priceMinor: 100n });
+    const token = tokenOf(await kit.checkout.addToCart({ ...asShopper(merchant.subdomain, undefined), variantId: v.variantId, quantity: 5 }));
+    expect((await kit.checkout.readCart(asShopper(merchant.subdomain, token))).cart.notices).toEqual([]);
+    const changed = await kit.checkout.changeCart({ ...asShopper(merchant.subdomain, token), variantId: v.variantId, quantity: 40 });
+    expect(changed.cart.lines[0]?.quantity).toBe(5);
+    expect(changed.cart.notices.map((n) => n.code)).toEqual(['checkout.cart_quantity_capped']);
+    const updated = await kit.checkout.updateCart({ ...asShopper(merchant.subdomain, token), updates: [99] });
+    expect(updated.cart.lines[0]?.quantity).toBe(5);
+    expect((await kit.checkout.readCart(asShopper(merchant.subdomain, token))).cart.lines[0]?.quantity).toBe(5);
+  });
+
+  it('holds a tracked variant to its stock when that is less than the cap', async () => {
+    const merchant = await kit.newMerchant();
+    await capTo(merchant.storeId, 10);
+    const v = await kit.variant(merchant, { priceMinor: 100n, stock: 3 });
+    const added = await kit.checkout.addToCart({ ...asShopper(merchant.subdomain, undefined), variantId: v.variantId, quantity: 8 });
+    expect(added.cart.lines[0]?.quantity).toBe(3);
+    expect(added.cart.notices).toMatchObject([{ code: 'checkout.cart_quantity_capped', max: 3 }]);
+  });
+
+  it('uses the default cap of 10 when the merchant never set one', async () => {
+    const merchant = await kit.newMerchant();
+    const v = await kit.variant(merchant, { priceMinor: 100n });
+    const added = await kit.checkout.addToCart({ ...asShopper(merchant.subdomain, undefined), variantId: v.variantId, quantity: 50 });
+    expect(added.cart.lines[0]?.quantity).toBe(10);
   });
 });

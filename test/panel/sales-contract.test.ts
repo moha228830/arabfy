@@ -106,7 +106,7 @@ describe('the settings the orders need (zones, coupons, checkout, order settings
     await seen('checkout off', api.checkout.save(kit.storeId, off.body));
 
     await seen('settings get', api.orders.settings(kit.storeId));
-    const made = orderSettingsBody({ confirmTimeoutHours: '48', lineQuantityCap: '20', autoConfirm: false, manualPaymentInstructions: 'حوّل المبلغ إلى الحساب', whatsappButton: true, whatsappNumber: '+966500000001' });
+    const made = orderSettingsBody({ confirmTimeoutHours: '48', lineQuantityCap: '20', autoConfirm: false, manualPaymentInstructions: 'حوّل المبلغ إلى الحساب', manualPaymentInstructionsEn: 'Transfer to the account', whatsappButton: true, whatsappNumber: '+966500000001' });
     if (!made.ok) throw new Error('settings form');
     const saved = await seen('settings save', api.orders.saveSettings(kit.storeId, made.body));
     expect(saved).toEqual(made.body);

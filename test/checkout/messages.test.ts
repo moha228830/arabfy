@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL('../../src/modules/checkout/', import.meta.ur
 // Raised as a 500, or a bug no request can reach: their words never leave the server.
 const INTERNAL = new Set(['checkout.coupon_malformed', 'checkout.store_currency_missing', 'checkout.coupon_vanished', 'checkout.zone_vanished']);
 // Codes that are not thrown but sent to the shopper as notices (application/cart.ts).
-const NOTICES = ['checkout.cart_line_removed_unavailable', 'checkout.cart_line_removed_sold_out'];
+const NOTICES = ['checkout.cart_line_removed_unavailable', 'checkout.cart_line_removed_sold_out', 'checkout.cart_quantity_capped'];
 
 async function codes(): Promise<string[]> {
   const found = new Set<string>(NOTICES);

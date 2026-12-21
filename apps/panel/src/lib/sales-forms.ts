@@ -111,6 +111,7 @@ export interface OrderSettingsForm {
   readonly lineQuantityCap: string;
   readonly autoConfirm: boolean;
   readonly manualPaymentInstructions: string;
+  readonly manualPaymentInstructionsEn: string;
   readonly whatsappButton: boolean;
   readonly whatsappNumber: string;
 }
@@ -133,12 +134,12 @@ export function orderSettingsBody(form: OrderSettingsForm): Made<Required<OrderS
   const number = form.whatsappNumber.trim();
   if (hours === undefined) errors.timeout = 'osettings.err.timeout';
   if (cap === undefined) errors.cap = 'osettings.err.cap';
-  if (form.manualPaymentInstructions.length > INSTRUCTIONS_MAX) errors.instructions = 'osettings.err.instructions';
+  if (form.manualPaymentInstructions.length > INSTRUCTIONS_MAX || form.manualPaymentInstructionsEn.length > INSTRUCTIONS_MAX) errors.instructions = 'osettings.err.instructions';
   if (form.whatsappButton && number === '') errors.whatsapp = 'osettings.err.whatsapp';
   if (Object.keys(errors).length > 0 || hours === undefined || cap === undefined) return { ok: false, errors };
   return {
     ok: true,
-    body: { confirmTimeoutHours: hours, lineQuantityCap: cap, autoConfirm: form.autoConfirm, manualPaymentInstructions: form.manualPaymentInstructions, whatsappButton: form.whatsappButton, whatsappNumber: number },
+    body: { confirmTimeoutHours: hours, lineQuantityCap: cap, autoConfirm: form.autoConfirm, manualPaymentInstructions: form.manualPaymentInstructions, manualPaymentInstructionsEn: form.manualPaymentInstructionsEn, whatsappButton: form.whatsappButton, whatsappNumber: number },
   };
 }
 

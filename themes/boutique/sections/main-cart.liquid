@@ -4,7 +4,9 @@
   </header>
   {%- for notice in cart.notices -%}
     <p class="notice" role="status">
-      {%- if notice.code == 'line_removed_sold_out' -%}
+      {%- if notice.code == 'quantity_capped' -%}
+        {{ 'cart.notice_quantity_capped' | t: title: notice.title, max: notice.max }}
+      {%- elsif notice.code == 'line_removed_sold_out' -%}
         {{ 'cart.notice_sold_out' | t: title: notice.title }}
       {%- else -%}
         {{ 'cart.notice_unavailable' | t: title: notice.title }}

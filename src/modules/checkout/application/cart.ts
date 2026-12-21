@@ -35,10 +35,12 @@ export interface CartLineView {
 
 /** Why a line left the cart on its own, for the shopper to be told. */
 export interface CartNotice {
-  readonly code: 'checkout.cart_line_removed_unavailable' | 'checkout.cart_line_removed_sold_out';
+  readonly code: 'checkout.cart_line_removed_unavailable' | 'checkout.cart_line_removed_sold_out' | 'checkout.cart_quantity_capped';
   readonly variantId: string;
   readonly titleAr: string;
   readonly titleEn: string;
+  /** For a capped line: the most the shopper may order of it. */
+  readonly max?: number;
 }
 
 export interface CartView {
@@ -114,14 +116,20 @@ async function currencyOf(tx: CheckoutTx): Promise<CurrencyCode> {
   return currency;
 }
 
-/** The cart as the shopper sees it. Lines that can no longer be bought are removed here, and said so. */
-export async function viewOf(tx: CheckoutTx, cartId: string | undefined): Promise<CartView> {
+/**
+ * The cart as the shopper sees it. Lines that can no longer be bought are removed here, and said so. A line above what an order may
+ * hold (the merchant's per-line cap, and the stock of a tracked variant) is brought down to it and said so: the page never shows a
+ * total the order would refuse. A read (`keepAt`: when) keeps the new quantity; a change only shows it, so the notice is still there when the
+ * browser, redirected after the change, reads the cart page.
+ */
+export async function viewOf(tx: CheckoutTx, cartId: string | undefined, keepAt: Date | undefined): Promise<CartView> {
   const currency = await currencyOf(tx);
   const rows = cartId === undefined ? [] : await tx.lines(cartId);
   const facts = new Map((await tx.variants(rows.map((r) => r.variantId))).map((f) => [f.variantId, f]));
   const lines: CartLineView[] = [];
   const notices: CartNotice[] = [];
   const gone: string[] = [];
+  const cap = await tx.lineQuantityCap();
   for (const row of rows) {
     const f = facts.get(row.variantId);
     if (f === undefined || !f.published) {
@@ -131,7 +139,12 @@ export async function viewOf(tx: CheckoutTx, cartId: string | undefined): Promis
       gone.push(row.variantId);
       notices.push({ code: 'checkout.cart_line_removed_sold_out', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
     } else {
-      lines.push(lineViewOf(f, row.quantity));
+      const most = f.available === null ? cap : Math.min(cap, f.available);
+      if (row.quantity > most) {
+        notices.push({ code: 'checkout.cart_quantity_capped', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn, max: most });
+        if (keepAt !== undefined && cartId !== undefined) await tx.setLine({ cartId, variantId: f.variantId, quantity: most, at: keepAt });
+      }
+      lines.push(lineViewOf(f, Math.min(row.quantity, most)));
     }
   }
   if (cartId !== undefined) await tx.removeLines(cartId, gone);
@@ -155,12 +168,13 @@ async function withCart(
   ctx: CheckoutContext,
   request: CartRequest,
   change: (tx: CheckoutTx, found: Found, at: Date) => Promise<Found>,
+  keep = false,
 ): Promise<CartResult> {
   const storeId = await storeOf(ctx, request.subdomain);
   return ctx.repository.inStore(storeId, async (tx) => {
     const at = ctx.clock.now();
     const found = await change(tx, await findCart(tx, request.token), at);
-    const cart = await viewOf(tx, found.cartId);
+    const cart = await viewOf(tx, found.cartId, keep ? at : undefined);
     if (found.cartId !== undefined) await tx.touchCart(found.cartId, at);
     return { token: found.token, cart };
   });
@@ -232,5 +246,5 @@ export async function updateCart(ctx: CheckoutContext, input: UpdateInput): Prom
 }
 
 export async function readCart(ctx: CheckoutContext, request: CartRequest): Promise<CartResult> {
-  return withCart(ctx, request, (_tx, found) => Promise.resolve(found));
+  return withCart(ctx, request, (_tx, found) => Promise.resolve(found), true);
 }

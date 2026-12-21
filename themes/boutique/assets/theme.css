@@ -186,7 +186,7 @@ body { font-size: 0.9375rem; letter-spacing: 0.01em; }
 .header__inner { flex-direction: column; gap: 0.25rem 1rem; padding-block: 1.25rem 0.5rem; text-align: center; }
 /* The name sits between the cart (absolute, at the end) and the window's edge: a fluid size and spacing, so it breaks between words and never inside one. */
 .header__brand { margin-inline: 4.5rem; min-inline-size: 0; max-inline-size: 100%; }
-.header__name { font-size: clamp(1rem, 3.2vw + 0.4rem, 1.75rem); font-weight: 400; letter-spacing: clamp(0.05em, 2vw - 0.4rem, 0.3em); text-transform: uppercase; color: var(--color-text); overflow-wrap: break-word; }
+.header__name { font-size: clamp(1rem, 3.2vw + 0.4rem, 1.75rem); font-weight: 400; letter-spacing: clamp(0.05em, 2vw - 0.4rem, 0.3em); text-transform: uppercase; color: var(--color-text); overflow-wrap: anywhere; }
 .header__nav { order: 3; }
 .nav-list { justify-content: center; gap: 0.25rem 2rem; }
 .nav-list a { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; }

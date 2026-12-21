@@ -111,6 +111,7 @@ export interface OrderSettingsChange {
   readonly lineQuantityCap?: number;
   readonly autoConfirm?: boolean;
   readonly manualPaymentInstructions?: string;
+  readonly manualPaymentInstructionsEn?: string;
   readonly whatsappButton?: boolean;
   readonly whatsappNumber?: string;
 }

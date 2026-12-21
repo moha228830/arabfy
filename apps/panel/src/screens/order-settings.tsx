@@ -22,6 +22,7 @@ const formOf = (settings: OrderSettings): OrderSettingsForm => ({
   lineQuantityCap: String(settings.lineQuantityCap),
   autoConfirm: settings.autoConfirm,
   manualPaymentInstructions: settings.manualPaymentInstructions,
+  manualPaymentInstructionsEn: settings.manualPaymentInstructionsEn,
   whatsappButton: settings.whatsappButton,
   whatsappNumber: settings.whatsappNumber,
 });
@@ -61,7 +62,8 @@ function SettingsForm({ settings, onSaved }: { readonly settings: OrderSettings;
         <TextField label={tr('osettings.cap')} value={form.lineQuantityCap} onChange={(lineQuantityCap) => change({ lineQuantityCap })} dir="ltr" inputMode="numeric" error={say(errors.cap)} required />
       </div>
       <CheckField label={tr('osettings.autoConfirm')} checked={form.autoConfirm} onChange={(autoConfirm) => change({ autoConfirm })} />
-      <TextField label={tr('osettings.instructions')} value={form.manualPaymentInstructions} onChange={(manualPaymentInstructions) => change({ manualPaymentInstructions })} hint={tr('osettings.instructions.hint')} error={say(errors.instructions)} multiline />
+      <TextField label={tr('osettings.instructions')} value={form.manualPaymentInstructions} onChange={(manualPaymentInstructions) => change({ manualPaymentInstructions })} hint={tr('osettings.instructions.hint')} error={say(errors.instructions)} dir="rtl" lang="ar" multiline />
+      <TextField label={tr('osettings.instructions.en')} value={form.manualPaymentInstructionsEn} onChange={(manualPaymentInstructionsEn) => change({ manualPaymentInstructionsEn })} dir="ltr" lang="en" multiline />
       <CheckField label={tr('osettings.whatsapp.button')} checked={form.whatsappButton} onChange={(whatsappButton) => change({ whatsappButton })} />
       <TextField label={tr('osettings.whatsapp.number')} value={form.whatsappNumber} onChange={(whatsappNumber) => change({ whatsappNumber })} dir="ltr" inputMode="text" error={say(errors.whatsapp)} />
       <ErrorNotice error={action.error} />

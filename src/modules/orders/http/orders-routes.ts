@@ -64,6 +64,7 @@ const SETTINGS = z.strictObject({
   lineQuantityCap: z.number().int().optional(),
   autoConfirm: z.boolean().optional(),
   manualPaymentInstructions: z.string().max(2000).optional(),
+  manualPaymentInstructionsEn: z.string().max(2000).optional(),
   whatsappButton: z.boolean().optional(),
   whatsappNumber: z.string().max(40).optional(),
 });
@@ -148,6 +149,7 @@ export function ordersRoutes({ orders }: { readonly orders: OrdersApi }): RouteP
         ...(body.lineQuantityCap === undefined ? {} : { lineQuantityCap: body.lineQuantityCap }),
         ...(body.autoConfirm === undefined ? {} : { autoConfirm: body.autoConfirm }),
         ...(body.manualPaymentInstructions === undefined ? {} : { manualPaymentInstructions: body.manualPaymentInstructions }),
+        ...(body.manualPaymentInstructionsEn === undefined ? {} : { manualPaymentInstructionsEn: body.manualPaymentInstructionsEn }),
         ...(body.whatsappButton === undefined ? {} : { whatsappButton: body.whatsappButton }),
         ...(body.whatsappNumber === undefined ? {} : { whatsappNumber: body.whatsappNumber }),
       });

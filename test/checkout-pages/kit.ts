@@ -36,7 +36,7 @@ export interface Pages {
   readonly pages: CheckoutPages;
   readonly app: FastifyInstance;
   /** A store with one delivery zone (fee 1000) and one product at 4500. */
-  shop(options?: { readonly stock?: number; readonly zones?: boolean; readonly manual?: string; readonly freeThreshold?: bigint }): Promise<Shop>;
+  shop(options?: { readonly stock?: number; readonly zones?: boolean; readonly manual?: string; readonly manualEn?: string; readonly freeThreshold?: bigint }): Promise<Shop>;
   /** The cart cookie's value after adding the variant. */
   cart(shop: Shop, quantity?: number): Promise<string>;
   get(host: string, path: string, headers?: Readonly<Record<string, string>>): Promise<LightMyRequestResponse>;
@@ -79,7 +79,7 @@ export async function startPages(setup: { readonly trustProxy?: readonly string[
       const shop = await rig.newShop('SAR');
       const zoneId = options.zones === false ? randomUUID() : await seedZone(rig, shop, { feeMinor: 1000n, nameEn: 'Riyadh', ...(options.freeThreshold === undefined ? {} : { freeThresholdMinor: options.freeThreshold }) });
       const variant = await makeVariant(rig, shop, { priceMinor: 4500n, ...(options.stock === undefined ? {} : { stock: options.stock }) });
-      if (options.manual !== undefined) await td.admin.query('INSERT INTO order_settings (store_id, manual_payment_instructions) VALUES ($1, $2)', [shop.storeId, options.manual]);
+      if (options.manual !== undefined || options.manualEn !== undefined) await td.admin.query('INSERT INTO order_settings (store_id, manual_payment_instructions, manual_payment_instructions_en) VALUES ($1, $2, $3)', [shop.storeId, options.manual ?? '', options.manualEn ?? '']);
       return { ...shop, zoneId, variant };
     },
     async cart(shop, quantity = 1) {

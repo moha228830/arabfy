@@ -44,6 +44,7 @@
     "update": "تحديث السلة",
     "subtotal": "المجموع",
     "notice_sold_out": "نفد «{{ title }}» من المخزون فأُزيل من سلتك.",
+    "notice_quantity_capped": "أقصى كمية يمكن طلبها من «{{ title }}» هي {{ max }}، فخُفّضت كميتها في سلتك.",
     "notice_unavailable": "لم يعد «{{ title }}» متاحًا فأُزيل من سلتك.",
     "checkout": "إتمام الطلب"
   },

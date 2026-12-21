@@ -113,6 +113,7 @@ export const OrderSettings = z.object({
   lineQuantityCap: z.number(),
   autoConfirm: z.boolean(),
   manualPaymentInstructions: z.string(),
+  manualPaymentInstructionsEn: z.string(),
   whatsappButton: z.boolean(),
   whatsappNumber: z.string(),
 });
