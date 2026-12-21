@@ -91,12 +91,53 @@ describe('the staff member sees what the permission groups reach', () => {
     expect(await staff.locator('.home-cards').count()).toBe(0);
   });
 
+  it('the home does not ask for notifications, which are read with the orders (no 403 in the console), while the owner\'s home does', async () => {
+    const asked = (page: Page): string[] => {
+      const seen: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().includes('/notifications')) seen.push(request.url());
+      });
+      return seen;
+    };
+    const refused: string[] = [];
+    staff.on('response', (response) => {
+      if (response.status() === 403) refused.push(response.url());
+    });
+    const staffAsked = asked(staff);
+    await open(staff, '');
+    await staff.locator('.tile h2').first().waitFor();
+    await staff.waitForLoadState('networkidle');
+    expect(staffAsked).toEqual([]);
+    expect(refused).toEqual([]);
+    const ownerAsked = asked(owner);
+    await open(owner, '');
+    await owner.waitForLoadState('networkidle');
+    expect(ownerAsked.length).toBeGreaterThan(0);
+  });
+
   it('the phone bar and its menu list the same areas', async () => {
     await staff.setViewportSize({ width: 390, height: 800 });
     await open(staff, '');
     expect(await staff.locator('nav.mobile-nav a').allInnerTexts()).toEqual([ar('nav.home'), ar('nav.products')]);
     await staff.locator('nav.mobile-nav button').click();
     expect(await staff.locator('.menu-drawer a').allInnerTexts()).toEqual([ar('nav.home'), ar('nav.products'), ar('nav.collections'), ar('nav.media')]);
+    await staff.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  it('the top bar keeps «العودة إلى سويها» on one line at 390 px, in both languages, and does not scroll sideways', async () => {
+    await staff.setViewportSize({ width: 390, height: 800 });
+    for (const language of ['ar', 'en'] as const) {
+      await open(staff, '', language);
+      const back = staff.locator('.topbar a.btn');
+      const words = (language === 'ar' ? ar : en)('top.back');
+      expect(await back.innerText()).toBe(words);
+      const box = await back.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(element).lineHeight) || 24, right: element.getBoundingClientRect().right, left: element.getBoundingClientRect().left, wide: document.documentElement.clientWidth }));
+      // One line of text plus the button's own padding: never two lines.
+      expect(box.height, language).toBeLessThan(box.line * 2);
+      expect(box.left, language).toBeGreaterThanOrEqual(0);
+      expect(box.right, language).toBeLessThanOrEqual(box.wide);
+      expect(await staff.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), language).toBe(true);
+    }
     await staff.setViewportSize({ width: 1280, height: 900 });
   });
 
