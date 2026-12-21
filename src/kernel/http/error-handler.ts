@@ -56,13 +56,27 @@ export function sendProblem(request: FastifyRequest, reply: FastifyReply, messag
   return reply.code(problem.status).send({ code: problem.code, message, ...(problem.details === undefined ? {} : { details: problem.details }) });
 }
 
-export function installErrorHandling(app: FastifyInstance, messages: MessageCatalog): void {
+/** A page the platform host answers an unknown path with, in place of the JSON problem. */
+export interface NotFoundPage {
+  readonly html: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+/** Asked for every unmatched request; undefined leaves the answer to the problem shape. */
+export type NotFoundPageFor = (request: FastifyRequest) => NotFoundPage | undefined;
+
+export function installErrorHandling(app: FastifyInstance, messages: MessageCatalog, pageFor?: NotFoundPageFor): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const problem = problemOf(error);
     if (problem.status >= 500) request.log.error({ err: error, requestId: request.id }, 'request.failed');
     return sendProblem(request, reply, messages, problem);
   });
-  app.setNotFoundHandler((request, reply) =>
-    sendProblem(request, reply, messages, { status: 404, kind: 'not_found', code: 'route.not_found' }),
-  );
+  app.setNotFoundHandler((request, reply) => {
+    const page = pageFor?.(request);
+    if (page !== undefined) {
+      for (const [name, value] of Object.entries(page.headers)) void reply.header(name, value);
+      return reply.code(404).type('text/html; charset=utf-8').send(page.html);
+    }
+    return sendProblem(request, reply, messages, { status: 404, kind: 'not_found', code: 'route.not_found' });
+  });
 }

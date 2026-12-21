@@ -57,6 +57,33 @@ const versionsOf = async (): Promise<readonly unknown[]> => {
   return Array.isArray(list) ? (list as unknown[]) : [];
 };
 
+/** A new draft without a build: going back to the first version saves it as the newest one. */
+async function newDraft(): Promise<void> {
+  const rows = await versionsOf();
+  const first = rows.at(-1);
+  const response = await rig.api(merchant, 'POST', `/api/projects/${merchant.projectId}/revert`, { versionId: pick(first, 'id') });
+  expect(response.status).toBe(200);
+  await expect.poll(async () => pick(await stateOf(), 'publish'), { timeout: 30_000 }).toBe('stale');
+}
+
+async function openAndPublish(language: 'ar' | 'en'): Promise<string> {
+  await page.evaluate((chosen) => {
+    if (chosen === 'en') localStorage.setItem('nobel.uiLanguage', 'en');
+    else localStorage.removeItem('nobel.uiLanguage');
+  }, language);
+  await page.goto(`${rig.origin}/#/p/${merchant.projectId}`);
+  await page.reload();
+  await page.waitForSelector('#publish-btn');
+  await page.click('#publish-btn');
+  const dialog = page.locator('#modal-sheet');
+  await dialog.waitFor();
+  await dialog.getByRole('button', { name: language === 'en' ? 'Publish' : 'انشر', exact: true }).click();
+  await expect.poll(async () => pick(await stateOf(), 'publish'), { timeout: 30_000 }).toBe('live');
+  await expect.poll(async () => ((await dialog.locator('h2').textContent()) ?? '').length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await dialog.getByRole('button').allTextContents()).length, { timeout: 15_000 }).toBe(1);
+  return (await dialog.textContent()) ?? '';
+}
+
 describe('the home’s balance card (audit 7)', () => {
   it('tells the plan’s monthly credit and what is left of it, and offers no top-up', async () => {
     await page.goto(`${rig.origin}/`);
@@ -153,6 +180,38 @@ describe('publishing is one confirmation (audit 16)', () => {
     expect(store.status).toBe(200);
     const css = /\/assets\/[0-9a-f-]{36}\/theme\.css/u.exec(store.text)?.[0] ?? '';
     expect((await rig.store(`${merchant.subdomain}.stores.localhost`, css)).text).toContain('m9-first');
+  });
+
+  it('says the site is live once the store is active, in Arabic and in English', async () => {
+    await newDraft();
+    const arabic = await openAndPublish('ar');
+    expect(arabic).toContain('موقعك يعمل');
+    expect(arabic).not.toContain('بانتظار مراجعة');
+    await page.locator('#modal-sheet').getByRole('button').click();
+    await newDraft();
+    const english = await openAndPublish('en');
+    expect(english).toContain('Your site is running');
+    expect(english).not.toContain('waiting for the platform');
+    await page.locator('#modal-sheet').getByRole('button').click();
+  });
+
+  it('says plainly that the site waits for the platform’s review while the store is pending, never that it is live', async () => {
+    await rig.setStoreStatus(merchant.projectId, 'pending_review');
+    await newDraft();
+    const arabic = await openAndPublish('ar');
+    expect(arabic).toContain('بانتظار مراجعة المنصّة');
+    expect(arabic).toContain('بمجرّد أن توافق المنصّة');
+    expect(arabic, 'no «your site is live» wording').not.toContain('موقعك يعمل');
+    expect(arabic).toContain(`${merchant.subdomain}.stores.localhost`);
+    await page.locator('#modal-sheet').getByRole('button').click();
+    await newDraft();
+    const english = await openAndPublish('en');
+    expect(english).toContain('waiting for the platform');
+    expect(english).toContain('as soon as the platform approves your store');
+    expect(english, 'no «your site is live» wording').not.toMatch(/is running|is live/u);
+    await page.locator('#modal-sheet').getByRole('button').click();
+    await page.evaluate(() => localStorage.removeItem('nobel.uiLanguage'));
+    await rig.setStoreStatus(merchant.projectId, 'active');
   });
 
   it('had no script error', () => {

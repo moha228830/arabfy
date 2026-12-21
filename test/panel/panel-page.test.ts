@@ -4,6 +4,7 @@
 // not depend on a build; the browser test then loads the real build under the same policy.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
@@ -165,5 +166,48 @@ describe('a build the policy cannot serve', () => {
   it('refuses even a JSON data block: the rule stays one line', async () => {
     const html = '<!doctype html><html><head><script type="application/json">{}</script></head><body></body></html>';
     await expect(createFixture({ bare: true, extra: [panelPage({ distRoot: await dist({ 'index.html': html }) })] })).rejects.toThrow(/inline/u);
+  });
+});
+
+describe('the assets on the wire', () => {
+  const BIG = 'export const row = { name: "item", price: 10 };\n'.repeat(4000);
+
+  it('are packed with Brotli or gzip when the browser takes it, each with an etag of its own, and varied on the encoding', async () => {
+    const { fx, get } = await serve(await dist({ 'assets/big-e5.js': BIG }));
+    const url = '/panel/assets/big-e5.js';
+    const plain = await get(url);
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(plain.headers['vary']).toBe('accept-encoding');
+    expect(plain.rawPayload.length).toBe(Buffer.byteLength(BIG));
+    const gz = await get(url, { 'accept-encoding': 'gzip, deflate' });
+    expect(gz.headers['content-encoding']).toBe('gzip');
+    expect(gunzipSync(gz.rawPayload).toString('utf8')).toBe(BIG);
+    expect(gz.rawPayload.length).toBeLessThan(plain.rawPayload.length / 10);
+    const br = await get(url, { 'accept-encoding': 'gzip, br' });
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(brotliDecompressSync(br.rawPayload).toString('utf8')).toBe(BIG);
+    expect(br.headers['vary']).toBe('accept-encoding');
+    expect(br.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(new Set([plain.headers['etag'], gz.headers['etag'], br.headers['etag']]).size, 'three etags').toBe(3);
+    // A 304 is answered for the tag of the packing the browser holds, and a tag of another packing is a fresh answer.
+    expect((await get(url, { 'accept-encoding': 'br', 'if-none-match': String(br.headers['etag']) })).statusCode).toBe(304);
+    expect((await get(url, { 'accept-encoding': 'br', 'if-none-match': String(gz.headers['etag']) })).statusCode).toBe(200);
+    await fx.server.close();
+  });
+
+  it('are packed once: the second request is the same bytes', async () => {
+    const { fx, get } = await serve(await dist({ 'assets/big-e5.js': BIG }));
+    const one = await get('/panel/assets/big-e5.js', { 'accept-encoding': 'br' });
+    const two = await get('/panel/assets/big-e5.js', { 'accept-encoding': 'br' });
+    expect(two.rawPayload.equals(one.rawPayload)).toBe(true);
+    await fx.server.close();
+  });
+
+  it('leave fonts as they are', async () => {
+    const { fx, get } = await serve(await dist());
+    const font = await get('/panel/assets/face-d4.woff2', { 'accept-encoding': 'br, gzip' });
+    expect(font.headers['content-encoding']).toBeUndefined();
+    expect(font.headers['vary']).toBeUndefined();
+    await fx.server.close();
   });
 });

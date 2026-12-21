@@ -2,6 +2,7 @@
 // code, hashed assets kept for a year, the page itself revalidated, and a build that needs inline code refused.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
@@ -80,5 +81,32 @@ describe('the admin page', () => {
       await expect(serve(await dist(`<!doctype html>${bad}`)), bad).rejects.toThrow(/inline|policy/u);
     }
     await expect(serve(join(tmpdir(), 'no-such-admin-dist'))).rejects.toThrow(/pnpm build:admin/u);
+  });
+});
+
+describe('the admin files on the wire', () => {
+  const BIG = 'export const row = { name: "item", price: 10 };\n'.repeat(4000);
+
+  it('are packed with Brotli or gzip when the browser takes it, each with an etag of its own, on the admin host only', async () => {
+    const root = await dist();
+    await writeFile(join(root, 'assets/big-b2.js'), BIG);
+    const { fx, get } = await serve(root);
+    const url = '/admin/assets/big-b2.js';
+    const plain = await get(url);
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(plain.headers['vary']).toBe('accept-encoding');
+    expect(plain.rawPayload.length).toBe(Buffer.byteLength(BIG));
+    const gz = await get(url, ADMIN, { 'accept-encoding': 'gzip' });
+    expect(gz.headers['content-encoding']).toBe('gzip');
+    expect(gunzipSync(gz.rawPayload).toString('utf8')).toBe(BIG);
+    const br = await get(url, ADMIN, { 'accept-encoding': 'br, gzip' });
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(brotliDecompressSync(br.rawPayload).toString('utf8')).toBe(BIG);
+    expect(br.rawPayload.length).toBeLessThan(plain.rawPayload.length / 10);
+    expect(new Set([plain.headers['etag'], gz.headers['etag'], br.headers['etag']]).size, 'three etags').toBe(3);
+    expect((await get(url, ADMIN, { 'accept-encoding': 'br', 'if-none-match': String(br.headers['etag']) })).statusCode).toBe(304);
+    // Packing does not open the file to another host.
+    expect((await get(url, 'arabfy.localhost', { 'accept-encoding': 'br' })).statusCode).toBe(404);
+    await fx.server.close();
   });
 });

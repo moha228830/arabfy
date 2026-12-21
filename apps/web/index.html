@@ -8624,8 +8624,17 @@ function openPublishConfirm() {
       const shown = done.liveUrl ?? state.liveUrl ?? '';
       const close = Object.assign(document.createElement('button'), { className: 'primary', textContent: 'إغلاق' });
       close.onclick = closeModal;
+      // A store the platform has not approved answers its visitors «غير متاح»: «موقعك يعمل» is said only of an active one (spec 13.2).
+      const standing = done.storeStatus;
+      const heading =
+        standing === undefined || standing === 'active' ? 'موقعك يعمل' : standing === 'pending_review' ? 'نُشر موقعك وهو بانتظار مراجعة المنصّة' : 'نُشر موقعك، لكنّ متجرك غير متاح للزوّار الآن';
+      const waiting =
+        standing === 'pending_review'
+          ? Object.assign(document.createElement('p'), { textContent: 'سيعمل على هذا العنوان بمجرّد أن توافق المنصّة على متجرك. إلى ذلك الحين يرى زوّارك أنّ المتجر غير متاح.' })
+          : undefined;
       sheet.replaceChildren(
-        Object.assign(document.createElement('h2'), { textContent: 'موقعك يعمل' }),
+        Object.assign(document.createElement('h2'), { textContent: heading }),
+        ...(waiting === undefined ? [] : [waiting]),
         Object.assign(address(shown), { className: 'note' }),
         Object.assign(document.createElement('div'), { className: 'row' }),
       );

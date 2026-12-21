@@ -6,9 +6,8 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { brotliCompress, constants, gzip } from 'node:zlib';
-import { promisify } from 'node:util';
 import type { FastifyReply } from 'fastify';
+import { sendPacked } from '../../../kernel/http/packed-files.ts';
 import type { RoutePlugin } from '../../../kernel/http/routes.ts';
 import { brandedPage, pagePolicy } from '../application/page-policy.ts';
 import { guidePageHtml, notFoundPageHtml, SITE_CSP, type SiteLanguage } from '../application/site-pages.ts';
@@ -65,7 +64,7 @@ const MOVED: Readonly<Record<string, string>> = {
 };
 const LOST = ['/support', '/pricing'] as const;
 
-function languageOf(url: string, acceptLanguage: string | undefined): SiteLanguage {
+export function languageOf(url: string, acceptLanguage: string | undefined): SiteLanguage {
   const asked = new URL(url, 'http://page.invalid').searchParams.get('lang');
   if (asked === 'ar' || asked === 'en') return asked;
   const header = (acceptLanguage ?? '').toLowerCase();
@@ -123,60 +122,6 @@ async function loadAssets(root: string): Promise<Served[]> {
   return (await Promise.all(parts)).flat();
 }
 
-const brotli = promisify(brotliCompress);
-const gzipped = promisify(gzip);
-const COMPRESSIBLE = /^(?:text\/|application\/json)/u;
-type Packing = 'br' | 'gzip';
-/** What each file became under each packing, made on first use and kept: the page's files do not change while it runs. */
-const packed = new WeakMap<Served, Map<Packing, Promise<Buffer | undefined>>>();
-
-/** The packing a browser asked for that this file is worth sending in: Brotli before gzip, nothing for fonts and images. */
-function packingFor(file: Served, acceptEncoding: string | undefined): Packing | undefined {
-  if (!COMPRESSIBLE.test(file.type) || acceptEncoding === undefined) return undefined;
-  const accepted = new Set(acceptEncoding.split(',').map((part) => (part.split(';')[0] ?? '').trim().toLowerCase()));
-  if (accepted.has('br')) return 'br';
-  return accepted.has('gzip') ? 'gzip' : undefined;
-}
-
-function packedBytes(file: Served, packing: Packing): Promise<Buffer | undefined> {
-  let made = packed.get(file);
-  if (made === undefined) packed.set(file, (made = new Map()));
-  let bytes = made.get(packing);
-  if (bytes === undefined) {
-    const work =
-      packing === 'br'
-        ? brotli(file.bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_SIZE_HINT]: file.bytes.length } })
-        : gzipped(file.bytes, { level: 9 });
-    // Kept only when it is smaller: a few bytes of text are not worth the header.
-    bytes = work.then((out) => (out.length < file.bytes.length ? out : undefined));
-    made.set(packing, bytes);
-  }
-  return bytes;
-}
-
-/**
- * Sends a file as the browser can take it. The text the page loads is most of its weight (the English catalogues
- * alone are 0.85 MB, audit 22), and it is the same bytes either way: only the packing differs, with an etag of its
- * own so a cache never mixes the two.
- */
-async function send(
-  reply: FastifyReply,
-  request: { readonly headers: Readonly<Record<string, string | string[] | undefined>> },
-  file: Served,
-  extra: Readonly<Record<string, string>> = {},
-): Promise<FastifyReply> {
-  const accept = request.headers['accept-encoding'];
-  const packing = packingFor(file, Array.isArray(accept) ? accept.join(',') : accept);
-  const body = packing === undefined ? undefined : await packedBytes(file, packing);
-  const etag = packing === undefined || body === undefined ? file.etag : `${file.etag.slice(0, -1)}-${packing}"`;
-  void reply.header('etag', etag).header('cache-control', file.cache).header('x-content-type-options', 'nosniff');
-  if (COMPRESSIBLE.test(file.type)) void reply.header('vary', 'accept-encoding');
-  for (const [name, value] of Object.entries(extra)) void reply.header(name, value);
-  if (request.headers['if-none-match'] === etag) return reply.code(304).send();
-  if (packing !== undefined && body !== undefined) void reply.header('content-encoding', packing);
-  return reply.type(file.type).send(body ?? file.bytes);
-}
-
 export function merchantPage(options: MerchantPageOptions): RoutePlugin {
   return async (routes) => {
     const html = brandedPage(await readFile(join(options.webRoot, 'index.html'), 'utf8'), options.brand);
@@ -190,7 +135,7 @@ export function merchantPage(options: MerchantPageOptions): RoutePlugin {
     const policy = pagePolicy(html, options.frameSources === undefined ? {} : { frameSources: options.frameSources });
     const pageHeaders = { 'content-security-policy': policy, 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
     for (const path of ['/', '/index.html']) {
-      routes.get(path, { kind: 'public' }, ({ request, reply }) => send(reply, request, page, pageHeaders));
+      routes.get(path, { kind: 'public' }, ({ request, reply }) => sendPacked(reply, request, page, pageHeaders));
     }
     for (const [from, to] of Object.entries(MOVED)) {
       routes.get(from, { kind: 'public' }, ({ request, reply }) => {
@@ -203,7 +148,7 @@ export function merchantPage(options: MerchantPageOptions): RoutePlugin {
       routes.get(lost, { kind: 'public' }, ({ request, reply }) => sitePage(reply, 404, notFoundPageHtml(languageOf(request.url, request.headers['accept-language']))));
     }
     for (const file of await loadAssets(options.webRoot)) {
-      routes.get(file.path, { kind: 'public' }, ({ request, reply }) => send(reply, request, file));
+      routes.get(file.path, { kind: 'public' }, ({ request, reply }) => sendPacked(reply, request, file));
     }
     const fonts = options.platformFonts;
     if (fonts !== undefined) {

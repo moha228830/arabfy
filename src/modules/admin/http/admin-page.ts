@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AppError } from '../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
+import { sendPacked } from '../../../kernel/http/packed-files.ts';
 import type { RoutePlugin } from '../../../kernel/http/routes.ts';
 import type { UrlConfig } from '../../../kernel/http/urls.ts';
 
@@ -82,12 +83,9 @@ export function adminPage({ distRoot, urls }: AdminPageOptions): RoutePlugin {
     const problem = inlineProblem(html);
     if (problem !== undefined) throw new Error(`adminPage: index.html has ${problem}, which the policy forbids; fix the build`);
 
-    const send = (request: FastifyRequest, reply: FastifyReply, file: Served, extra: Readonly<Record<string, string>> = {}): FastifyReply => {
+    const send = (request: FastifyRequest, reply: FastifyReply, file: Served, extra: Readonly<Record<string, string>> = {}): Promise<FastifyReply> => {
       onlyAdminHost(request);
-      void reply.header('etag', file.etag).header('cache-control', file.cache).header('x-content-type-options', 'nosniff');
-      for (const [name, value] of Object.entries(extra)) void reply.header(name, value);
-      if (request.headers['if-none-match'] === file.etag) return reply.code(304).send();
-      return reply.type(file.type).send(file.bytes);
+      return sendPacked(reply, request, file, extra);
     };
 
     const bytes = Buffer.from(html, 'utf8');
