@@ -16,6 +16,12 @@
 | `STOREFRONT_PORT` | port | `8081` | لا | منفذ واجهة المتاجر. |
 | `RELAY_PORT` | port | `8090` | لا | منفذ مرحّل النماذج (للورشة فقط). |
 | `TOOLS_PORT` | port | `8091` | لا | منفذ باب الأدوات (للورشة فقط). |
+| `WORKSHOP_PROVIDER` | z | `docker` | لا | docker للتطوير والاختبار فقط (يمنح البرنامج التحكم بـ Docker على الخادم). في الإنتاج المشترك مع منتج آخر: e2b دائمًا، ومعه المتغيرات الأربعة الآتية، وإلا لا يبدأ البرنامج. شرح البناء والمفاتيح: docs/ops/e2b.md. (Where the build workshops and the file-extraction workshops run: a local Docker container, or an E2B sandbox (spec 4.3, 5.4).) |
+| `WORKSHOP_GATEWAY_PORT` | port | `8092` | لا | منفذ بوابة الورشة (مع e2b فقط): يوجّه إليه الوسيط العكسي المسار /_workshop/ على نطاق المنصة. يربط على عنوان core ولا يُفتح خارج الوسيط. (With e2b: the listener the reverse proxy forwards https://<platform host>/_workshop/ to, so a sandbox on the internet reaches the relay and the tool door. Bound to the core address.) |
+| `E2B_API_KEY` | text | - | لا | سر. مفتاح حساب E2B؛ للبرنامج وحده ولا يوضع في أي صندوق. (The E2B account's key, for the program only; never placed in a sandbox. Required with e2b.) |
+| `E2B_WORKSHOP_TEMPLATE` | text | - | لا | اسم قالب E2B لورشة البناء (يُبنى من e2b/workshop). (The E2B template of the build workshop (e2b/workshop). Required with e2b.) |
+| `E2B_EXTRACT_TEMPLATE` | text | - | لا | اسم قالب E2B لورشة استخراج الملفات (يُبنى من e2b/extract، وصندوقه بلا إنترنت). (The E2B template of the extraction workshop (e2b/extract). Required with e2b.) |
+| `WORKSHOP_PUBLIC_BASE_URL` | text | - | لا | عنوان المنصة العام الذي يصله الصندوق (https://نطاق-المنصة، بلا مسار). ليس نطاق متجر ولا admin. (The platform's public https origin the sandboxes reach the doors at, e.g. https://arabfy.example. No path. Required with e2b.) |
 | `OPENROUTER_API_KEY` | text | - | لا | سر. مع OPENROUTER_MODEL وFAL_API_KEY معًا أو لا شيء: بلا الثلاثة لا يعمل الاستوديو. |
 | `OPENROUTER_MODEL` | text | - | لا | النموذج المثبَّت للبناء. |
 | `OPENROUTER_BASE_URL` | z | `https://openrouter.ai/api/v1` | لا | عنوان OpenRouter. |
@@ -27,7 +33,11 @@
 | `SOURCE_SALT` | z | - | لا | سر، 16 حرفًا فأكثر. يلزم في الإنتاج. تغييره يفصل ما بُني على قيمته السابقة، فلا يُغيَّر بلا سبب. (Keeps the hash of a requester's address from being a lookup table of addresses (spec 13.3). Required in production.) |
 | `SAMPLE_MEDIA` | z | `0` | لا | 0 في الإنتاج. (Serve the sample store's pictures (development only).) |
 | `MEDIA_DIR` | text | `./var/media` | لا | مجلد الصور والخطوط المرفوعة: يجب أن يكون على قرص دائم ويدخل في النسخ الاحتياطي. (The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory.) |
-| `MAIL_TRANSPORT` | z | `log` | لا | log فقط حتى يختار المالك مزوّد البريد. (How confirmation mail leaves the program. Only 'log' exists until the mail provider lands (m7).) |
+| `MAIL_TRANSPORT` | z | `log` | لا | log (الافتراضي) يكتب لمن كان البريد ولا يرسل شيئًا؛ http يرسل إلى MAIL_URL. مفتاح واحد يحرّك بريد الهوية والإشعارات ونماذج المتاجر. مع http تلزم MAIL_URL وMAIL_KEY وMAIL_FROM وإلا لا يبدأ البرنامج. (How mail leaves the program (identity, notifications and the stores' form notices all use it): `log` writes who it was for and delivers nothing; `http` posts to MAIL_URL.) |
+| `MAIL_URL` | z | - | لا | عنوان واجهة البريد، https فقط وبلا اسم مستخدم أو كلمة سر فيه. نفس صيغة مرسل سويحا: POST بـJSON {from,to,subject,text} ومفتاح Bearer. (The provider's endpoint when MAIL_TRANSPORT=http: https, no user or password in it.) |
+| `MAIL_KEY` | z | - | لا | سر. مفتاح مزوّد البريد، ويُفضَّل مفتاح خاص بعربفاي. لا يُكتب في سجل ولا في رسالة خطأ. (The provider's key (a secret), sent as a bearer token. Use a key of this program's own.) |
+| `MAIL_FROM` | z | - | لا | صندوق بريد واحد يُرسَل منه، مثل no-reply@example.com: بلا اسم عرض وبلا قائمة. (The one mailbox mail is sent from, for example no-reply@example.com: no name, no list.) |
+| `INDEXING` | z | `on` | لا | on (الافتراضي). off للتجربة المغلقة: كل صفحة تجيب X-Robots-Tag: noindex, nofollow، وrobots.txt يمنع كل شيء. (`off` on the closed trial: every page answers noindex, nofollow and /robots.txt disallows all.) |
 | `STORE_RENDERS_PER_SECOND` | z | `60` | لا |  (How many pages one store may have rendered per second before ITS visitors are told to wait (spec 16, fair use). Pages the page cache answers are not counted.) |
 | `TRUST_PROXY` | z | - | لا | عناوين الوسيط العكسي (CIDR)، مفصولة بفاصلة. بلا قيمة لا يُصدَّق X-Forwarded-For. لا true ولا شبكة الجميع. يلزم ضبطه في الإنتاج خلف وسيط: منه يُؤخذ عنوان الزبون في حدود الدخول وحدّ الطلبات (ORD-16: خمسة في الساعة لكل جهاز، أي العنوان مع الجوال، وثلاثون للعنوان الواحد)، وبدونه يرى الخادم عنوان الوسيط لكل الزبائن. |
 
