@@ -10,4 +10,6 @@ export interface PlansRepository {
   overviewOf(storeId: string, at: Date): Promise<PlanOverview | undefined>;
   /** Puts the account on the plan. The cycle anchor never moves. Also sets the account's monthly AI credit from the plan. */
   setPlan(input: { readonly accountId: string; readonly plan: PlanCode; readonly by: string; readonly at: Date }): Promise<SetPlanResult>;
+  /** Puts the owner's request for a better plan in the platform's queue; 'exists' when one is already open (nothing is written then). */
+  requestUpgrade(input: { readonly storeId: string; readonly accountId: string; readonly id: string; readonly at: Date }): Promise<'created' | 'exists'>;
 }

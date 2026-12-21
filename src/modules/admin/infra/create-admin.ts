@@ -4,8 +4,10 @@ import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import type { Database } from '../../../kernel/db/index.ts';
 import { createUuidV7Generator } from '../../../kernel/ids.ts';
 import { createAdmin, type Admin } from '../application/service.ts';
-import type { AdminIdentity, AdminStores } from '../application/context.ts';
+import type { AdminIdentity, AdminPlans, AdminStores } from '../application/context.ts';
 import { createPostgresEntries } from './postgres-entries.ts';
+import { createPostgresAuditRead } from './postgres-audit-read.ts';
+import { createPostgresPlatformMetrics } from './postgres-platform-metrics.ts';
 import { createPostgresReader } from './postgres-reader.ts';
 import { createAdminStore } from './tx-admin.ts';
 
@@ -13,6 +15,9 @@ export interface PostgresAdminDeps {
   readonly db: Database;
   readonly identity: AdminIdentity;
   readonly stores: AdminStores;
+  readonly plans: AdminPlans;
+  /** The daily AI cut-off the server is configured with, in micro-dollars, while no admin has set one. */
+  readonly defaultDailyCapMicroUsd?: bigint;
   readonly clock?: Clock;
   readonly random?: (size: number) => Uint8Array;
   readonly issuer?: string;
@@ -23,9 +28,11 @@ export function createPostgresAdmin(deps: PostgresAdminDeps): Admin {
   return createAdmin({
     store: createAdminStore(deps.db),
     entries: createPostgresEntries(deps.db),
-    reader: createPostgresReader(deps.db),
+    reader: { ...createPostgresReader(deps.db), ...createPostgresAuditRead(deps.db), ...createPostgresPlatformMetrics(deps.db) },
     identity: deps.identity,
     stores: deps.stores,
+    plans: deps.plans,
+    ...(deps.defaultDailyCapMicroUsd === undefined ? {} : { defaultDailyCapMicroUsd: deps.defaultDailyCapMicroUsd }),
     clock,
     newId: createUuidV7Generator(clock),
     ...(deps.random === undefined ? {} : { random: deps.random }),

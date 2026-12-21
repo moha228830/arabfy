@@ -4,6 +4,7 @@ import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { newId } from '../../../kernel/ids.ts';
 import type { Identity } from '../../identity/index.ts';
+import type { PlansService } from '../../plans/index.ts';
 import type { StoresService } from '../../stores/index.ts';
 import type { AdminReader, AdminStore, EntryStore } from './ports.ts';
 
@@ -16,12 +17,18 @@ export type AdminIdentity = Pick<
 /** What they take from the stores module: the moves of the life cycle, and who is what in a store. */
 export type AdminStores = Pick<StoresService, 'actorIn' | 'approveStore' | 'suspendStore' | 'unsuspendStore'>;
 
+/** What they take from the plans module: the plans, the plan of a store as the admin reads it, and the move. */
+export type AdminPlans = Pick<PlansService, 'listPlans' | 'planOf' | 'changePlan'>;
+
 export interface AdminDeps {
   readonly store: AdminStore;
   readonly entries: EntryStore;
   readonly reader: AdminReader;
   readonly identity: AdminIdentity;
   readonly stores: AdminStores;
+  readonly plans: AdminPlans;
+  /** The platform's daily AI cut-off while no admin has set one (the server's configured default), in micro-dollars. */
+  readonly defaultDailyCapMicroUsd?: bigint;
   readonly clock?: Clock;
   readonly random?: (size: number) => Uint8Array;
   readonly newId?: () => string;
@@ -35,6 +42,8 @@ export interface AdminContext {
   readonly reader: AdminReader;
   readonly identity: AdminIdentity;
   readonly stores: AdminStores;
+  readonly plans: AdminPlans;
+  readonly defaultDailyCapMicroUsd: bigint;
   readonly clock: Clock;
   readonly random: (size: number) => Uint8Array;
   readonly newId: () => string;
@@ -48,6 +57,8 @@ export function contextOf(deps: AdminDeps): AdminContext {
     reader: deps.reader,
     identity: deps.identity,
     stores: deps.stores,
+    plans: deps.plans,
+    defaultDailyCapMicroUsd: deps.defaultDailyCapMicroUsd ?? 1_000_000_000n,
     clock: deps.clock ?? systemClock,
     random: deps.random ?? randomBytes,
     newId: deps.newId ?? newId,

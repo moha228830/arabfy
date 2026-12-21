@@ -11,6 +11,9 @@ export const ADMIN_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'admin.status_invalid': 'الحالة غير معروفة',
     'admin.cap_invalid': 'الحد اليومي غير صالح',
     'admin.request_not_found': 'الطلب غير موجود',
+    'admin.plan_reason_required': 'اكتب سببًا واضحًا لتغيير الباقة',
+    'admin.plan_unchanged': 'المتجر على هذه الباقة بالفعل',
+    'admin.plan_no_owner': 'لا حساب مالك لهذا المتجر ليُغيَّر له',
   },
   en: {
     'admin.reason_required': 'Write a clear reason for entering the store',
@@ -20,5 +23,8 @@ export const ADMIN_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'admin.status_invalid': 'That status is not known',
     'admin.cap_invalid': 'The daily limit is not valid',
     'admin.request_not_found': 'That request does not exist',
+    'admin.plan_reason_required': 'Write a clear reason for changing the plan',
+    'admin.plan_unchanged': 'The store is on this plan already',
+    'admin.plan_no_owner': 'This store has no owner account to change',
   },
 };

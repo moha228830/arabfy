@@ -5,4 +5,4 @@ export { createPlansService } from './application/service.ts';
 export type { PlansDeps, PlansService } from './application/service.ts';
 export type { PlansRepository, SetPlanResult } from './application/ports.ts';
 export { PLAN_CODES, parsePlanCode } from './domain/plans.ts';
-export type { OrderUsage, PlanCode, PlanLimits, PlanOverview, PlanView, UsageView } from './domain/plans.ts';
+export type { AiCredit, OrderUsage, PlanCode, PlanLimits, PlanOverview, PlanView, UsageView } from './domain/plans.ts';
