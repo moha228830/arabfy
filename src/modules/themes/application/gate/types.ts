@@ -4,6 +4,7 @@
 import type { Locale } from '../../domain/contract.ts';
 import type { GateProblem } from '../../domain/gate-types.ts';
 import type { Renderer, ThemeSource } from '../../domain/render-types.ts';
+import type { ThemeBinaries } from '../../domain/theme-binaries.ts';
 
 /** What the first bytes of a binary file say it is. */
 export type BinarySniff = 'png' | 'jpeg' | 'webp' | 'avif' | 'woff2' | 'svg' | 'unknown';
@@ -17,6 +18,8 @@ export interface BinaryFile {
 export interface GateTheme {
   readonly files: ThemeSource;
   readonly binaries: Readonly<Record<string, BinaryFile>>;
+  /** The bytes of the binaries, by the same paths: stored with the version and served to the gate's browser. */
+  readonly binaryContents?: ThemeBinaries | undefined;
   /** Paths that are symbolic links in what was pulled from the workshop. Never followed, always refused. */
   readonly symlinks: readonly string[];
   /** Page templates beyond the required seven that pages use, e.g. "page.about". */
