@@ -26,6 +26,7 @@ import type { CartResult } from '../application/cart.ts';
 import type { StorefrontCheckout } from '../application/service.ts';
 import { CART_IDLE_DAYS } from '../application/sweeper.ts';
 import { CHECKOUT_MESSAGES } from './messages.ts';
+import { languageChoice, withLanguage } from '../../../kernel/http/language.ts';
 import { fieldsOf, integerOf, returnPath, type Fields } from './form-fields.ts';
 
 export interface StorefrontCartDeps {
@@ -96,7 +97,7 @@ function doorFor(deps: StorefrontCartDeps, action: keyof typeof ACTIONS): (reque
       const result = await ACTIONS[action](deps.checkout, host.subdomain, cookieValue(request.headers.cookie), fields);
       if (result.token !== undefined) reply.header('set-cookie', buildSetCookie({ kind: 'cart', name: 'cart', value: result.token, maxAgeSeconds: COOKIE_SECONDS }).value);
       if (wantsJson(request)) return reply.code(200).send(bodyOf(result, pickLanguage(request.headers['accept-language']), catalog));
-      return reply.code(303).header('location', returnPath(fields.first('return_to'), '/cart')).send();
+      return reply.code(303).header('location', withLanguage(returnPath(fields.first('return_to'), '/cart'), languageChoice(fields.first('lang')))).send();
     } catch (error) {
       if (isAppError(error)) return refuse(request, reply, error);
       request.log.error({ err: error }, 'checkout.cart.unhandled');

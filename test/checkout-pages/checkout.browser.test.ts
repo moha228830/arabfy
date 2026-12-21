@@ -53,7 +53,7 @@ describe('the checkout page in a browser', () => {
     await page.getByLabel('العنوان', { exact: true }).fill('شارع الملك فهد');
     const before = await kit.orderCount(shop);
     await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
-    await page.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}$/u);
+    await page.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}(\?lang=(ar|en))?$/u);
     expect(await kit.orderCount(shop)).toBe(before + 1);
     // The tracking page shows the total of the zone chosen.
     expect(await page.locator('body').innerText()).toContain(totalAfter.replace(/\s+/gu, ' ').trim().split(' ')[0] ?? '');

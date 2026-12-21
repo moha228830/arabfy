@@ -21,6 +21,15 @@
       <input id="header-search" type="search" name="q" autocomplete="off" placeholder="{{ 'search.label' | t }}">
       <button class="icon-button" type="submit" aria-label="{{ 'search.submit' | t }}">{% render 'icon', name: 'search' %}</button>
     </form>
+    {%- if shop.locales.size > 1 -%}
+      <nav class="lang-switch" aria-label="{{ 'general.language' | t }}">
+        {%- for code in shop.locales -%}
+          {%- if code != request.locale -%}
+            <a href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}" lang="{{ code }}">{% if code == 'ar' %}العربية{% else %}English{% endif %}</a>
+          {%- endif -%}
+        {%- endfor -%}
+      </nav>
+    {%- endif -%}
     <a class="header__cart" href="{{ routes.cart_url }}">
       {% render 'icon', name: 'cart' %}
       <span class="visually-hidden">{{ 'general.cart' | t }}</span>

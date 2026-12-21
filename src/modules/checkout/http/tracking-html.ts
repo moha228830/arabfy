@@ -4,6 +4,17 @@ import type { Language } from '../../../kernel/http/messages.ts';
 import type { TrackedPage } from '../application/tracking.ts';
 import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
 
+/** The sentence under the order number: what the order is now (a state the shopper reads, not the greeting of the moment it was placed). */
+export function leadCodeOf(view: Pick<TrackedPage['view'], 'status' | 'fulfilmentStatus'>): string {
+  const { status, fulfilmentStatus } = view;
+  if (status === 'rejected' || status === 'expired' || status === 'cancelled' || status === 'returned') return `pages.lead.${status}`;
+  if (status === 'completed' || fulfilmentStatus === 'delivered') return 'pages.lead.delivered';
+  if (fulfilmentStatus === 'out_for_delivery') return 'pages.lead.out_for_delivery';
+  if (fulfilmentStatus === 'delivery_failed') return 'pages.lead.delivery_failed';
+  if (fulfilmentStatus === 'returned_to_merchant') return 'pages.lead.returned_to_merchant';
+  return status === 'confirmed' ? 'pages.lead.confirmed' : 'pages.thanks';
+}
+
 export function trackingPageHtml(page: TrackedPage, language: Language, say: Say): string {
   const { view } = page;
   const lines = view.lines.map((l) => {
@@ -11,13 +22,15 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
     return `<li><span>${esc(pick(language, l.titleAr, l.titleEn))}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${l.quantity}</span></span><span>${esc(amount((BigInt(l.unitPriceMinor) * BigInt(l.quantity)).toString(), view.currency, language))}</span></li>`;
   });
   const zone = page.zone === undefined ? '' : `<p>${esc(say('pages.zone_label'))}: ${esc(pick(language, page.zone.nameAr, page.zone.nameEn))}</p>`;
+  const parts = [view.courierName === '' ? '' : `${say('pages.courier')}: ${view.courierName}`, view.trackingNumber === '' ? '' : `${say('pages.shipment_number')}: ${view.trackingNumber}`].filter((p) => p !== '');
+  const courier = parts.length === 0 ? '' : `<p class="courier">${parts.map(esc).join(' &middot; ')}</p>\n`;
   const instructions = page.paymentInstructions === undefined ? '' : `<section class="card"><h2>${esc(say('pages.payment_instructions'))}</h2><p class="instructions">${esc(page.paymentInstructions)}</p></section>`;
   const body = `<h1>${esc(say('pages.order_number'))} #${view.number}</h1>
-<p>${esc(say('pages.thanks'))} ${esc(say('pages.keep_link'))}</p>
+<p class="lead">${esc(say(leadCodeOf(view)))} ${esc(say('pages.keep_link'))}</p>
 <section class="card">
 <p class="status">${esc(say(`pages.status.${view.status}`))}</p>
 <p class="muted">${esc(say(`pages.fulfilment.${view.fulfilmentStatus}`))} &middot; ${esc(say(`pages.payment_status.${view.paymentStatus}`))} &middot; ${esc(say(`pages.method.${view.paymentMethod}`))}</p>
-</section>
+${courier}</section>
 ${instructions}
 <section class="card">
 <h2>${esc(say('pages.items'))}</h2>
@@ -27,7 +40,7 @@ ${lines.join('\n')}
 ${zone}
 <table class="totals"><tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency, language))}</td></tr></table>
 </section>
-<p><a href="/track/${esc(page.subdomain)}">${esc(say('pages.track_link'))}</a></p>`;
+<p><a href="/track/${esc(page.subdomain)}?lang=${language}">${esc(say('pages.track_link'))}</a></p>`;
   return shell({ language, title: `${say('pages.order_number')} #${view.number}`, shopName: pick(language, page.shop.nameAr, page.shop.nameEn), subdomain: page.subdomain, body });
 }
 
@@ -44,7 +57,7 @@ export function trackFormHtml(input: TrackFormInput): string {
   const { say, typed } = input;
   const body = `<h1>${esc(say('pages.track_title'))}</h1>
 <p class="muted">${esc(say('pages.track_intro'))}</p>
-${input.error === undefined ? '' : `<p class="error" role="alert">${esc(input.error)}</p>\n`}<form method="post" action="/track/${esc(input.subdomain)}" class="card" accept-charset="utf-8">
+${input.error === undefined ? '' : `<p class="error" role="alert">${esc(input.error)}</p>\n`}<form method="post" action="/track/${esc(input.subdomain)}?lang=${input.language}" class="card" accept-charset="utf-8">
 <label for="f-number">${esc(say('pages.order_no_field'))}</label>
 <input id="f-number" name="number" type="text" inputmode="numeric" value="${esc(typed['number'] ?? '')}" maxlength="12" required>
 <label for="f-phone">${esc(say('pages.phone'))}</label>

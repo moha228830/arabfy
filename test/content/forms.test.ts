@@ -155,6 +155,15 @@ describe('CNT-4: the contact form', () => {
     expect(await back('/\\evil.example')).toBe('/?form=contact&sent=1');
   });
 
+  it('keeps the page\'s language on the way back, and in the page of a refusal, over the browser\'s', async () => {
+    expect(await kit.post(shop.host, '/contact', { ...MESSAGE, return_to: '/pages/contact', lang: 'en' }).then((r) => r.headers['location'])).toBe('/pages/contact?form=contact&sent=1&lang=en');
+    expect(await kit.post(shop.host, '/contact', { ...MESSAGE, return_to: '/pages/contact?lang=en', lang: 'en' }).then((r) => r.headers['location'])).toBe('/pages/contact?lang=en&form=contact&sent=1');
+    expect(await kit.post(shop.host, '/contact', { ...MESSAGE, return_to: '/', lang: 'fr' }).then((r) => r.headers['location'])).toBe('/?form=contact&sent=1');
+    const refused = await kit.post(shop.host, '/contact', { name: 'x', return_to: '/pages/contact', lang: 'en' }, { headers: { accept: 'text/html', 'accept-language': 'ar' } });
+    expect(String(refused.body)).toContain('<html lang="en" dir="ltr"');
+    expect(String(refused.body)).toMatch(/<a [^>]*href="\/pages\/contact\?lang=en"/u);
+  });
+
   it('is the store host\'s door beside the storefront: its two paths are taken here, every other POST is still refused there', async () => {
     const storefront: Storefront = {
       serve: () => Promise.resolve({ kind: 'page', status: 200, html: '<p>page</p>', cache: 'revalidate', preview: false, noindex: false, etag: undefined, location: undefined, retryAfterSeconds: undefined, engine: undefined }),

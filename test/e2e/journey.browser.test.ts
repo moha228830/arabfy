@@ -171,7 +171,7 @@ describe('UI-3: a merchant opens a store and a shopper’s order is confirmed', 
     // The server's own totals: 45.00 for the candle and the zone's 10.00 for delivery.
     expect(await shopper.locator('.totals').innerText()).toContain('55');
     await shopper.getByRole('button', { name: 'تأكيد الطلب' }).click();
-    await shopper.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}$/u);
+    await shopper.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}(\?lang=(ar|en))?$/u);
     trackingUrl = shopper.url();
   });
 

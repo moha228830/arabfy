@@ -101,7 +101,7 @@ export async function seedMerchant(arabfy: Arabfy, browser: Browser, email: stri
     await shopper.getByLabel('المدينة').fill(SHOPPER.city);
     await shopper.getByLabel('العنوان', { exact: true }).fill(SHOPPER.address);
     await shopper.getByRole('button', { name: 'تأكيد الطلب' }).click();
-    await shopper.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}$/u);
+    await shopper.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}(\?lang=(ar|en))?$/u);
     const text = await shopper.locator('body').innerText();
     orderNumber = /طلب رقم\s*[#:]?\s*(\d+)/u.exec(text)?.[1] ?? '';
     await shopperContext.close();

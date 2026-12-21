@@ -1,9 +1,11 @@
 // How the checkout host answers (spec 17): every page carries the strict policy, no referrer, no caching, and is
-// HTML in the language the browser asked for; a refusal nobody can fix by typing again is a plain notice page.
+// HTML in the language the address asked for (`?lang=`) or else the browser did; a refusal nobody can fix by typing again is a plain notice page.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { isAppError } from '../../../kernel/errors.ts';
+import { languageChoice } from '../../../kernel/http/language.ts';
 import { messageFor, pickLanguage, type Language, type MessageCatalog } from '../../../kernel/http/messages.ts';
 import { mediaOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
+import { queryText } from './pages-request.ts';
 import { sayIn, type Say } from './pages-layout.ts';
 import { noticePageHtml } from './tracking-html.ts';
 
@@ -25,7 +27,8 @@ export function pageReplies(urls: UrlConfig, messages: MessageCatalog): PageRepl
 
   const replies: PageReplies = {
     policy,
-    languageOf: (request) => pickLanguage(request.headers['accept-language']),
+    // The store's own language arrives as `?lang=` (the storefront's doors and links carry it); the browser's wish is the fallback.
+    languageOf: (request) => languageChoice(queryText(request, 'lang')) ?? pickLanguage(request.headers['accept-language']),
     sayFor: (language) => sayIn(messages, language),
     secure(reply) {
       reply.header('content-security-policy', policy).header('referrer-policy', 'no-referrer').header('x-content-type-options', 'nosniff').header('cache-control', 'no-store');
