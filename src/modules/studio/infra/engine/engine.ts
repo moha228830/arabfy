@@ -16,7 +16,7 @@ import type { DshRoute } from './overlay.ts';
 import { enginePaths } from './pin.ts';
 import { composePrompt } from './prompt.ts';
 import { DshSession, type DshQuestionItem, type DshTurnResult } from './session.ts';
-import { describeCall, pathOfCall } from './session-reading.ts';
+import { pathOfCall } from './session-reading.ts';
 import { installSkills } from './skills.ts';
 import { DshWire } from './wire.ts';
 
@@ -154,7 +154,6 @@ export function createDshBuildEngine(options: DshBuildEngineOptions): BuildEngin
           },
           call: (name, args) => {
             input.onEvent({ kind: 'tool', name });
-            input.onEvent({ kind: 'step', text: describeCall(name, args) });
             const file = WRITING_TOOLS.test(name) ? pathOfCall(args) : undefined;
             const relative = file === undefined ? undefined : themeRelative(input.themeRoot, file);
             if (relative !== undefined) input.onEvent({ kind: 'file_changed', path: relative });

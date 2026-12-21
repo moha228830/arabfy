@@ -5,12 +5,12 @@
 // job that made both needs both. Every verdict is recorded, and the only way to
 // `succeeded` is every needed checker's pass: nothing the model says counts. A stop
 // that got there first wins: a version the gate passed stays a draft, unpublished.
-import { isInfrastructureFailure, type SavedVersion } from '../../../themes/index.ts';
+import { isInfrastructureFailure, type GateResult, type SavedVersion } from '../../../themes/index.ts';
 import { pullTheme } from '../pull/pull-theme.ts';
 import { dataProblemsText, problemsText } from './failure.ts';
 import type { DataProblem } from './ports.ts';
 import { alive, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
-import { sameFiles } from './seed.ts';
+import { sameBinaries, sameFiles } from './seed.ts';
 
 export type GateStep =
   | { readonly next: 'end'; readonly result: RunResult }
@@ -35,7 +35,7 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
   if (pulled.ignored.length > 0) {
     ctx.sink.push('step', { text: 'ignored files', ignored: pulled.ignored.slice(0, MAX_IGNORED_SHOWN).map((i) => ({ path: i.path, reason: i.reason })) });
   }
-  const themeChanged = !sameFiles(pulled.files, ctx.seed.files);
+  const themeChanged = !sameFiles(pulled.files, ctx.seed.files) || !sameBinaries(pulled.binaryContents, ctx.seed.binaries);
   const inspected = deps.data === undefined ? undefined : await deps.data.inspect({ storeId, jobId });
   alive(ctx);
   const dataChanged = inspected !== undefined && inspected.drafts > 0;
@@ -65,7 +65,7 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
       saved = await deps.versions.save({
         storeId,
         ...(ctx.seed.versionId === undefined ? {} : { parentId: ctx.seed.versionId }),
-        theme: { files: pulled.files, binaries: pulled.binaries, symlinks: pulled.symlinks, extraTemplates: pulled.extraTemplates },
+        theme: { files: pulled.files, binaries: pulled.binaries, binaryContents: pulled.binaryContents, symlinks: pulled.symlinks, extraTemplates: pulled.extraTemplates },
       });
     } catch (error) {
       alive(ctx);
@@ -81,6 +81,8 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
       themeVersionId: saved.versionId,
     });
     if (!recorded.ok) return stoppedBy(recorded);
+    // The platform's own word on why a round was refused, for the merchant's chat (the problems carry no file names).
+    if (saved.status !== 'passed') ctx.sink.push('step', { text: 'gate refused', gate: { reasons: gateReasons(saved.result) } });
     // A gate that could not do its work says nothing about the theme: repairing would be asking the engine to fix the renderer.
     if (saved.status !== 'passed' && isInfrastructureFailure(saved.result)) {
       return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', "the gate failed for a reason that is not the theme's") };
@@ -105,6 +107,11 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
     return { next: 'end', result: { outcome: 'failed', failureReason: 'design_rejected' } };
   }
   return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the checks refused and the job could not move: ${repair.reason}`) };
+}
+
+/** The refused checks' problems, in both languages, for the merchant to read. */
+function gateReasons(result: GateResult): readonly { readonly ar: string; readonly en: string }[] {
+  return result.checks.filter((check) => check.outcome === 'fail').flatMap((check) => check.problems.map((p) => ({ ar: p.message.ar, en: p.message.en }))).slice(0, 3);
 }
 
 /** A store's first build is published by itself (spec 12.2 rule 8); a store that has a theme keeps it until the merchant publishes. */

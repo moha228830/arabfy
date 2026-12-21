@@ -63,7 +63,7 @@ export interface RunnerDeps {
   readonly jobs: Jobs;
   readonly workshops: WorkshopProvider;
   readonly engine: BuildEngine;
-  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'publishedId'>;
+  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'binaries' | 'publishedId'>;
   readonly publisher: Pick<ThemePublisher, 'publish'>;
   /** The theme a store without one starts from. */
   readonly baseTheme: () => Promise<ThemeSource>;
