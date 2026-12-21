@@ -23,6 +23,8 @@ export async function readPoints(deps: CompatDeps, principal: Principal): Promis
   return {
     topups: [],
     balance: { balance: units(balance.leftMicroUsd) },
+    // The plan's credit for the month (spec 13.2): the page shows what is left of it, with no way to buy more.
+    monthly: units(balance.capMicroUsd),
     display: { unit: 'usd' },
     welcome: 'none',
     buildFloor: deps.studio.buildFloorUnits,

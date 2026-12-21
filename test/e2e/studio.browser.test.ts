@@ -94,13 +94,9 @@ describe('UI-7: building from the page', () => {
     await page.click('#send');
     await expect.poll(async () => pick(await stateOf(), 'publish'), { timeout: 90_000 }).toBe('stale');
     await page.click('#publish-btn');
-    await page.waitForSelector('.publish-flow:not(.hidden)');
-    for (let step = 0; step < 6 && pick(await stateOf(), 'publish') !== 'live'; step += 1) {
-      const next = page.locator('.publish-flow .publish-actions button.primary:not([disabled])').last();
-      if (!(await next.isVisible().catch(() => false))) break;
-      await next.click();
-      await page.waitForTimeout(1200);
-    }
+    // One confirmation (spec 13.2): it is waited for like everything on the page, never looked at once and given up on.
+    const dialog = page.locator('#modal-sheet');
+    await dialog.getByRole('button', { name: 'انشر', exact: true }).click();
     await expect.poll(async () => pick(await stateOf(), 'publish'), { timeout: 30_000 }).toBe('live');
     const store = await rig.store(`${merchant.subdomain}.stores.localhost`, '/');
     expect(store.status).toBe(200);

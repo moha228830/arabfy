@@ -36,6 +36,9 @@ export const PROMPT_EMPTY = 'اكتب ما تريده في الصندوق أول
 export const PROMPT_TOO_LONG = 'الطلب طويل جدًّا — اختصره أو قسّمه على طلبين.';
 export const JOB_ACTIVE = 'هناك بناء جارٍ لهذا المتجر الآن. انتظر حتى ينتهي أو أوقفه ثم أرسل طلبك.';
 export const BUDGET_SPENT = 'انتهى رصيدك هذا الشهر.';
+/** Said to the AI for «أكمِل البناء»: the page sends no words with it, so the platform writes them (the stopped request follows). */
+export const RESUME_REQUEST = 'أكمِل بناء المتجر من حيث توقّفت، وأنهِ ما بدأته. كان الطلب الذي أوقفه صاحب المتجر:';
+export const RESUME_NOTHING = 'لا بناء موقوفًا لأكمله. اكتب ما تريده في الصندوق.';
 export const STOPPED_NOTHING = 'لا يوجد بناء جارٍ لإيقافه.';
 export const STOPPED_DONE = 'أُوقف البناء.';
 export const ATTACHMENT_NAME = 'لم نفهم اسم الملف.';

@@ -30,7 +30,7 @@ export interface StateAnswer {
   readonly preview: { readonly state: 'ready'; readonly label: string; readonly url?: string };
   readonly publish: 'never' | 'live' | 'stale';
   readonly liveUrl: string;
-  readonly resume: { readonly allowed: false; readonly reason: string };
+  readonly resume: { readonly allowed: boolean; readonly reason: string };
   readonly surfaces: readonly never[];
   readonly accounts: { readonly accounts: readonly never[] };
   readonly connections: readonly never[];
@@ -89,7 +89,8 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
     preview,
     publish: !livePublished ? 'never' : shownVersion === publishedId ? 'live' : 'stale',
     liveUrl: storeOrigin(deps.urls, store.subdomain),
-    resume: { allowed: false, reason: '' },
+    // A stopped request can be carried on (the page's «أكمِل البناء»); nothing else is resumed.
+    resume: { allowed: !isBusy(latest?.job) && latest?.job.state === 'cancelled', reason: '' },
     surfaces: [],
     accounts: { accounts: [] },
     connections: [],
