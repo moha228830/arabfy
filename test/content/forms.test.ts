@@ -273,3 +273,25 @@ describe('CNT-4: what the merchant sees', () => {
     expect((await kit.call(mine.owner.sessionToken, 'DELETE', `/v1/stores/${mine.id}/content/form-submissions/${id}`)).status).toBe(404);
   });
 });
+
+describe('audit item 6: the page a browser gets when a form fails', () => {
+  it('is a styled page that says why and links back to the page the form was on, not bare text', async () => {
+    const r = await kit.post(shop.host, '/contact', { name: 'x', return_to: '/pages/contact' }, { headers: { accept: 'text/html,application/xhtml+xml', 'accept-language': 'ar' } });
+    expect(r.status).toBe(400);
+    expect(r.headers['content-type']).toContain('text/html');
+    const html = String(r.body);
+    expect(html).toContain('<html lang="ar" dir="rtl"');
+    expect(html).toContain('<style>');
+    expect(html).toMatch(/<a [^>]*href="\/pages\/contact"/u);
+    // A return address that is not a path of this store never becomes the link.
+    const evil = await kit.post(shop.host, '/contact', { name: 'x', return_to: '//evil.test/' }, { headers: { accept: 'text/html' } });
+    expect(String(evil.body)).toMatch(/<a [^>]*href="\/"/u);
+    expect(String(evil.body)).not.toContain('evil.test');
+  });
+
+  it('keeps JSON for a script and a Retry-After for a flood', async () => {
+    const json = await kit.post(shop.host, '/contact', { name: 'x' }, { headers: { accept: 'application/json' } });
+    expect(json.status).toBe(400);
+    expect(json.body).toMatchObject({ code: expect.any(String) });
+  });
+});

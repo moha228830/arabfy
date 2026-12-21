@@ -8,7 +8,7 @@ import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/mes
 import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { CATALOG_MESSAGES } from '../../src/modules/catalog/http/messages.ts';
-import { checkoutPagesRoutes } from '../../src/modules/checkout/http/checkout-pages-routes.ts';
+import { checkoutPagesRoutes, type PageFonts } from '../../src/modules/checkout/http/checkout-pages-routes.ts';
 import { CHECKOUT_MESSAGES } from '../../src/modules/checkout/http/messages.ts';
 import { PAGES_MESSAGES } from '../../src/modules/checkout/http/pages-messages.ts';
 import { storefrontCartRoutes } from '../../src/modules/checkout/http/storefront-cart-routes.ts';
@@ -55,7 +55,7 @@ export interface PostOptions {
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 export const sessionHash = hashOf;
 
-export async function startPages(setup: { readonly trustProxy?: readonly string[] } = {}): Promise<Pages> {
+export async function startPages(setup: { readonly trustProxy?: readonly string[]; readonly platformFonts?: PageFonts } = {}): Promise<Pages> {
   const rig = await createCheckoutRig();
   const td = rig.catalog.stores.td;
   const clock = rig.clock;
@@ -64,7 +64,7 @@ export async function startPages(setup: { readonly trustProxy?: readonly string[
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES));
   const app = Fastify({ logger: false, ...(setup.trustProxy === undefined ? {} : { trustProxy: [...setup.trustProxy] }) });
   await app.register(storefrontCartRoutes({ checkout: rig.service, urls: URLS }));
-  await app.register(checkoutPagesRoutes({ pages, urls: URLS, messages }));
+  await app.register(checkoutPagesRoutes({ pages, urls: URLS, messages, ...(setup.platformFonts === undefined ? {} : { platformFonts: setup.platformFonts }) }));
   await app.ready();
 
   const send = (method: 'GET' | 'POST', host: string, path: string, headers: Record<string, string>, payload?: string, ip?: string): Promise<LightMyRequestResponse> =>

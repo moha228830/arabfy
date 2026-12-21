@@ -55,14 +55,42 @@ ${row('pages.total', t.totalMinor, 'grand')}
 <p class="muted">${esc(say('pages.totals_note'))}</p>`;
 }
 
-function formHtml(input: CheckoutPageInput): string {
+/**
+ * The page has no script, so a choice that moves the total (the delivery zone, the payment method) is a LINK: following it
+ * asks the server again (?zone_id=..&payment_method=..) and the page comes back with that choice marked and its total.
+ * There is no pending selection to forget: what the shopper sees chosen is what the form below carries, together with the total
+ * it was quoted for, so the first press of "place order" is accepted (spec 10.2).
+ */
+const item = (label: string, target: string, current: boolean): string =>
+  `<li>${current ? `<strong aria-current="true">${label}</strong>` : `<a href="${target}">${label}</a>`}</li>`;
+
+const hidden = (name: string, value: string): string => `<input type="hidden" name="${name}" value="${esc(value)}">`;
+
+function pickHtml(input: CheckoutPageInput): string {
   const { view, say, language, typed } = input;
-  const zoneChosen = typed['zone_id'] ?? view.zoneId;
-  const zones = view.zones.map((z) => `<option value="${esc(z.id)}"${z.id === zoneChosen ? ' selected' : ''}>${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}</option>`);
-  const methods = view.methods.map((m) => `<label class="choice"><input type="radio" name="payment_method" value="${m}"${m === (typed['payment_method'] ?? view.method) ? ' checked' : ''}> ${esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual'))}</label>`);
+  const coupon = typed['coupon'] ?? '';
+  const href = (zoneId: string | undefined, method: string): string => {
+    const query = [`zone_id=${encodeURIComponent(zoneId ?? '')}`, `payment_method=${method}`, ...(coupon === '' ? [] : [`coupon=${encodeURIComponent(coupon)}`])].join('&');
+    return esc(`/c/${input.token}?${query}`);
+  };
+  const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}`, href(z.id, view.method), z.id === view.zoneId));
+  const methods = view.methods.map((m) => item(esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual')), href(view.zoneId, m), m === view.method));
+  return `<section class="card picks" aria-label="${esc(say('pages.zone'))}">
+<h2>${esc(say('pages.zone'))}</h2>
+<ul class="choices" role="list">
+${zones.join('\n')}
+</ul>
+${view.methods.length > 1 ? `<h2>${esc(say('pages.payment'))}</h2>\n<ul class="choices" role="list">\n${methods.join('\n')}\n</ul>` : ''}
+</section>`;
+}
+
+function formHtml(input: CheckoutPageInput): string {
+  const { view, say, typed } = input;
   return `<form method="post" action="/c/${esc(input.token)}" class="card" accept-charset="utf-8">
 <input type="hidden" name="idempotency_key" value="${esc(view.formKey)}">
-${view.totals === undefined ? '' : `<input type="hidden" name="seen_total" value="${esc(view.totals.totalMinor)}">`}
+${view.totals === undefined ? '' : hidden('seen_total', view.totals.totalMinor)}
+${hidden('zone_id', view.zoneId ?? '')}
+${hidden('payment_method', view.method)}
 <h2>${esc(say('pages.your_details'))}</h2>
 ${field(say, typed, 'name', 'pages.name', 'text', 'name', true)}
 ${field(say, typed, 'phone', 'pages.phone', 'tel', 'tel', true)}
@@ -70,12 +98,6 @@ ${field(say, typed, 'email', 'pages.email', 'email', 'email', false)}
 ${field(say, typed, 'city', 'pages.city', 'text', 'address-level2', true)}
 ${field(say, typed, 'line1', 'pages.address', 'text', 'address-line1', true)}
 ${field(say, typed, 'line2', 'pages.address2', 'text', 'address-line2', false)}
-<label for="f-zone_id">${esc(say('pages.zone'))}</label>
-<select id="f-zone_id" name="zone_id" required>
-${zones.join('\n')}
-</select>
-<h2>${esc(say('pages.payment'))}</h2>
-${methods.join('\n')}
 ${field(say, typed, 'coupon', 'pages.coupon', 'text', 'off', false)}
 ${input.couponNotice === undefined ? '' : `<p class="error" role="alert">${esc(input.couponNotice)}</p>`}
 <button type="submit" name="intent" value="preview" class="secondary">${esc(say('pages.preview'))}</button>
@@ -106,6 +128,7 @@ ${error}${warning}<section class="card" aria-label="${esc(say('pages.order_summa
 ${linesHtml(input)}
 ${totalsHtml(input)}
 </section>
+${closed ? '' : pickHtml(input)}
 ${closed ? '' : formHtml(input)}
 <p><a href="${esc(input.storeUrl)}">${esc(say('pages.back_to_cart'))}</a></p>`;
   return shell({ language, title: say('pages.checkout_title'), shopName: pick(language, view.shop.nameAr, view.shop.nameEn), subdomain: view.subdomain, body });

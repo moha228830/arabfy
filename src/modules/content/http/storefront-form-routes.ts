@@ -50,7 +50,27 @@ function returnPath(fields: Readonly<Record<string, string>>): string {
 
 const wantsJson = (request: FastifyRequest): boolean => (request.headers.accept ?? '').includes('application/json');
 
-function refuse(request: FastifyRequest, reply: FastifyReply, error: AppError): FastifyReply {
+const wantsHtml = (request: FastifyRequest): boolean => (request.headers.accept ?? '').includes('text/html');
+
+const BACK: Readonly<Record<'ar' | 'en', { readonly title: string; readonly back: string }>> = {
+  ar: { title: 'تعذّر إرسال النموذج', back: 'العودة إلى الصفحة' },
+  en: { title: 'The form could not be sent', back: 'Back to the page' },
+};
+
+const escapeHtml = (text: string): string => text.replaceAll(/[&<>"']/gu, (c) => `&#${String(c.codePointAt(0))};`);
+
+/** What a browser gets when its form is refused: a small styled page with the reason and a way back (the store's own policy allows inline style). */
+function failurePage(language: 'ar' | 'en', text: string, back: string): string {
+  const words = BACK[language];
+  return `<!doctype html>
+<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${words.title}</title>
+<link rel="stylesheet" href="/_fonts/cairo.css">
+<style>body{margin:0;background:#f6f4f0;color:#1b1b1b;font-family:"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;line-height:1.6}main{max-width:32rem;margin:0 auto;padding:2rem 1rem}.card{background:#fff;border:1px solid #d9d2c7;border-radius:.5rem;padding:1.25rem}h1{font-size:1.3rem;margin:0 0 .75rem}.error{background:#fdecea;border:1px solid #a1281b;color:#7a1d13;border-radius:.5rem;padding:.75rem 1rem;margin:0 0 1rem}a{display:block;text-align:center;text-decoration:none;font-weight:700;padding:.8rem 1rem;border-radius:.5rem;background:#1b1b1b;color:#fff}</style></head>
+<body><main><div class="card"><h1>${words.title}</h1><p class="error" role="alert">${escapeHtml(text)}</p><a href="${escapeHtml(back)}">${words.back}</a></div></main></body></html>
+`;
+}
+
+function refuse(request: FastifyRequest, reply: FastifyReply, error: AppError, back = '/'): FastifyReply {
   const status = STATUS[error.kind] ?? 500;
   const text = status === 500 ? 'Internal error' : messageFor(messages, error.kind, error.code, pickLanguage(request.headers['accept-language']));
   if (error.kind === 'limit') {
@@ -58,6 +78,10 @@ function refuse(request: FastifyRequest, reply: FastifyReply, error: AppError): 
     if (typeof wait === 'number') reply.header('retry-after', String(wait));
   }
   if (wantsJson(request)) return reply.code(status).send({ code: status === 500 ? 'internal_error' : error.code, message: text });
+  if (wantsHtml(request) && status !== 500) {
+    const language = pickLanguage(request.headers['accept-language']);
+    return reply.code(status).header('content-type', 'text/html; charset=utf-8').send(failurePage(language, text, back));
+  }
   return reply.code(status).header('content-type', 'text/plain; charset=utf-8').send(text);
 }
 
@@ -77,7 +101,7 @@ function doorFor(deps: StorefrontFormDeps, kind: FormKind): (request: FastifyReq
       const path = returnPath(fields);
       return reply.code(303).header('location', `${path}${path.includes('?') ? '&' : '?'}form=${kind}&sent=1`).send();
     } catch (error) {
-      if (isAppError(error)) return refuse(request, reply, error);
+      if (isAppError(error)) return refuse(request, reply, error, returnPath(fields));
       request.log.error({ err: error }, 'content.form.unhandled');
       return reply.code(500).header('content-type', 'text/plain; charset=utf-8').send('Internal error');
     }

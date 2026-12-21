@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.browser.test.ts'],
     fileParallelism: false,
+    // The tests that use the shared database kits (test/support) clone this template, as in the unit run.
+    globalSetup: ['test/support/global-setup.ts'],
     testTimeout: 60_000,
     hookTimeout: 60_000,
   },

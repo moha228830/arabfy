@@ -82,6 +82,8 @@ export function buildGlobals(env: RenderEnv): Obj {
       phone: shop.phone,
       whatsapp: shop.whatsapp,
       description: shop.description,
+      // The picture saved as the store's logo in its profile (nil when there is none); a theme may offer its own in `settings.logo`.
+      logo: shop.logo === undefined ? undefined : { ...shop.logo },
       // The number alone, for a wa.me link: the merchant may have written it with a plus, spaces or dashes.
       whatsapp_digits: (shop.whatsapp ?? '').replace(/\D/gu, ''),
     })),

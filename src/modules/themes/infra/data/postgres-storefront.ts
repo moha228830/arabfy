@@ -18,11 +18,12 @@ export async function openPostgresStorefrontWith(
   storeId: string,
   locale: Locale,
   options: RenderSessionOptions = {},
+  mediaOrigin?: string,
 ): Promise<OpenedStorefront> {
   const session = await openRenderSession(config, storeId, options);
   const profile = createProfile(session);
   const fields = createFieldDecoder(session, locale, () => profile.currency());
-  const catalog = createCatalog(session, locale, fields, profile);
+  const catalog = createCatalog(session, locale, fields, profile, storeId, mediaOrigin);
   const content = createContent(session, locale, fields);
 
   const data: StorefrontData = {
@@ -40,6 +41,6 @@ export async function openPostgresStorefrontWith(
 }
 
 /** The renderer's entry (see open.ts): connects as the PG* environment says, over the thread's kept connection (spec 11.6). */
-export function openPostgresStorefront(storeId: string, locale: Locale): Promise<OpenedStorefront> {
-  return openPostgresStorefrontWith({}, storeId, locale, { persistent: true });
+export function openPostgresStorefront(storeId: string, locale: Locale, mediaOrigin?: string): Promise<OpenedStorefront> {
+  return openPostgresStorefrontWith({}, storeId, locale, { persistent: true }, mediaOrigin);
 }

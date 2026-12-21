@@ -66,7 +66,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
   void app.register(storefrontCartRoutes({ checkout: cart, urls: config.urls }));
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
-  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)) }));
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)) }));
   // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
   void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;

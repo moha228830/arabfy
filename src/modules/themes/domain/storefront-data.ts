@@ -35,6 +35,8 @@ export interface ShopView {
   readonly whatsapp: string | undefined;
   /** What the merchant wrote about the store in the language asked for (the other one when it is empty); '' when nothing. */
   readonly description: string;
+  /** The logo saved in the store's profile, as a picture on the media host; undefined when there is none (or no media host is known). */
+  readonly logo: ImageView | undefined;
 }
 
 export interface VariantView {

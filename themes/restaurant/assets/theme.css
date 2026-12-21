@@ -71,7 +71,7 @@ input, select, textarea {
 .nav-list a { display: inline-block; padding-block: 0.5rem; text-decoration: none; font-weight: 600; }
 .nav-list a:hover { text-decoration: underline; }
 .header__search { display: flex; align-items: center; }
-.header__search input { inline-size: 7.5rem; }
+.header__search input { inline-size: clamp(10rem, 44vw, 11rem); }
 .header__cart { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; min-block-size: 2.75rem; padding-inline: 0.5rem; text-decoration: none; }
 .header__count {
   min-inline-size: 1.4rem; padding-inline: 0.3rem; border-radius: 999px; text-align: center;

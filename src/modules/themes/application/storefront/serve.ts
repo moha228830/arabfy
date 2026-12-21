@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { isAppError } from '../../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../../kernel/http/hosts.ts';
+import { mediaOrigin } from '../../../../kernel/http/urls.ts';
 import { LIMITS, type Locale } from '../../domain/contract.ts';
 import type { CartSnapshot, RenderFailure } from '../../domain/render-types.ts';
 import type { ThemeSource } from '../../domain/render-types.ts';
@@ -183,7 +184,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     path: route.path,
     query: route.query,
     handle: chosen.handle,
-    data: { kind: 'store', storeId: target.storeId },
+    data: { kind: 'store', storeId: target.storeId, mediaOrigin: mediaOrigin(deps.urls) },
     head: chosen.head,
     ...(cart === undefined ? {} : { cart }),
   });

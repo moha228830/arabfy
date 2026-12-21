@@ -12,5 +12,5 @@ import { openSampleStorefront } from './sample-storefront.ts';
 export type { OpenedStorefront };
 
 export function openStorefrontData(ref: DataSourceRef, locale: Locale): Promise<OpenedStorefront> {
-  return ref.kind === 'sample' ? openSampleStorefront(locale) : openPostgresStorefront(ref.storeId, locale);
+  return ref.kind === 'sample' ? openSampleStorefront(locale) : openPostgresStorefront(ref.storeId, locale, ref.mediaOrigin);
 }

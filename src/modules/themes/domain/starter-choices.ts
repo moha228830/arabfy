@@ -66,7 +66,9 @@ export function checkChoices(choices: StarterChoices): string[] {
 }
 
 /**
- * The only way a choice reaches a theme: setting id -> value. Absent choices
+ * The only way a choice reaches a theme: setting id -> value. The store's name and logo are NOT
+ * copied here: they live in the store profile (shop.name, shop.logo), so a later change in the panel shows; a theme's
+ * brand_name_* and logo settings stay empty unless the merchant sets an explicit override. Absent choices
  * produce no entry, so the theme keeps its own default for them. The caller
  * has run `checkChoices`.
  */
@@ -77,15 +79,12 @@ export function settingsFor(choices: StarterChoices): Readonly<Record<string, st
     color_accent: choices.palette.secondary,
     font_ar: choices.fonts.ar,
     font_en: choices.fonts.en,
-    brand_name_ar: choices.storeName.ar.trim(),
   };
   const set = (id: string, value: string | undefined): void => {
     if (value !== undefined && value.trim() !== '') out[id] = value.trim();
   };
-  set('brand_name_en', choices.storeName.en);
   set('hours_ar', choices.hours?.ar);
   set('hours_en', choices.hours?.en);
   set('whatsapp_number', choices.whatsapp);
-  set('logo', choices.logoMediaId);
   return out;
 }

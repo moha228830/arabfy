@@ -39,6 +39,7 @@ import { adminClient, adminPool, dropDatabase } from '../support/admin.ts';
 import type { TestDatabase } from '../support/test-database.ts';
 import { seedProduct, seedStore, seedVersion } from '../themes/db-seed.ts';
 import { baseThemeFiles } from '../themes/storefront-kit.ts';
+import { createPlatformFonts, PLATFORM_FONTS_DIR } from '../../src/modules/themes/infra/fonts/platform-fonts.ts';
 
 const BOOTSTRAP = fileURLToPath(new URL('../../db/bootstrap.sql', import.meta.url));
 
@@ -200,7 +201,8 @@ export async function startCheckoutRig(script: (links: Links) => string): Promis
   });
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES));
   await app.register(storefrontCartRoutes({ checkout, urls }));
-  await app.register(checkoutPagesRoutes({ pages, urls, messages }));
+  // The platform's fonts at /_fonts/, as src/compose/storefront.ts serves them: the pages link the Arabic face.
+  await app.register(checkoutPagesRoutes({ pages, urls, messages, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }) }));
   await app.register(storefrontRoutes({ storefront, urls }));
   await app.listen({ host: '127.0.0.1', port });
 
