@@ -22,7 +22,7 @@ import { createPostgresPreviewTokenStore } from './modules/themes/infra/postgres
 import { createPostgresPublishStore } from './modules/themes/infra/postgres-publish-store.ts';
 import type { RenderPool } from './modules/themes/infra/render/index.ts';
 import type { BrowserChecks } from './modules/themes/application/gate/types.ts';
-import { createAttachmentShelf, balanceOf } from './modules/studio/index.ts';
+import { createAttachmentShelf } from './modules/studio/index.ts';
 import { createJobs, type Jobs } from './modules/studio/application/jobs/service.ts';
 import { usdToMicroUsd } from './modules/studio/application/usage/index.ts';
 import type { CostCaps } from './modules/studio/domain/usage.ts';
@@ -32,7 +32,7 @@ import { createDshBuildEngine } from './modules/studio/infra/engine/engine.ts';
 import { createPostgresJobStore } from './modules/studio/infra/jobs/postgres-job-store.ts';
 import { createStudioRunner, type StudioRunner } from './modules/studio/infra/runner/create-runner.ts';
 import { createPostgresUsage } from './modules/studio/infra/usage/postgres-usage-ledger.ts';
-import { createPostgresUsageLimits } from './modules/studio/infra/usage/postgres-usage-limits.ts';
+import { createPostgresBalance } from './modules/studio/infra/usage/postgres-balance.ts';
 import { createPostgresUsageStatement } from './modules/studio/infra/usage/postgres-usage-statement.ts';
 import { createDockerApi } from './modules/studio/infra/workshop/docker-api.ts';
 import { createDockerWorkshopProvider } from './modules/studio/infra/workshop/provider.ts';
@@ -146,7 +146,6 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
   const clock = input.clock ?? systemClock;
   const jobs = createJobs({ store: createPostgresJobStore(db), clock });
   const usage = createPostgresUsage(db);
-  const limits = createPostgresUsageLimits(db);
   const caps = capsOf(config);
 
   const themeStore = createPostgresThemeVersions(db);
@@ -193,7 +192,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     jobs,
     stop: (address) => runner.cancel(address),
     attachments: input.uploads?.attachments ?? createAttachmentShelf(),
-    balance: (accountId, now) => balanceOf({ spend: usage, limits, defaults: caps }, accountId, now),
+    balance: createPostgresBalance(db, caps, { planCredit: true }),
     statement: createPostgresUsageStatement(db),
     spentOnJob: (storeId, jobId) => usage.forJob(storeId, jobId),
     versions: versionsOf(themes, createThemeEditorSave({ versions: themes, jobs: createPostgresBuildJobActivity(db) }), (storeId) => listVersions(db, storeId), publisher),

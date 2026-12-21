@@ -22,8 +22,8 @@ export interface CatalogTheme {
   readonly version: number;
   /** Every starter is free in the first version (spec 22, decision 8). */
   readonly priceUnits: 0;
-  /** The page draws a theme's picture from `/example-previews/...`, which Arabfy does not serve: it draws none. */
-  readonly hasPreview: false;
+  /** The page draws the card's picture from `/example-previews/<id>/<version>/shot-<ar|en>.webp` when this is true (http/preview-routes.ts serves it). */
+  readonly hasPreview: boolean;
 }
 
 export interface CatalogSection {
@@ -66,7 +66,7 @@ function cardOf(theme: StarterTheme): CatalogTheme {
     exampleId: theme.id,
     version: 1,
     priceUnits: theme.priceUnits,
-    hasPreview: false,
+    hasPreview: theme.previewPath !== undefined,
   };
 }
 

@@ -45,6 +45,20 @@ const SUBFOLDERS: Readonly<Record<string, { readonly extension: string; readonly
   i18n: { extension: 'js', cache: REVALIDATE },
 };
 
+/**
+ * The addresses the page's links carry from nobel, which would otherwise answer 404 (audit 19). The policies live
+ * on the platform's own pages, for good. The guide, support and pricing pages Arabfy has not made go home, and
+ * only for now (a 302), so no browser remembers the move after the page exists.
+ */
+const MOVED: Readonly<Record<string, { readonly to: string; readonly status: 301 | 302 }>> = {
+  '/terms': { to: '/legal/terms', status: 301 },
+  '/privacy': { to: '/legal/privacy', status: 301 },
+  '/refund': { to: '/legal/terms', status: 301 },
+  '/guide': { to: '/', status: 302 },
+  '/support': { to: '/', status: 302 },
+  '/pricing': { to: '/', status: 302 },
+};
+
 function etagOf(bytes: Buffer): string {
   return `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`;
 }
@@ -102,6 +116,9 @@ export function merchantPage(options: MerchantPageOptions): RoutePlugin {
     const pageHeaders = { 'content-security-policy': policy, 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
     for (const path of ['/', '/index.html']) {
       routes.get(path, { kind: 'public' }, ({ request, reply }) => send(reply, request.headers['if-none-match'], page, pageHeaders));
+    }
+    for (const [from, move] of Object.entries(MOVED)) {
+      routes.get(from, { kind: 'public' }, ({ reply }) => reply.code(move.status).header('location', move.to).header('cache-control', move.status === 301 ? DAY : REVALIDATE).send());
     }
     for (const file of await loadAssets(options.webRoot)) {
       routes.get(file.path, { kind: 'public' }, ({ request, reply }) => send(reply, request.headers['if-none-match'], file));

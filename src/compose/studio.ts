@@ -53,7 +53,8 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
   const lockPool = new pg.Pool({ ...connectionConfig('arabfy_app'), max: 20 });
   lockPool.on('error', (error) => logLine('pool.error', { name: error.name }));
   const lock = createPostgresReservationLock(lockPool);
-  const limits = createPostgresUsageLimits(db);
+  // The account's own limit, else the credit of its plan, else the configured default (spec 13.2): the cap the page shows is the cap that stops.
+  const limits = createPostgresUsageLimits(db, { planCredit: true });
   const caps = capsOf(studio);
 
   const relayConfig: RelayConfig = { model: studio.openrouterModel, ...RELAY_LIMITS, deniedTools: DEFAULT_DENIED_TOOLS, caps };

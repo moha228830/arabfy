@@ -1,0 +1,138 @@
+// M9: the editor and the home, from the page's own box, over a real server and the FAKE engine (nothing is paid).
+//   the balance card tells the plan's monthly credit and what is left, with no top-up (audit 7);
+//   «أوقف البناء» leaves a stopped state with «أكمِل البناء» and no spinner, and the button resumes (17);
+//   the version list lists what the builds made and going back to one works (editor rows of the audit);
+//   «نشر» is one confirmation with the store's address and «انشر» (16).
+// Run in the `browser` service.
+import { chromium, type Browser, type Page } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createFakeBuildEngine, type FakeStep } from '../../src/modules/studio/infra/engine/fake/fake-engine.ts';
+import { pick, startStudioRig, type Merchant, type StudioRig } from '../ui/studio-rig.ts';
+
+let rig: StudioRig;
+let browser: Browser;
+let page: Page;
+let merchant: Merchant;
+const problems: string[] = [];
+
+const THEME_CSS = (marker: string): string => `/* ${marker} */\nbody { margin: 0; font-family: sans-serif; }\n`;
+
+/** The first request is slow (the test stops it); the platform's own «carry on» and every other request write their look and end. */
+const engine = createFakeBuildEngine((input): readonly FakeStep[] => {
+  if (input.instructions.includes('ببطء') && !input.instructions.includes('أكمِل بناء المتجر')) {
+    return [{ do: 'say', text: 'أعمل ببطء' }, { do: 'wait', ms: 60_000 }, { do: 'finish', summary: 'لن يصل' }];
+  }
+  const marker = input.instructions.includes('غيّر') ? 'm9-edit' : 'm9-first';
+  return [{ do: 'say', text: 'أكتب التصميم' }, { do: 'write', path: 'assets/theme.css', content: THEME_CSS(marker) }, { do: 'finish', summary: 'انتهيت' }];
+});
+
+beforeAll(async () => {
+  rig = await startStudioRig({ engine });
+  merchant = await rig.merchant('m9-editor@example.com');
+  await rig.api(merchant, 'GET', '/api/me');
+  browser = await chromium.launch();
+  const context = await browser.newContext({ locale: 'ar', viewport: { width: 1360, height: 900 } });
+  await context.addInitScript((token) => {
+    if (window.top === window) localStorage.setItem('nobel.session', token);
+  }, merchant.token);
+  page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('dialog', (dialog) => void dialog.accept());
+}, 120_000);
+
+afterAll(async () => {
+  await browser?.close();
+  await rig?.close();
+});
+
+const stateOf = async (): Promise<unknown> => (await rig.api(merchant, 'GET', `/api/projects/${merchant.projectId}/state`)).body;
+const versionsOf = async (): Promise<readonly unknown[]> => {
+  const list = pick((await rig.api(merchant, 'GET', `/api/projects/${merchant.projectId}/versions`)).body, 'versions');
+  return Array.isArray(list) ? (list as unknown[]) : [];
+};
+
+describe('the home’s balance card (audit 7)', () => {
+  it('tells the plan’s monthly credit and what is left of it, and offers no top-up', async () => {
+    await page.goto(`${rig.origin}/`);
+    await page.waitForSelector('#balance-card:not(.hidden)');
+    const amount = (await page.textContent('#balance-amount')) ?? '';
+    expect(amount, 'what is left and the monthly credit of the plan (about five dollars)').toMatch(/5\.00/u);
+    expect(amount).toContain('/');
+    expect(await page.locator('#balance-plus').isVisible(), 'the top-up «+»').toBe(false);
+    const said = `${(await page.getAttribute('#balance-topup', 'title')) ?? ''} ${(await page.getAttribute('#balance-topup', 'aria-label')) ?? ''}`;
+    expect(said).not.toContain('يكفي لبناء');
+    expect(said).not.toContain('شحن');
+    expect(said).not.toContain('اضغط للشحن');
+  });
+
+  it('fits a phone’s width', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForSelector('#balance-card:not(.hidden)');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, 'the page grew wider than the screen').toBeLessThanOrEqual(0);
+    const box = await page.locator('#balance-card').boundingBox();
+    expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+    await page.setViewportSize({ width: 1360, height: 900 });
+  });
+});
+
+describe('stopping the first build (audit 17)', () => {
+  it('leaves a stopped state with «أكمِل البناء», and the preview wait stops turning', async () => {
+    await page.goto(`${rig.origin}/#/p/${merchant.projectId}`);
+    await page.waitForSelector('#input');
+    await page.fill('#input', 'ابنِ لي متجرًا ببطء');
+    await page.click('#send');
+    await expect.poll(async () => pick(await stateOf(), 'status'), { timeout: 30_000 }).toEqual({ busy: true });
+    await page.click('#live-stop');
+    await page.locator('#modal-sheet').getByRole('button', { name: 'أوقِف البناء' }).click();
+    await expect.poll(async () => pick(await stateOf(), 'status'), { timeout: 30_000 }).toEqual({ busy: false });
+    expect(pick(await stateOf(), 'resume')).toMatchObject({ allowed: true });
+    const resume = page.getByRole('button', { name: 'أكمِل البناء' }).first();
+    await expect.poll(() => resume.isEnabled(), { timeout: 15_000 }).toBe(true);
+    expect(await page.locator('#stage .stage-wait .busy-ring').first().isVisible().catch(() => false), 'the ring still turning').toBe(false);
+    expect((await page.locator('#stage').textContent()) ?? '').not.toContain('يُحمَّل مشروعك');
+  });
+
+  it('«أكمِل البناء» carries the build on to a version', async () => {
+    await page.getByRole('button', { name: 'أكمِل البناء' }).first().click();
+    await expect.poll(async () => (await versionsOf()).length, { timeout: 60_000 }).toBe(1);
+    await expect.poll(async () => pick(await stateOf(), 'status'), { timeout: 30_000 }).toEqual({ busy: false });
+    expect(pick(await stateOf(), 'resume')).toMatchObject({ allowed: false });
+  });
+});
+
+describe('the version list and the way back', () => {
+  it('lists a version for each build, and going back to the first makes a new one', async () => {
+    await page.fill('#input', 'غيّر اللون');
+    await page.click('#send');
+    await expect.poll(async () => (await versionsOf()).length, { timeout: 60_000 }).toBe(2);
+    await expect.poll(async () => pick(await stateOf(), 'status'), { timeout: 30_000 }).toEqual({ busy: false });
+    await page.click('#history-btn');
+    const rows = page.locator('#modal-sheet .list button');
+    await expect.poll(() => rows.count(), { timeout: 15_000 }).toBe(2);
+    await rows.last().click();
+    await expect.poll(async () => (await versionsOf()).length, { timeout: 30_000 }).toBe(3);
+  });
+});
+
+describe('publishing is one confirmation (audit 16)', () => {
+  it('shows the store’s address with «انشر», and one press makes the draft live', async () => {
+    await expect.poll(async () => pick(await stateOf(), 'publish'), { timeout: 30_000 }).toBe('stale');
+    await page.click('#publish-btn');
+    const dialog = page.locator('#modal-sheet');
+    await dialog.waitFor();
+    expect(await dialog.textContent()).toContain(`${merchant.subdomain}.stores.localhost`);
+    expect(await dialog.getByRole('button').count(), 'a button to publish and one to cancel, nothing else').toBeLessThanOrEqual(2);
+    await dialog.getByRole('button', { name: 'انشر', exact: true }).click();
+    await expect.poll(async () => pick(await stateOf(), 'publish'), { timeout: 30_000 }).toBe('live');
+    const store = await rig.store(`${merchant.subdomain}.stores.localhost`, '/');
+    expect(store.status).toBe(200);
+    const css = /\/assets\/[0-9a-f-]{36}\/theme\.css/u.exec(store.text)?.[0] ?? '';
+    expect((await rig.store(`${merchant.subdomain}.stores.localhost`, css)).text).toContain('m9-first');
+  });
+
+  it('had no script error', () => {
+    expect(problems).toEqual([]);
+  });
+});

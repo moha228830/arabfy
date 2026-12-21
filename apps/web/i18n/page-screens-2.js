@@ -46,6 +46,8 @@ export const PAGE_SCREENS_2 = {
   'رصيد وتكلفة ظاهران': 'Visible balance and cost',
   'رصيدك {0}. {1} شحن الرصيد': 'Your balance is {0}. {1} Top up',
   'رصيدك الآن {0}.': 'Your balance is now {0}.',
+  'رصيد باقتك هذا الشهر {0} · المتبقي {1}': 'Your plan\'s credit this month {0} · {1} left',
+  'انتهى رصيد باقتك لهذا الشهر — يتجدّد مع الدورة القادمة. موقعك المنشور يعمل كالمعتاد.': 'Your plan\'s credit for this month has run out — it renews with the next cycle. Your published site keeps running as usual.',
   'رصيدك لا يكفي للبناء': 'Your balance isn\'t enough to build',
   'رصيدك لا يكفي للبناء والتعديل.': 'Your balance isn\'t enough to build and edit.',
   'رصيدي': 'My balance',

@@ -15,6 +15,7 @@ import { STREAM_TIMINGS, streamRoutes, type StreamTimings } from './stream-route
 import { startRoutes } from './start-routes.ts';
 
 export { merchantPage } from './page-routes.ts';
+export { starterPreviews } from './preview-routes.ts';
 export { previewFrameSource } from '../application/page-policy.ts';
 export { installAttachmentBody } from './studio-routes.ts';
 export { STREAM_TIMINGS } from './stream-route.ts';

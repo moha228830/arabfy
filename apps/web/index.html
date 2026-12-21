@@ -2275,7 +2275,7 @@ button, [role="tab"], a { touch-action: manipulation; }
         <button class="bal-chip" id="balance-topup" type="button" title="شحن الرصيد">
           <span class="bal-label" id="balance-label">رصيدك</span>
           <strong id="balance-amount">—</strong>
-          <span class="bal-plus" id="balance-plus" aria-hidden="true">+</span>
+          <span class="bal-plus hidden" id="balance-plus" aria-hidden="true">+</span>
         </button>
         <button class="icon-btn bal-history" id="balance-history" type="button" title="سجلّ الاستهلاك" aria-label="سجلّ الاستهلاك">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
@@ -8593,7 +8593,48 @@ const publishFlow = createPublishFlow({
 });
 
 async function openPublishDialog() {
-  return publishFlow.open();
+  return PUBLISH_IN_ONE_STEP ? openPublishConfirm() : publishFlow.open();
+}
+
+/**
+ * «نشر» in Arabfy is one confirmation (spec 13.2): the store's draft goes live at the store's own address, so nobel's
+ * steps — an address, a hosting plan, a review, the release — have nothing left to ask. They stay in publish-flow.js.
+ */
+const PUBLISH_IN_ONE_STEP = true;
+
+function openPublishConfirm() {
+  const projectId = state.projectId;
+  if (!projectId) return;
+  openModal((sheet) => {
+    sheet.replaceChildren();
+    const address = (text) => Object.assign(document.createElement('p'), { className: 'note', dir: 'ltr', translate: false, textContent: text });
+    const row = Object.assign(document.createElement('div'), { className: 'row' });
+    const publish = Object.assign(document.createElement('button'), { className: 'primary', textContent: 'انشر' });
+    const cancel = Object.assign(document.createElement('button'), { className: 'bordered', textContent: 'إلغاء' });
+    cancel.onclick = closeModal;
+    publish.onclick = async () => {
+      publish.disabled = true;
+      cancel.disabled = true;
+      const done = await act(() => api(`/api/projects/${projectId}/publish`, { method: 'POST', body: {} }));
+      if (!done) {
+        publish.disabled = false;
+        cancel.disabled = false;
+        return;
+      }
+      const shown = done.liveUrl ?? state.liveUrl ?? '';
+      const close = Object.assign(document.createElement('button'), { className: 'primary', textContent: 'إغلاق' });
+      close.onclick = closeModal;
+      sheet.replaceChildren(
+        Object.assign(document.createElement('h2'), { textContent: 'موقعك يعمل' }),
+        Object.assign(address(shown), { className: 'note' }),
+        Object.assign(document.createElement('div'), { className: 'row' }),
+      );
+      sheet.lastElementChild.append(close);
+    };
+    row.append(publish, cancel);
+    sheet.append(Object.assign(document.createElement('h2'), { textContent: 'نشر الموقع' }), Object.assign(document.createElement('p'), { textContent: 'عنوان موقعك' }), address(state.liveUrl ?? ''), row);
+    publish.focus();
+  });
 }
 
 /** Kept only for the address-renaming helpers that still share its primitives. */
@@ -9438,6 +9479,22 @@ function paintBalanceCard(answer) {
   const card = $('balance-card');
   if (answer === undefined || answer.balance === undefined) { card.classList.add('hidden'); return; }
   const balance = answer.balance.balance;
+  // Arabfy sells no balance (spec 13.2): the server sends the plan's credit for the month, and the card says that and
+  // what is left of it. No «builds» sentence, no top-up.
+  if (typeof answer.monthly === 'number') {
+    const left = balanceText(balance);
+    const whole = balanceText(answer.monthly);
+    const said = balance <= 0
+      ? 'انتهى رصيد باقتك لهذا الشهر — يتجدّد مع الدورة القادمة. موقعك المنشور يعمل كالمعتاد.'
+      : `رصيد باقتك هذا الشهر ${whole} · المتبقي ${left}`;
+    $('balance-amount').textContent = `\u2066${left} / ${whole}\u2069`;
+    $('balance-topup').title = said;
+    $('balance-topup').setAttribute('aria-label', said);
+    $('balance-label').textContent = balance <= 0 ? 'انتهى الرصيد' : 'رصيدك';
+    card.classList.toggle('low', balance <= 0);
+    card.classList.remove('hidden');
+    return;
+  }
   const builds = answer.buildFloor > 0 ? Math.floor(balance / answer.buildFloor) : 0;
   const hint = balance <= 0
     ? 'انتهى رصيدك — اشحن لتواصل البناء والتعديل. موقعك المنشور يعمل كالمعتاد.'
@@ -9453,7 +9510,8 @@ function paintBalanceCard(answer) {
   card.classList.toggle('low', balance <= 0);
   card.classList.remove('hidden');
 }
-$('balance-topup').onclick = () => void openPointsDialog();
+// With nothing to buy (`payments: false`) the pill opens what there is to read: the statement.
+$('balance-topup').onclick = () => void (pointsState?.payments === false ? openStatement() : openPointsDialog());
 $('balance-history').onclick = () => void openStatement();
 
 /**
@@ -11625,12 +11683,20 @@ function stageWaiting() {
  * built is «building», and the site appears in this place as soon as its first page is written. The investor read
  * the old grey sentence about a development server, over a still stage, as a product that had hung.
  */
-function stageWaitWords(building) {
+function stageWaitWords(building, stopped = false) {
   const box = $('stage').querySelector('.stage-wait');
   if (!box) return;
   const title = box.querySelector('.stage-wait-title');
   const note = box.querySelector('.stage-wait-note');
-  if (title) title.textContent = building ? 'يُبنى موقعك…' : 'يُحمَّل مشروعك…';
+  // A build its owner stopped before the first page was written is not being waited on: nothing turns, and the
+  // sentence says what happened and the way on (the card in the chat carries «أكمِل البناء»).
+  if (stopped) {
+    if (title) title.textContent = 'أوقفتَ البناء';
+    if (note) note.textContent = 'ما كُتب حتّى الإيقاف محفوظ، لكنّ الموقع لم يكتمل. أكمِل البناء حين تريد، أو اكتب ما تريده في الأسفل.';
+    box.querySelector('.busy-ring')?.classList.add('hidden');
+    box.querySelector('.stage-wait-bar')?.classList.add('hidden');
+    return;
+  }  if (title) title.textContent = building ? 'يُبنى موقعك…' : 'يُحمَّل مشروعك…';
   if (note) note.textContent = building ? 'يظهر موقعك هنا فور كتابة صفحته الأولى.' : 'نجهّز موقعك للمعاينة، ويظهر هنا خلال لحظات.';
 }
 
@@ -12136,6 +12202,18 @@ function mountFrame(url) {
    */
   frame.sandbox = 'allow-scripts allow-forms allow-popups allow-same-origin';
   wrap.append(frame);
+  /**
+   * The wait goes on until the document is in. `.frame-wrap` is white, and the first render of a store takes a moment:
+   * for that moment the pane was a white box with nothing in it, which reads as a preview that failed (audit 20).
+   * The same ring and sentence the stage shows before a frame is mounted stay over the frame until it has loaded
+   * (or half a minute, so a document that never finishes cannot hide the frame for good).
+   */
+  const waiting = stageWaiting();
+  waiting.style.cssText = 'position:absolute;inset:0;z-index:1;background:var(--panel-3);';
+  wrap.append(waiting);
+  const loaded = () => waiting.remove();
+  frame.addEventListener('load', loaded, { once: true });
+  setTimeout(loaded, 30_000);
   $('stage').replaceChildren(wrap);
   // Before a paint, so the frame is never shown at the pane's width for a frame
   // and then snapped to the device's.
@@ -15783,7 +15861,7 @@ function startPolling() {
         return;
       }
       setPreview(preview);
-      stageWaitWords(status.busy === true);
+      stageWaitWords(status.busy === true, status.busy !== true && stopped !== undefined && stopped !== null);
       renderTaskProgress(generation);
       // On the same tick as the preview, because they answer one question
       // together: «here is the site, and here is what opens it». Every project

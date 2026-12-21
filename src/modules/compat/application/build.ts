@@ -8,6 +8,7 @@ import * as words from '../domain/studio-messages.ts';
 import type { CompatDeps } from './deps.ts';
 import { bodyOf, stringField } from './input.ts';
 import { Refusal } from './refusal.ts';
+import { requestOf } from './job-view.ts';
 import { actorOf, studioOf } from './studio-access.ts';
 
 /** Every scope an owner may ask a job for (spec 12.5): the editor's merchant is the owner. */
@@ -26,10 +27,14 @@ async function ownerOf(deps: CompatDeps, principal: Principal, rawId: string): P
 export async function sendPrompt(deps: CompatDeps, principal: Principal, rawId: string, raw: unknown): Promise<{ status: number; body: { accepted: true } }> {
   const { storeId, accountId } = await ownerOf(deps, principal, rawId);
   const studio = studioOf(deps);
-  const text = (stringField(bodyOf(raw), 'text') ?? '').trim();
-  if (text === '') throw new Refusal(400, words.PROMPT_EMPTY);
+  const body = bodyOf(raw);
   const jobs = await studio.jobs.recentJobs({ storeId, limit: 50 });
   const latest = jobs[0];
+  // «أكمِل البناء» sends no words: the platform writes them, from the request the merchant stopped.
+  const resuming = body['resume'] === true && (stringField(body, 'text') ?? '').trim() === '';
+  if (resuming && latest?.state !== 'cancelled') throw new Refusal(409, words.RESUME_NOTHING);
+  const text = resuming && latest !== undefined ? `${words.RESUME_REQUEST}\n${requestOf(latest)}` : (stringField(body, 'text') ?? '').trim();
+  if (text === '') throw new Refusal(400, words.PROMPT_EMPTY);
 
   if (latest?.state === 'waiting_answer') {
     // His answer is what a question waits on: the job goes on with it, no new job and no new charge for the asking.
