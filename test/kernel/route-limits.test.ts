@@ -3,7 +3,7 @@
 // told to wait (429 and Retry-After); everyone else, and the same address on another route, is not.
 import Fastify, { type FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { APP_IP_RULES, IP_WINDOW_MS, STOREFRONT_IP_RULES } from '../../src/compose/fair-use.ts';
+import { APP_IP_RULES, IP_WINDOW_MS, STOREFRONT_IP_RULES, storefrontRefusalPage } from '../../src/compose/fair-use.ts';
 import { createFixedClock } from '../../src/kernel/clock.ts';
 import { createSharedCounter } from '../../src/kernel/fair-use.ts';
 import { installRouteLimits, type RouteLimit } from '../../src/kernel/http/route-limits.ts';
@@ -96,5 +96,52 @@ describe('the routes of the program', () => {
       expect(rule.limit, rule.name).toBeGreaterThanOrEqual(10);
       expect(rule.windowMs, rule.name).toBe(IP_WINDOW_MS);
     }
+  });
+});
+
+describe('the answer past the cap (audit round 5)', () => {
+  const rules: readonly RouteLimit[] = [{ name: 'checkout', methods: ['POST'], path: /^\/checkout$/u, limit: 1, windowMs: 60_000 }];
+  const URLS = { scheme: 'http', platformDomain: 'localhost', storesDomain: 'stores.localhost', port: 3000 } as const;
+
+  async function refusedWith(headers: Record<string, string>, query = ''): Promise<Awaited<ReturnType<FastifyInstance['inject']>>> {
+    const clock = createFixedClock(START);
+    const app = Fastify({ logger: false });
+    installRouteLimits(app, { counter: createSharedCounter({ clock }), rules, page: storefrontRefusalPage(URLS) });
+    app.post('/checkout', (_request, reply) => reply.send('ok'));
+    await app.ready();
+    await app.inject({ method: 'POST', url: '/checkout', remoteAddress: '10.0.0.9' });
+    const refused = await app.inject({ method: 'POST', url: `/checkout${query}`, remoteAddress: '10.0.0.9', headers });
+    await app.close();
+    return refused;
+  }
+
+  it('is the store\'s notice page, in Arabic, for a browser, with Retry-After', async () => {
+    const refused = await refusedWith({ accept: 'text/html,application/xhtml+xml', 'accept-language': 'ar' });
+    expect(refused.statusCode).toBe(429);
+    expect(refused.headers['content-type']).toContain('text/html');
+    expect(refused.headers['retry-after']).toBe('50');
+    expect(refused.headers['content-security-policy']).toBeDefined();
+    expect(refused.body).toContain('dir="rtl"');
+    expect(refused.body).toContain('طلبات كثيرة');
+    expect(refused.body).toContain('بعد 1 دقيقة');
+    expect(refused.body).not.toContain('Too many requests');
+  });
+
+  it('is in English when the page asked for English, whatever the browser prefers', async () => {
+    const refused = await refusedWith({ accept: 'text/html', 'accept-language': 'ar' }, '?lang=en');
+    expect(refused.body).toContain('lang="en"');
+    expect(refused.body).toContain('Too many requests');
+    expect(refused.body).toContain('try again in 1 minute');
+  });
+
+  it('is data for a client that asks for JSON, and plain text for one that asks for nothing', async () => {
+    const json = await refusedWith({ accept: 'application/json' });
+    expect(json.statusCode).toBe(429);
+    expect(json.headers['content-type']).toContain('application/json');
+    expect(json.json()).toMatchObject({ code: 'error.limit', details: { retryAfterSeconds: 50 } });
+    expect(json.headers['retry-after']).toBe('50');
+    const bare = await refusedWith({});
+    expect(bare.headers['content-type']).toContain('text/plain');
+    expect(bare.body).toBe('Too many requests');
   });
 });
