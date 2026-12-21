@@ -32,6 +32,7 @@ const SUMMARY: StoreSummary = {
   currency: 'SAR',
   locale: 'ar',
   role: 'owner',
+  scopes: [],
   createdAt: WHEN,
 };
 const MEMBER: Member = { accountId: ID, role: 'staff', groups: [], createdAt: WHEN };
@@ -110,7 +111,7 @@ const CATALOG_DOUBLE: CatalogApi = {
   reserveStock: () => Promise.resolve([]),
   releaseStock: () => Promise.resolve([]),
   bulkUpdate: () => Promise.resolve({ updated: [], skipped: [] }),
-  importProducts: () => Promise.resolve({ applied: false, products: 0, variants: 0, errors: [], errorCount: 0 }),
+  importProducts: () => Promise.resolve({ applied: false, products: 0, variants: 0, errors: [], errorCount: 0, skipped: [], skippedCount: 0 }),
 };
 
 const MEDIA_OBJECT = {

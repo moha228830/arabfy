@@ -33,9 +33,9 @@ const PLANS_DOUBLE: PlansApi = {
   requestUpgrade: () => Promise.resolve({ requestedAt: WHEN }),
 };
 
-const SUMMARY: StoreSummary = { id: ID, name: 'double', subdomain: 'double-shop', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', createdAt: WHEN };
+const SUMMARY: StoreSummary = { id: ID, name: 'double', subdomain: 'double-shop', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', scopes: [], createdAt: WHEN };
 const STORE_ROW: StoreRow = { id: ID, name: 'double', subdomain: 'double-shop', status: 'active', ownerEmail: undefined, createdAt: WHEN, statusChangedAt: WHEN };
-const STORE_DETAIL: StoreDetail = { ...STORE_ROW, approvedAt: undefined, suspendedAt: undefined, closedAt: undefined, ownerEmailConfirmed: false, members: 1, jobs: 0, suspensionReason: undefined };
+const STORE_DETAIL: StoreDetail = { ...STORE_ROW, approvedAt: undefined, suspendedAt: undefined, closedAt: undefined, ownerEmailConfirmed: false, currency: 'SAR', locale: 'ar', members: 1, jobs: 0, suspensionReason: undefined };
 const EMPTY = { items: [], total: 0 } as const;
 const USAGE: UsageSummary = { todayMicroUsd: '0', dailyLimitMicroUsd: undefined, byStatus: {}, topAccounts: [] };
 const HEALTH: Health = {
@@ -92,6 +92,7 @@ const ADMIN_COMPLETE_DOUBLE: AdminCompleteApi = {
 
 const ADMIN_ACCESS_DOUBLE: AdminAccessApi = {
   currentEntry: () => Promise.resolve(undefined),
+  leaveEntry: () => Promise.resolve(),
   accessLog: () => Promise.resolve([]),
 };
 

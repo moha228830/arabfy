@@ -8,6 +8,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { merchantPage } from '../../src/modules/compat/http/routes.ts';
 import { createFixture } from '../support/http-fixture.ts';
@@ -231,6 +232,37 @@ describe('the files the page loads', () => {
     const { fx, get } = await serve(dir);
     expect((await get('/fonts/a.woff2')).statusCode).toBe(200);
     expect((await get('/fonts/a.txt')).statusCode).toBe(404);
+    await fx.server.close();
+  });
+});
+
+describe('the page’s text on the wire (audit 22)', () => {
+  const NAME = '/i18n/server-3.js';
+
+  it('is sent packed, smaller, with an etag of its own, to a browser that accepts it, and plain to one that does not', async () => {
+    const { fx, get } = await serve(WEB);
+    const plain = await get(NAME);
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(plain.headers['vary']).toBe('accept-encoding');
+    const size = plain.rawPayload.length;
+    const gz = await get(NAME, { 'accept-encoding': 'gzip, deflate' });
+    expect(gz.headers['content-encoding']).toBe('gzip');
+    expect(gunzipSync(gz.rawPayload).equals(plain.rawPayload), 'the same bytes once unpacked').toBe(true);
+    expect(gz.rawPayload.length).toBeLessThan(size / 3);
+    const br = await get(NAME, { 'accept-encoding': 'gzip, deflate, br' });
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(brotliDecompressSync(br.rawPayload).equals(plain.rawPayload)).toBe(true);
+    expect(new Set([plain.headers['etag'], gz.headers['etag'], br.headers['etag']]).size, 'three etags').toBe(3);
+    const again = await get(NAME, { 'accept-encoding': 'br', 'if-none-match': String(br.headers['etag']) });
+    expect(again.statusCode).toBe(304);
+    await fx.server.close();
+  });
+
+  it('leaves fonts as they are', async () => {
+    const { fx, get } = await serve(WEB);
+    const reply = await get('/fonts/tajawal-400-arabic.woff2', { 'accept-encoding': 'br, gzip' });
+    expect(reply.headers['content-encoding']).toBeUndefined();
+    expect(reply.headers['vary']).toBeUndefined();
     await fx.server.close();
   });
 });

@@ -514,7 +514,7 @@ export const PAGE_SCREENS_2 = {
   'متوقّف حتّى تشحن': 'Stopped until you top up',
   'متى يجهز؟': 'When will it be ready?',
   'مثال': 'Example',
-  'مثال: 50909048': 'Example: 50909048',
+  'مثال: +966 50 000 0000': 'Example: +966 50 000 0000',
   'مثال: متجر عطور كويتي فاخر، فيه صفحة لكل عطر وسلة مشتريات ودفع…': 'Example: a luxury Kuwaiti perfume store with a page for each perfume, a shopping cart and payment…',
   'مجاني': 'Free',
   'أساسي': 'Basic',

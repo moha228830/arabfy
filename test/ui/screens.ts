@@ -199,7 +199,6 @@ function checkoutScreens(): Screen[] {
         await page.locator('#f-phone').fill('+966501234567');
         await page.locator('#f-city').fill('الرياض');
         await page.locator('#f-line1').fill('شارع الملك فهد');
-        await page.locator('#f-zone_id').selectOption({ index: 0 });
         await page.locator('#f-coupon').fill('NOT-A-COUPON');
         await Promise.all([page.waitForNavigation(), page.locator('button[name="intent"][value="preview"]').click()]);
         await settle(page);

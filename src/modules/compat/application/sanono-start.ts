@@ -52,14 +52,15 @@ async function build(ctx: StartContext, principal: Principal, themeId: string, f
   try {
     const actor = await ctx.stores.actorIn(principal, store.id);
     if (actor === undefined) throw new Refusal(503, words.START_FAILED);
-    // What the storefront reads about the store itself: both names and the WhatsApp number. The
-    // language and the currency went in with the store; the hours are a setting of the theme.
+    // What the storefront reads about the store itself: both names, the WhatsApp number and the logo (shop.logo).
+    // The language and the currency went in with the store; the hours are a setting of the theme.
+    const logoMediaId = await keepLogo(ctx, actor, form);
     await ctx.stores.updateProfile(actor, {
       nameAr: form.storeName.ar,
       ...(form.storeName.en === undefined ? {} : { nameEn: form.storeName.en }),
       whatsapp: form.whatsapp,
+      ...(logoMediaId === undefined ? {} : { logoMediaId }),
     });
-    const logoMediaId = await keepLogo(ctx, actor, form);
     const applied = await ctx.starters.applyStarter({
       storeId: store.id,
       starterId: themeId,

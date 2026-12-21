@@ -74,8 +74,8 @@ describe('POST /api/service-requests', () => {
 
   it.each([
     ['an unknown kind', { kind: 'free-money' }, 'نوع الخدمة غير معروف.'],
-    ['a phone that is not one', { phone: 'call me' }, 'اكتب رقم هاتف صحيحًا نصلك عليه، مثل 50909048 أو 96550909048.'],
-    ['a phone that is too short', { phone: '12345' }, 'اكتب رقم هاتف صحيحًا نصلك عليه، مثل 50909048 أو 96550909048.'],
+    ['a phone that is not one', { phone: 'call me' }, 'اكتب رقم هاتف صحيحًا نصلك عليه، مثل +966 50 000 0000.'],
+    ['a phone that is too short', { phone: '12345' }, 'اكتب رقم هاتف صحيحًا نصلك عليه، مثل +966 50 000 0000.'],
     ['a need that says nothing', { need: 'نعم' }, 'اكتب ما تحتاجه بجملة أو جملتين على الأقل.'],
   ])('refuses %s in nobel’s words', async (_name, change, message) => {
     const reply = await visitor(ask(change));

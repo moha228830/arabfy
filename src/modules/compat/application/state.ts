@@ -25,7 +25,7 @@ export interface StateAnswer {
   readonly question?: ReturnType<typeof openQuestion>;
   readonly spend: { readonly steps: number; readonly requests: number; readonly input: number; readonly output: number };
   readonly turnSpend?: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number };
-  readonly stopped?: { readonly spend: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number } };
+  readonly stopped?: { readonly at: number; readonly spend: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number } };
   readonly workMs?: number;
   readonly preview: { readonly state: 'ready'; readonly label: string; readonly url?: string };
   readonly publish: 'never' | 'live' | 'stale';
@@ -85,7 +85,7 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
     ...(question === undefined ? {} : { question }),
     spend: { steps: latest?.job.modelRequests ?? 0, requests: latest?.job.modelRequests ?? 0, input: 0, output: 0 },
     ...(turn === undefined ? {} : { turnSpend: turn, workMs: turn.elapsedMs }),
-    ...(latest?.job.state === 'cancelled' && turn !== undefined ? { stopped: { spend: turn } } : {}),
+    ...(latest?.job.state === 'cancelled' && turn !== undefined ? { stopped: { at: latest.job.stateSince.getTime(), spend: turn } } : {}),
     preview,
     publish: !livePublished ? 'never' : shownVersion === publishedId ? 'live' : 'stale',
     liveUrl: storeOrigin(deps.urls, store.subdomain),

@@ -72,6 +72,14 @@ describe('a stopped build (audit 17)', () => {
     expect(field(state, 'resume')).toMatchObject({ allowed: true });
   });
 
+  it('says when it was stopped, as a number of milliseconds the page can subtract (the elapsed clock read NaN)', async () => {
+    await stoppedFirstBuild();
+    const state = (await w.call('GET', `${base()}/state`)).body;
+    const at = field(field(state, 'stopped'), 'at');
+    expect(typeof at).toBe('number');
+    expect(Number.isFinite(at)).toBe(true);
+  });
+
   it('offers nothing to resume when nothing was stopped, while one works, or after a good build', async () => {
     expect(field(field((await w.call('GET', `${base()}/state`)).body, 'resume'), 'allowed')).toBe(false);
     await w.call('POST', `${base()}/prompt`, { text: 'متجر عطور' });

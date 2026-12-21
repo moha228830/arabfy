@@ -100,7 +100,6 @@ export async function seedMerchant(arabfy: Arabfy, browser: Browser, email: stri
     await shopper.getByLabel('رقم الجوال').fill(SHOPPER.phone);
     await shopper.getByLabel('المدينة').fill(SHOPPER.city);
     await shopper.getByLabel('العنوان', { exact: true }).fill(SHOPPER.address);
-    await shopper.getByLabel('الدفع عند الاستلام').check();
     await shopper.getByRole('button', { name: 'تأكيد الطلب' }).click();
     await shopper.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}$/u);
     const text = await shopper.locator('body').innerText();

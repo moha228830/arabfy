@@ -1,5 +1,5 @@
 // M9 (audit 19): the page's first load asks for nothing the platform answers with a 404, and the old
-// addresses its links point at (`/guide`, `/terms`, `/privacy`, `/support`, `/pricing`) lead somewhere real.
+// addresses its links point at (`/guide`, `/terms`, `/privacy`, `/refund`) lead somewhere real, and `/support` and `/pricing` answer a 404 page.
 // Run in the `browser` service.
 import { request } from 'node:http';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -49,7 +49,7 @@ describe('the old addresses', () => {
   const MOVED: readonly (readonly [string, string])[] = [
     ['/terms', '/legal/terms'],
     ['/privacy', '/legal/privacy'],
-    ['/refund', '/legal/terms'],
+    ['/refund', '/legal/refund'],
   ];
   for (const [from, to] of MOVED) {
     it(`${from} moves for good to ${to}`, async () => {
@@ -57,9 +57,8 @@ describe('the old addresses', () => {
     });
   }
 
-  it('/guide, /support and /pricing go home for now (they have no page yet), not to a 404', async () => {
-    for (const path of ['/guide', '/support', '/pricing']) {
-      expect(await answer(path), path).toEqual({ status: 302, where: '/' });
-    }
+  it('/guide is a page, and /support and /pricing are a 404 page rather than a move home', async () => {
+    expect(await answer('/guide')).toEqual({ status: 200, where: '/' });
+    for (const path of ['/support', '/pricing']) expect((await answer(path)).status, path).toBe(404);
   });
 });

@@ -148,6 +148,7 @@
 | --- | --- |
 | `DELETE /api/projects/:id/attachments` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `DELETE /api/projects/:id/delete` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `DELETE /v1/impersonation` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/account/email` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /api/auth/providers` | أي أحد بلا جلسة |
 | `GET /api/examples` | أي أحد بلا جلسة |

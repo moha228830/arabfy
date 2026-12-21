@@ -3,6 +3,7 @@
 // against closed lists before they get here.
 import { ACCEPTABLE_USE } from './legal-aup.ts';
 import { PRIVACY } from './legal-privacy.ts';
+import { REFUND } from './legal-refund.ts';
 import { TERMS } from './legal-terms.ts';
 import { escapeHtml, pageHtml, paragraphsOf } from './html.ts';
 import { LEGAL_KINDS, type LegalDocument, type LegalKind, type LegalLanguage } from './legal-types.ts';
@@ -10,6 +11,7 @@ import { LEGAL_KINDS, type LegalDocument, type LegalKind, type LegalLanguage } f
 const DOCUMENTS: Readonly<Record<LegalKind, LegalDocument>> = {
   terms: TERMS,
   privacy: PRIVACY,
+  refund: REFUND,
   'acceptable-use': ACCEPTABLE_USE,
 };
 

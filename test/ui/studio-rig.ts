@@ -21,6 +21,7 @@ import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/mes
 import { createHttpServer } from '../../src/kernel/http/server.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { createUuidV7Generator } from '../../src/kernel/ids.ts';
+import { legalPages } from '../../src/compose/legal.ts';
 import { compatRoutes, installAttachmentBody, merchantPage, previewFrameSource } from '../../src/modules/compat/http/routes.ts';
 import { DEFAULT_ATTEMPT_POLICY, createIdentity, createSessionAuthenticator, type MailSender, type PasswordHasher } from '../../src/modules/identity/index.ts';
 import { createPostgresIdentityStore } from '../../src/modules/identity/infra/postgres-identity-store.ts';
@@ -195,6 +196,7 @@ export async function startStudioRig(options: StudioRigOptions): Promise<StudioR
   installAttachmentBody(server.app);
   await server.register(compatRoutes({ identity, stores: storesService, clock, urls, studio: runtime.studio }, { pollMs: 150, keepAliveMs: 5000 }));
   await server.register(merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(urls)] }));
+  await server.register(legalPages(urls));
   await server.ready();
   platform = (req, res) => server.app.routing(req, res);
 

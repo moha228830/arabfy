@@ -2,7 +2,7 @@
 // Pure data; the texts live beside it (legal-terms.ts, legal-privacy.ts,
 // legal-aup.ts) so a reviewer reads one document in one file.
 
-export const LEGAL_KINDS = ['terms', 'privacy', 'acceptable-use'] as const;
+export const LEGAL_KINDS = ['terms', 'privacy', 'refund', 'acceptable-use'] as const;
 export type LegalKind = (typeof LEGAL_KINDS)[number];
 
 export const LEGAL_LANGUAGES = ['ar', 'en'] as const;

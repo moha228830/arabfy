@@ -16,6 +16,18 @@ One bullet per file, then what changed in it. Everything else the page hides, it
   - `mountFrame` keeps the stage's own wait (ring and sentence) over the preview frame until the frame has loaded, so the frame's white box is never shown empty;
   - `stageWaitWords` takes a second argument: after a stop, with nothing built, the preview wait reads «أوقفتَ البناء» and stops turning, instead of «يُحمَّل مشروعك…» forever.
 - `index.html` — the live stream is opened with a one-use ticket (spec 8, IDN-8), not with the session token in the address: `startStream` asks `POST /api/stream-ticket` first and opens `/events?ticket=`; `stopStream` and a newer `startStream` drop a ticket still on its way.
-- `i18n/page-screens-2.js` — two new sentences of the balance pill (the plan's credit this month, and its being spent) with their English; every other sentence of the changes above already had one.
+- `i18n/page-screens-2.js` — the English of the phone example («مثال: +966 50 000 0000»), and two new sentences of the balance pill (the plan's credit this month, and its being spent) with their English; every other sentence of the changes above already had one.
+- `index.html` — M10, from the browser audit (nothing else about the look or the behaviour moves):
+  - the phone example of «اطلب موقعك» (`#order-phone`, `#svc-phone`) and the sentence that refuses a bad number read «+966 50 000 0000» (a placeholder of zeros in the international form, not anyone's number), not a Qatari-looking 50909048: Arabfy is for every market, and the page and the server (`normalizePhone`) accept 7 to 15 digits with an optional «+»;
+  - the «قريبًا» ribbon is gone from «إدارة المخازن» in the family section (landing and home): stock per variant, taken at each order and given back, is built (spec 9.2). Every other ribbon stays: the suite banner, «تاجر في سنونو؟» (spec 12.1), the point of sale, the Snoonu sync, accounting, loyalty, map reviews, WhatsApp offers and «تقارير لحظية» (the panel's home shows today's and the week's sales and the alerts, which is not what that card promises);
+  - «الشروحات» stays and now opens a real page, `/guide`, which the server draws (`src/modules/compat/application/site-pages.ts`) with the parts the page's guide band links to; the band's «الوضع المتقدّم» link (two copies) gets the `hidden` class, because Arabfy has no advanced mode and so no such part;
+  - going back to a version asks in the page's own sheet (`askRevert`: the version named, what going back does, «ارجع إلى هذه النسخة» and «ألغِ», which returns to the list) instead of the browser's `confirm()`; a refused rollback returns to the list. Nothing else of the version list changes. The other `confirm()` calls of the page (the bulk actions, disconnecting an account, the unsaved file, the plan step, the archived project) are on screens Arabfy does not show a merchant and stay as nobel has them.
+- `i18n.js` — in English, the links to the guide (`/guide…`) carry `lang=en` the way the policy links already do, so the guide opens in the language of the page; their `#` part is kept.
+- `i18n/page-screens-1.js` — the English of the three sentences of the rollback sheet and of the phone sentence's new example.
+- `order-site.js` — the sentence that refuses a bad phone number carries the same neutral example as the page's.
 
 Not yet changed, and owed to m6 with the editor: the tab-bar button «متجري» (spec 13.2).
+
+## Start form font samples (audit 23)
+
+The start form drew its font samples from fonts.googleapis.com, which the page policy (font-src 'self') refuses. It now links `/_fonts/<family>.css`, the platform's own OFL fonts (themes/_fonts), served on the page's host.
