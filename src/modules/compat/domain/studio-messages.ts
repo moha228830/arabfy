@@ -39,6 +39,7 @@ export const VERSION_NOT_FOUND = 'لا نسخة بهذا الرقم لهذا ا�
 export const VERSION_NOT_PUBLISHABLE = 'هذه النسخة لا تصلح للنشر الآن.';
 export const PUBLISH_NOTHING = 'لا شيء لتنشره بعد — اطلب من الذكاء بناء متجرك أولًا.';
 export const PUBLISH_RECHECK = 'لم تجتز هذه النسخة فحص النشر على بيانات متجرك الحالية. عدّلها ثم انشر.';
+export const DRAFT_MOVED = 'تغيّرت مسودتك أثناء ذلك، فلم يُكتب فوق عملك. أعد فتح الصفحة وحاول مرة أخرى.';
 export const PUBLISH_CONFLICT = 'نشرٌ آخر جارٍ لهذا المتجر. أعد المحاولة بعد لحظة.';
 export const TIER_UNKNOWN = 'هذا المستوى غير متاح.';
 export const STREAM_TICKET_MISSING = 'انتهت الجلسة';

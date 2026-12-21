@@ -36,9 +36,9 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
     async insertJob(job) {
       // The partial unique index is the one-active-job rule; a conflict on it is "not inserted".
       const r = await sql`
-        INSERT INTO build_jobs (store_id, id, account_id, kind, request, base_theme_version_id, created_at, state_since)
+        INSERT INTO build_jobs (store_id, id, account_id, kind, request, base_theme_version_id, ui_locale, created_at, state_since)
         VALUES (${storeId}, ${job.id}, ${job.accountId}, ${job.kind}, ${job.request},
-                ${job.baseThemeVersionId ?? null}::uuid, ${job.createdAt}, ${job.createdAt})
+                ${job.baseThemeVersionId ?? null}::uuid, ${job.uiLocale ?? null}, ${job.createdAt}, ${job.createdAt})
         ON CONFLICT (store_id) WHERE state IN ('queued', 'running', 'waiting_answer', 'gating', 'repairing') DO NOTHING`.execute(tx);
       return (r.numAffectedRows ?? 0n) === 1n;
     },

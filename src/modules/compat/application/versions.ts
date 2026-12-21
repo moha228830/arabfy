@@ -1,6 +1,6 @@
 // The version list, the way back and publishing (spec 11.4, 12.2 rule 8, 13.3). A result of a
-// build is a draft first; «نشر» makes the newest passed version the live one, and «الرجوع»
-// saves an earlier version's files as a new version, so nothing is ever erased (the page says so).
+// build is the working draft first; «نشر» makes the working draft's head the live version, and «الرجوع»
+// copies an earlier version into a new working draft, so nothing is ever erased (the page says so).
 import type { Principal } from '../../../kernel/actor.ts';
 import { storeOrigin } from '../../../kernel/http/urls.ts';
 import type { StoreSummary } from '../../stores/index.ts';
@@ -40,8 +40,12 @@ export async function revertVersion(deps: CompatDeps, principal: Principal, rawI
   if (versionId === '') throw new Refusal(400, words.VERSION_MISSING);
   const rows = await studio.versions.list(actor.storeId);
   if (!rows.some((row) => row.id === versionId)) throw new Refusal(404, words.VERSION_NOT_FOUND);
-  const reverted = await studio.versions.revertTo(actor.storeId, versionId);
-  if (!reverted.ok) throw new Refusal(reverted.reason === 'not_found' ? 404 : 409, reverted.reason === 'not_found' ? words.VERSION_NOT_FOUND : words.PUBLISH_RECHECK);
+  const reverted = await studio.versions.revertTo(actor.storeId, versionId, { kind: actor.kind === 'owner' || actor.kind === 'staff' || actor.kind === 'platform_admin' ? actor.kind : 'owner', id: actor.id });
+  if (!reverted.ok) {
+    const refusal = { not_found: [404, words.VERSION_NOT_FOUND], gate_failed: [409, words.PUBLISH_RECHECK], draft_moved: [409, words.DRAFT_MOVED] } as const;
+    const [status, message] = refusal[reverted.reason];
+    throw new Refusal(status, message);
+  }
   return { version: { id: reverted.versionId } };
 }
 
@@ -55,10 +59,11 @@ export async function publishDraft(deps: CompatDeps, principal: Principal, rawId
   const actor = await actorOf(deps, principal, rawId);
   if (actor.kind !== 'owner') throw new Refusal(403, 'هذا الإجراء لصاحب المتجر وحده.');
   const studio = studioOf(deps);
-  const [draft] = await studio.versions.list(actor.storeId);
+  // «نشر» publishes what the page shows: the working draft's head. With no draft waiting, the live version is already it.
+  const draft = await studio.versions.head(actor.storeId);
   if (draft === undefined) throw new Refusal(409, words.PUBLISH_NOTHING);
   const store = await summaryOf(deps, principal, actor.storeId);
-  if (draft.status === 'published') return { liveUrl: storeOrigin(deps.urls, store.subdomain), storeStatus: store.status };
+  if (draft.kind === 'published') return { liveUrl: storeOrigin(deps.urls, store.subdomain), storeStatus: store.status };
   const outcome = await studio.versions.publish(actor.storeId, draft.id);
   if (!outcome.ok) {
     const refusal = {

@@ -47,6 +47,8 @@ export interface JobRecord {
   readonly themeChanged: boolean;
   readonly dataChanged: boolean;
   readonly baseThemeVersionId: string | undefined;
+  /** The page language the merchant asked in; absent on jobs made before it was kept. */
+  readonly uiLocale?: 'ar' | 'en' | undefined;
   /** Set only on a succeeded job: the version it offers for publishing. */
   readonly resultThemeVersionId: string | undefined;
   readonly leaseOwner: string | undefined;
@@ -74,6 +76,7 @@ export interface NewJob {
   readonly kind: JobKind;
   readonly request: string;
   readonly baseThemeVersionId: string | undefined;
+  readonly uiLocale?: 'ar' | 'en' | undefined;
   readonly createdAt: Date;
 }
 

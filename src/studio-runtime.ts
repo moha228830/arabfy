@@ -13,8 +13,7 @@ import type { Database } from './kernel/db/index.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
 import type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier, TierChoices } from './modules/compat/index.ts';
 import { Refusal } from './modules/compat/application/refusal.ts';
-import { createGateRecheck, createThemeEditorSave, createThemePublisher, createThemeVersions, LIMITS, loadStoredTheme, runGate, type ThemeEditorSave, type ThemePublisher, type ThemeVersions } from './modules/themes/index.ts';
-import { createPostgresBuildJobActivity } from './modules/themes/infra/postgres-build-job-activity.ts';
+import { createGateRecheck, createThemePublisher, createThemeVersions, createWorkingDraft, LIMITS, loadStoredTheme, runGate, type ThemePublisher, type ThemeVersions, type WorkingDraft } from './modules/themes/index.ts';
 import { createPreviewTokens } from './modules/themes/application/preview-token.ts';
 import { createPostgresThemeVersions } from './modules/themes/infra/data/postgres-theme-versions.ts';
 import { createGateDeps, createPlaywrightChecks } from './modules/themes/infra/gate/index.ts';
@@ -45,6 +44,8 @@ const BASE_THEME_DIR = fileURLToPath(new URL('../themes/base/', import.meta.url)
 /** What the page is told a build is expected to cost, in its units (1000 to the dollar): half a dollar. */
 const BUILD_FLOOR_UNITS = 500;
 const TIER_ID = 'standard';
+/** The states of a job that is still working on a store (the editors are read-only meanwhile, THM-19). */
+const ACTIVE_JOB_STATES: ReadonlySet<string> = new Set(['queued', 'running', 'waiting_answer', 'gating', 'repairing']);
 
 /** Stand-ins a test may give instead of the real thing. Refused when NODE_ENV is production. */
 export interface StudioSeams {
@@ -83,6 +84,8 @@ export interface StudioRuntime {
   /** The themes' versions and publisher the runtime built: the ready themes' start uses the same ones. */
   readonly themes: ThemeVersions;
   readonly publisher: ThemePublisher;
+  /** The store's one working draft: the ready themes' start and the shape editor use it too. */
+  readonly drafts: WorkingDraft;
   /** Starts taking jobs from the queue. */
   start(): void;
   /** Stops taking jobs and waits for the ones running. */
@@ -119,22 +122,27 @@ function memoryTierChoices(): TierChoices {
 /** What the merchant is told when he saves while a build runs on his store (THM-19). */
 const BUILD_RUNNING = 'يعمل الذكاء على متجرك الآن. انتظر حتى ينتهي ثم أعد المحاولة.';
 
-function versionsOf(themes: ThemeVersions, editor: ThemeEditorSave, list: CompatVersions['list'], publisher: ThemePublisher): CompatVersions {
+function versionsOf(drafts: WorkingDraft, jobs: Jobs, list: CompatVersions['list']): CompatVersions {
   return {
     list,
-    async publish(storeId, versionId) {
-      const result = await publisher.publish(storeId, versionId);
-      return result.ok ? { ok: true } : { ok: false, reason: result.reason };
+    async head(storeId) {
+      const head = await drafts.head(storeId);
+      return head === undefined ? undefined : { id: head.versionId, kind: head.kind };
     },
-    async revertTo(storeId, versionId) {
-      const theme = await loadStoredTheme(themes, storeId, versionId);
-      if (theme === undefined) return { ok: false, reason: 'not_found' };
-      // The earlier files become a new version, judged by the same gate: nothing is erased, and the draft moves back.
+    async publish(storeId, versionId) {
+      const result = await drafts.publish(storeId, versionId);
+      if (result.ok) return { ok: true };
+      const reason = { not_found: 'not_found', nothing_to_publish: 'not_publishable', draft_moved: 'conflict', recheck_failed: 'recheck_failed' } as const;
+      return { ok: false, reason: reason[result.reason] };
+    },
+    async revertTo(storeId, versionId, by) {
       // The merchant's own save: refused with a 409 while a build job runs on the store, because the job builds on the version it started from.
-      const result = await editor.save({ storeId, parentId: versionId, theme });
-      if (!result.ok) throw new Refusal(409, BUILD_RUNNING);
-      const saved = result.saved;
-      return saved.status === 'passed' ? { ok: true, versionId: saved.versionId } : { ok: false, reason: 'gate_failed' };
+      const [running] = await jobs.recentJobs({ storeId, limit: 1 });
+      if (running !== undefined && ACTIVE_JOB_STATES.has(running.state)) throw new Refusal(409, BUILD_RUNNING);
+      // A copy of the old version (files and pictures) on top of the head: the working draft, never published by this.
+      const result = await drafts.restore(storeId, versionId, { actorKind: by?.kind ?? 'owner', actorId: by?.id });
+      if (!result.ok) return { ok: false, reason: result.reason };
+      return result.status === 'passed' ? { ok: true, versionId: result.versionId } : { ok: false, reason: 'gate_failed' };
     },
   };
 }
@@ -146,20 +154,18 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     throw new Error('a stand-in engine, workshop or browser is not allowed in production');
   }
   const clock = input.clock ?? systemClock;
-  const jobs = createJobs({ store: createPostgresJobStore(db), clock });
   const usage = createPostgresUsage(db);
   const caps = capsOf(config);
 
   const themeStore = createPostgresThemeVersions(db);
   const gateDeps = createGateDeps({ renderer: input.renderer, browser: seams.browser ?? createPlaywrightChecks() });
   const themes = createThemeVersions({ store: themeStore, gate: (gateInput) => runGate(gateInput, gateDeps) });
-  const publisher = createThemePublisher({
-    store: createPostgresPublishStore(db),
-    recheck: createGateRecheck({
-      gate: gateDeps,
-      loadTheme: (storeId, versionId) => loadStoredTheme(themeStore, storeId, versionId),
-    }),
-  });
+  const publishStore = createPostgresPublishStore(db);
+  const recheck = createGateRecheck({ gate: gateDeps, loadTheme: (storeId, versionId) => loadStoredTheme(themeStore, storeId, versionId) });
+  const publisher = createThemePublisher({ store: publishStore, recheck });
+  const drafts = createWorkingDraft({ versions: themes, store: publishStore, recheck });
+  // Every job records the head it was queued on, whoever queued it (spec 11.4.1).
+  const jobs = createJobs({ store: createPostgresJobStore(db), clock, headOf: async (storeId) => (await drafts.head(storeId))?.versionId });
 
   const workshops =
     seams.workshops ?? input.workshopProvider ?? createDockerWorkshopProvider({ image: input.workshopImage ?? process.env['ARABFY_WORKSHOP_IMAGE'] ?? 'arabfy-workshop:dev' }, createDockerApi({ socketPath: '/var/run/docker.sock' }));
@@ -171,7 +177,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     workshops,
     engine,
     versions: themes,
-    publisher,
+    drafts,
     baseThemeDir: BASE_THEME_DIR,
     modelId: config.openrouterModel,
     ports: input.ports,
@@ -194,7 +200,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     balance: createPostgresBalance(db, caps, { planCredit: true }),
     statement: createPostgresUsageStatement(db),
     spentOnJob: (storeId, jobId) => usage.forJob(storeId, jobId),
-    versions: versionsOf(themes, createThemeEditorSave({ versions: themes, jobs: createPostgresBuildJobActivity(db) }), (storeId) => listVersions(db, storeId), publisher),
+    versions: versionsOf(drafts, jobs, (storeId) => listVersions(db, storeId)),
     previews,
     tiers: [TIER],
     defaultTierId: TIER_ID,
@@ -202,5 +208,5 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     buildFloorUnits: BUILD_FLOOR_UNITS,
     previewIdleMs: seams.previewIdleMs ?? LIMITS.previewTokenTtlMs,
   };
-  return { studio: compat, jobs, runner, themes, publisher, start: () => runner.start(), stop: () => runner.stop() };
+  return { studio: compat, jobs, runner, themes, publisher, drafts, start: () => runner.start(), stop: () => runner.stop() };
 }

@@ -168,8 +168,8 @@ export function messagesOf({ job, events }: JobWithEvents, versionLabel: string 
   return out;
 }
 
-/** The language a job is told in: the one its request was written in. */
-export const languageOf = (job: JobRecord): Language => languageOfRequest(requestOf(job));
+/** The language a job is told in: the page language the merchant asked in, kept with the job; for an older job, the one its request was written in. */
+export const languageOf = (job: JobRecord): Language => job.uiLocale ?? languageOfRequest(requestOf(job));
 
 /** The one sentence about the project's state, from the latest job and whether anything was ever built. */
 export function verdictOf(latest: JobRecord | undefined, built: boolean): Verdict {

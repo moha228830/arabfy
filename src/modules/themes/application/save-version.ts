@@ -7,6 +7,7 @@
 import { newId } from '../../../kernel/ids.ts';
 import { CONTRACT_VERSION } from '../domain/contract.ts';
 import { gatePassed, type GateResult } from '../domain/gate-types.ts';
+import { UNKNOWN_PROVENANCE, clipSummary, type Provenance } from '../domain/provenance.ts';
 import type { ThemeSource } from '../domain/render-types.ts';
 import { NO_BINARIES, type ThemeBinaries } from '../domain/theme-binaries.ts';
 import type { GateInput, GateTheme } from './gate/types.ts';
@@ -19,6 +20,15 @@ export interface NewDraft {
   readonly contractVersion: number;
   readonly files: ThemeSource;
   readonly binaries: ThemeBinaries;
+  readonly provenance: Provenance;
+}
+
+/** One row of a store's history (spec 11.4.1): every version, whatever became of it. */
+export interface VersionHistoryRow {
+  readonly id: string;
+  readonly status: 'draft' | 'passed' | 'failed' | 'published' | 'superseded';
+  readonly provenance: Provenance;
+  readonly createdAt: Date;
 }
 
 /** The theme versions of a store, in the database. The status rules themselves are the database's. */
@@ -33,6 +43,8 @@ export interface ThemeVersionStore {
   binaries(storeId: string, versionId: string): Promise<ThemeBinaries | undefined>;
   /** The store's published version, if any. */
   publishedId(storeId: string): Promise<string | undefined>;
+  /** Every version of the store, newest first. */
+  history(storeId: string, limit: number): Promise<readonly VersionHistoryRow[]>;
 }
 
 export interface SaveVersionInput {
@@ -40,6 +52,10 @@ export interface SaveVersionInput {
   /** The version this one was built from. */
   readonly parentId?: string;
   readonly theme: GateTheme;
+  /** How this version came to be; an older caller that names nothing is recorded as an edit by the platform. */
+  readonly provenance?: Provenance;
+  /** The id the new version takes, when the caller needs it before the save (the editor's pictures are addressed under it). */
+  readonly versionId?: string;
 }
 
 export interface SavedVersion {
@@ -56,6 +72,7 @@ export interface ThemeVersions {
   /** The binary files of a version, or undefined when the store has no such version. */
   binaries(storeId: string, versionId: string): Promise<ThemeBinaries | undefined>;
   publishedId(storeId: string): Promise<string | undefined>;
+  history(storeId: string, limit: number): Promise<readonly VersionHistoryRow[]>;
 }
 
 export interface ThemeVersionsDeps {
@@ -70,7 +87,7 @@ export function createThemeVersions(deps: ThemeVersionsDeps): ThemeVersions {
   const makeId = deps.newId ?? newId;
   return {
     async save(input) {
-      const id = makeId();
+      const id = input.versionId ?? makeId();
       await store.createDraft({
         storeId: input.storeId,
         id,
@@ -78,6 +95,7 @@ export function createThemeVersions(deps: ThemeVersionsDeps): ThemeVersions {
         contractVersion: CONTRACT_VERSION,
         files: input.theme.files,
         binaries: input.theme.binaryContents ?? NO_BINARIES,
+        provenance: { ...(input.provenance ?? UNKNOWN_PROVENANCE), summary: clipSummary(input.provenance?.summary) },
       });
       const publishedId = await store.publishedId(input.storeId);
       const publishedFiles = publishedId === undefined ? undefined : await store.files(input.storeId, publishedId);
@@ -93,5 +111,6 @@ export function createThemeVersions(deps: ThemeVersionsDeps): ThemeVersions {
     files: (storeId, versionId) => store.files(storeId, versionId),
     binaries: (storeId, versionId) => store.binaries(storeId, versionId),
     publishedId: (storeId) => store.publishedId(storeId),
+    history: (storeId, limit) => store.history(storeId, limit),
   };
 }

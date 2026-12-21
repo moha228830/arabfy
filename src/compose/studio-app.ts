@@ -20,7 +20,7 @@ import { createJobDataCheck } from '../modules/studio/application/data/job-data-
 import type { ExtractRunner } from '../modules/studio/application/extract/index.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import { createToolAuditLog } from '../modules/studio/infra/tools/audit-log.ts';
-import { STARTER_FONTS, createStarters } from '../modules/themes/index.ts';
+import { STARTER_FONTS, createEditorDraft, createStarters, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
 import { createFolderCatalog, THEMES_DIR } from '../modules/themes/infra/starters/folder-catalog.ts';
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
@@ -55,6 +55,8 @@ export interface StudioInput {
 export interface ComposedStudio {
   /** What the compatibility routes are given as `studio`. */
   readonly studio: CompatStudio;
+  /** The shape editor's head, save, publish and discard over the one working draft (spec 11.4.1). */
+  readonly editorDraft: ThemeEditorHeads & ThemeEditorDraftPort;
   /** What the three other ways in, and the error reports, are given. */
   readonly start: StartDeps;
   readonly relay: FastifyInstance;
@@ -88,8 +90,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   });
   const starters = createStarters({
     catalog: createFolderCatalog({ dir: THEMES_DIR }),
-    versions: runtime.themes,
-    publisher: runtime.publisher,
+    drafts: runtime.drafts,
     log: (event, details) => logLine(`starter.${event}`, details),
   });
   const toolAudit = createToolAuditLog(createPostgresAudit({ db, clock: systemClock }), { onError: (error) => logLine('tool.audit_failed', { name: error instanceof Error ? error.name : 'unknown' }) });
@@ -111,6 +112,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   };
   return {
     studio: withRollbackRecorded(runtime.studio, input.funnel, systemClock),
+    editorDraft: createEditorDraft({ drafts: runtime.drafts, versions: runtime.themes }),
     start,
     relay: servers.relay,
     tools: servers.tools,

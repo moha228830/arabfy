@@ -23,6 +23,12 @@ export interface CompatPreviewLinks {
 
 export type PublishOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: 'not_found' | 'not_publishable' | 'recheck_failed' | 'conflict' };
 
+/** The version every edit starts from and the page shows (spec 11.4.1): the working draft, or the live version when none waits. */
+export interface CompatHead {
+  readonly id: string;
+  readonly kind: 'working' | 'published';
+}
+
 /** One theme version of a store as the editor lists it: only the ones that passed the gate are offered. */
 export interface VersionRow {
   readonly id: string;
@@ -34,15 +40,17 @@ export interface VersionRow {
   readonly changedFiles: number | undefined;
 }
 
-export type RevertOutcome = { readonly ok: true; readonly versionId: string } | { readonly ok: false; readonly reason: 'not_found' | 'gate_failed' };
+export type RevertOutcome = { readonly ok: true; readonly versionId: string } | { readonly ok: false; readonly reason: 'not_found' | 'gate_failed' | 'draft_moved' };
 
 export interface CompatVersions {
   /** The store's versions that passed the gate, newest first. The first is the draft the preview shows (spec 12.2 rule 8). */
   list(storeId: string): Promise<readonly VersionRow[]>;
-  /** Makes a passed version the live one. */
+  /** The head of the store's working draft, or its live version when no draft waits; undefined before any version exists. */
+  head(storeId: string): Promise<CompatHead | undefined>;
+  /** Publishes the working draft's head (which must be `versionId`) and empties the draft. */
   publish(storeId: string, versionId: string): Promise<PublishOutcome>;
-  /** Saves the files of an earlier version as a new version, which becomes the draft; nothing is erased. */
-  revertTo(storeId: string, versionId: string): Promise<RevertOutcome>;
+  /** Copies an earlier version (files and pictures) into a new version that becomes the working draft; nothing is erased and nothing is published. */
+  revertTo(storeId: string, versionId: string, by?: { readonly kind: 'owner' | 'staff' | 'platform_admin'; readonly id: string }): Promise<RevertOutcome>;
 }
 
 /** The tier each store picked (`PUT /api/projects/:id/tier`), kept per store so it outlives a restart. */

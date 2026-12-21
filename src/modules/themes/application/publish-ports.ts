@@ -23,6 +23,10 @@ export interface PublishTransaction {
   version(id: string): Promise<ThemeVersionRecord | undefined>;
   /** The store's published version, if any. */
   published(): Promise<ThemeVersionRecord | undefined>;
+  /** The head of the working draft: a `passed` version the store's pointer names, or undefined (spec 11.4.1). */
+  workingId(): Promise<string | undefined>;
+  /** Moves the working draft's pointer; undefined empties it. Only meaningful under the lock. */
+  setWorkingId(id: string | undefined): Promise<void>;
   /** Compare then swap (spec 6): true when the version was in `from` and is now in `to`. */
   transition(id: string, from: VersionStatus, to: VersionStatus): Promise<boolean>;
 }

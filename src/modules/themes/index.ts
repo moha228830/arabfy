@@ -43,8 +43,14 @@ export type {
 } from './application/publish-ports.ts';
 
 export { createThemeVersions } from './application/save-version.ts';
+export { createWorkingDraft } from './application/working-draft.ts';
+export type { DraftHead, HistoryEntry, PublishHeadResult, RestoreResult, SaveOntoOptions, SaveOntoResult, WorkingDraft, WorkingDraftDeps } from './application/working-draft.ts';
+export { createEditorDraft } from './application/working-draft-editor.ts';
+export { ACTOR_KINDS as VERSION_ACTOR_KINDS, VERSION_SOURCES, clipSummary } from './domain/provenance.ts';
+export type { Provenance, VersionActorKind, VersionSource } from './domain/provenance.ts';
 export type {
   NewDraft,
+  VersionHistoryRow,
   SaveVersionInput,
   SavedVersion,
   ThemeVersions,

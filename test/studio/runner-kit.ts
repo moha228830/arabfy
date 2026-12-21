@@ -19,7 +19,7 @@ import { createDockerWorkshopProvider, type DockerWorkshopProvider } from '../..
 import { createStudioRunner, type StudioRunner, type StudioRunnerConfig } from '../../src/modules/studio/infra/runner/create-runner.ts';
 import { createGateRecheck } from '../../src/modules/themes/application/gate/recheck.ts';
 import { loadStoredTheme } from '../../src/modules/themes/application/stored-theme.ts';
-import { createThemePublisher } from '../../src/modules/themes/application/publish.ts';
+import { createWorkingDraft, type WorkingDraft } from '../../src/modules/themes/application/working-draft.ts';
 import { createThemeVersions, type ThemeVersions } from '../../src/modules/themes/application/save-version.ts';
 import type { BrowserChecks, GateDeps, GateInput, GateOptions } from '../../src/modules/themes/application/gate/types.ts';
 import { createPostgresThemeVersions } from '../../src/modules/themes/infra/data/postgres-theme-versions.ts';
@@ -44,6 +44,8 @@ export interface RunnerKit {
   readonly h: Harness;
   readonly jobs: Jobs;
   readonly versions: ThemeVersions;
+  /** The store's working draft over the same versions, the same gate and the real publish tables. */
+  readonly drafts: WorkingDraft;
   readonly provider: DockerWorkshopProvider;
   readonly aborts: AbortRegistry;
   /** Every gate call, in order, with what it answered. */
@@ -79,6 +81,20 @@ export async function createRunnerKit(options: KitOptions = {}): Promise<RunnerK
   const gateDeps: GateDeps = createGateDeps({ renderer, browser: options.browser ?? QUIET_BROWSER, options: options.gateOptions ?? { pageRenderMs: 5000 } });
   const store = createPostgresThemeVersions(h.td.db);
   const gated: RunnerKit['gated'] = [];
+  const versions = createThemeVersions({
+    store,
+    gate: async (input) => {
+      const result = await runGate(input, gateDeps);
+      gated.push({ input, result });
+      await kit.gateHook?.();
+      return result;
+    },
+  });
+  const drafts = createWorkingDraft({
+    versions,
+    store: createPostgresPublishStore(h.td.db),
+    recheck: createGateRecheck({ gate: gateDeps, loadTheme: (storeId, versionId) => loadStoredTheme(store, storeId, versionId) }),
+  });
   const kit: RunnerKit = {
     h,
     jobs: h.jobs,
@@ -87,23 +103,9 @@ export async function createRunnerKit(options: KitOptions = {}): Promise<RunnerK
     gated,
     gateHook: undefined,
     logs: [],
-    versions: createThemeVersions({
-      store,
-      gate: async (input) => {
-        const result = await runGate(input, gateDeps);
-        gated.push({ input, result });
-        await kit.gateHook?.();
-        return result;
-      },
-    }),
+    versions,
+    drafts,
     runner(engine, over = {}) {
-      const publisher = createThemePublisher({
-        store: createPostgresPublishStore(h.td.db),
-        recheck: createGateRecheck({
-          gate: gateDeps,
-          loadTheme: (storeId, versionId) => loadStoredTheme(store, storeId, versionId),
-        }),
-      });
       return createStudioRunner({
         db: h.td.db,
         jobs: h.jobs,
@@ -111,7 +113,7 @@ export async function createRunnerKit(options: KitOptions = {}): Promise<RunnerK
         workshops: provider,
         engine,
         versions: kit.versions,
-        publisher,
+        drafts: kit.drafts,
         baseThemeDir: BASE_THEME_DIR,
         modelId: 'test/pinned-model',
         ports: { relay: 8080, tools: 8081 },

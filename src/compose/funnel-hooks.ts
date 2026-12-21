@@ -40,8 +40,8 @@ export function withRollbackRecorded<S extends { readonly versions: CompatVersio
     ...studio,
     versions: {
       ...studio.versions,
-      async revertTo(storeId, versionId) {
-        const reverted = await studio.versions.revertTo(storeId, versionId);
+      async revertTo(storeId, versionId, by) {
+        const reverted = await studio.versions.revertTo(storeId, versionId, by);
         if (reverted.ok) await recordQuietly(funnel, { id: newId(), kind: 'rollback_used', at: clock.now(), storeRef: storeId, subjectId: reverted.versionId });
         return reverted;
       },

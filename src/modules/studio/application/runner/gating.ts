@@ -5,7 +5,7 @@
 // job that made both needs both. Every verdict is recorded, and the only way to
 // `succeeded` is every needed checker's pass: nothing the model says counts. A stop
 // that got there first wins: a version the gate passed stays a draft, unpublished.
-import { isInfrastructureFailure, type GateResult, type SavedVersion } from '../../../themes/index.ts';
+import { clipSummary, isInfrastructureFailure, type GateResult } from '../../../themes/index.ts';
 import { pullTheme } from '../pull/pull-theme.ts';
 import { dataProblemsText, problemsText } from './failure.ts';
 import type { DataProblem } from './ports.ts';
@@ -59,14 +59,21 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
     if (!recorded.ok) return stoppedBy(recorded);
   }
 
-  let saved: SavedVersion | undefined;
+  let saved: { readonly versionId: string; readonly status: 'passed' | 'failed'; readonly result: GateResult } | undefined;
   if (judgeTheme) {
     try {
-      saved = await deps.versions.save({
+      // On top of the head the job started from (or its own last passed version): if somebody moved the head meanwhile,
+      // nothing is overwritten (spec 11.4.1). The version is then kept in the history, and the job says it could not finish.
+      const attempt = await deps.drafts.saveOnto(
         storeId,
-        ...(ctx.seed.versionId === undefined ? {} : { parentId: ctx.seed.versionId }),
-        theme: { files: pulled.files, binaries: pulled.binaries, binaryContents: pulled.binaryContents, symlinks: pulled.symlinks, extraTemplates: pulled.extraTemplates },
-      });
+        ctx.saveBase.current,
+        { files: pulled.files, binaries: pulled.binaries, binaryContents: pulled.binaryContents, symlinks: pulled.symlinks, extraTemplates: pulled.extraTemplates },
+        { source: 'ai', actorKind: 'ai_job', actorId: jobId, summary: clipSummary(ctx.job.request.split('\n\n')[0]) },
+      );
+      alive(ctx);
+      if (!attempt.ok) return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the working draft moved while the build ran (draft_moved); the build's version ${attempt.orphanId ?? '-'} is in the history`) };
+      saved = { versionId: attempt.versionId, status: attempt.status, result: attempt.result };
+      if (saved.status === 'passed') ctx.saveBase.current = saved.versionId;
     } catch (error) {
       alive(ctx);
       return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the gate could not run: ${error instanceof Error ? error.message : String(error)}`) };
@@ -118,8 +125,8 @@ function gateReasons(result: GateResult): readonly { readonly ar: string; readon
 async function publishFirst(ctx: RunContext, versionId: string): Promise<boolean> {
   const { deps, storeId } = ctx;
   try {
-    if ((await deps.versions.publishedId(storeId)) !== undefined) return false;
-    const published = await deps.publisher.publish(storeId, versionId);
+    if ((await deps.drafts.head(storeId))?.publishedId !== undefined) return false;
+    const published = await deps.drafts.publish(storeId, versionId);
     if (!published.ok) deps.log(`runner.publish_refused job=${ctx.jobId} reason=${published.reason}`);
     return published.ok;
   } catch (error) {

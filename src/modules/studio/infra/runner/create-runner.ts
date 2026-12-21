@@ -4,7 +4,7 @@
 // service, the workshop provider, the engine, the theme versions and the gate);
 // it only joins them.
 import { hostname } from 'node:os';
-import { LIMITS, REQUIRED_TEMPLATES, THEME_FOLDERS, type ThemePublisher, type ThemeVersions } from '../../../themes/index.ts';
+import { LIMITS, REQUIRED_TEMPLATES, THEME_FOLDERS, type ThemeVersions, type WorkingDraft } from '../../../themes/index.ts';
 import type { Clock } from '../../../../kernel/clock.ts';
 import type { Database } from '../../../../kernel/db/index.ts';
 import { abortJob } from '../../application/relay/index.ts';
@@ -33,8 +33,8 @@ export interface StudioRunnerConfig {
   readonly jobs: Jobs;
   readonly workshops: WorkshopProvider;
   readonly engine: BuildEngine;
-  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'binaries' | 'publishedId'>;
-  readonly publisher: Pick<ThemePublisher, 'publish'>;
+  readonly versions: Pick<ThemeVersions, 'files' | 'binaries'>;
+  readonly drafts: Pick<WorkingDraft, 'head' | 'saveOnto' | 'publish'>;
   /** The base theme's folder, e.g. `themes/base`. */
   readonly baseThemeDir: string;
   /** The model id the relay enforces; the engine is told it. */
@@ -91,7 +91,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     workshops: config.workshops,
     engine: config.engine,
     versions: config.versions,
-    publisher: config.publisher,
+    drafts: config.drafts,
     baseTheme: cachedBaseTheme(config.baseThemeDir),
     tokens: createPostgresTokenIssuer({ db: config.db, ...(config.clock === undefined ? {} : { clock: config.clock }) }),
     ...(config.facts === undefined ? {} : { facts: config.facts }),

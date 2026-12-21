@@ -10,6 +10,8 @@ export interface JobsDeps {
   readonly clock?: Clock;
   readonly random?: (size: number) => Uint8Array;
   readonly newId?: () => string;
+  /** The version a build would start from now (the head of the working draft, or the live one): recorded as the job's base when it is queued. */
+  readonly headOf?: (storeId: string) => Promise<string | undefined>;
 }
 
 export interface JobsContext {
@@ -17,6 +19,7 @@ export interface JobsContext {
   readonly clock: Clock;
   readonly random: (size: number) => Uint8Array;
   readonly newId: () => string;
+  readonly headOf: ((storeId: string) => Promise<string | undefined>) | undefined;
 }
 
 export function contextOf(deps: JobsDeps): JobsContext {
@@ -25,5 +28,6 @@ export function contextOf(deps: JobsDeps): JobsContext {
     clock: deps.clock ?? systemClock,
     random: deps.random ?? randomBytes,
     newId: deps.newId ?? newId,
+    headOf: deps.headOf,
   };
 }

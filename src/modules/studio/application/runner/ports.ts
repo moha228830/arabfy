@@ -1,7 +1,7 @@
 // What the runner needs from the outside (spec 12.2, 12.3, 12.4), declared here
 // so the orchestration knows nothing of Docker, Postgres or the themes module's
 // insides. The composition root builds each one.
-import type { ThemePublisher, ThemeSource, ThemeVersions } from '../../../themes/index.ts';
+import type { ThemeSource, ThemeVersions, WorkingDraft } from '../../../themes/index.ts';
 import type { BuildEngine } from '../../domain/engine.ts';
 import type { WorkshopProvider } from '../../domain/workshop.ts';
 import type { Jobs } from '../jobs/service.ts';
@@ -63,8 +63,9 @@ export interface RunnerDeps {
   readonly jobs: Jobs;
   readonly workshops: WorkshopProvider;
   readonly engine: BuildEngine;
-  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'binaries' | 'publishedId'>;
-  readonly publisher: Pick<ThemePublisher, 'publish'>;
+  readonly versions: Pick<ThemeVersions, 'files' | 'binaries'>;
+  /** The store's one working draft (spec 11.4.1): where a build starts from, saves onto and, for a first build, publishes. */
+  readonly drafts: Pick<WorkingDraft, 'head' | 'saveOnto' | 'publish'>;
   /** The theme a store without one starts from. */
   readonly baseTheme: () => Promise<ThemeSource>;
   readonly tokens: JobTokenIssuer;

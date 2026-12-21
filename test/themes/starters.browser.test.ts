@@ -41,17 +41,17 @@ beforeAll(async () => {
   for (const id of IDS) {
     const starters = createStarters({
       catalog,
-      versions: {
-        publishedId: () => Promise.resolve(undefined),
-        save: async ({ theme }) => {
+      drafts: {
+        head: () => Promise.resolve(undefined),
+        saveOnto: async (_store, _base, theme) => {
           const input: GateInput = { ...theme, storeId: undefined };
           seen.push(input);
           const result = await runGate(input, deps);
           results.set(`start:${id}`, result);
-          return { versionId: `v-${id}`, status: result.passed ? 'passed' : 'failed', result };
+          return { ok: true as const, versionId: `v-${id}`, status: result.passed ? ('passed' as const) : ('failed' as const), problems: [], result };
         },
+        publish: (_store, versionId) => Promise.resolve({ ok: true as const, versionId, supersededId: undefined }),
       },
-      publisher: { publish: (_store, versionId) => Promise.resolve({ ok: true, versionId, supersededId: undefined, alreadyPublished: false }) },
     });
     const applied = await starters.applyStarter({ storeId: 'store-x', starterId: id, choices, actor: { kind: 'account', id: 'a' } });
     if (!applied.ok) results.set(`refused:${id}`, { passed: false, contractVersion: 1, checks: [], ms: 0 });

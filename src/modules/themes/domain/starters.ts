@@ -57,9 +57,10 @@ export interface ApplyStarterInput {
 }
 
 export type ApplyStarterResult =
-  | { readonly ok: true; readonly themeVersionId: string }
-  /** `unknown_starter`; `gate_failed` (a bug in a shipped theme, logged); `store_has_theme` (only a store with no theme yet may start from one). */
-  | { readonly ok: false; readonly reason: 'unknown_starter' | 'gate_failed' | 'store_has_theme' };
+  /** `published`: the store had no live theme, so its first one went live; otherwise the theme is the working draft only (spec 11.4.1) and the live one is untouched. */
+  | { readonly ok: true; readonly themeVersionId: string; readonly published: boolean }
+  /** `unknown_starter`; `gate_failed` (a bug in a shipped theme, logged); `draft_moved` (someone changed the working draft while the theme was being checked: nothing was overwritten). */
+  | { readonly ok: false; readonly reason: 'unknown_starter' | 'gate_failed' | 'draft_moved' };
 
 export interface Starters {
   list(): readonly StarterSummary[];

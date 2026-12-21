@@ -68,7 +68,8 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
   const history = await historyOf(studio, storeId);
   const latest = history[0];
   const versions = await studio.versions.list(storeId);
-  const shownVersion = versions[0]?.id;
+  // What the page shows and publishes is the working draft's head, or the live version when none waits (spec 11.4.1).
+  const shownVersion = (await studio.versions.head(storeId))?.id ?? versions[0]?.id;
   const publishedId = versions.find((version) => version.status === 'published')?.id;
   const built = versions.length > 0;
   const now = deps.clock.now().getTime();

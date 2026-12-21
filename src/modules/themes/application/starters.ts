@@ -8,8 +8,7 @@ import { STARTER_THEMES } from '../domain/starter-catalog.ts';
 import { checkChoices, settingsFor } from '../domain/starter-choices.ts';
 import type { ApplyStarterInput, ApplyStarterResult, Starters } from '../domain/starters.ts';
 import type { GateTheme } from './gate/types.ts';
-import type { ThemePublisher } from './publish.ts';
-import type { ThemeVersions } from './save-version.ts';
+import type { WorkingDraft } from './working-draft.ts';
 
 const SETTINGS_FILE = 'config/settings_data.json';
 const SettingsData = z.looseObject({ current: z.record(z.string(), z.unknown()).optional() });
@@ -21,10 +20,10 @@ export interface StarterCatalog {
 
 export interface StartersDeps {
   readonly catalog: StarterCatalog;
-  readonly versions: Pick<ThemeVersions, 'save' | 'publishedId'>;
-  readonly publisher: Pick<ThemePublisher, 'publish'>;
+  /** The working draft: a ready theme is a version on top of its head like any other edit (spec 11.4.1). */
+  readonly drafts: Pick<WorkingDraft, 'head' | 'saveOnto' | 'publish'>;
   /** Called with what happened, for the audit log and for a gate failure (a bug in a shipped theme). */
-  readonly log?: (event: 'started' | 'gate_failed' | 'publish_failed', details: Readonly<Record<string, unknown>>) => void;
+  readonly log?: (event: 'started' | 'gate_failed' | 'publish_failed' | 'draft_moved', details: Readonly<Record<string, unknown>>) => void;
 }
 
 /** The theme's settings file with the choices set in `current`; every other file is left as it is. */
@@ -46,22 +45,35 @@ export function createStarters(deps: StartersDeps): Starters {
       if (problems.length > 0) throw new AppError('invalid', 'starter.invalid_choices', { details: { problems } });
       const shipped = await deps.catalog.load(input.starterId);
       if (shipped === undefined) return { ok: false, reason: 'unknown_starter' };
-      if ((await deps.versions.publishedId(input.storeId)) !== undefined) return { ok: false, reason: 'store_has_theme' };
-
-      const saved = await deps.versions.save({ storeId: input.storeId, theme: withSettings(shipped, settingsFor(input.choices)) });
+      // The head the merchant sees now: the new theme goes on top of it, so nothing waiting there is overwritten silently.
+      const head = await deps.drafts.head(input.storeId);
+      const saved = await deps.drafts.saveOnto(input.storeId, head?.versionId, withSettings(shipped, settingsFor(input.choices)), {
+        source: 'starter',
+        actorKind: 'owner',
+        actorId: input.actor.id,
+        summary: input.starterId,
+      });
+      if (!saved.ok) {
+        log('draft_moved', { storeId: input.storeId, starterId: input.starterId });
+        return { ok: false, reason: 'draft_moved' };
+      }
       if (saved.status !== 'passed') {
-        log('gate_failed', { storeId: input.storeId, starterId: input.starterId, versionId: saved.versionId, checks: saved.result.checks.filter((c) => c.outcome === 'fail').map((c) => c.id) });
+        log('gate_failed', { storeId: input.storeId, starterId: input.starterId, versionId: saved.versionId, problems: saved.problems.map((p) => p.code) });
         return { ok: false, reason: 'gate_failed' };
       }
-      // The gate takes a while: another start may have published meanwhile. Never supersede it.
-      if ((await deps.versions.publishedId(input.storeId)) !== undefined) return { ok: false, reason: 'store_has_theme' };
-      const published = await deps.publisher.publish(input.storeId, saved.versionId);
-      if (!published.ok) {
-        log('publish_failed', { storeId: input.storeId, starterId: input.starterId, versionId: saved.versionId, reason: published.reason });
-        return { ok: false, reason: published.reason === 'conflict' ? 'store_has_theme' : 'gate_failed' };
+      // A store that has nothing live yet goes live with its first theme (the merchant started it to have a shop).
+      // A store that is live gets a working draft only: the live theme changes when the merchant publishes.
+      let published = false;
+      if (head?.publishedId === undefined) {
+        const result = await deps.drafts.publish(input.storeId, saved.versionId);
+        published = result.ok;
+        if (!result.ok) {
+          log('publish_failed', { storeId: input.storeId, starterId: input.starterId, versionId: saved.versionId, reason: result.reason });
+          return { ok: false, reason: result.reason === 'draft_moved' ? 'draft_moved' : 'gate_failed' };
+        }
       }
-      log('started', { storeId: input.storeId, starterId: input.starterId, versionId: saved.versionId, actor: input.actor });
-      return { ok: true, themeVersionId: saved.versionId };
+      log('started', { storeId: input.storeId, starterId: input.starterId, versionId: saved.versionId, actor: input.actor, published });
+      return { ok: true, themeVersionId: saved.versionId, published };
     },
   };
 }
