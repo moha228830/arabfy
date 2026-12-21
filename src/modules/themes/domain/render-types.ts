@@ -66,6 +66,8 @@ export interface RenderRequest {
   readonly head: string;
   /** The request's cart; absent for a shopper with no cart cookie, and for the gate's and the preview's own renders. */
   readonly cart?: CartSnapshot;
+  /** The store's policy this page shows, when the path is one (`/policies/return`): drawn as the theme's `page`, its text from the policies module, not from a page of the store. */
+  readonly policyPage?: { readonly title: string; readonly body: string; readonly url: string };
 }
 
 export type RenderFailure =

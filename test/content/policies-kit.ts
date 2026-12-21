@@ -13,7 +13,6 @@ import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
 import { createStorePolicies, type StorePoliciesService } from '../../src/modules/policies/index.ts';
 import { createPostgresPolicies } from '../../src/modules/policies/infra/postgres-policies.ts';
 import { policyRoutes } from '../../src/modules/policies/http/policy-routes.ts';
-import { storefrontPolicyRoutes } from '../../src/modules/policies/http/storefront-policy-routes.ts';
 import { legalRoutes } from '../../src/modules/policies/http/legal-routes.ts';
 import { POLICIES_MESSAGES } from '../../src/modules/policies/http/messages.ts';
 import { createContentKit, URLS, type ContentKit, type Reply } from './kit.ts';
@@ -22,10 +21,9 @@ export interface PoliciesKit {
   readonly base: ContentKit;
   readonly policies: StorePoliciesService;
   readonly server: HttpServer;
-  readonly storefront: FastifyInstance;
   readonly platform: FastifyInstance;
   call(token: string | undefined, method: 'GET' | 'PUT', url: string, body?: object): Promise<Reply>;
-  /** A GET to the store host or the platform host. */
+  /** A GET to the platform host. */
   get(app: FastifyInstance, host: string, path: string, headers?: Record<string, string>): Promise<{ status: number; body: string; headers: Record<string, unknown> }>;
   /** Makes the store one the storefront shows. */
   activate(storeId: string): Promise<void>;
@@ -51,9 +49,6 @@ export async function createPoliciesKit(): Promise<PoliciesKit> {
   await server.register(policyRoutes({ policies }));
   await server.ready();
 
-  const storefront = Fastify({ logger: false });
-  await storefront.register(storefrontPolicyRoutes({ policies, urls: URLS }));
-  await storefront.ready();
   const platform = Fastify({ logger: false });
   await platform.register(legalRoutes({ urls: URLS }));
   await platform.ready();
@@ -62,7 +57,6 @@ export async function createPoliciesKit(): Promise<PoliciesKit> {
     base,
     policies,
     server,
-    storefront,
     platform,
     async call(token, method, url, body) {
       const response = await server.app.inject({
@@ -82,7 +76,6 @@ export async function createPoliciesKit(): Promise<PoliciesKit> {
       await h.td.admin.query("UPDATE stores SET status = 'active' WHERE id = $1", [storeId]);
     },
     async close() {
-      await storefront.close();
       await platform.close();
       await server.close();
       await base.close();

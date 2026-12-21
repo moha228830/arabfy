@@ -145,85 +145,35 @@ describe('who may change them', () => {
   });
 });
 
-describe('the storefront page', () => {
-  it('serves a filled policy at /policies/<kind> on the store host', async () => {
-    await kit.call(token(a), 'PUT', url(a, 'return'), { bodyAr: 'نص الإرجاع', bodyEn: 'Return text' });
-    const ar = await kit.get(kit.storefront, a.host, '/policies/return');
-    expect(ar.status).toBe(200);
-    expect(ar.body).toContain('نص الإرجاع');
-    expect(ar.body).toContain('lang="ar"');
-    const en = await kit.get(kit.storefront, a.host, '/policies/return?lang=en');
-    expect(en.body).toContain('Return text');
-    expect(en.body).toContain('lang="en"');
-  });
+// The storefront page of a policy is a page of the theme: test/themes/policy-pages.test.ts.
 
-  it('shows the title in the page\'s language only: the other language is offered by its own name, not by a second title', async () => {
-    await kit.call(token(a), 'PUT', url(a, 'return'), { bodyAr: 'نص الإرجاع', bodyEn: 'Return text' });
-    const en = (await kit.get(kit.storefront, a.host, '/policies/return?lang=en')).body;
-    const links = /<nav>([\s\S]*?)<\/nav>/u.exec(en)?.[1] ?? '';
-    expect(links).toContain('hreflang="ar" lang="ar">العربية</a>');
-    // Everything the shopper reads outside that link is English: no Arabic title beside «Return policy».
-    expect(en.replace(/<nav>[\s\S]*?<\/nav>/u, '').replace(/<style>[\s\S]*?<\/style>/u, '')).not.toMatch(/[\u0600-\u06FF]/u);
-    expect(en).toContain('<h1>Return policy');
-    const ar = (await kit.get(kit.storefront, a.host, '/policies/return')).body;
-    expect(/<nav>([\s\S]*?)<\/nav>/u.exec(ar)?.[1]).toContain('hreflang="en" lang="en">English</a>');
-    expect(ar).toContain('<h1>سياسة الإرجاع');
-    expect(ar.replace(/<nav>[\s\S]*?<\/nav>/u, '')).not.toContain('Return policy');
-  });
+describe('blanks left to fill in (audit round 4)', () => {
+  const BLANK = /\[[^\]\n]*\p{L}[^\]\n]*\]/u;
 
-  it('serves the template, prefilled, for a policy the merchant has not touched', async () => {
-    const c = await kit.base.newStore({ email: 'hello@fresh-shop.test' });
-    await kit.activate(c.id);
-    const reply = await kit.get(kit.storefront, c.host, '/policies/contact?lang=en');
-    expect(reply.status).toBe(200);
-    expect(reply.body).toContain('hello@fresh-shop.test');
-  });
-
-  it('escapes every word the merchant typed', async () => {
-    const evil = '<script>alert(1)</script><img src=x onerror=alert(2)> & "quoted" \'single\'';
-    await kit.call(token(a), 'PUT', url(a, 'privacy'), { bodyAr: evil, bodyEn: evil });
-    for (const lang of ['ar', 'en']) {
-      const reply = await kit.get(kit.storefront, a.host, `/policies/privacy?lang=${lang}`);
-      expect(reply.status).toBe(200);
-      expect(reply.body).not.toContain('<script>alert');
-      expect(reply.body).not.toContain('<img');
-      expect(reply.body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-      expect(reply.body).toContain('&amp;');
-      expect(reply.body).toContain('&quot;quoted&quot;');
+  it('no template a new store gets carries a blank, so nothing «[عدد]» is ever published', async () => {
+    const fresh = await kit.base.newStore();
+    const list = LIST.parse((await kit.call(token(fresh), 'GET', url(fresh))).body);
+    for (const policy of list) {
+      expect(policy.bodyAr, `${policy.kind} ar`).not.toMatch(BLANK);
+      expect(policy.bodyEn, `${policy.kind} en`).not.toMatch(BLANK);
     }
+    const ret = list.find((p) => p.kind === 'return');
+    expect(ret?.bodyAr).toContain('7 أيام');
+    expect(ret?.bodyEn).toContain('within 7 days');
   });
 
-  it('a script-free page under its own policy, never cached by a shared proxy for ever', async () => {
-    const reply = await kit.get(kit.storefront, a.host, '/policies/return');
-    expect(reply.headers['content-security-policy']).toContain("default-src 'none'");
-    // The one policy of a store address (11.3): the page has no script, and nothing in the policy lets it have one but its own site's files.
-    expect(reply.body).not.toMatch(/<script/iu);
-    expect(reply.headers['referrer-policy']).toBe('no-referrer');
-    expect(reply.headers['x-content-type-options']).toBe('nosniff');
-    expect(reply.headers['set-cookie']).toBeUndefined();
+  it('saving a text that still has a blank is refused, in both languages, and nothing is stored', async () => {
+    for (const body of [{ bodyAr: 'خلال [عدد] أيام' }, { bodyEn: 'within [number] days' }, { bodyEn: 'Replies in [time]: [working hours]' }]) {
+      const reply = await kit.call(token(a), 'PUT', url(a, 'contact'), body);
+      expect(reply.status).toBe(400);
+      expect(JSON.stringify(reply.body)).toContain('policies.placeholder_left');
+    }
+    const stored = await kit.call(token(a), 'GET', url(a, 'contact'));
+    expect(JSON.stringify(stored.body)).not.toMatch(/\[(عدد|number|time)\]/u);
   });
 
-  it("a store never shows another store's text", async () => {
-    await kit.call(token(b), 'PUT', url(b, 'contact'), { bodyEn: 'B only', bodyAr: 'للمتجر ب فقط' });
-    const reply = await kit.get(kit.storefront, a.host, '/policies/contact?lang=en');
-    expect(reply.body).not.toContain('B only');
-  });
-
-  it('is a 404 for an unknown kind, a platform host, an unknown store or a store that is not shown', async () => {
-    expect((await kit.get(kit.storefront, a.host, '/policies/shipping')).status).toBe(404);
-    expect((await kit.get(kit.storefront, 'arabfy.localhost', '/policies/return')).status).toBe(404);
-    expect((await kit.get(kit.storefront, 'nosuchstore.stores.localhost', '/policies/return')).status).toBe(404);
-    const hidden = await kit.base.newStore();
-    expect((await kit.get(kit.storefront, hidden.host, '/policies/return')).status).toBe(404);
-  });
-
-  it('a policy emptied in both languages is a 404; in one language it falls back to the other', async () => {
-    await kit.call(token(b), 'PUT', url(b, 'return'), { bodyAr: '', bodyEn: 'English only' });
-    const fallback = await kit.get(kit.storefront, b.host, '/policies/return?lang=ar');
-    expect(fallback.status).toBe(200);
-    expect(fallback.body).toContain('English only');
-    expect(fallback.body).toContain('lang="en"');
-    await kit.call(token(b), 'PUT', url(b, 'return'), { bodyEn: '' });
-    expect((await kit.get(kit.storefront, b.host, '/policies/return')).status).toBe(404);
+  it('brackets round a number or a link are text, not a blank', async () => {
+    const reply = await kit.call(token(a), 'PUT', url(a, 'contact'), { bodyEn: 'See note [1] and [2024]' });
+    expect(reply.status).toBe(200);
   });
 });

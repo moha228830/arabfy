@@ -175,7 +175,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.storefront),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages),
     relay: studio?.relay,
     tools: studio?.tools,
   };

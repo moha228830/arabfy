@@ -21,6 +21,7 @@ export type {
   HeadOptions,
   HeadSource,
   LocalizedText,
+  PolicyPageSource,
   PreviewResolver,
   SampleMedia,
   StoreDirectory,

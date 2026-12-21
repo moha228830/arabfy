@@ -13,7 +13,7 @@ import { createCheckoutService, type CheckoutService } from '../../src/modules/c
 import { createCartReader } from '../../src/storefront-cart.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { createPreviewTokens, type PreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
-import { createPageCache, createStorefront, type StoreAdmission, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPageCache, createStorefront, type PolicyPageSource, type StoreAdmission, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
 import type { RenderRequest, RenderResult, Renderer, ThemeSource } from '../../src/modules/themes/domain/render-types.ts';
 import { createPostgresPreviewTokenStore } from '../../src/modules/themes/infra/postgres-preview-tokens.ts';
 import { createRenderPool, type RenderPool } from '../../src/modules/themes/infra/render/index.ts';
@@ -66,6 +66,8 @@ export interface HarnessOptions {
   readonly pageCacheBytes?: number;
   /** Wire the real cart: the checkout service behind the storefront's cart reader, and the cart's own doors (/cart/add ...). */
   readonly cart?: boolean;
+  /** The store policies the storefront draws at /policies/<kind> (the composition root wires the real ones). */
+  readonly policies?: PolicyPageSource;
   /** An existing test database to serve from (its owner drops it); the harness makes and drops its own otherwise. */
   readonly database?: TestDatabase;
 }
@@ -89,7 +91,7 @@ export interface Harness {
   get(host: string, path: string, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
   send(method: 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'OPTIONS', host: string, path: string): Promise<LightMyRequestResponse>;
   /** A store with its theme published (the base theme unless `files` is given). */
-  seedLiveStore(subdomain: string, options?: { status?: string; files?: ThemeSource }): Promise<SeededStore & { readonly versionId: string }>;
+  seedLiveStore(subdomain: string, options?: { status?: string; files?: ThemeSource; nameAr?: string; nameEn?: string }): Promise<SeededStore & { readonly versionId: string }>;
   close(): Promise<void>;
 }
 
@@ -124,6 +126,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   const storefront = createStorefront({
     urls: URLS,
     ...(checkout === undefined ? {} : { cart: createCartReader(checkout) }),
+    ...(options.policies === undefined ? {} : { policies: options.policies }),
     ...ports,
     previews,
     renderer,
@@ -154,7 +157,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     get: (host, path, headers = {}) => app.inject({ method: 'GET', url: path, headers: { host, ...headers } }),
     send: (method, host, path) => app.inject({ method, url: path, headers: { host } }),
     async seedLiveStore(subdomain, seedOptions = {}) {
-      const store = await seedStore(td, subdomain, { nameAr: `متجر ${subdomain}`, nameEn: `Shop ${subdomain}`, currency: 'QAR' });
+      const store = await seedStore(td, subdomain, { nameAr: seedOptions.nameAr ?? `متجر ${subdomain}`, nameEn: seedOptions.nameEn ?? `Shop ${subdomain}`, currency: 'QAR' });
       // A closed or suspended store carries the time it got there (migration 0008's checks).
       await td.admin.query(
         `UPDATE stores SET status = $2,

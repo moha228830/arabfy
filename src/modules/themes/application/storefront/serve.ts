@@ -63,6 +63,13 @@ export function localeOf(search: string, shop: HeadFacts['shop']): Locale {
   return asked !== undefined && shop.locales.includes(asked) ? asked : shop.primaryLocale;
 }
 
+/** The text of a store policy, in the language it is drawn in. */
+interface PolicyText {
+  readonly locale: Locale;
+  readonly title: string;
+  readonly body: string;
+}
+
 interface Plan {
   readonly template: string;
   readonly handle: string | undefined;
@@ -83,12 +90,21 @@ function plan(
   facts: HeadFacts,
   files: ThemeSource,
   locale: Locale,
+  policy: PolicyText | undefined,
 ): Plan {
   let template = route.template;
   let handle = route.handle;
   let subject: HeadSubject | undefined;
 
-  if (route.subject !== undefined && facts.subject.status === 'found') {
+  if (route.policy !== undefined) {
+    // A policy of the store: the theme's page template with the policy's text, or a page that is not there.
+    if (policy === undefined) {
+      template = '404';
+      handle = undefined;
+    } else {
+      subject = { title: policy.title, description: '', imageSrc: undefined, kind: 'website' };
+    }
+  } else if (route.subject !== undefined && facts.subject.status === 'found') {
     const found = facts.subject;
     subject = {
       title: choose(locale, found.seo?.title, found.title),
@@ -161,14 +177,17 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   // An old product address goes to the new one, before any file of the theme is read (CAT-7).
   if (route.subject === 'product' && facts.subject.status === 'moved') return redirectResponse(target, `/products/${encodeURIComponent(facts.subject.handle)}`);
   // The cart is read before the cache is asked: a shopper with something in it is never answered from, nor stored in, the cache.
-  const locale = localeOf(request.search, facts.shop);
+  const asked = localeOf(request.search, facts.shop);
+  // A policy is drawn in the language it has text in, which is the one asked for unless it has none in it.
+  const policy = route.policy === undefined || deps.policies === undefined ? undefined : await deps.policies.read(target.storeId, route.policy, asked);
+  const locale = policy?.locale ?? asked;
   const cart = await cartOf(deps, target, request, locale);
   const personal = isPersonal(route, cart);
   // A page already rendered for this very request, under this very revision, is the page (spec 11.6).
   // Previews are never kept, a search page is asked about something new nearly every time,
   // and a page that is one shopper's is not everyone's.
   const key =
-    deps.cache === undefined || target.preview || personal || route.template === 'search'
+    deps.cache === undefined || target.preview || personal || route.template === 'search' || route.policy !== undefined
       ? undefined
       : pageCacheKey({
           storeId: target.storeId,
@@ -189,7 +208,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   // The version is gone (a preview of a deleted draft).
   if (files === undefined) return engineResponse('not_found', target.preview);
 
-  const chosen = plan(target, deps, route, facts, files, locale);
+  const chosen = plan(target, deps, route, facts, files, locale, policy);
   const result = await deps.renderer.render({
     themeVersionId: versionId,
     files,
@@ -201,6 +220,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     data: { kind: 'store', storeId: target.storeId, mediaOrigin: mediaOrigin(deps.urls) },
     head: chosen.head,
     ...(cart === undefined ? {} : { cart }),
+    ...(policy === undefined || chosen.template === '404' || route.policy === undefined ? {} : { policyPage: { title: policy.title, body: policy.body, url: route.path } }),
   });
 
   if (!result.ok) {

@@ -11,6 +11,7 @@ import {
   loadCollection,
   loadPage,
   loadProduct,
+  paragraphsOf,
   searchObject,
 } from './objects.ts';
 import type { Obj } from './theme-files.ts';
@@ -93,7 +94,14 @@ export function buildGlobals(env: RenderEnv): Obj {
   );
   memoGetter(globals, 'product', () => (base === 'product' && handle !== undefined ? loadProduct(env, handle) : undefined));
   memoGetter(globals, 'collection', () => (base === 'collection' && handle !== undefined ? loadCollection(env, handle) : undefined));
-  memoGetter(globals, 'page', () => (base === 'page' && handle !== undefined ? loadPage(env, handle) : undefined));
+  memoGetter(globals, 'page', () => {
+    // A policy of the store reads as a page: its title and its text in paragraphs, and its own address.
+    if (base === 'page' && request.policyPage !== undefined) {
+      const { title, body, url } = request.policyPage;
+      return Promise.resolve({ handle: '', title, content: body, paragraphs: paragraphsOf(body), url });
+    }
+    return base === 'page' && handle !== undefined ? loadPage(env, handle) : undefined;
+  });
   memoGetter(globals, 'content', () => keyedObject((type) => contentList(env, type)));
   memoGetter(globals, 'search', () => searchObject(env));
   // `collections` reads the paging in force each time, so a paginate block gets its own page.
