@@ -2,7 +2,6 @@
 // fills them in; until they do, the store has a template made from its profile.
 // Pure code: the kinds, the limits, the templates and the page.
 import { AppError } from '../../../kernel/errors.ts';
-import { pageHtml, paragraphsOf } from './html.ts';
 
 export const STORE_POLICY_KINDS = ['return', 'privacy', 'contact'] as const;
 export type StorePolicyKind = (typeof STORE_POLICY_KINDS)[number];
@@ -36,8 +35,21 @@ export interface PolicyTexts {
   readonly bodyEn: string;
 }
 
+/**
+ * A blank left to fill in, such as «[عدد]» or «[number]»: square brackets round words with no digit in them. A text that still
+ * has one is not a policy yet, so it is refused when saved and never shown to a shopper.
+ */
+const PLACEHOLDER = /\[[^\]\n\p{N}]*\p{L}[^\]\n\p{N}]*\]/u;
+
+/** The first blank left in the text, as written, or undefined when there is none. */
+export function placeholderIn(text: string): string | undefined {
+  return PLACEHOLDER.exec(text)?.[0];
+}
+
 export function checkBody(text: string): string {
   if (text.length > STORE_POLICY_BODY_MAX) throw new AppError('invalid', 'policies.body_too_long', { details: { max: STORE_POLICY_BODY_MAX } });
+  const blank = placeholderIn(text);
+  if (blank !== undefined) throw new AppError('invalid', 'policies.placeholder_left', { details: { placeholder: blank } });
   return text;
 }
 
@@ -66,20 +78,20 @@ function templateIn(kind: StorePolicyKind, profile: PolicyProfile, lang: PolicyL
   const reach = contact === '' ? '' : `\n\n${lang === 'ar' ? ASK_AR : ASK_EN}\n${contact}`;
   if (lang === 'ar') {
     if (kind === 'return') {
-      return `سياسة الإرجاع والاستبدال في ${name}\n\nيمكنك طلب إرجاع المنتج أو استبداله خلال [عدد] أيام من استلامه، بشرط أن يكون بحالته الأصلية وغير مستعمل.\n\nلا تُقبل إعادة المنتجات القابلة للتلف أو المصنوعة حسب الطلب.\n\nيُرد المبلغ بعد استلام المنتج وفحصه خلال [عدد] أيام عمل.${reach}`;
+      return `سياسة الإرجاع والاستبدال في ${name}\n\nيمكنك طلب إرجاع المنتج أو استبداله خلال 7 أيام من استلامه، بشرط أن يكون بحالته الأصلية وغير مستعمل.\n\nلا تُقبل إعادة المنتجات القابلة للتلف أو المصنوعة حسب الطلب.\n\nيُرد المبلغ بعد استلام المنتج وفحصه خلال 7 أيام عمل.${reach}`;
     }
     if (kind === 'privacy') {
       return `سياسة الخصوصية في ${name}\n\nنجمع ما تدخله عند الطلب أو في نماذج المتجر (الاسم، الجوال، العنوان) لنفّذ طلبك ونتواصل معك بشأنه فقط.\n\nلا نبيع بياناتك ولا نشاركها إلا مع من يلزم لتوصيل طلبك.\n\nيمكنك طلب حذف بياناتك في أي وقت.${reach}`;
     }
-    return `تواصل مع ${name}\n\nنسعد بأسئلتك واقتراحاتك، ونردّ خلال [مدة] في أوقات العمل: [أوقات العمل].${reach}`;
+    return `تواصل مع ${name}\n\nنسعد بأسئلتك واقتراحاتك، ونردّ عادةً خلال يوم عمل واحد.${reach}`;
   }
   if (kind === 'return') {
-    return `Returns and exchanges at ${name}\n\nYou may ask to return or exchange a product within [number] days of receiving it, if it is in its original condition and unused.\n\nPerishable items and made-to-order items cannot be returned.\n\nRefunds are made within [number] working days after we receive and check the product.${reach}`;
+    return `Returns and exchanges at ${name}\n\nYou may ask to return or exchange a product within 7 days of receiving it, if it is in its original condition and unused.\n\nPerishable items and made-to-order items cannot be returned.\n\nRefunds are made within 7 working days after we receive and check the product.${reach}`;
   }
   if (kind === 'privacy') {
     return `Privacy at ${name}\n\nWe collect what you enter when ordering or in the store's forms (name, phone, address) only to fulfil your order and contact you about it.\n\nWe do not sell your data and share it only with those needed to deliver your order.\n\nYou may ask us to delete your data at any time.${reach}`;
   }
-  return `Contact ${name}\n\nWe are glad to hear your questions and suggestions, and reply within [time] during working hours: [working hours].${reach}`;
+  return `Contact ${name}\n\nWe are glad to hear your questions and suggestions, and usually reply within one working day.${reach}`;
 }
 
 export function templateFor(kind: StorePolicyKind, profile: PolicyProfile): PolicyTexts {
@@ -92,8 +104,22 @@ const TITLES: Readonly<Record<StorePolicyKind, Readonly<Record<PolicyLanguage, s
   contact: { ar: 'تواصل معنا', en: 'Contact us' },
 };
 
-/** A language by its own name, written in itself: the link to the other language of a page, which must not repeat the page's title. */
-const LANGUAGE_NAMES: Readonly<Record<PolicyLanguage, string>> = { ar: 'العربية', en: 'English' };
+/** What a shopper reads of one policy: its title and its text, in one language. The theme draws it; every word is data, never markup. */
+export interface StorePolicyText {
+  readonly locale: PolicyLanguage;
+  readonly title: string;
+  readonly body: string;
+}
+
+const fit = (own: string, fallback: string): string => (placeholderIn(own) === undefined ? own : fallback);
+
+/**
+ * The text of a policy that is fit for a shopper. A saved text that still has a blank in it («[عدد]», saved before blanks were
+ * refused) is not shown: the template, which has none, stands in for that language.
+ */
+export function shopperTexts(saved: PolicyTexts, template: PolicyTexts): PolicyTexts {
+  return { bodyAr: fit(saved.bodyAr, template.bodyAr), bodyEn: fit(saved.bodyEn, template.bodyEn) };
+}
 
 /** The language to draw: the one asked for if the policy has text in it, else the other, else none. */
 export function languageFor(texts: PolicyTexts, wanted: PolicyLanguage): PolicyLanguage | undefined {
@@ -103,18 +129,8 @@ export function languageFor(texts: PolicyTexts, wanted: PolicyLanguage): PolicyL
   return has[other] ? other : undefined;
 }
 
-/** The page a shopper reads. The merchant's text is escaped; nothing the merchant typed is ever markup. */
-export function storePolicyHtml(kind: StorePolicyKind, texts: PolicyTexts, lang: PolicyLanguage, storeName: string): string {
-  const other: PolicyLanguage = lang === 'ar' ? 'en' : 'ar';
-  const otherHas = (other === 'ar' ? texts.bodyAr : texts.bodyEn).trim() !== '';
-  const body = lang === 'ar' ? texts.bodyAr : texts.bodyEn;
-  return pageHtml({
-    lang,
-    title: `${TITLES[kind][lang]} | ${storeName}`,
-    heading: `${TITLES[kind][lang]}${storeName === '' ? '' : ` - ${storeName}`}`,
-    bodyHtml: paragraphsOf(body),
-    homeHref: '/',
-    alternate: otherHas ? { lang: other, href: `${storePolicyPath(kind)}?lang=${other}`, label: LANGUAGE_NAMES[other] } : undefined,
-  });
+export function storePolicyText(kind: StorePolicyKind, texts: PolicyTexts, wanted: PolicyLanguage): StorePolicyText | undefined {
+  const lang = languageFor(texts, wanted);
+  if (lang === undefined) return undefined;
+  return { locale: lang, title: TITLES[kind][lang], body: lang === 'ar' ? texts.bodyAr : texts.bodyEn };
 }
-

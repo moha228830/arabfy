@@ -3,7 +3,7 @@
 // what a header is called.
 import type { UrlConfig } from '../../../../kernel/http/urls.ts';
 import type { Renderer } from '../../domain/render-types.ts';
-import type { CartReader, HeadSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
+import type { CartReader, HeadSource, PolicyPageSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
 import type { EnginePageKind } from './engine-pages.ts';
 
 export interface StorefrontDeps {
@@ -15,6 +15,8 @@ export interface StorefrontDeps {
   readonly renderer: Renderer;
   /** The shopper's cart (spec 10.1). Without one every theme sees an empty cart. */
   readonly cart?: CartReader;
+  /** The store's policies, drawn in the theme at /policies/<kind>. Without it those addresses are not found. */
+  readonly policies?: PolicyPageSource;
   /** Rendered store pages (spec 11.6). Without one every request renders. */
   readonly cache?: PageCache;
   readonly log: StorefrontLog;

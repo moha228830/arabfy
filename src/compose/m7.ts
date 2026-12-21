@@ -3,7 +3,6 @@
 // module can give the kernel (the entry-aware authenticator and actor resolver, and the cookie guard of the
 // admin host), their route plugins, their message dictionaries, and the one plugin the store host adds.
 import { fileURLToPath } from 'node:url';
-import type { FastifyPluginAsync } from 'fastify';
 import type { AppConfig } from '../config.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createAdminSessionGuard, type AdminSessionGuard } from '../kernel/http/admin-session.ts';
@@ -33,9 +32,10 @@ import { createPostgresPlans } from '../modules/plans/infra/postgres-plans.ts';
 import { createPlansService } from '../modules/plans/index.ts';
 import { POLICIES_MESSAGES } from '../modules/policies/http/messages.ts';
 import { policyRoutes } from '../modules/policies/http/policy-routes.ts';
-import { storefrontPolicyRoutes } from '../modules/policies/http/storefront-policy-routes.ts';
 import { createPostgresPolicies } from '../modules/policies/infra/postgres-policies.ts';
 import { createStorePolicies } from '../modules/policies/index.ts';
+import { isStorePolicyKind } from '../modules/policies/application/kinds.ts';
+import type { PolicyPageSource } from '../modules/themes/application/storefront/index.ts';
 import type { Background } from './background.ts';
 import { capsOf } from './limits.ts';
 import { composeM9 } from './m9.ts';
@@ -50,8 +50,8 @@ export interface M7 {
   /** The routes of the application server (/v1, the admin console's page, the platform's legal pages). */
   readonly plugins: readonly RoutePlugin[];
   readonly messages: readonly Readonly<Record<Language, Dictionary>>[];
-  /** The plugins the store host's own instance adds (the stores' policy pages). */
-  readonly storefront: readonly FastifyPluginAsync[];
+  /** What the store host reads for a store's policy pages (/policies/<kind>): the theme draws them. */
+  readonly policyPages: PolicyPageSource;
 }
 
 export function composeM7(input: { readonly config: AppConfig; readonly db: Database; readonly services: PlatformServices; readonly background: Background }): M7 {
@@ -91,6 +91,6 @@ export function composeM7(input: { readonly config: AppConfig; readonly db: Data
       legalPages(urls),
     ],
     messages: [NOTIFICATIONS_MESSAGES, PLANS_MESSAGES, EXPORT_MESSAGES, POLICIES_MESSAGES, METRICS_MESSAGES, ADMIN_MESSAGES],
-    storefront: [storefrontPolicyRoutes({ policies, urls })],
+    policyPages: { read: async (storeId, kind, locale) => (isStorePolicyKind(kind) ? await policies.textFor(storeId, kind, locale) : undefined) },
   };
 }

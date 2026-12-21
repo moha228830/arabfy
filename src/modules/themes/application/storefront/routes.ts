@@ -14,6 +14,8 @@ export interface MatchedRoute {
   readonly subject: HandleSubject | undefined;
   /** The clean path: a trailing slash dropped. For a 404, the path as asked. */
   readonly path: string;
+  /** The kind of store policy this path is (`/policies/return`...): drawn as a page of the theme, its text from the policies module. */
+  readonly policy?: string | undefined;
   /** Allowed parameters only, cleaned, keys in sorted order. */
   readonly query: Readonly<Record<string, string>>;
 }
@@ -29,6 +31,9 @@ const FIXED: ReadonlyMap<string, string> = new Map([
   ['/search', 'search'],
   ['/collections', 'list-collections'],
 ]);
+
+/** `/policies/<kind>`: the three policies every store has (spec 14). */
+const POLICY_PATH = /^\/policies\/(return|privacy|contact)$/u;
 
 /** `/collections/<collection>/products/<product>`: what the `within` filter writes for a product seen from a collection. */
 const WITHIN_COLLECTION = /^\/collections\/([^/]+)\/products\/([^/]+)$/u;
@@ -97,6 +102,9 @@ export function matchRoute(rawPath: string, search: string): MatchedRoute {
     if (collection === undefined || product === undefined) return notFound(path, query);
     return { template: 'product', handle: product, subject: 'product', path: `/products/${encodeURIComponent(product)}`, query };
   }
+
+  const policy = POLICY_PATH.exec(path);
+  if (policy !== null) return { template: 'page', handle: undefined, subject: undefined, policy: policy[1], path, query };
 
   for (const route of HANDLE_ROUTES) {
     if (!path.startsWith(route.prefix)) continue;

@@ -5,12 +5,13 @@ import { refuseAi, requireScope, type Actor, type Scope } from '../../../kernel/
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import {
   checkBody,
-  languageFor,
+  shopperTexts,
   STORE_POLICY_KINDS,
-  storePolicyHtml,
+  storePolicyText,
   templateFor,
   type PolicyLanguage,
   type PolicyProfile,
+  type StorePolicyText,
   type StorePolicyKind,
 } from '../domain/store-policies.ts';
 import type { PoliciesRepository, PoliciesTransaction, PolicyRecord, StoreDirectory } from './ports.ts';
@@ -29,17 +30,12 @@ export interface PolicyInput {
   readonly bodyEn?: string | undefined;
 }
 
-export interface PolicyPage {
-  readonly status: 200 | 404;
-  readonly html: string;
-}
-
 export interface StorePoliciesService {
   list(actor: Actor | undefined): Promise<readonly StorePolicyView[]>;
   get(actor: Actor | undefined, kind: StorePolicyKind): Promise<StorePolicyView>;
   update(actor: Actor | undefined, kind: StorePolicyKind, input: PolicyInput): Promise<StorePolicyView>;
-  /** The page of one policy on a store host, or a 404 for a store that is not shown or a policy with no text. */
-  page(subdomain: string, kind: StorePolicyKind, wanted: PolicyLanguage): Promise<PolicyPage>;
+  /** What a shopper reads of one policy of a store the storefront already shows: the language asked for, else the other; undefined when it has no text. The theme draws it. */
+  textFor(storeId: string, kind: StorePolicyKind, wanted: PolicyLanguage): Promise<StorePolicyText | undefined>;
 }
 
 export interface StorePoliciesDeps {
@@ -49,7 +45,6 @@ export interface StorePoliciesDeps {
 }
 
 const NO_PROFILE: PolicyProfile = { nameAr: '', nameEn: '', email: null, phone: null, whatsapp: null, primaryLocale: 'ar' };
-const NOT_FOUND: PolicyPage = { status: 404, html: '' };
 
 function guard(actor: Actor | undefined, scope: Scope): Actor {
   if (actor !== undefined) refuseAi(actor);
@@ -94,17 +89,13 @@ export function createStorePolicies(deps: StorePoliciesDeps): StorePoliciesServi
       });
     },
 
-    async page(subdomain, kind, wanted) {
-      const store = await deps.stores.resolve(subdomain);
-      // Only a store that is shown has public policy pages; any other answers as an address that is nothing.
-      if (store === undefined || store.status !== 'active') return NOT_FOUND;
-      return deps.repository.inStore(store.id, async (tx) => {
+    async textFor(storeId, kind, wanted) {
+      return deps.repository.inStore(storeId, async (tx) => {
         const profile = await profileOf(tx);
-        const view = viewOf(kind, await tx.policy(kind), profile);
-        const lang = languageFor(view, wanted);
-        if (lang === undefined) return NOT_FOUND;
-        const name = (lang === 'ar' ? profile.nameAr : profile.nameEn).trim() || profile.nameAr.trim() || profile.nameEn.trim();
-        return { status: 200, html: storePolicyHtml(kind, view, lang, name) };
+        const saved = await tx.policy(kind);
+        const template = templateFor(kind, profile);
+        const texts = saved === undefined ? template : shopperTexts(saved, template);
+        return storePolicyText(kind, texts, wanted);
       });
     },
   };

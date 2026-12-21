@@ -5,7 +5,6 @@
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installSharedCacheGuard } from '../../src/kernel/http/shared-cache.ts';
-import { createPoliciesKit, type PoliciesKit } from '../content/policies-kit.ts';
 import { CHECKOUT_HOST, startPages, type Pages, type Shop } from '../checkout-pages/kit.ts';
 import { seedCollection, seedPage } from './db-seed.ts';
 import { seedShopWithProduct, Shopper, startCartHarness, type ShopWithProduct } from './cart-kit.ts';
@@ -41,7 +40,7 @@ let h: Harness;
 let shop: ShopWithProduct;
 
 beforeAll(async () => {
-  h = await startCartHarness();
+  h = await startCartHarness({ policies: { read: async (_store, kind, locale) => (kind === 'return' ? { locale, title: 'Return policy', body: 'Seven days.' } : undefined) } });
   shop = await seedShopWithProduct(h, 'cdn-shop');
   await seedCollection(h.td, shop.storeId, { handle: 'perfumes', titleAr: 'عطور', titleEn: 'Perfumes', productIds: [shop.productId] });
   await seedPage(h.td, shop.storeId, { handle: 'about' });
@@ -52,7 +51,7 @@ afterAll(async () => {
 });
 
 describe('SCL-2: public store pages', () => {
-  it.each(['/', '/collections/perfumes', '/products/oud', '/pages/about', '/search?q=oud'])('%s is kept by a shared cache for a short time', async (path) => {
+  it.each(['/', '/collections/perfumes', '/products/oud', '/pages/about', '/search?q=oud', '/policies/return'])('%s is kept by a shared cache for a short time', async (path) => {
     const res = await h.get(storeHost('cdn-shop'), path);
     expect(res.statusCode).toBe(200);
     expectSharedCacheable(res.headers['cache-control']);
@@ -197,27 +196,10 @@ describe('SCL-2: the checkout host, tracking and the store\'s forms', () => {
   });
 });
 
-describe('SCL-2: the store\'s policy pages', () => {
-  let kit: PoliciesKit;
-  let subdomain = '';
-
-  beforeAll(async () => {
-    kit = await createPoliciesKit();
-    const made = await kit.base.newStore();
-    subdomain = made.subdomain;
-    await kit.activate(made.id);
-  });
-  afterAll(async () => {
-    await kit.close();
-  });
-
-  it('a policy page is kept by a shared cache for a short time and varies on the language; a refusal is not kept', async () => {
-    const page = await kit.get(kit.storefront, `${subdomain}.stores.localhost`, '/policies/return');
-    expect(page.status).toBe(200);
-    expectSharedCacheable(page.headers['cache-control']);
-    expect(String(page.headers['vary']).toLowerCase()).toContain('accept-language');
-    const missing = await kit.get(kit.storefront, `${subdomain}.stores.localhost`, '/policies/nonsense');
-    expect(missing.status).toBe(404);
+describe('SCL-2: the store policy pages', () => {
+  it('a refusal is not kept by a shared cache', async () => {
+    const missing = await h.get(storeHost('cdn-shop'), '/policies/nonsense');
+    expect(missing.statusCode).toBe(404);
     expect(directives(missing.headers['cache-control']).has('s-maxage')).toBe(false);
   });
 });

@@ -28,6 +28,12 @@ export interface CartReader {
   read(request: { readonly subdomain: string; readonly token: string; readonly locale: Locale }): Promise<CartSnapshot>;
 }
 
+/** What a shopper reads of one of the store's policies (return, privacy, contact): the engine draws it inside the theme as a page. */
+export interface PolicyPageSource {
+  /** Undefined when the policy has no text to show. `locale` is the language asked for; `locale` of the answer is the one drawn. */
+  read(storeId: string, kind: string, locale: Locale): Promise<{ readonly locale: Locale; readonly title: string; readonly body: string } | undefined>;
+}
+
 export interface LocalizedText {
   readonly ar: string;
   readonly en: string;
