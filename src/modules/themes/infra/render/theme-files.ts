@@ -16,12 +16,14 @@ export const sectionSchema = z.looseObject({
 });
 export type SectionSchema = z.infer<typeof sectionSchema>;
 
-const blockInstance = z.looseObject({ type: z.string(), settings: z.record(z.string(), z.unknown()).default({}) });
+// `disabled` is the merchant's «hide» in the theme editor (spec 11.4.1): the engine draws nothing for it.
+const blockInstance = z.looseObject({ type: z.string(), settings: z.record(z.string(), z.unknown()).default({}), disabled: z.boolean().optional() });
 export const sectionInstance = z.looseObject({
   type: z.string(),
   settings: z.record(z.string(), z.unknown()).default({}),
   blocks: z.record(z.string(), blockInstance).default({}),
   block_order: z.array(z.string()).optional(),
+  disabled: z.boolean().optional(),
 });
 export type SectionInstance = z.infer<typeof sectionInstance>;
 
