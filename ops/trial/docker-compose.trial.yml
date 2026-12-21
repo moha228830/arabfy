@@ -1,0 +1,126 @@
+# The closed trial of Arabfy on a server that also holds another production product (Sawiha). Everything here is named
+# `arabfy-trial` and nothing is shared with that product: its own Postgres and volumes, its own networks, ports on loopback only.
+# Written and checked, never started by the build. The steps, in Arabic, are in ops/trial/README.md.
+#
+#   docker compose -f ops/trial/docker-compose.trial.yml --env-file /etc/arabfy-trial/compose.env up -d db
+#
+# What differs from docker-compose.prod.yml, and why:
+#   - the project is `arabfy-trial`, so `docker compose ... down -v` here can only ever touch arabfy-trial-* things;
+#   - the ports are 127.0.0.1:8180 (platform) and 127.0.0.1:8181 (stores): 8080/8081 and 4200/8443/8444 are taken on that server;
+#   - CPU and memory are capped, so a trial cannot starve the product it shares the machine with;
+#   - NO /var/run/docker.sock: workshops run on E2B (WORKSHOP_PROVIDER=e2b in app.env), so the program holds no key to the host;
+#   - the `core` network is created beforehand and outside this file (README step 2), so the other product's reverse proxy can
+#     join it by name. Its range (10.231.30.0/24) is unusual on purpose and checked against the server's networks first; fixed addresses
+#     (.2 for that proxy, .10 for the program) lie outside the pool Docker hands out dynamically (`--ip-range 10.231.30.128/25`);
+#   - no image profile: the workshop and extraction images are E2B templates, not Docker images.
+name: arabfy-trial
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # The official entry point with WAL archiving on (ops/postgres/entrypoint.sh). The archive and the base backups go to the
+    # `backup` volume ON THIS DISK: keep BACKUP_KEEP small, and copy it off the server before trusting it.
+    entrypoint: ["sh", "/ops/postgres/entrypoint.sh"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in compose.env}
+      POSTGRES_DB: arabfy
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+      ARABFY_APP_PASSWORD: ${ARABFY_APP_PASSWORD:?}
+      ARABFY_PLATFORM_PASSWORD: ${ARABFY_PLATFORM_PASSWORD:?}
+      ARABFY_RENDER_PASSWORD: ${ARABFY_RENDER_PASSWORD:?}
+      ARABFY_MIGRATOR_PASSWORD: ${ARABFY_MIGRATOR_PASSWORD:?}
+      BACKUP_KEEP: ${BACKUP_KEEP:-3}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - backup:/backup
+      - ../../ops:/ops:ro
+      - ../../db:/db:ro
+    networks: [core]
+    shm_size: 256m
+    cpus: 1
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d arabfy"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  # The program: platform, storefront, panel, relay and tool door, and the background timers (one container runs them).
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: arabfy-trial-app:${ARABFY_VERSION:-local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # The program's own settings only: the database superuser's password (compose.env) is not in it.
+    env_file: ${ARABFY_APP_ENV_FILE:-/etc/arabfy-trial/app.env}
+    environment:
+      NODE_ENV: production
+      PGHOST: db
+      PGDATABASE: arabfy
+      CORE_ADDRESS: 10.231.30.10
+      WORKSHOP_ADDRESS: 10.231.31.10
+      TRUST_PROXY: ${TRUST_PROXY:?name the reverse proxy's address on the core network, for example 10.231.30.2/32}
+    networks:
+      core:
+        ipv4_address: 10.231.30.10
+      workshop:
+        ipv4_address: 10.231.31.10
+    # Loopback only: for the health checks made on the host. The other product's reverse proxy reaches the program by its
+    # address on the core network (README step 6), not through these.
+    ports:
+      - "127.0.0.1:${TRIAL_PLATFORM_PORT:-8180}:8080"
+      - "127.0.0.1:${TRIAL_STOREFRONT_PORT:-8181}:8081"
+    volumes:
+      - media:/data/media
+    stop_grace_period: 40s
+    # Playwright's Chromium needs a larger /dev/shm than Docker's 64 MB (it counts inside the memory limit below).
+    shm_size: 1g
+    cpus: 2
+    mem_limit: 3g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging: *logging
+
+  # One-off commands, not started with the stack: the migrations and the first admin.
+  tools:
+    image: arabfy-trial-app:${ARABFY_VERSION:-local}
+    profiles: ["tools"]
+    env_file: ${ARABFY_APP_ENV_FILE:-/etc/arabfy-trial/app.env}
+    environment:
+      NODE_ENV: production
+      PGHOST: db
+      PGDATABASE: arabfy
+    networks: [core]
+    cpus: 1
+    mem_limit: 1g
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  # Created by hand, once (README step 2): `docker network create --subnet 10.231.30.0/24 --ip-range 10.231.30.128/25 arabfy-trial-core`.
+  core:
+    external: true
+    name: ${TRIAL_CORE_NETWORK:-arabfy-trial-core}
+  workshop:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.231.31.0/24
+
+volumes:
+  pgdata: {}
+  backup: {}
+  media: {}

@@ -1,0 +1,57 @@
+# The site blocks Sawiha's Caddy needs for the Arabfy trial. Paste them at the END of its Caddyfile (README step 6): nothing
+# above them changes, and they match only these three names, so none of Sawiha's own sites is touched.
+#
+# How the upstream is reached: Sawiha's Caddy runs in a Docker network of its own, where 127.0.0.1 is the Caddy container
+# itself, and a port bound to the host's loopback is not reachable from a container. So the Caddy container JOINS the trial's
+# core network (created by hand, README step 2) with the fixed address 10.231.30.2, and dials the program's address on it. The
+# program binds that address (CORE_ADDRESS=10.231.30.10, never a wildcard) and the network is nobody else's.
+#
+# Certificates: DNS-01 through Cloudflare, with the token Sawiha's Caddy already holds as CLOUDFLARE_API_TOKEN (it must reach
+# the zone sawiha.net). `*.shop.sawiha.net` is a wildcard, so it can only be issued this way; it covers checkout. and media.
+# too. The two platform names get their own certificates and no on-demand issuing: the catch-all `https://` block of
+# Sawiha's Caddyfile does not apply to a name that has a block of its own.
+#
+# Host routing is the program's: it reads the Host header to tell the platform, the admin, a store, a preview, checkout. and
+# media. apart (docs/spec section 4.2), so the proxy only chooses between the listeners: 8080 (platform and admin), 8081 (every name under the stores'
+# domain), and 8092 for /_workshop/ on the platform name only (the E2B workshop gateway).
+
+(arabfy_tls) {
+	tls {
+		issuer acme {
+			dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		}
+	}
+}
+
+arabfy.sawiha.net {
+	import arabfy_tls
+
+	# E2B workshops reach the relay and the tool door here (WORKSHOP_PUBLIC_BASE_URL), each call with its job token.
+	# The gateway listener (8092) answers only this host and only /_workshop/; nothing else is behind it.
+	handle /_workshop/* {
+		reverse_proxy 10.231.30.10:8092 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy 10.231.30.10:8080 {
+			flush_interval -1
+		}
+	}
+}
+
+admin.arabfy.sawiha.net {
+	import arabfy_tls
+
+	reverse_proxy 10.231.30.10:8080 {
+		flush_interval -1
+	}
+}
+
+*.shop.sawiha.net {
+	import arabfy_tls
+
+	reverse_proxy 10.231.30.10:8081 {
+		flush_interval -1
+	}
+}
