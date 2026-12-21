@@ -96,7 +96,7 @@ function sendFile(reply: FastifyReply, response: FileResponse): FastifyReply {
     .header('cache-control', cacheControl(response.cache, response.preview))
     .header('content-type', response.contentType)
     .code(response.status)
-    .send(response.body);
+    .send(typeof response.body === 'string' ? response.body : Buffer.from(response.body));
 }
 
 export function storefrontRoutes(deps: StorefrontRoutesDeps): FastifyPluginAsync {

@@ -4,19 +4,6 @@
 
 export const QUESTION_HEADER = 'سؤال';
 
-/** The tool sentences the progress rows show; an unknown tool is told in general words, never by its identifier. */
-const TOOL_SENTENCES: Readonly<Record<string, string>> = {
-  read_store: 'يقرأ بيانات المتجر',
-  check_theme: 'يفحص التصميم',
-  generate_images: 'يولّد الصور',
-  upsert_products: 'يضيف المنتجات',
-  upsert_collections: 'يرتّب التصنيفات',
-  read_upload: 'يقرأ ملفّك المرفق',
-};
-
-export const usingTool = (tool: string): string => TOOL_SENTENCES[tool] ?? 'يعمل على متجرك';
-export const writingFile = (file: string): string => `يكتب ${file}`;
-
 export const VERDICT_BUILDING = 'يُبنى المتجر…';
 export const VERDICT_EDITING = 'يُنفَّذ التعديل…';
 export const VERDICT_WAITING = 'ينتظر جوابك';

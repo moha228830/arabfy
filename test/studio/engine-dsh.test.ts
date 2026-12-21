@@ -155,6 +155,20 @@ describe('createDshBuildEngine', () => {
     expect(events.filter((e) => e.kind === 'tool').map((e) => e.kind === 'tool' && e.name)).toEqual(['write', 'edit', 'write', 'mcp__arabfy__check_theme']);
   });
 
+  it('never turns a call into a line of progress: a command or a path is not for the merchant, and the event carries only the tool\'s name', async () => {
+    const { dsh, deps } = rig();
+    dsh.onPrompt = (id) => {
+      dsh.startTurn(id);
+      dsh.event('tool/call', { turn: 1, callId: 'a', name: 'bash', arguments: JSON.stringify({ command: 'cd /work/theme && find . -type f' }) });
+      dsh.event('tool/call', { turn: 1, callId: 'b', name: 'grep', arguments: JSON.stringify({ pattern: 'hero', path: '/work/theme' }) });
+      dsh.endTurn(1);
+    };
+    const { input, events } = engineInput(new ScriptedWorkshop());
+    await createDshBuildEngine({ deps, contract }).run(input);
+    expect(JSON.stringify(events)).not.toMatch(/\/work|find \.|hero/);
+    expect(events.filter((e) => e.kind === 'step')).toEqual([]);
+  });
+
   it('stops within the grace when the signal fires mid-turn, as cancelled, and cleans up', async () => {
     const { dsh, deps, stopped } = rig();
     dsh.onPrompt = (id) => { dsh.startTurn(id); };

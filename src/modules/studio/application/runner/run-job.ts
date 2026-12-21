@@ -137,7 +137,7 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
       sink: createEventSink(deps, storeId, jobId, controller.signal),
     };
     alive(ctx);
-    await fillWorkshop(workshop, deps.config.themeRoot, ctx.seed.files);
+    await fillWorkshop(workshop, deps.config.themeRoot, ctx.seed.files, ctx.seed.binaries);
     alive(ctx);
     const start = await resumeFrom(ctx);
     return typeof start === 'string' ? await drive(ctx, start) : start;

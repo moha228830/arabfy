@@ -33,7 +33,7 @@ export interface StudioRunnerConfig {
   readonly jobs: Jobs;
   readonly workshops: WorkshopProvider;
   readonly engine: BuildEngine;
-  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'publishedId'>;
+  readonly versions: Pick<ThemeVersions, 'save' | 'files' | 'binaries' | 'publishedId'>;
   readonly publisher: Pick<ThemePublisher, 'publish'>;
   /** The base theme's folder, e.g. `themes/base`. */
   readonly baseThemeDir: string;

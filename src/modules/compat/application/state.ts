@@ -9,6 +9,7 @@ import * as words from '../domain/studio-messages.ts';
 import type { CompatDeps } from './deps.ts';
 import { tierOf } from './points.ts';
 import { isBusy, messagesOf, openQuestion, requestOf, verdictOf, type JobWithEvents, type ViewMessage } from './job-view.ts';
+import { generationOf, type Generation } from './generation.ts';
 import { keeperOf } from './preview-link.ts';
 import { actorOf, studioOf, summaryOf } from './studio-access.ts';
 import type { CompatStudio } from './studio-port.ts';
@@ -21,6 +22,8 @@ const MAX_LABEL = 80;
 export interface StateAnswer {
   readonly status: { readonly busy: boolean };
   readonly verdict: ReturnType<typeof verdictOf>;
+  /** The loading state the page draws while a build works, and where a failed one stopped. */
+  readonly generation?: Generation;
   readonly messages: readonly ViewMessage[];
   readonly question?: ReturnType<typeof openQuestion>;
   readonly spend: { readonly steps: number; readonly requests: number; readonly input: number; readonly output: number };
@@ -36,6 +39,12 @@ export interface StateAnswer {
   readonly connections: readonly never[];
   /** The tier the store picked, or the platform's default. */
   readonly tierId: string;
+}
+
+/** Whether the version a job made went live (it is published, or was before a newer one took its place). */
+function wasPublished(versionId: string | undefined, versions: readonly { readonly id: string; readonly status: string }[]): boolean {
+  const made = versions.find((version) => version.id === versionId);
+  return made !== undefined && made.status !== 'passed';
 }
 
 /** The jobs of a store, newest first, each with its events oldest first. */
@@ -66,7 +75,7 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
 
   const messages = history
     .toReversed()
-    .flatMap((entry) => messagesOf(entry, entry.job.state === 'succeeded' ? labelOf(requestOf(entry.job)) : undefined));
+    .flatMap((entry) => messagesOf(entry, entry.job.state === 'succeeded' ? labelOf(requestOf(entry.job)) : undefined, wasPublished(entry.job.resultThemeVersionId, versions)));
   const spent = latest === undefined ? 0n : await studio.spentOnJob(storeId, latest.job.id);
   const usd = Number(spent) / MICRO_PER_USD;
   const turn = latest === undefined ? undefined : { input: 0, output: 0, usd, elapsedMs: elapsedMs(latest, now) };
@@ -77,10 +86,12 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
     preview = { state: 'ready', label: words.PREVIEW_READY, url: previewOrigin(deps.urls, token, store.subdomain) };
   }
   const question = openQuestion(latest);
+  const generation = generationOf(latest);
   const livePublished = publishedId !== undefined;
   return {
     status: { busy: isBusy(latest?.job) },
     verdict: verdictOf(latest?.job, built),
+    ...(generation === undefined ? {} : { generation }),
     messages,
     ...(question === undefined ? {} : { question }),
     spend: { steps: latest?.job.modelRequests ?? 0, requests: latest?.job.modelRequests ?? 0, input: 0, output: 0 },

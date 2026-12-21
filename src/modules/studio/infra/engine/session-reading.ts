@@ -63,9 +63,6 @@ export function usageOf(value: unknown): DshUsage | undefined {
   return inputTokens === undefined || outputTokens === undefined ? undefined : { inputTokens, outputTokens };
 }
 
-/** The one argument that says what a call is doing, when the call has one. */
-const SUBJECT_KEYS = ['command', 'file_path', 'path', 'pattern', 'url', 'query', 'description', 'prompt'] as const;
-
 /** The path a file-writing call touches, from its JSON arguments, when it names one. */
 export function pathOfCall(argumentsJson: string): string | undefined {
   try {
@@ -75,24 +72,4 @@ export function pathOfCall(argumentsJson: string): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-export function describeCall(name: string, argumentsJson: string): string {
-  let subject = '';
-  try {
-    const args: unknown = JSON.parse(argumentsJson);
-    if (isRecord(args)) {
-      for (const key of SUBJECT_KEYS) {
-        const value = textOf(args[key]);
-        if (value !== undefined && value !== '') {
-          subject = value;
-          break;
-        }
-      }
-    }
-  } catch {
-    // Arguments that do not parse still name the tool.
-  }
-  const line = subject.replaceAll(/\s+/g, ' ').trim();
-  return line === '' ? name : `${name} - ${line.length > 160 ? `${line.slice(0, 159)}...` : line}`;
 }
