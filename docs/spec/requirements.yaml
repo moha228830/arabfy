@@ -315,6 +315,90 @@
   tests:
     - test/orders/corrections.test.ts
 
+- id: EDT-1
+  milestone: m15
+  text: "صورة يولّدها الذكاء تُحفظ مع النسخة، وتُعرض في المتجر ببيانها الصحيح، وتجتاز ب7"
+  tests:
+    - test/themes/theme-binaries.test.ts
+
+- id: EDT-2
+  milestone: m15
+  text: "بناء تعديل من نسخة فيها صور يحتفظ بصورها، وكذلك حفظ المحرّر والقالب والاستعادة"
+  tests:
+    - test/themes/theme-binaries-carry.test.ts
+
+- id: EDT-3
+  milestone: m15
+  text: "حفظ بـ`base` قديم يُرفض بـ`theme.draft_moved` ولا يغيّر رأس المسودة. تعديلان متزامنان: يُحفظ واحد ويُرفض الآخر"
+  tests:
+    - test/themes/working-draft.test.ts
+
+- id: EDT-4
+  milestone: m15
+  text: "البناء بالذكاء فوق تعديل يدوي يبقي التعديل اليدوي في النسخة الناتجة"
+  tests:
+    - test/studio/build-over-edit.test.ts
+
+- id: EDT-5
+  milestone: m15
+  text: "فشل البوابة لا يحرّك رأس المسودة"
+  tests:
+    - test/themes/working-draft.test.ts
+
+- id: EDT-6
+  milestone: m15
+  text: "قالب على متجر منشور يغيّر مسودة العمل فقط"
+  tests:
+    - test/themes/working-draft.test.ts
+
+- id: EDT-7
+  milestone: m15
+  text: "النشر ينشر رأس المسودة ويفرّغها في transaction واحدة، والتجاهل يفرّغها ولا يمسّ المنشورة"
+  tests:
+    - test/themes/working-draft.test.ts
+
+- id: EDT-8
+  milestone: m15
+  text: "الاستعادة تنشئ مسودة عمل من نسخة قديمة ولا تنشر"
+  tests:
+    - test/themes/working-draft.test.ts
+
+- id: EDT-9
+  milestone: m15
+  text: "عنوان المعاينة يعرض مسودات الذكاء بعلامة «مقترح»، وعنوان المتجر لا يعرضها"
+  tests:
+    - test/themes/preview-drafts.test.ts
+
+- id: EDT-10
+  milestone: m15
+  text: "طلب من عنوان المعاينة لا ينشئ طلبًا ولا يحجز مخزونًا ولا يستهلك كوبونًا"
+  tests:
+    - test/checkout/preview-checkout.test.ts
+
+- id: EDT-11
+  milestone: m15
+  text: "شريط المعاينة يظهر على المعاينة فقط، ويعمل منه النشر والتجاهل في متصفح حقيقي"
+  tests:
+    - test/themes/preview-bar.browser.test.ts
+
+- id: EDT-12
+  milestone: m15
+  text: "محرّر الشكل يرتّب الأقسام ويخفيها ويعدّل إعداداتها ويرفع صورة، ويحفظ مسودة تظهر في المعاينة، بالعربية والإنجليزية وعلى عرض الجوال"
+  tests:
+    - test/panel/theme-editor.browser.test.ts
+
+- id: EDT-13
+  milestone: m15
+  text: "المحادثة لا تعرض للتاجر أمرًا أو مسارًا أو معرّف أداة، وتعرض حالة تحميل من الطابور إلى النهاية، وتعرض حكم البوابة لا ادعاء الذكاء"
+  tests:
+    - test/compat/build-steps.test.ts
+
+- id: EDT-14
+  milestone: m15
+  text: "بناء متجر بلا منتجات يضيف منتجات مقترحة كمسودات بصور"
+  tests:
+    - test/studio/sample-products.test.ts
+
 - id: THM-1
   milestone: m1
   text: "الثيم الأساسي يجتاز البوابة كاملة"
