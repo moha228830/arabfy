@@ -5,6 +5,9 @@ import type { SessionAuthenticator, StoreActorResolver } from '../../../kernel/h
 import type { SignupMode } from '../../identity/index.ts';
 import type { StoreSummary } from '../../stores/index.ts';
 import { contextOf, requireAdmin, type AdminDeps } from './context.ts';
+import { platformMetrics } from './metrics.ts';
+import type { PlatformMetrics } from './metrics-types.ts';
+import { changeStorePlan, storePlan, type PlanChanged, type StorePlan } from './plan-change.ts';
 import { accessLog, currentEntry, enterStore, entryActors, entryAuthenticator, leaveStore, type Entry, type EntryInput, type EntryView } from './entry.ts';
 import {
   approveStore,
@@ -38,6 +41,12 @@ export interface Admin {
   approveStore(principal: Principal | undefined, storeId: string): Promise<StoreSummary>;
   suspendStore(principal: Principal | undefined, storeId: string, input: { readonly reason: string }): Promise<StoreSummary>;
   reinstateStore(principal: Principal | undefined, storeId: string): Promise<StoreSummary>;
+  /** The plan of the store's owner, every plan to choose from, and what the account uses. */
+  storePlan(principal: Principal | undefined, storeId: string): Promise<StorePlan>;
+  /** Moves the owner's account to a plan, with a written reason; allowed under the account's use, and says what is over. */
+  changeStorePlan(principal: Principal | undefined, storeId: string, input: { readonly plan: string; readonly reason: string }): Promise<PlanChanged>;
+  /** The platform's numbers: stores, orders and sales per day and currency, AI spend against the cut-off, allowances, builds. */
+  metrics(principal: Principal | undefined): Promise<PlatformMetrics>;
 
   // The entry into a store (UI-9).
   enterStore(principal: Principal | undefined, storeId: string, input: EntryInput): Promise<Entry>;
@@ -79,6 +88,9 @@ export function createAdmin(deps: AdminDeps): Admin {
     approveStore: (p, id) => approveStore(ctx, p, id),
     suspendStore: (p, id, input) => suspendStore(ctx, p, id, input),
     reinstateStore: (p, id) => reinstateStore(ctx, p, id),
+    storePlan: (p, id) => storePlan(ctx, p, id),
+    changeStorePlan: (p, id, input) => changeStorePlan(ctx, p, id, input),
+    metrics: (p) => platformMetrics(ctx, p),
     enterStore: (p, id, input) => enterStore(ctx, p, id, input),
     leaveStore: (p, id) => leaveStore(ctx, p, id),
     currentEntry: (p) => currentEntry(ctx, p),

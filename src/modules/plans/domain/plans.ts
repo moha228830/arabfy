@@ -46,7 +46,19 @@ export interface UsageView {
   readonly storageBytes: number;
 }
 
+/** The owner account's AI credit for the calendar month (UTC), from the cost ledger. Micro-dollars, 1 USD = 1_000_000. */
+export interface AiCredit {
+  readonly usedMicroUsd: number;
+  /** The account's monthly limit: the admin's own for the account, else the plan's; null when neither says. */
+  readonly limitMicroUsd: number | null;
+  readonly monthStart: Date;
+  readonly monthEnd: Date;
+}
+
 export interface PlanOverview {
   readonly plan: PlanView;
   readonly usage: UsageView;
+  readonly ai: AiCredit;
+  /** When the owner asked for a better plan and the platform has not closed the request yet; null when no request is open. */
+  readonly upgradeRequestedAt: Date | null;
 }

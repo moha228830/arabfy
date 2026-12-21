@@ -4,16 +4,12 @@
 import { sql, type RawBuilder } from 'kysely';
 import type { Database } from '../../../kernel/db/index.ts';
 import { STORE_STATUSES, type StoreStatus } from '../../stores/index.ts';
-import type { AdminReader, AuditRow, RequestRow, RequestStatus, StoreRow } from '../application/ports.ts';
+import type { AdminReader, RequestRow, RequestStatus, StoreRow } from '../application/ports.ts';
 
 const LIKE_ESCAPE = /[\\%_]/gu;
 
 function requestStatus(value: string): RequestStatus {
   return value === 'replied' || value === 'closed' ? value : 'pending';
-}
-
-function details(value: unknown): Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
 }
 
 interface StoreRowSql {
@@ -46,7 +42,10 @@ function where(parts: readonly RawBuilder<unknown>[]): RawBuilder<unknown> {
   return parts.length === 0 ? sql`` : sql`WHERE ${sql.join(parts, sql` AND `)}`;
 }
 
-export function createPostgresReader(db: Pick<Database, 'withPlatform'>): AdminReader {
+/** The reader's own half; the audit read, the owner lookup and the metrics are in their own files and joined in create-admin.ts. */
+export type CoreReader = Omit<AdminReader, 'audit' | 'ownerAccountOf' | 'metrics'>;
+
+export function createPostgresReader(db: Pick<Database, 'withPlatform'>): CoreReader {
   return {
     searchStores: (query) =>
       db.withPlatform(async (tx) => {
@@ -89,12 +88,22 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): AdminR
 
     serviceRequests: (query) =>
       db.withPlatform(async (tx) => {
-        const filter = query.status === undefined ? sql`` : sql`WHERE status = ${query.status}`;
-        const total = await sql<{ n: string }>`SELECT count(*) AS n FROM service_requests ${filter}`.execute(tx);
-        const rows = await sql<{ id: string; kind: string; status: string; name: string | null; phone: string; need: string; created_at: Date }>`
-          SELECT id, kind, status, name, phone, need, created_at FROM service_requests ${filter}
-           ORDER BY (status = 'pending') DESC, created_at DESC, id DESC LIMIT ${query.limit} OFFSET ${query.offset}`.execute(tx);
-        const items: RequestRow[] = rows.rows.map((r) => ({ id: r.id, kind: r.kind, status: requestStatus(r.status), name: r.name ?? undefined, phone: r.phone, need: r.need, createdAt: r.created_at }));
+        const filter = query.status === undefined ? sql`` : sql`WHERE r.status = ${query.status}`;
+        const total = await sql<{ n: string }>`SELECT count(*) AS n FROM service_requests r ${filter}`.execute(tx);
+        const rows = await sql<{ id: string; kind: string; status: string; name: string | null; phone: string; need: string; created_at: Date; account_email: string | null }>`
+          SELECT r.id, r.kind, r.status, r.name, coalesce(r.phone, '') AS phone, r.need, r.created_at, a.email AS account_email
+            FROM service_requests r LEFT JOIN accounts a ON a.id = r.account_id ${filter}
+           ORDER BY (r.status = 'pending') DESC, r.created_at DESC, r.id DESC LIMIT ${query.limit} OFFSET ${query.offset}`.execute(tx);
+        const items: RequestRow[] = rows.rows.map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          status: requestStatus(r.status),
+          name: r.name ?? undefined,
+          phone: r.phone,
+          need: r.need,
+          createdAt: r.created_at,
+          accountEmail: r.account_email ?? undefined,
+        }));
         return { items, total: Number(total.rows[0]?.n ?? 0) };
       }),
 
@@ -142,35 +151,6 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): AdminR
           byStatus: Object.fromEntries(states.rows.map((r) => [r.state, Number(r.n)])),
           topAccounts: top.rows.map((r) => ({ accountId: r.account_id, microUsd: r.micro })),
         };
-      }),
-
-    audit: (query) =>
-      db.withPlatform(async (tx) => {
-        const filters: RawBuilder<unknown>[] = [];
-        if (query.storeId !== undefined) filters.push(sql`store_id = ${query.storeId}`);
-        if (query.action !== undefined) filters.push(sql`action ILIKE ${`${query.action.replaceAll(LIKE_ESCAPE, (c) => `\\${c}`)}%`}`);
-        if (query.actorKind !== undefined) filters.push(sql`actor_kind = ${query.actorKind}`);
-        const merged = sql`
-          WITH merged AS (
-            SELECT 'store' AS source, id, store_id, actor_kind, actor_id, action, outcome, details, created_at FROM audit_log
-            UNION ALL
-            SELECT 'platform', id, NULL::uuid, actor_kind, actor_id, action, outcome, jsonb_build_object('status', status), created_at FROM account_audit_log
-          )`;
-        const total = await sql<{ n: string }>`${merged} SELECT count(*) AS n FROM merged ${where(filters)}`.execute(tx);
-        const rows = await sql<{ source: 'store' | 'platform'; id: string; store_id: string | null; actor_kind: string | null; actor_id: string | null; action: string; outcome: string | null; details: unknown; created_at: Date }>`
-          ${merged} SELECT * FROM merged ${where(filters)} ORDER BY created_at DESC, id DESC LIMIT ${query.limit} OFFSET ${query.offset}`.execute(tx);
-        const items: AuditRow[] = rows.rows.map((r) => ({
-          source: r.source,
-          id: r.id,
-          storeId: r.store_id ?? undefined,
-          actorKind: r.actor_kind ?? undefined,
-          actorId: r.actor_id ?? undefined,
-          action: r.action,
-          outcome: r.outcome ?? undefined,
-          details: details(r.details),
-          createdAt: r.created_at,
-        }));
-        return { items, total: Number(total.rows[0]?.n ?? 0) };
       }),
 
     health: (now) =>

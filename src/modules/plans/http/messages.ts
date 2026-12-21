@@ -11,6 +11,8 @@ export const PLANS_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'plan.unknown': 'الباقة غير معروفة',
     'plan.account_invalid': 'رقم الحساب غير صالح',
     'plan.account_not_found': 'الحساب غير موجود',
+    'plan.owner_only': 'طلب الترقية لمالك المتجر وحده',
+    'plan.upgrade_pending': 'طلب الترقية مفتوح من قبل، وسيصلك ردّ الإدارة قريبًا',
   },
   en: {
     'plan.products_limit': 'You reached the product limit of your plan. None of your products is deleted. Upgrade your plan to add more',
@@ -20,5 +22,7 @@ export const PLANS_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'plan.unknown': 'That plan does not exist',
     'plan.account_invalid': 'The account id is not valid',
     'plan.account_not_found': 'That account does not exist',
+    'plan.owner_only': 'Only the store owner can ask for an upgrade',
+    'plan.upgrade_pending': 'Your upgrade request is already open; the platform team will reply soon',
   },
 };

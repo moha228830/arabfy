@@ -3,6 +3,7 @@
 import { useState, type ReactElement } from 'react';
 import { Entered, StoreDetail, StorePage, Summary } from '../schemas.ts';
 import { named, useConsole } from '../i18n.ts';
+import { PlanCard } from './plan.tsx';
 import { Empty, ErrorLine, Field, Loaded, Pager, StatusPill, useAction, useLoad, when } from '../ui.tsx';
 
 const LIMIT = 25;
@@ -128,8 +129,12 @@ export function StoreScreen({ storeId }: { readonly storeId: string }): ReactEle
                   </>
                 )}
               </dl>
+              <p>
+                <a href={`#/audit/${s.id}`}>{tr('store.audit')}</a>
+              </p>
             </div>
             <Moves detail={s} onChanged={loader.reload} />
+            {s.status === 'deleted' ? null : <PlanCard storeId={s.id} />}
             {s.status === 'active' || s.status === 'pending_review' || s.status === 'suspended' ? <Enter storeId={s.id} /> : null}
           </>
         )}

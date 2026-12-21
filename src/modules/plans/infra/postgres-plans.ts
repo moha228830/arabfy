@@ -4,11 +4,12 @@
 // written, by the platform admin's use case, in a transaction under the reserved all-zero scope the
 // identity module uses for the same reason: it names no real store, so a tenant table touched by mistake
 // from there matches no row.
+import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Database } from '../../../kernel/db/index.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { PlansRepository } from '../application/ports.ts';
-import { parsePlanCode, type PlanLimits, type PlanView } from '../domain/plans.ts';
+import { parsePlanCode, type AiCredit, type PlanLimits, type PlanOverview, type PlanView } from '../domain/plans.ts';
 
 const PLATFORM_SCOPE = '00000000-0000-0000-0000-000000000000';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -27,6 +28,9 @@ interface PlanRow {
 
 const PLAN_COLUMNS = sql`code, name_ar, name_en, max_orders, max_stores, max_products, max_staff, ai_monthly_micro_usd::text AS ai_monthly_micro_usd, storage_bytes::text AS storage_bytes`;
 
+/** The overview before the credit is added (read inside the store's transaction), with the owner it was read for. */
+type Draft = Omit<PlanOverview, 'ai'> & { readonly owner: string | null };
+
 const orNull = (value: string | null): number | null => (value === null ? null : Number(value));
 
 function toPlan(row: PlanRow): PlanView {
@@ -43,13 +47,13 @@ function toPlan(row: PlanRow): PlanView {
   return { code, nameAr: row.name_ar, nameEn: row.name_en, limits };
 }
 
-export function createPostgresPlans(db: Pick<Database, 'withStore'>): PlansRepository {
+export function createPostgresPlans(db: Pick<Database, 'withStore' | 'withPlatform'>): PlansRepository {
   return {
     plans: () =>
       db.withStore(PLATFORM_SCOPE, async (tx) => (await sql<PlanRow>`SELECT ${PLAN_COLUMNS} FROM plans ORDER BY position`.execute(tx)).rows.map(toPlan)),
 
-    overviewOf: (storeId, at) =>
-      db.withStore(storeId, async (tx) => {
+    async overviewOf(storeId, at) {
+      const found = await db.withStore<Draft | undefined>(storeId, async (tx) => {
         const own = (await sql<{ code: string; anchor: Date; stores: string }>`SELECT o_code AS code, o_anchor AS anchor, o_owner_stores::text AS stores FROM plan_of_store(${storeId}::uuid)`.execute(tx)).rows[0];
         if (own === undefined) return undefined;
         const plan = (await sql<PlanRow>`SELECT ${PLAN_COLUMNS} FROM plans WHERE code = ${own.code}`.execute(tx)).rows[0];
@@ -71,7 +75,12 @@ export function createPostgresPlans(db: Pick<Database, 'withStore'>): PlansRepos
                    (SELECT coalesce(sum(byte_size), 0) FROM media_objects WHERE store_id = ${storeId})::text AS storage`.execute(tx)
         ).rows[0];
         const view = toPlan(plan);
+        const owner = (await sql<{ owner: string | null }>`SELECT owner_account_id AS owner FROM current_store()`.execute(tx)).rows[0]?.owner ?? null;
+        const open = owner === null ? undefined : (await sql<{ created_at: Date }>`
+          SELECT created_at FROM service_requests WHERE account_id = ${owner}::uuid AND kind = 'plan-upgrade' AND status <> 'closed'`.execute(tx)).rows[0];
         return {
+          owner,
+          upgradeRequestedAt: open?.created_at ?? null,
           plan: view,
           usage: {
             orders: {
@@ -88,6 +97,26 @@ export function createPostgresPlans(db: Pick<Database, 'withStore'>): PlansRepos
             storageBytes: Number(totals?.storage ?? 0),
           },
         };
+      });
+      if (found === undefined) return undefined;
+      const { owner, ...rest } = found;
+      return { ...rest, ai: await creditOf(db, owner, found.plan.limits.aiMonthlyMicroUsd, at) };
+    },
+
+    requestUpgrade: ({ storeId, accountId, id, at }) =>
+      db.withStore(storeId, async (tx) => {
+        const store = (await sql<{ name: string }>`SELECT name FROM current_store()`.execute(tx)).rows[0];
+        const account = (await sql<{ email: string }>`SELECT email FROM accounts WHERE id = ${accountId}::uuid`.execute(tx)).rows[0];
+        const plan = (await sql<{ code: string }>`SELECT o_code AS code FROM plan_of_store(${storeId}::uuid)`.execute(tx)).rows[0];
+        if (store === undefined || account === undefined) throw new AppError('not_found', 'store.not_found');
+        // The text the platform team reads in its queue: who, from which store, on which plan. No phone: the address is the way back.
+        const need = `طلب ترقية الباقة. الباقة الحالية: ${plan?.code ?? '-'}. المتجر: ${store.name}. البريد: ${account.email}`;
+        const source = createHash('sha256').update(`arabfy.plan-upgrade|${accountId}`).digest('hex');
+        const made = await sql`
+          INSERT INTO service_requests (id, kind, status, account_id, source, name, phone, need, created_at, updated_at)
+          VALUES (${id}::uuid, 'plan-upgrade', 'pending', ${accountId}::uuid, ${source}, ${store.name}, NULL, ${need}, ${at}::timestamptz, ${at}::timestamptz)
+          ON CONFLICT (account_id) WHERE kind = 'plan-upgrade' AND status <> 'closed' DO NOTHING`.execute(tx);
+        return Number(made.numAffectedRows ?? 0) === 1 ? 'created' : 'exists';
       }),
 
     setPlan: ({ accountId, plan, by, at }) =>
@@ -108,4 +137,28 @@ export function createPostgresPlans(db: Pick<Database, 'withStore'>): PlansRepos
         return 'ok';
       }),
   };
+}
+
+/** The calendar month (UTC) the credit is counted in, like the studio's cap (`monthStartUtc`). */
+function monthOf(at: Date): { readonly start: Date; readonly end: Date } {
+  return { start: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1)), end: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)) };
+}
+
+/**
+ * What the owner's account spent on the model this month, a pending row at its estimate (the ledger's own count),
+ * over every store of the account, and the limit the account has: the admin's own for it, else its plan's. The
+ * ledger is read through the platform role, which sees every store's rows and writes none.
+ */
+async function creditOf(db: Pick<Database, 'withPlatform'>, owner: string | null, planLimit: number | null, at: Date): Promise<AiCredit> {
+  const { start, end } = monthOf(at);
+  if (owner === null) return { usedMicroUsd: 0, limitMicroUsd: planLimit, monthStart: start, monthEnd: end };
+  return db.withPlatform(async (tx) => {
+    const spent = await sql<{ total: string }>`
+      SELECT coalesce(sum(coalesce(cost_micro_usd, estimate_micro_usd)), 0)::text AS total
+        FROM usage_entries WHERE account_id = ${owner}::uuid AND created_at >= ${start}::timestamptz AND created_at < ${end}::timestamptz`.execute(tx);
+    const own = await sql<{ limit_micro_usd: string }>`
+      SELECT limit_micro_usd::text AS limit_micro_usd FROM usage_limits WHERE kind = 'account_monthly' AND account_id = ${owner}::uuid`.execute(tx);
+    const set = own.rows[0];
+    return { usedMicroUsd: Number(spent.rows[0]?.total ?? '0'), limitMicroUsd: set === undefined ? planLimit : Number(set.limit_micro_usd), monthStart: start, monthEnd: end };
+  });
 }

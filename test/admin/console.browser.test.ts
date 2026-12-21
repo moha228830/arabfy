@@ -65,8 +65,12 @@ describe('the admin console', () => {
     const other = await adminContext.newPage();
     const platform = await other.goto(`${arabfy.origin}/admin/`);
     expect(platform?.status()).toBe(404);
+    // The store here waits for review, so its host answers "not available" (503); an approved store's host
+    // answers 404. Either way the console is not there: no sign-in form, nothing of the admin app.
     const shop = await other.goto(`${merchant.storeOrigin}/admin/`);
-    expect(shop?.status()).toBe(404);
+    expect([404, 503]).toContain(shop?.status());
+    expect(await other.locator('form input[type="password"]').count()).toBe(0);
+    expect(await shop?.text()).not.toContain('/admin/assets/');
     await other.close();
   });
 

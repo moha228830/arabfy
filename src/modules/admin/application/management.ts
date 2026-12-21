@@ -47,7 +47,7 @@ export async function storeDetail(ctx: AdminContext, principal: Principal | unde
 }
 
 /** The store as the admin sees it in a move: the stores module moves it, the admin is an actor there. */
-async function actorFor(ctx: AdminContext, principal: Principal | undefined, storeIdText: string) {
+export async function actorFor(ctx: AdminContext, principal: Principal | undefined, storeIdText: string) {
   const admin = await requireAdmin(ctx, principal);
   const storeId = knownStoreId(storeIdText);
   const actor = await ctx.stores.actorIn(admin, storeId);
@@ -105,6 +105,7 @@ export async function auditLog(ctx: AdminContext, principal: Principal | undefin
   return ctx.reader.audit({
     ...pageOf(query),
     storeId: query.storeId === undefined ? undefined : knownStoreId(query.storeId),
+    store: query.store?.trim().slice(0, 80) || undefined,
     action: query.action?.trim().slice(0, 80) || undefined,
     actorKind: query.actorKind,
   });

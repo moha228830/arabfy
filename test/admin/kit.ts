@@ -7,6 +7,8 @@ import { createAdmin, type Admin } from '../../src/modules/admin/index.ts';
 import { totpCode } from '../../src/modules/admin/domain/totp.ts';
 import { createPostgresAdmin } from '../../src/modules/admin/infra/create-admin.ts';
 import type { Identity } from '../../src/modules/identity/index.ts';
+import { createPlansService, type PlansService } from '../../src/modules/plans/index.ts';
+import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
 import { createArgon2Hasher } from '../../src/modules/identity/infra/argon2-hasher.ts';
 import { createPostgresIdentity } from '../../src/modules/identity/infra/create-identity.ts';
 import { createFakeMail, freshIp } from '../identity/kit.ts';
@@ -21,18 +23,24 @@ export interface AdminRig {
   readonly stores: Rig;
   readonly identity: Identity;
   readonly admin: Admin;
+  readonly plans: PlansService;
 }
 
-export async function createAdminRig(): Promise<AdminRig> {
-  const stores = await createRig();
+export async function createAdminRig(defaultDailyCapMicroUsd?: bigint): Promise<AdminRig> {
+  return createAdminRigOn(await createRig(), defaultDailyCapMicroUsd);
+}
+
+/** The admin module on a database some other rig already made (the orders rig, for the day totals). */
+export function createAdminRigOn(stores: Rig, defaultDailyCapMicroUsd?: bigint): AdminRig {
   const identity = createPostgresIdentity({
     db: stores.td.db,
     mail: createFakeMail(),
     clock: stores.clock,
     hasher: createArgon2Hasher({ memoryKiB: 16, passes: 2, parallelism: 1 }),
   });
-  const admin = createPostgresAdmin({ db: stores.td.db, identity, stores: stores.strict, clock: stores.clock });
-  return { stores, identity, admin };
+  const plans = createPlansService({ repository: createPostgresPlans(stores.td.db), clock: stores.clock });
+  const admin = createPostgresAdmin({ db: stores.td.db, identity, stores: stores.strict, plans, clock: stores.clock, ...(defaultDailyCapMicroUsd === undefined ? {} : { defaultDailyCapMicroUsd }) });
+  return { stores, identity, admin, plans };
 }
 
 export { createAdmin };

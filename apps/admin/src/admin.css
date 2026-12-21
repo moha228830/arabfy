@@ -10,3 +10,8 @@
 .facts dd { margin: 0; }
 .plain { list-style: none; padding: 0; display: grid; gap: var(--s2); }
 button.danger { color: var(--danger); border-color: var(--danger); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--s3, 0.75rem); margin-block-end: var(--s4); }
+.tile { margin: 0; }
+.big { font-size: 1.6rem; display: block; }
+tfoot th { text-align: start; }
+details summary { cursor: pointer; color: var(--ink-soft); }

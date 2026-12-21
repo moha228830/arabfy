@@ -1,6 +1,7 @@
 // What the admin use cases need from the outside, declared here and implemented in infra,
 // so they know nothing of Postgres. Every instant comes from the injected clock.
 import type { StoreStatus } from '../../stores/index.ts';
+import type { MetricsRead } from './metrics-types.ts';
 
 export interface MfaRecord {
   readonly accountId: string;
@@ -137,6 +138,8 @@ export interface RequestRow {
   readonly phone: string;
   readonly need: string;
   readonly createdAt: Date;
+  /** The email of the account that sent it from the panel (an upgrade request names none by phone), for the admin who answers. */
+  readonly accountEmail: string | undefined;
 }
 
 export interface JobRow {
@@ -169,6 +172,8 @@ export interface UsageSummary {
 
 export interface AuditQuery extends PageQuery {
   readonly storeId?: string | undefined;
+  /** A part of a store's name or subdomain. */
+  readonly store?: string | undefined;
   readonly action?: string | undefined;
   readonly actorKind?: string | undefined;
 }
@@ -177,8 +182,11 @@ export interface AuditRow {
   readonly source: 'store' | 'platform';
   readonly id: string;
   readonly storeId: string | undefined;
+  readonly storeName: string | undefined;
   readonly actorKind: string | undefined;
   readonly actorId: string | undefined;
+  /** The email of the actor when the actor is platform staff; never a merchant's or a shopper's. */
+  readonly actorEmail: string | undefined;
   readonly action: string;
   readonly outcome: string | undefined;
   readonly details: Readonly<Record<string, unknown>>;
@@ -204,6 +212,10 @@ export interface AdminReader {
   usage(now: Date): Promise<UsageSummary>;
   audit(query: AuditQuery): Promise<Page<AuditRow>>;
   health(now: Date): Promise<Health>;
+  /** The account that owns the store, when it has one. */
+  ownerAccountOf(storeId: string): Promise<string | undefined>;
+  /** The platform's counts, as of `now` (the metrics screen). */
+  metrics(now: Date): Promise<MetricsRead>;
 }
 
 /** The erasure after a store is deleted (SEC-12). */

@@ -1,6 +1,7 @@
 // The admin's lists: requests, the sign-up list, build jobs with usage and the daily cap, the audit log, health.
 import { useState, type ReactElement } from 'react';
-import { Allowlist, AuditPage, Health, JobPage, RequestPage, type RequestRow, Usage } from '../schemas.ts';
+import { Allowlist, Health, JobPage, RequestPage, type RequestRow, Usage } from '../schemas.ts';
+import { CapForm } from './cap.tsx';
 import { money, named, useConsole } from '../i18n.ts';
 import { Empty, ErrorLine, Field, Loaded, Pager, StatusPill, useAction, useLoad, when } from '../ui.tsx';
 
@@ -57,6 +58,12 @@ export function RequestsScreen(): ReactElement {
                         <td>
                           <strong>{r.name ?? ''}</strong> <small>{named(lang, 'kind.', r.kind)}</small>
                           <div>{r.need}</div>
+                          {r.accountEmail === null || r.accountEmail === undefined ? null : (
+                            <small>
+                              {tr('requests.account')}: <span dir="ltr">{r.accountEmail}</span>
+                              {r.kind === 'plan-upgrade' ? <> - {tr('requests.upgrade.hint')}</> : null}
+                            </small>
+                          )}
                         </td>
                         <td dir="ltr">{r.phone}</td>
                         <td>
@@ -153,11 +160,8 @@ export function AllowlistScreen(): ReactElement {
 export function JobsScreen(): ReactElement {
   const { http, lang, tr } = useConsole();
   const [offset, setOffset] = useState(0);
-  const [cap, setCap] = useState('');
   const usage = useLoad(() => http.get('/v1/admin/usage', Usage), 'usage');
   const jobs = useLoad(() => http.get('/v1/admin/jobs', JobPage, { limit: LIMIT, offset }), `jobs:${String(offset)}`);
-  const action = useAction(usage.reload);
-  const dollars = /^\d{1,7}(\.\d{1,6})?$/u.test(cap.trim());
   return (
     <section aria-labelledby="h">
       <div className="page-head">
@@ -169,25 +173,7 @@ export function JobsScreen(): ReactElement {
             <p>
               {tr('jobs.today')}: <strong>{money(u.todayMicroUsd)}</strong>
             </p>
-            <p>
-              {tr('jobs.cap')}: <strong>{u.dailyLimitMicroUsd === null || u.dailyLimitMicroUsd === undefined ? tr('jobs.cap.default') : money(u.dailyLimitMicroUsd)}</strong>
-            </p>
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                // Dollars to micro-dollars as digits only, so no float ever touches the amount.
-                const [whole = '0', fraction = ''] = cap.trim().split('.');
-                const micro = `${whole}${fraction.padEnd(6, '0')}`.replace(/^0+(?=\d)/u, '');
-                void action.run(() => http.do('PUT', '/v1/admin/cap', { limitMicroUsd: micro }));
-              }}
-            >
-              <Field label={tr('jobs.cap')} value={cap} onChange={setCap} dir="ltr" />
-              <button type="submit" className="primary" disabled={action.busy || !dollars}>
-                {tr('jobs.cap.save')}
-              </button>
-            </form>
-            <ErrorLine text={action.error} />
+            <CapForm capMicroUsd={u.dailyLimitMicroUsd} onSaved={usage.reload} />
             {u.topAccounts.length === 0 ? null : (
               <>
                 <h2>{tr('jobs.top')}</h2>
@@ -231,71 +217,6 @@ export function JobsScreen(): ReactElement {
                         </td>
                         <td dir="ltr">{money(j.costMicroUsd)}</td>
                         <td>{when(j.createdAt, lang)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pager offset={offset} limit={LIMIT} total={page.total} onChange={setOffset} />
-            </>
-          )
-        }
-      </Loaded>
-    </section>
-  );
-}
-
-export function AuditScreen(): ReactElement {
-  const { http, lang, tr } = useConsole();
-  const [typed, setTyped] = useState('');
-  const [action, setAction] = useState('');
-  const [offset, setOffset] = useState(0);
-  const loader = useLoad(() => http.get('/v1/admin/audit', AuditPage, { action, limit: LIMIT, offset }), `audit:${action}:${String(offset)}`);
-  return (
-    <section aria-labelledby="h">
-      <div className="page-head">
-        <h1 id="h">{tr('audit.title')}</h1>
-      </div>
-      <form
-        className="row"
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setOffset(0);
-          setAction(typed);
-        }}
-      >
-        <input type="search" aria-label={tr('audit.filter')} placeholder={tr('audit.filter')} value={typed} dir="ltr" onChange={(e) => setTyped(e.target.value)} />
-        <button type="submit" className="primary">
-          {tr('search')}
-        </button>
-      </form>
-      <Loaded loader={loader}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <Empty text={tr('state.empty')} />
-          ) : (
-            <>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{tr('audit.when')}</th>
-                      <th>{tr('audit.action')}</th>
-                      <th>{tr('audit.actor')}</th>
-                      <th>{tr('stores.title')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page.items.map((row) => (
-                      <tr key={`${row.source}:${row.id}`}>
-                        <td>{when(row.createdAt, lang)}</td>
-                        <td>
-                          <span dir="ltr">{row.action}</span>
-                          {row.outcome === null || row.outcome === undefined ? null : <small> {named(lang, 'outcome.', row.outcome)}</small>}
-                        </td>
-                        <td>{row.actorKind === null || row.actorKind === undefined ? '' : named(lang, 'actor.', row.actorKind)}</td>
-                        <td dir="ltr">{row.storeId === null || row.storeId === undefined ? '' : <a href={`#/stores/${row.storeId}`}>{row.storeId.slice(0, 8)}</a>}</td>
                       </tr>
                     ))}
                   </tbody>

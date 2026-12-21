@@ -5,7 +5,9 @@ import { createHttp } from './http.ts';
 import { ConsoleContext, readLanguage, t, writeLanguage, type Lang } from './i18n.ts';
 import { Me } from './schemas.ts';
 import { LoginScreen } from './screens/login.tsx';
-import { AllowlistScreen, AuditScreen, HealthScreen, JobsScreen, RequestsScreen } from './screens/ops.tsx';
+import { AuditScreen } from './screens/audit.tsx';
+import { MetricsScreen } from './screens/metrics.tsx';
+import { AllowlistScreen, HealthScreen, JobsScreen, RequestsScreen } from './screens/ops.tsx';
 import { StoreScreen, StoresScreen } from './screens/stores.tsx';
 import type { Key } from './strings.ts';
 import { Loading } from './ui.tsx';
@@ -15,6 +17,7 @@ const SECTIONS = [
   { path: 'requests', label: 'nav.requests' },
   { path: 'allowlist', label: 'nav.allowlist' },
   { path: 'jobs', label: 'nav.jobs' },
+  { path: 'metrics', label: 'nav.metrics' },
   { path: 'audit', label: 'nav.audit' },
   { path: 'health', label: 'nav.health' },
 ] as const satisfies readonly { readonly path: string; readonly label: Key }[];
@@ -77,7 +80,8 @@ export function App(): ReactElement {
   else if (section === 'requests') body = <RequestsScreen />;
   else if (section === 'allowlist') body = <AllowlistScreen />;
   else if (section === 'jobs') body = <JobsScreen />;
-  else if (section === 'audit') body = <AuditScreen />;
+  else if (section === 'metrics') body = <MetricsScreen />;
+  else if (section === 'audit') body = <AuditScreen key={id ?? ''} storeId={id === undefined || id === '' ? undefined : id} />;
   else if (section === 'health') body = <HealthScreen />;
   else body = <StoresScreen />;
 

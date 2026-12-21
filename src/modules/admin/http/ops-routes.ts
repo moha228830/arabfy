@@ -31,7 +31,7 @@ const REQUEST_PARAMS = z.object({ requestId: z.string().max(64) });
 const REQUEST_STATUS = z.strictObject({ status: z.enum(['pending', 'replied', 'closed']) });
 const JOBS = z.object({ state: z.string().max(30).optional(), storeId: z.string().max(64).optional(), ...PAGE });
 const CAP = z.strictObject({ limitMicroUsd: z.string().regex(/^\d{1,13}$/u) });
-const AUDIT = z.object({ storeId: z.string().max(64).optional(), action: z.string().max(80).optional(), actorKind: z.string().max(20).optional(), ...PAGE });
+const AUDIT = z.object({ storeId: z.string().max(64).optional(), store: z.string().max(200).optional(), action: z.string().max(80).optional(), actorKind: z.string().max(20).optional(), ...PAGE });
 
 export function adminOpsRoutes({ admin }: { readonly admin: AdminOpsApi }): RoutePlugin {
   return (routes) => {

@@ -32,7 +32,7 @@ export const Entered = z.object({ token: z.string(), expiresAt: z.string() });
 
 export const Allowlist = z.object({ emails: z.array(z.string()), mode: z.enum(['list', 'open']) });
 
-export const RequestRow = z.object({ id: z.string(), kind: z.string(), status: z.enum(['pending', 'replied', 'closed']), name: z.string().nullish(), phone: z.string(), need: z.string(), createdAt: z.string() });
+export const RequestRow = z.object({ id: z.string(), kind: z.string(), status: z.enum(['pending', 'replied', 'closed']), name: z.string().nullish(), phone: z.string(), need: z.string(), createdAt: z.string(), accountEmail: z.string().nullish() });
 export type RequestRow = z.infer<typeof RequestRow>;
 export const RequestPage = Page(RequestRow);
 
@@ -45,7 +45,20 @@ export const Usage = z.object({
   topAccounts: z.array(z.object({ accountId: z.string(), microUsd: z.string() })),
 });
 
-export const AuditRow = z.object({ source: z.enum(['store', 'platform']), id: z.string(), storeId: z.string().nullish(), actorKind: z.string().nullish(), actorId: z.string().nullish(), action: z.string(), outcome: z.string().nullish(), createdAt: z.string() });
+export const AuditRow = z.object({
+  source: z.enum(['store', 'platform']),
+  id: z.string(),
+  storeId: z.string().nullish(),
+  storeName: z.string().nullish(),
+  actorKind: z.string().nullish(),
+  actorId: z.string().nullish(),
+  actorEmail: z.string().nullish(),
+  action: z.string(),
+  outcome: z.string().nullish(),
+  details: z.record(z.string(), z.unknown()).nullish(),
+  createdAt: z.string(),
+});
+export type AuditRow = z.infer<typeof AuditRow>;
 export const AuditPage = Page(AuditRow);
 
 export const Health = z.object({
@@ -55,4 +68,27 @@ export const Health = z.object({
   requests: z.object({ pending: z.number() }),
   buildSuccess: z.object({ ratePermille: z.number().nullish(), sample: z.number(), firing: z.boolean() }),
   checkedAt: z.string(),
+});
+
+const Limits = z.object({ orders: z.number().nullable(), stores: z.number().nullable(), products: z.number().nullable(), staff: z.number().nullable(), aiMonthlyMicroUsd: z.number().nullable(), storageBytes: z.number().nullable() });
+const PlanView = z.object({ code: z.string(), nameAr: z.string(), nameEn: z.string(), limits: Limits });
+const LimitName = z.enum(['products', 'staff', 'stores', 'storage']);
+export const StorePlan = z.object({
+  current: PlanView,
+  plans: z.array(PlanView),
+  usage: z.object({ products: z.number(), staff: z.number(), stores: z.number(), storageBytes: z.number() }),
+  over: z.array(LimitName),
+});
+export type StorePlan = z.infer<typeof StorePlan>;
+export const PlanChanged = z.object({ from: z.string(), to: z.string(), over: z.array(LimitName) });
+
+const Count = z.number();
+export const Metrics = z.object({
+  stores: z.object({ active: Count, pendingReview: Count, suspended: Count, newLast7: Count, newLast30: Count }),
+  daily: z.array(z.object({ day: z.string(), currency: z.string(), orders: Count, totalMinor: z.string() })),
+  totals: z.array(z.object({ currency: z.string(), orders: Count, totalMinor: z.string() })),
+  nearAllowance: z.array(z.object({ storeId: z.string(), storeName: z.string(), used: Count, allowance: Count, percent: Count })),
+  buildSuccess: z.object({ ratePermille: z.number().nullish(), sample: Count, firing: z.boolean() }),
+  ai: z.object({ todayMicroUsd: z.string(), capMicroUsd: z.string(), capIsDefault: z.boolean() }),
+  generatedAt: z.string(),
 });

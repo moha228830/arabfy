@@ -3,7 +3,9 @@
 // and the disk live in infra/ and are built in the composition root.
 export { createAdmin } from './application/service.ts';
 export type { Admin } from './application/service.ts';
-export type { AdminDeps, AdminIdentity, AdminStores } from './application/context.ts';
+export type { AdminDeps, AdminIdentity, AdminPlans, AdminStores } from './application/context.ts';
+export type { PlanChanged, StorePlan, LimitName } from './application/plan-change.ts';
+export type { AiSpend, BuildSuccess, CurrencyTotal, DayTotal, MetricsRead, NearAllowance, PlatformMetrics, StoreCounts } from './application/metrics-types.ts';
 export { createRetention } from './application/retention.ts';
 export type { Retention, RetentionDeps, RetentionResult } from './application/retention.ts';
 export type { Entry, EntryInput, EntryView } from './application/entry.ts';
