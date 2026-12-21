@@ -155,10 +155,10 @@ describe('the cash fee', () => {
 });
 
 describe('the order settings', () => {
-  const base = { confirmTimeoutHours: '24', lineQuantityCap: '10', autoConfirm: false, manualPaymentInstructions: 'حوّل', whatsappButton: false, whatsappNumber: '' };
+  const base = { confirmTimeoutHours: '24', lineQuantityCap: '10', autoConfirm: false, manualPaymentInstructions: 'حوّل', manualPaymentInstructionsEn: 'Transfer', whatsappButton: false, whatsappNumber: '' };
 
   it('sends numbers as numbers', () => {
-    expect(orderSettingsBody(base)).toEqual({ ok: true, body: { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: 'حوّل', whatsappButton: false, whatsappNumber: '' } });
+    expect(orderSettingsBody(base)).toEqual({ ok: true, body: { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: 'حوّل', manualPaymentInstructionsEn: 'Transfer', whatsappButton: false, whatsappNumber: '' } });
   });
 
   it('holds the time to confirm to 6 through 168 hours and the cap to 1 through 1000', () => {

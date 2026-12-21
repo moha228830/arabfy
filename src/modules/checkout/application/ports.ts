@@ -112,6 +112,8 @@ export interface CartData {
   addToLine(input: { readonly cartId: string; readonly variantId: string; readonly quantity: number; readonly at: Date }): Promise<void>;
   setLine(input: { readonly cartId: string; readonly variantId: string; readonly quantity: number; readonly at: Date }): Promise<void>;
   removeLines(cartId: string, variantIds: readonly string[]): Promise<void>;
+  /** The most of one line an order may hold: the merchant's setting, else the default. The cart keeps to it so the page never shows a total the order refuses. */
+  lineQuantityCap(): Promise<number>;
   /** Deletes carts idle since before `before`, with their lines; how many went. */
   deleteIdleCarts(before: Date): Promise<number>;
 }

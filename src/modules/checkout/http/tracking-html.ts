@@ -1,6 +1,7 @@
 // The tracking page and the lookup form (spec 10.4): the order's state, its lines and its zone; never the
 // address, never the phone. Also the page every refusal of these hosts shows when there is no form to go back to.
 import type { Language } from '../../../kernel/http/messages.ts';
+import { textIn } from '../../../kernel/localized-text.ts';
 import type { TrackedPage } from '../application/tracking.ts';
 import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
 
@@ -30,7 +31,7 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
   const zone = page.zone === undefined ? '' : `<p>${esc(say('pages.zone_label'))}: ${esc(pick(language, page.zone.nameAr, page.zone.nameEn))}</p>`;
   const parts = [view.courierName === '' ? '' : `${say('pages.courier')}: ${view.courierName}`, view.trackingNumber === '' ? '' : `${say('pages.shipment_number')}: ${view.trackingNumber}`].filter((p) => p !== '');
   const courier = parts.length === 0 ? '' : `<p class="courier">${parts.map(esc).join(' &middot; ')}</p>\n`;
-  const instructions = page.paymentInstructions === undefined ? '' : `<section class="card"><h2>${esc(say('pages.payment_instructions'))}</h2><p class="instructions">${esc(page.paymentInstructions)}</p></section>`;
+  const instructions = page.paymentInstructions === undefined ? '' : `<section class="card"><h2>${esc(say('pages.payment_instructions'))}</h2><p class="instructions">${esc(textIn(language, page.paymentInstructions.ar, page.paymentInstructions.en))}</p></section>`;
   const body = `<h1>${esc(say('pages.order_number'))} #${view.number}</h1>
 <p class="lead">${esc(say(leadCodeOf(view)))} ${esc(say('pages.keep_link'))}</p>
 <section class="card">

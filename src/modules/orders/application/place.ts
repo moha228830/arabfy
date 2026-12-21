@@ -6,6 +6,7 @@
 // The locks are taken in that order and no other, so two orders crossing cannot deadlock.
 import { createHash } from 'node:crypto';
 import { AppError } from '../../../kernel/errors.ts';
+import { textIn } from '../../../kernel/localized-text.ts';
 import type { PlacedOrder, Who } from '../domain/types.ts';
 import { applyAction } from './actions.ts';
 import type { Quote, QuoteRequest } from './checkout.ts';
@@ -181,7 +182,7 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
       await applyAction(ctx, tx, input.storeId, created, 'confirm', { reason: 'auto_confirm' }, at, AUTO_CONFIRM);
     }
 
-    const response: PlacedOrder = { ...placedOf(await tx.order(orderId), settings.manualPaymentInstructions), trackingToken: token };
+    const response: PlacedOrder = { ...placedOf(await tx.order(orderId), textIn(language, settings.manualPaymentInstructions, settings.manualPaymentInstructionsEn)), trackingToken: token };
     await tx.finishKey(input.checkoutSession, input.idempotencyKey, orderId, response);
     return response;
   });

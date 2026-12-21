@@ -17,7 +17,7 @@ export async function updateSettings(ctx: OrdersContext, actor: Actor | undefine
   if (hours !== undefined && (!Number.isInteger(hours) || hours < TIMEOUT_HOURS.min || hours > TIMEOUT_HOURS.max)) throw new AppError('invalid', 'orders.timeout_invalid');
   const cap = patch.lineQuantityCap;
   if (cap !== undefined && (!Number.isInteger(cap) || cap < 1 || cap > 1000)) throw new AppError('invalid', 'orders.cap_invalid');
-  if (patch.manualPaymentInstructions !== undefined && patch.manualPaymentInstructions.length > 2000) throw new AppError('invalid', 'orders.text_too_long');
+  for (const text of [patch.manualPaymentInstructions, patch.manualPaymentInstructionsEn]) if (text !== undefined && text.length > 2000) throw new AppError('invalid', 'orders.text_too_long');
   return asActor(ctx, actor, 'write_settings', async (tx) => {
     let clean: Partial<OrderSettings> = { ...patch };
     if (patch.whatsappNumber !== undefined) {

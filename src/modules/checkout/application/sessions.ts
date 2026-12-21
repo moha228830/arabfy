@@ -12,7 +12,7 @@ import type { PaymentMethod } from '../domain/quote.ts';
 import { hashToken, viewOf, type CartNotice } from './cart.ts';
 import { previewCoupon } from './coupon-preview.ts';
 import type { ErrorKind } from '../../../kernel/errors.ts';
-import type { SessionRepository, SessionRecord, SessionTx } from './session-ports.ts';
+import type { SessionRepository, SessionRecord, SessionTx, ShopFacts } from './session-ports.ts';
 import type { StoreDirectory } from './ports.ts';
 
 export const SESSION_HOURS = 2;
@@ -129,9 +129,9 @@ export async function startCheckout(ctx: SessionsContext, input: { readonly subd
     const cart = await tx.lockCart(hashToken(cartToken));
     if (cart === undefined) return undefined;
     // Lines whose product went away or sold out are dropped here, as the cart page does.
-    const view = await viewOf(tx, cart.id);
-    if (view.lines.length === 0) return undefined;
     const at = ctx.clock.now();
+    const view = await viewOf(tx, cart.id, at);
+    if (view.lines.length === 0) return undefined;
     const token = randomToken(ctx);
     await tx.deleteOpenSessions(cart.id);
     await tx.insertSession({
@@ -164,6 +164,11 @@ function isOpen(session: SessionRecord | undefined, now: Date): session is Sessi
   return session !== undefined && session.consumedAt === null && session.expiresAt.getTime() > now.getTime();
 }
 
+/** Manual payment is offered when the merchant wrote instructions in either language. */
+function manualUnavailable(facts: Pick<ShopFacts, 'manualInstructionsAr' | 'manualInstructionsEn'>): boolean {
+  return facts.manualInstructionsAr.trim() === '' && facts.manualInstructionsEn.trim() === '';
+}
+
 async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string, selection: Selection, now: Date): Promise<CheckoutView> {
   const facts = await tx.shopFacts();
   if (facts.currency === undefined || !isCurrencyCode(facts.currency)) throw new AppError('internal', 'checkout.store_currency_missing');
@@ -193,7 +198,7 @@ async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string,
     }
   }
   const zones = await tx.activeZones();
-  const methods: PaymentMethod[] = facts.manualInstructions === '' ? ['cod'] : ['cod', 'manual'];
+  const methods: PaymentMethod[] = manualUnavailable(facts) ? ['cod'] : ['cod', 'manual'];
   const zone = zones.find((z) => z.id === selection.zoneId?.toLowerCase()) ?? zones[0];
   const method = methods.find((m) => m === selection.method) ?? 'cod';
   const coupon = await previewCoupon(tx, selection.coupon, now);
@@ -250,7 +255,7 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     if (method === undefined) throw new AppError('invalid', 'orders.payment_method_invalid');
     if (!used) {
       if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
-      if (method === 'manual' && (await tx.shopFacts()).manualInstructions === '') throw new AppError('invalid', 'pages.manual_unavailable');
+      if (method === 'manual' && manualUnavailable(await tx.shopFacts())) throw new AppError('invalid', 'pages.manual_unavailable');
       // What the shopper saw is what they pay: the same quote, now. A total they saw that is not this one stops the order.
       const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon }, now);
       if (form.seenTotal !== '' && quote.couponError === undefined && quote.zoneId === form.zoneId.toLowerCase() && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {

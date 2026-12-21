@@ -111,8 +111,11 @@ describe('SEC-1: what a shopper types never reaches a log', () => {
     const invalid = await store({ host: `checkout.${p.domains.stores}`, method: 'POST', path: first.path, body: typed(first.key, { phone: `x${TYPED.phone}y` }), headers: FORM });
     expect(invalid.status).toBeGreaterThanOrEqual(400);
     expect(invalid.status).toBeLessThan(500);
-    // A conflict: two of a thing there is one of.
-    const scarce = await checkoutSession(shop.scarceVariantId, 2);
+    // A conflict: the one of a thing there is one of, bought by another shopper while this one read the page (the cart itself holds a line to the stock).
+    const scarce = await checkoutSession(shop.scarceVariantId, 1);
+    const rival = await checkoutSession(shop.scarceVariantId, 1);
+    const taken = await store({ host: `checkout.${p.domains.stores}`, method: 'POST', path: rival.path, body: typed(rival.key), headers: FORM });
+    expect(taken.status).toBe(303);
     const conflict = await store({ host: `checkout.${p.domains.stores}`, method: 'POST', path: scarce.path, body: typed(scarce.key), headers: FORM });
     expect(conflict.status).toBeGreaterThanOrEqual(400);
     // The order itself, in both languages of the page, then the session used again, and a lookup that misses.

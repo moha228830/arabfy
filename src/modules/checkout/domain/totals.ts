@@ -14,6 +14,8 @@ import type { PaymentMethod, Quote, QuotedLine } from './quote.ts';
 
 /** The most of one variant a cart or an order line may hold. */
 export const MAX_LINE_QUANTITY = 1000;
+/** The most of one line an order may hold when the merchant has not set another (order_settings.line_quantity_cap; the column's own default). */
+export const DEFAULT_LINE_QUANTITY_CAP = 10;
 /** The most lines a cart or an order may hold. */
 export const MAX_LINES = 100;
 

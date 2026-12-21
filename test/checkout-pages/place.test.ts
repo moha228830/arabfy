@@ -84,6 +84,34 @@ describe('the happy path', () => {
   });
 });
 
+async function trackingOf(target: Shop, suffix: string): Promise<string> {
+  const { path, key } = await open(target);
+  const reply = await kit.post(CHECKOUT_HOST, path, formFor(target, key, { payment_method: 'manual' }));
+  expect(reply.statusCode).toBe(303);
+  return (await kit.get(CHECKOUT_HOST, `${String(reply.headers['location'])}${suffix}`)).body;
+}
+
+describe('manual payment instructions in two languages (audit round 5)', () => {
+  it('shows each language its own words', async () => {
+    const both = await kit.shop({ manual: 'حوّل إلى الحساب 123', manualEn: 'Transfer to account 456' });
+    const english = await trackingOf(both, '?lang=en');
+    expect(english).toContain('Transfer to account 456');
+    expect(english).not.toContain('حوّل إلى الحساب 123');
+    const arabic = await trackingOf(both, '?lang=ar');
+    expect(arabic).toContain('حوّل إلى الحساب 123');
+    expect(arabic).not.toContain('Transfer to account 456');
+  });
+
+  it('falls back to the other language when one is left empty, and offers manual payment with either', async () => {
+    const arabicOnly = await kit.shop({ manual: 'حوّل إلى الحساب 123' });
+    expect(await trackingOf(arabicOnly, '?lang=en')).toContain('حوّل إلى الحساب 123');
+    const englishOnly = await kit.shop({ manualEn: 'Transfer to account 456' });
+    const { path } = await open(englishOnly);
+    expect((await kit.get(CHECKOUT_HOST, path)).body).toContain('name="pick_method" value="manual"');
+    expect(await trackingOf(englishOnly, '?lang=ar')).toContain('Transfer to account 456');
+  });
+});
+
 describe('a double submit', () => {
   it('makes one order and answers the second submit with the same redirect', async () => {
     const { path, key } = await open(shop);
@@ -168,12 +196,15 @@ describe('the refusals', () => {
   });
 
   it('tells the shopper a product sold out, and keeps the session for another try', async () => {
-    const scarce = await kit.shop({ stock: 1 });
+    // The cart holds a line to the stock it sees, so the refusal is the race: another shopper buys one while this one reads the page.
+    const scarce = await kit.shop({ stock: 2 });
     const { path, key } = await open(scarce, 2);
+    const rival = await open(scarce, 1);
+    expect((await kit.post(CHECKOUT_HOST, rival.path, formFor(scarce, rival.key))).statusCode).toBe(303);
     const reply = await kit.post(CHECKOUT_HOST, path, formFor(scarce, key));
     expect(reply.statusCode).toBe(409);
     expect(reply.body).toContain('نفد أحد المنتجات');
-    expect(await kit.orderCount(scarce)).toBe(0);
+    expect(await kit.orderCount(scarce)).toBe(1);
     expect((await kit.get(CHECKOUT_HOST, path)).statusCode).toBe(200);
   });
 

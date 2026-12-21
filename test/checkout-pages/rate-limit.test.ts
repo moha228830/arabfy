@@ -28,6 +28,18 @@ async function order(shop: Shop, ip: string, phone: string, headers: Record<stri
 }
 
 describe('the refusal page of the device cap', () => {
+  it('offers the WhatsApp number of the store profile when the order settings have none (the number the footer shows)', async () => {
+    const shop = await readyShop('');
+    await kit.rig.catalog.stores.td.admin.query('UPDATE store_profile SET whatsapp = $2 WHERE store_id = $1', [shop.storeId, '+966501234567']);
+    const ip = freshIp();
+    const phone = freshPhone();
+    for (let i = 0; i < 5; i += 1) expect((await order(shop, ip, phone)).statusCode).toBe(303);
+    const refused = await order(shop, ip, phone);
+    expect(refused.statusCode).toBe(429);
+    expect(refused.body).toContain('href="https://wa.me/966501234567"');
+  }, 60_000);
+
+
   it('says how long to wait, offers the merchant\'s WhatsApp, and keeps what was typed', async () => {
     const shop = await readyShop('+966501234567');
     const ip = freshIp();

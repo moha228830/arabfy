@@ -185,7 +185,7 @@ body { font-size: 1.0625rem; }
 .header { border-block-end: 0; background: var(--color-surface); }
 .header__inner { flex-direction: column; justify-content: center; gap: 0.25rem 1rem; padding-block: 1rem 0.5rem; text-align: center; }
 .header__brand { margin-inline: 4.5rem; min-inline-size: 0; max-inline-size: 100%; }
-.header__name { font-size: clamp(1.25rem, 5vw + 0.5rem, 2rem); letter-spacing: 0.02em; overflow-wrap: break-word; }
+.header__name { font-size: clamp(1.25rem, 5vw + 0.5rem, 2rem); letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .header__nav { order: 3; }
 .nav-list { justify-content: center; }
 .header__search { order: 4; }

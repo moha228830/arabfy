@@ -19,6 +19,7 @@ interface SettingsRow {
   readonly line_quantity_cap: number;
   readonly auto_confirm: boolean;
   readonly manual_payment_instructions: string;
+  readonly manual_payment_instructions_en: string;
   readonly whatsapp_button: boolean;
   readonly whatsapp_number: string;
 }
@@ -30,6 +31,7 @@ function settingsOf(row: SettingsRow | undefined): OrderSettings {
     lineQuantityCap: row.line_quantity_cap,
     autoConfirm: row.auto_confirm,
     manualPaymentInstructions: row.manual_payment_instructions,
+    manualPaymentInstructionsEn: row.manual_payment_instructions_en,
     whatsappButton: row.whatsapp_button,
     whatsappNumber: row.whatsapp_number,
   };
@@ -38,7 +40,7 @@ function settingsOf(row: SettingsRow | undefined): OrderSettings {
 export function placeMethods(tx: Tx, storeId: string, who: Who, at: Date): PlaceMethods {
   async function readSettings(): Promise<OrderSettings> {
     const r = await sql<SettingsRow>`
-      SELECT confirm_timeout_hours, line_quantity_cap, auto_confirm, manual_payment_instructions, whatsapp_button, whatsapp_number
+      SELECT confirm_timeout_hours, line_quantity_cap, auto_confirm, manual_payment_instructions, manual_payment_instructions_en, whatsapp_button, whatsapp_number
         FROM order_settings WHERE store_id = ${storeId}`.execute(tx);
     return settingsOf(r.rows[0]);
   }
@@ -56,11 +58,11 @@ export function placeMethods(tx: Tx, storeId: string, who: Who, at: Date): Place
     async saveSettings(patch) {
       const next = { ...(await readSettings()), ...patch };
       await sql`
-        INSERT INTO order_settings (store_id, confirm_timeout_hours, line_quantity_cap, auto_confirm, manual_payment_instructions, whatsapp_button, whatsapp_number, updated_at)
-        VALUES (${storeId}, ${next.confirmTimeoutHours}, ${next.lineQuantityCap}, ${next.autoConfirm}, ${next.manualPaymentInstructions}, ${next.whatsappButton}, ${next.whatsappNumber}, ${at}::timestamptz)
+        INSERT INTO order_settings (store_id, confirm_timeout_hours, line_quantity_cap, auto_confirm, manual_payment_instructions, manual_payment_instructions_en, whatsapp_button, whatsapp_number, updated_at)
+        VALUES (${storeId}, ${next.confirmTimeoutHours}, ${next.lineQuantityCap}, ${next.autoConfirm}, ${next.manualPaymentInstructions}, ${next.manualPaymentInstructionsEn}, ${next.whatsappButton}, ${next.whatsappNumber}, ${at}::timestamptz)
         ON CONFLICT (store_id) DO UPDATE SET
           confirm_timeout_hours = EXCLUDED.confirm_timeout_hours, line_quantity_cap = EXCLUDED.line_quantity_cap, auto_confirm = EXCLUDED.auto_confirm,
-          manual_payment_instructions = EXCLUDED.manual_payment_instructions, whatsapp_button = EXCLUDED.whatsapp_button,
+          manual_payment_instructions = EXCLUDED.manual_payment_instructions, manual_payment_instructions_en = EXCLUDED.manual_payment_instructions_en, whatsapp_button = EXCLUDED.whatsapp_button,
           whatsapp_number = EXCLUDED.whatsapp_number, updated_at = EXCLUDED.updated_at`.execute(tx);
       return next;
     },

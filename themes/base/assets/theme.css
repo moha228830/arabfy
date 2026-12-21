@@ -62,9 +62,9 @@ input, select, textarea {
 /* Header */
 .header { border-block-end: 1px solid var(--color-border); background: var(--color-background); }
 .header__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding-block: 0.75rem; }
-.header__brand { display: inline-flex; align-items: center; margin-inline-end: auto; text-decoration: none; }
+.header__brand { display: inline-flex; align-items: center; margin-inline-end: auto; min-inline-size: 0; max-inline-size: 100%; text-decoration: none; }
 .header__brand img { block-size: var(--logo-height); inline-size: auto; }
-.header__name { font-family: var(--font-heading); font-size: 1.375rem; font-weight: 700; color: var(--color-primary); overflow-wrap: break-word; }
+.header__name { font-family: var(--font-heading); font-size: 1.375rem; font-weight: 700; color: var(--color-primary); overflow-wrap: anywhere; }
 .header__nav { order: 5; inline-size: 100%; }
 .nav-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .nav-list a { display: inline-block; padding-block: 0.5rem; text-decoration: none; font-weight: 600; }

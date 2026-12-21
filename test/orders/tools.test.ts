@@ -133,8 +133,8 @@ describe('the daily tools', () => {
 describe('the settings', () => {
   it('starts with the defaults and keeps what the merchant sets', async () => {
     expect(await rig.orders.getSettings(rig.owner)).toMatchObject({ confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, whatsappButton: false });
-    const saved = await rig.orders.updateSettings(rig.owner, { confirmTimeoutHours: 6, manualPaymentInstructions: 'IBAN 123' });
-    expect(saved).toMatchObject({ confirmTimeoutHours: 6, manualPaymentInstructions: 'IBAN 123', lineQuantityCap: 10 });
+    const saved = await rig.orders.updateSettings(rig.owner, { confirmTimeoutHours: 6, manualPaymentInstructions: 'IBAN 123', manualPaymentInstructionsEn: 'IBAN 456' });
+    expect(saved).toMatchObject({ confirmTimeoutHours: 6, manualPaymentInstructions: 'IBAN 123', manualPaymentInstructionsEn: 'IBAN 456', lineQuantityCap: 10 });
     expect(await rig.orders.getSettings(rig.owner)).toEqual(saved);
     await rig.orders.updateSettings(rig.owner, { confirmTimeoutHours: 24, manualPaymentInstructions: '' });
   });
