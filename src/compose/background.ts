@@ -25,6 +25,7 @@ import { createBuildSuccessCheck } from '../modules/studio/infra/health/postgres
 import type { CheckoutService } from '../modules/checkout/index.ts';
 import type { OrdersService } from '../modules/orders/index.ts';
 import type { StoresService } from '../modules/stores/index.ts';
+import { safeError } from '../kernel/redact.ts';
 import { logLine } from './log.ts';
 
 /** How often each background job runs, in milliseconds. A test gives short ones; the program uses the defaults. */
@@ -78,6 +79,14 @@ interface Repeating {
   stop(): Promise<void>;
 }
 
+/**
+ * What a failed background run logs: the error's safe code, type and frames (kernel/redact),
+ * so a refused database login reads `28P01`, not a bare `error`. No message: it may hold values.
+ */
+export function failureFields(error: unknown): Record<string, unknown> {
+  return { error: safeError(error) };
+}
+
 function repeating(name: string, task: () => Promise<unknown>, firstMs: number, everyMs: number): Repeating {
   let timer: NodeJS.Timeout | undefined;
   let inFlight: Promise<void> = Promise.resolve();
@@ -87,7 +96,7 @@ function repeating(name: string, task: () => Promise<unknown>, firstMs: number, 
     timer = setTimeout(() => {
       inFlight = task().then(
         () => undefined,
-        (error: unknown) => logLine(`${name}.failed`, { error: error instanceof Error ? error.name : 'unknown' }),
+        (error: unknown) => logLine(`${name}.failed`, failureFields(error)),
       );
       void inFlight.then(() => schedule(everyMs));
     }, afterMs);
