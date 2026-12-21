@@ -17,6 +17,7 @@ import { loadConfig, type AppConfig } from './config.ts';
 import { healthRoutes } from './compose/health.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
+import { composePanelHome } from './compose/panel-home.ts';
 import { catalogMedia, composePlatform, type PlatformServices } from './compose/platform.ts';
 import { logLine } from './compose/log.ts';
 import { APP_IP_RULES, fairUseOf } from './compose/fair-use.ts';
@@ -61,17 +62,20 @@ import { createPostgresContent } from './modules/content/infra/postgres-content.
 import { createContentService } from './modules/content/index.ts';
 import { storeRoutes } from './modules/stores/http/store-routes.ts';
 import { STORES_MESSAGES } from './modules/stores/http/messages.ts';
-import { compatRoutes, installAttachmentBody, merchantPage, previewFrameSource, STREAM_TIMINGS } from './modules/compat/http/routes.ts';
+import { compatRoutes, installAttachmentBody, merchantPage, previewFrameSource, starterPreviews, STREAM_TIMINGS } from './modules/compat/http/routes.ts';
 import { installServiceUploadBody } from './modules/compat/http/start-routes.ts';
 import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
 import { createRenderPool } from './modules/themes/infra/render/index.ts';
+import { STARTER_THEMES } from './modules/themes/index.ts';
 
 export type { PlatformServices } from './compose/platform.ts';
 
 // The merchant page, copied from nobel unchanged (spec 13.1).
 const WEB_ROOT = fileURLToPath(new URL('../apps/web/', import.meta.url));
+/** The pictures of the ready themes' cards, made by tools/themes/make-previews.ts. */
+const PREVIEWS_ROOT = fileURLToPath(new URL('../themes/_previews/', import.meta.url));
 const PANEL_ROOT = fileURLToPath(new URL('../apps/panel/dist/', import.meta.url));
 /** The route plugins of the kernel itself. Each module's plugins are added where the module is composed. */
 const kernelRoutes: RoutePlugin = (routes) => {
@@ -149,10 +153,12 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   });
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
-    merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls)] }),
+    // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
+    merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls), "'self'"] }),
+    starterPreviews({ dir: PREVIEWS_ROOT, ids: STARTER_THEMES.map((theme) => theme.id) }),
     // The store panel (spec 13.4), built by `pnpm build:panel` before the server starts.
     panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls) }),
     ...(options.extraPlugins?.(services) ?? []),

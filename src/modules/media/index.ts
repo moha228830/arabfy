@@ -5,7 +5,7 @@ export { createMediaService } from './application/service.ts';
 export type { MediaService, MediaDeps, MediaPage, OpenedMedia, UploadInput } from './application/service.ts';
 export type { BlobStore, DerivativeStore, ImageProcessor, MediaRepository } from './application/ports.ts';
 export { mediaUrl } from './application/url.ts';
-export { mediaPath } from './domain/media.ts';
+export { isMediaType, mediaPath } from './domain/media.ts';
 export type { MediaKind, MediaObject, MediaType } from './domain/media.ts';
 export { validateUpload } from './domain/upload.ts';
 export type { UploadClaim, UploadRefusal, UploadResult } from './domain/upload.ts';

@@ -14,6 +14,7 @@ import { ADMIN_MESSAGES } from '../modules/admin/http/messages.ts';
 import { adminAccessRoutes } from '../modules/admin/http/access-routes.ts';
 import { adminPage } from '../modules/admin/http/admin-page.ts';
 import { adminRoutes } from '../modules/admin/http/admin-routes.ts';
+import { adminCompleteRoutes } from '../modules/admin/http/complete-routes.ts';
 import { adminOpsRoutes } from '../modules/admin/http/ops-routes.ts';
 import { createPostgresAdmin } from '../modules/admin/infra/create-admin.ts';
 import { EXPORT_MESSAGES } from '../modules/export/http/messages.ts';
@@ -36,6 +37,8 @@ import { storefrontPolicyRoutes } from '../modules/policies/http/storefront-poli
 import { createPostgresPolicies } from '../modules/policies/infra/postgres-policies.ts';
 import { createStorePolicies } from '../modules/policies/index.ts';
 import type { Background } from './background.ts';
+import { capsOf } from './limits.ts';
+import { composeM9 } from './m9.ts';
 import { legalPages } from './legal.ts';
 import type { PlatformServices } from './platform.ts';
 
@@ -54,7 +57,16 @@ export interface M7 {
 export function composeM7(input: { readonly config: AppConfig; readonly db: Database; readonly services: PlatformServices; readonly background: Background }): M7 {
   const { config, db, services, background } = input;
   const { urls } = config;
-  const admin = createPostgresAdmin({ db, identity: services.identity, stores: services.stores, clock: services.clock });
+  // One plans service for the merchant's plan route and for the admin's plan change; the admin's daily cut-off shows the configured default until an admin sets one.
+  const plans = createPlansService({ repository: createPostgresPlans(db), clock: services.clock });
+  const admin = createPostgresAdmin({
+    db,
+    identity: services.identity,
+    stores: services.stores,
+    plans,
+    ...(config.studio === undefined ? {} : { defaultDailyCapMicroUsd: capsOf(config.studio).platformDailyMicroUsd }),
+    clock: services.clock,
+  });
   const policies = createStorePolicies({ repository: createPostgresPolicies(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: services.clock });
   return {
     server: {
@@ -64,13 +76,16 @@ export function composeM7(input: { readonly config: AppConfig; readonly db: Data
     },
     plugins: [
       notificationsRoutes({ notifications: background.notifications.service }),
-      planRoutes({ plans: createPlansService({ repository: createPostgresPlans(db), clock: services.clock }) }),
+      planRoutes({ plans }),
       exportRoutes({ exports: createExportService({ repository: createPostgresExport(db), clock: services.clock }) }),
       policyRoutes({ policies }),
       metricsRoutes({ metrics: createProductMetrics({ reader: createPostgresMetricsReader(db), clock: services.clock }) }),
       adminRoutes({ admin, urls }),
       adminOpsRoutes({ admin }),
+      adminCompleteRoutes({ admin }),
       adminAccessRoutes({ admin }),
+      // Staff invitations by e-mail (spec 3), composed in m9.ts.
+      ...composeM9({ urls, services }).plugins,
       // The admin console (spec 13.5), built by `pnpm build:admin` before the server starts; it answers the admin host only.
       adminPage({ distRoot: ADMIN_ROOT, urls }),
       legalPages(urls),

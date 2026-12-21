@@ -20,7 +20,7 @@ import {
   type EmailConfirmationStatus,
 } from './email-confirmation.ts';
 import { verifyPlatformAdmin, type AdminPasswordInput, type AdminPasswordResult } from './admin-login.ts';
-import { isEmailConfirmed, platformAdminOf } from './platform-admin.ts';
+import { emailsOf, isEmailConfirmed, platformAdminOf } from './platform-admin.ts';
 import { login, type LoginInput, type LoginResult } from './login.ts';
 import { changePassword, type ChangePasswordInput } from './password.ts';
 import {
@@ -47,6 +47,8 @@ export interface Identity {
   verifyPlatformAdmin(input: AdminPasswordInput): Promise<AdminPasswordResult>;
   /** Whether the account's address is proved: what the stores module asks before a store is approved (spec 8). */
   isEmailConfirmed(accountId: string): Promise<boolean>;
+  /** The addresses of accounts, by id: what the staff screen shows beside each member. Unknown ids are absent. */
+  emailsOf(accountIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 
   register(input: RegisterInput): Promise<RegisterResult>;
   login(input: LoginInput): Promise<LoginResult>;
@@ -83,6 +85,7 @@ export function createIdentity(ctx: IdentityContext): Identity {
     platformAdminOf: (accountId) => platformAdminOf(ctx, accountId),
     verifyPlatformAdmin: (input) => verifyPlatformAdmin(ctx, input),
     isEmailConfirmed: (accountId) => isEmailConfirmed(ctx, accountId),
+    emailsOf: (accountIds) => emailsOf(ctx, accountIds),
     register: (input) => register(ctx, input),
     login: (input) => login(ctx, input),
     logout: (token) => logout(ctx, token),

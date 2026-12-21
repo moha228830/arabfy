@@ -7,6 +7,7 @@ import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { legalPages } from '../../src/compose/legal.ts';
 import { adminAccessRoutes, type AdminAccessApi } from '../../src/modules/admin/http/access-routes.ts';
 import { adminRoutes, type AdminApi } from '../../src/modules/admin/http/admin-routes.ts';
+import { adminCompleteRoutes, type AdminCompleteApi } from '../../src/modules/admin/http/complete-routes.ts';
 import { adminOpsRoutes, type AdminOpsApi } from '../../src/modules/admin/http/ops-routes.ts';
 import type { Health, StoreDetail, StoreRow, UsageSummary } from '../../src/modules/admin/index.ts';
 import { exportRoutes } from '../../src/modules/export/http/export-routes.ts';
@@ -23,11 +24,13 @@ const PLAN: PlanView = { code: 'starter', nameAr: 'مجانية', nameEn: 'doubl
 const OVERVIEW: PlanOverview = {
   plan: PLAN,
   usage: { orders: { used: 0, allowance: 100, overage: 0, cycleStart: WHEN, cycleEnd: WHEN, alerted: [] }, products: 0, staff: 0, stores: 1, storageBytes: 0 },
+  ai: { usedMicroUsd: 0, limitMicroUsd: 0, monthStart: WHEN, monthEnd: WHEN },
+  upgradeRequestedAt: null,
 };
 const PLANS_DOUBLE: PlansApi = {
   planOf: () => Promise.resolve(OVERVIEW),
   listPlans: () => Promise.resolve([PLAN]),
-  changePlan: () => Promise.resolve({ accountId: ID, plan: 'starter' }),
+  requestUpgrade: () => Promise.resolve({ requestedAt: WHEN }),
 };
 
 const SUMMARY: StoreSummary = { id: ID, name: 'double', subdomain: 'double-shop', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', createdAt: WHEN };
@@ -72,6 +75,21 @@ const ADMIN_OPS_DOUBLE: AdminOpsApi = {
   health: () => Promise.resolve(HEALTH),
 };
 
+const ADMIN_COMPLETE_DOUBLE: AdminCompleteApi = {
+  storePlan: () => Promise.resolve({ current: PLAN, plans: [PLAN], usage: OVERVIEW.usage, over: [] }),
+  changeStorePlan: () => Promise.resolve({ from: 'starter', to: 'growth', over: [] }),
+  metrics: () =>
+    Promise.resolve({
+      stores: { active: 0, pendingReview: 0, suspended: 0, newLast7: 0, newLast30: 0 },
+      daily: [],
+      totals: [],
+      nearAllowance: [],
+      buildSuccess: { ratePermille: undefined, sample: 0, firing: false },
+      ai: { todayMicroUsd: '0', capMicroUsd: '0', capIsDefault: true },
+      generatedAt: WHEN,
+    }),
+};
+
 const ADMIN_ACCESS_DOUBLE: AdminAccessApi = {
   currentEntry: () => Promise.resolve(undefined),
   accessLog: () => Promise.resolve([]),
@@ -83,6 +101,7 @@ export const M7_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...POLICIES_ROUTE_PLUGINS,
   adminRoutes({ admin: ADMIN_DOUBLE, urls: URLS }),
   adminOpsRoutes({ admin: ADMIN_OPS_DOUBLE }),
+  adminCompleteRoutes({ admin: ADMIN_COMPLETE_DOUBLE }),
   adminAccessRoutes({ admin: ADMIN_ACCESS_DOUBLE }),
   legalPages(URLS),
 ];
@@ -99,6 +118,8 @@ export const M7_EXPLICIT_COVERAGE: Readonly<Record<string, string>> = {
   'POST /v1/admin/stores/:storeId/reinstate': 'test/admin/routes.test.ts',
   'POST /v1/admin/stores/:storeId/enter': 'test/admin/routes.test.ts',
   'POST /v1/admin/stores/:storeId/leave': 'test/admin/routes.test.ts',
+  'GET /v1/admin/stores/:storeId/plan': 'test/admin/complete.routes.test.ts',
+  'PUT /v1/admin/stores/:storeId/plan': 'test/admin/complete.routes.test.ts',
   'POST /v1/admin/requests/:requestId/status': 'test/admin/routes.test.ts',
   'GET /v1/account/stores/:storeId/admin-access': 'test/admin/routes.test.ts',
 };
