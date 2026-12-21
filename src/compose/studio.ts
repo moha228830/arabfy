@@ -16,8 +16,7 @@ import { createJobTokenVerifier } from '../modules/studio/application/jobs/token
 import { DEFAULT_DENIED_TOOLS, createRelay, sharedAbortRegistry, type RelayConfig } from '../modules/studio/application/relay/index.ts';
 import { advisoryBrowser, createToolDoor, type GateRunner, type ToolAudit, type ToolAuditEntry, type ToolData } from '../modules/studio/application/tools/index.ts';
 import { createImageUsage } from '../modules/studio/application/usage/index.ts';
-import { relayRoutes } from '../modules/studio/http/relay-routes.ts';
-import { toolsRoutes } from '../modules/studio/http/tools-routes.ts';
+import { workshopGateway } from '../modules/studio/http/workshop-gateway.ts';
 import { createPostgresJobStore } from '../modules/studio/infra/jobs/postgres-job-store.ts';
 import { createOpenRouterGateway } from '../modules/studio/infra/relay/openrouter-gateway.ts';
 import { createFalImageProvider } from '../modules/studio/infra/tools/fal-image-provider.ts';
@@ -29,10 +28,13 @@ import { createPostgresUsage } from '../modules/studio/infra/usage/postgres-usag
 import { createPostgresUsageLimits } from '../modules/studio/infra/usage/postgres-usage-limits.ts';
 import { RELAY_LIMITS, TOOLS_LIMITS, capsOf } from './limits.ts';
 import { logLine } from './log.ts';
+import { doorApps } from './studio-doors.ts';
 
 export interface StudioListeners {
   readonly relay: FastifyInstance;
   readonly tools: FastifyInstance;
+  /** The public door of E2B workshops (http/workshop-gateway.ts): the same relay and tool door behind /_workshop/. Built only when a host is given. */
+  readonly gateway: FastifyInstance | undefined;
   close(): Promise<void>;
 }
 
@@ -44,6 +46,8 @@ function quietFastify(): FastifyInstance {
 export interface DoorExtras {
   readonly data: ToolData;
   readonly audit: ToolAudit;
+  /** The platform's host the gateway answers (WORKSHOP_PUBLIC_BASE_URL); absent with Docker workshops: no gateway exists. */
+  readonly gatewayHost?: string | undefined;
 }
 
 export function studioServers(studio: StudioConfig, db: Database, renderer: RenderPool, extras: DoorExtras): StudioListeners {
@@ -72,8 +76,6 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
     log: (line) => logLine('relay', { line }),
     aborts: sharedAbortRegistry,
   });
-  const relayApp = quietFastify();
-  void relayApp.register(relayRoutes({ relay }));
 
   // The tool door runs the gate's static and render checks only: the browser checks are the runner's (spec 12.5).
   const gate: GateRunner = (input) => runGate(input, createGateDeps({ renderer, browser: advisoryBrowser }));
@@ -94,11 +96,17 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
     config: TOOLS_LIMITS,
     data: extras.data,
   });
-  const toolsApp = quietFastify();
-  void toolsApp.register(toolsRoutes({ verifier, door, audit: (entry: ToolAuditEntry) => {
-      logLine('tool', { ...entry });
-      extras.audit(entry);
-    } }), { prefix: '/tools' });
+  const audit = (entry: ToolAuditEntry): void => {
+    logLine('tool', { ...entry });
+    extras.audit(entry);
+  };
+  const { relay: relayApp, tools: toolsApp } = doorApps({ relay, verifier, door, audit });
+  // The same relay and door, for workshops that are not on the private network (E2B).
+  let gateway: FastifyInstance | undefined;
+  if (extras.gatewayHost !== undefined) {
+    gateway = quietFastify();
+    void gateway.register(workshopGateway({ host: extras.gatewayHost, relay, verifier, door, audit }));
+  }
 
-  return { relay: relayApp, tools: toolsApp, close: () => lockPool.end() };
+  return { relay: relayApp, tools: toolsApp, gateway, close: () => lockPool.end() };
 }
