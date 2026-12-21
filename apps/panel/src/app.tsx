@@ -150,10 +150,11 @@ export function App(): ReactElement {
   const email = account.load.state === 'ready' ? account.load.data.email : undefined;
 
   const storeId = 'storeId' in route ? route.storeId : undefined;
-  const { unread, refresh: refreshUnread } = useUnread(api, signedIn && !expired ? storeId : undefined, route.screen);
+  const store = stores.load.state === 'ready' && storeId !== undefined ? stores.load.data.find((s) => s.id === storeId) : undefined;
+  // The notices are read with the orders (lib/access.ts, and the server's scope): an account that may not open them is not asked for them.
+  const { unread, refresh: refreshUnread } = useUnread(api, signedIn && !expired && store !== undefined && canOpen(store, 'notifications') ? storeId : undefined, route.screen);
   const reloadStores = stores.reload;
   const panel: PanelContextValue = useMemo(() => ({ api, lang, setLang, notify, refreshUnread, refreshStores: reloadStores }), [api, lang, setLang, notify, refreshUnread, reloadStores]);
-  const store = stores.load.state === 'ready' && storeId !== undefined ? stores.load.data.find((s) => s.id === storeId) : undefined;
 
   // An entry opens on the store it is inside, not on a list of stores that has only that one in it.
   const entryStore = inEntry && stores.load.state === 'ready' ? stores.load.data[0] : undefined;
