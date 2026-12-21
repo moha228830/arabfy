@@ -149,6 +149,24 @@ describe('m7 screens in the panel', () => {
     await shop.close();
   });
 
+  it('warns at once about a blank left in a policy («[عدد]»), points at it, and will not save it', async () => {
+    await show('ar', 390, 'policies');
+    const card = merchant.locator('form[data-policy="contact"]');
+    await card.waitFor();
+    // The ready text says plainly what it assumes, and has no blank of its own.
+    expect(await card.locator('[data-blanks]').count()).toBe(0);
+    expect(await card.getByText(say('ar', 'policies.templateContact')).count()).toBe(1);
+    await card.locator('textarea').first().fill('نردّ خلال [عدد] ساعات');
+    const warning = card.locator('[data-blanks]');
+    await warning.waitFor();
+    expect(await warning.textContent()).toContain('[عدد]');
+    expect(await card.getByRole('button', { name: say('ar', 'policies.save') }).isDisabled()).toBe(true);
+    await card.locator('textarea').first().fill('نردّ خلال 24 ساعة');
+    expect(await card.locator('[data-blanks]').count()).toBe(0);
+    expect(await card.getByRole('button', { name: say('ar', 'policies.save') }).isDisabled()).toBe(false);
+    await expectFits();
+  });
+
   it('marks one notice read, then all, and the count in the frame follows', async () => {
     for (const n of [7, 8]) {
       await arabfy.admin.query(

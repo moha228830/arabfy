@@ -184,8 +184,8 @@ input, select, textarea {
 body { font-size: 1.0625rem; }
 .header { border-block-end: 0; background: var(--color-surface); }
 .header__inner { flex-direction: column; justify-content: center; gap: 0.25rem 1rem; padding-block: 1rem 0.5rem; text-align: center; }
-.header__brand { margin-inline: 5rem; }
-.header__name { font-size: 2rem; letter-spacing: 0.02em; }
+.header__brand { margin-inline: 4.5rem; min-inline-size: 0; max-inline-size: 100%; }
+.header__name { font-size: clamp(1.25rem, 5vw + 0.5rem, 2rem); letter-spacing: 0.02em; overflow-wrap: break-word; }
 .header__nav { order: 3; }
 .nav-list { justify-content: center; }
 .header__search { order: 4; }
@@ -231,3 +231,9 @@ body { font-size: 1.0625rem; }
 textarea { inline-size: 100%; min-inline-size: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--color-muted); border-radius: 0.25rem; background: var(--color-background); color: var(--color-text); font: inherit; }
 .contact__inner { max-inline-size: 40rem; }
 .contact .field { margin-block-end: 1rem; }
+
+/* On the narrowest windows the cart takes its own row above the name, so the name has the whole width and never runs under the icon. */
+@media (max-width: 26rem) {
+  .header__inner { padding-block-start: 3.5rem; }
+  .header__brand { margin-inline: 0; }
+}
