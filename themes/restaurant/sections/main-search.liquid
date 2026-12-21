@@ -4,7 +4,7 @@
     <form class="search-form" action="{{ routes.search_url }}" method="get" role="search" aria-label="{{ 'search.label' | t }}">
       <label for="search-q-{{ section.id }}">{{ 'search.label' | t }}</label>
       <div class="search-form__row">
-        <input id="search-q-{{ section.id }}" type="search" name="q" value="{{ search.terms }}">
+        <input id="search-q-{{ section.id }}" type="search" name="q" value="{{ search.terms }}" placeholder="{{ 'search.label' | t }}">
         <button class="button" type="submit">{{ 'search.submit' | t }}</button>
       </div>
     </form>

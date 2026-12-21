@@ -5,7 +5,8 @@
     "about": { "type": "image-with-text", "settings": { "image_position": "end" } },
     "hours": { "type": "hours", "settings": {} },
     "branches": { "type": "content-list", "settings": { "content_type": "branches" } },
-    "faq": { "type": "faq", "settings": { "content_type": "faq" } }
+    "faq": { "type": "faq", "settings": { "content_type": "faq" } },
+    "contact": { "type": "contact-form", "settings": {} }
   },
-  "order": ["hero", "menu", "about", "hours", "branches", "faq"]
+  "order": ["hero", "menu", "about", "hours", "branches", "faq", "contact"]
 }

@@ -6,6 +6,7 @@ export const SAMPLE_CURRENCY = 'QAR';
 
 export const SAMPLE_SHOP = {
   name: ['عطور الدوحة', 'Doha Scents'] as Bilingual,
+  description: ['عطور فاخرة وعود وهدايا جاهزة.', 'Fine perfumes, oud and ready-made gifts.'] as Bilingual,
   email: 'hello@example.test',
   phone: '+974 4000 0000',
   whatsapp: '+974 5000 0000',

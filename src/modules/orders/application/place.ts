@@ -17,7 +17,9 @@ import type { AddressInput, CustomerInput } from '../domain/types.ts';
 
 /** The caps of spec 10.2. The quantity cap and the timeout are the merchant's own settings. */
 export const MAX_PENDING_PER_PHONE = 3;
-export const MAX_ORDERS_PER_IP_PER_HOUR = 5;
+/** One device (an address AND a number together) may place five orders an hour; one address, whoever orders from it, thirty. */
+export const MAX_ORDERS_PER_DEVICE_PER_HOUR = 5;
+export const MAX_ORDERS_PER_IP_PER_HOUR = 30;
 export const IDEMPOTENCY_HOURS = 24;
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -85,6 +87,21 @@ function placedOf(order: Awaited<ReturnType<OrdersTransaction['order']>>, instru
   };
 }
 
+/** Seconds until the oldest of `placed` leaves the hour, so one place is free again. */
+function secondsUntilFree(placed: readonly Date[], cap: number, at: Date): number {
+  const oldestToLeave = placed[placed.length - cap] ?? at;
+  return Math.max(1, Math.ceil((oldestToLeave.getTime() + HOUR_MS - at.getTime()) / 1000));
+}
+
+/** ORD-16: the device's cap first (it is the tighter one), then the address's ceiling. The refusal says how long to wait. */
+async function requireWithinHourlyCaps(tx: OrdersTransaction, who: { readonly ip: string; readonly phone: string; readonly at: Date }): Promise<void> {
+  const since = new Date(who.at.getTime() - HOUR_MS);
+  for (const [phone, cap] of [[who.phone, MAX_ORDERS_PER_DEVICE_PER_HOUR], [undefined, MAX_ORDERS_PER_IP_PER_HOUR]] as const) {
+    const placed = await tx.placedTimes(who.ip, phone, since);
+    if (placed.length >= cap) throw new AppError('limit', 'orders.ip_cap', { details: { retryAfterSeconds: secondsUntilFree(placed, cap, who.at) } });
+  }
+}
+
 export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Promise<PlacedOrder> {
   requireKey(input.checkoutSession, input.idempotencyKey);
   const channel = requireChannel(input.channel);
@@ -115,7 +132,7 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
     const settings = await tx.settings();
     await tx.lockShopper(customer.phone, ip);
     if ((await tx.pendingFor(customer.phone)) >= MAX_PENDING_PER_PHONE) throw new AppError('limit', 'orders.phone_pending_cap');
-    if ((await tx.fromIp(ip, new Date(at.getTime() - HOUR_MS))) >= MAX_ORDERS_PER_IP_PER_HOUR) throw new AppError('limit', 'orders.ip_cap');
+    await requireWithinHourlyCaps(tx, { ip, phone: customer.phone, at });
     if (lines.some((l) => l.quantity > settings.lineQuantityCap)) throw new AppError('invalid', 'orders.quantity_cap', { details: { cap: settings.lineQuantityCap } });
 
     // 3. The block list.

@@ -148,6 +148,7 @@ describe('shop', () => {
     const shop = await (await open(a, 'ar')).data.shop();
     expect(shop).toEqual({
       name: 'متجر ألفا',
+      description: '',
       currency: 'KWD',
       locales: ['ar', 'en'],
       primaryLocale: 'ar',

@@ -18,6 +18,8 @@ export interface CheckoutPageInput {
   readonly error: string | undefined;
   /** Why the typed coupon does not apply, worded; shown next to the coupon field. */
   readonly couponNotice?: string | undefined;
+  /** Set when the refusal is the hourly cap (ORD-16): how long to wait, and the page then offers the merchant's WhatsApp. */
+  readonly waitMinutes?: number | undefined;
   /** Where the shopper goes back to; the store host's cart. */
   readonly storeUrl: string;
 }
@@ -83,10 +85,20 @@ ${input.couponNotice === undefined ? '' : `<p class="error" role="alert">${esc(i
 </form>`;
 }
 
+function waitText(input: CheckoutPageInput): string {
+  return input.waitMinutes === undefined ? '' : ` ${esc(input.say('pages.rate_wait').replace('{minutes}', String(input.waitMinutes)))}`;
+}
+
+/** A link to the merchant's WhatsApp, for a refusal typing again cannot fix (the same plain wa.me link the themes use). */
+function whatsappButton(input: CheckoutPageInput): string {
+  const digits = input.view.whatsapp.replaceAll(/\D/gu, '');
+  return input.waitMinutes === undefined || digits === '' ? '' : `<p><a class="button" href="https://wa.me/${digits}" rel="noopener">${esc(input.say('pages.rate_whatsapp'))}</a></p>\n`;
+}
+
 export function checkoutPageHtml(input: CheckoutPageInput): string {
   const { view, language, say } = input;
   const closed = view.zones.length === 0 || view.lines.length === 0;
-  const error = input.error === undefined ? '' : `<p class="error" role="alert">${esc(input.error)}</p>\n`;
+  const error = input.error === undefined ? '' : `<p class="error" role="alert">${esc(input.error)}${waitText(input)}</p>\n${whatsappButton(input)}`;
   const warning = view.zones.length === 0 ? `<p class="notice">${esc(say('pages.no_zones_notice'))}</p>\n` : view.lines.length === 0 ? `<p class="notice">${esc(say('pages.empty_notice'))}</p>\n` : '';
   const body = `<h1>${esc(say('pages.checkout_title'))}</h1>
 ${error}${warning}<section class="card" aria-label="${esc(say('pages.order_summary'))}">

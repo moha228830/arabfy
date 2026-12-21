@@ -2,6 +2,7 @@
 // (docs/spec/theme-liquid.md), and the registration of all engine filters.
 import type { Context, FilterImplOptions, Liquid } from 'liquidjs';
 import type { Locale } from '../../domain/contract.ts';
+import { formatMoneyFor } from '../../../../kernel/money/display.ts';
 import { formatMoney } from '../../../../kernel/money/money.ts';
 import { isCurrencyCode } from '../../../../kernel/money/currencies.ts';
 import { envOf } from './env.ts';
@@ -12,11 +13,6 @@ interface FilterThis {
   readonly context: Context;
 }
 
-/** The short form of each currency in Arabic (spec §11.3 shows `125.00 ر.ق`). */
-const ARABIC_SYMBOLS: Readonly<Record<string, string>> = {
-  QAR: 'ر.ق', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك', BHD: 'د.ب', OMR: 'ر.ع', EGP: 'ج.م', USD: '$',
-};
-
 function minorUnits(value: unknown): bigint | undefined {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
   return Number.isFinite(n) ? BigInt(Math.round(n)) : undefined;
@@ -26,9 +22,8 @@ function formatPrice(value: unknown, currency: string, locale: Locale, withCurre
   const minor = minorUnits(value);
   if (minor === undefined) return '';
   if (!isCurrencyCode(currency)) throw new Error(`money: unknown shop currency "${currency}"`);
-  const amount = formatMoney({ minor, currency });
-  if (!withCurrency) return amount;
-  return locale === 'ar' ? `${amount} ${ARABIC_SYMBOLS[currency] ?? currency}` : `${currency} ${amount}`;
+  if (!withCurrency) return formatMoney({ minor, currency });
+  return formatMoneyFor({ minor, currency }, locale);
 }
 
 async function money(this: FilterThis, value: unknown): Promise<string> {

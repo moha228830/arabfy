@@ -52,6 +52,7 @@ const LIST = z.object({
   phone: z.string().max(40).optional(),
   number: z.coerce.number().int().optional(),
   overdue: z.enum(['true', 'false']).optional(),
+  lateConfirm: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().optional(),
   offset: z.coerce.number().int().optional(),
 });
@@ -103,6 +104,7 @@ export function ordersRoutes({ orders }: { readonly orders: OrdersApi }): RouteP
         phone: q.phone,
         number: q.number,
         overdue: q.overdue === undefined ? undefined : q.overdue === 'true',
+        lateConfirm: q.lateConfirm === 'true' ? true : undefined,
         limit: q.limit,
         offset: q.offset,
       });

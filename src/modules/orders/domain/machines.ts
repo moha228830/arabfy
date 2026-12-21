@@ -22,6 +22,8 @@ export const ENDED_STATUSES: readonly OrderStatus[] = ['rejected', 'expired', 'c
 export const MAX_DELIVERY_ATTEMPTS = 3;
 /** How long after completion the merchant may still correct a mistake (ORD-24). */
 export const CORRECTION_DAYS = 7;
+/** An order that waits for confirmation longer than this is late: the last reminder to the merchant goes after it (spec 14). */
+export const CONFIRM_LATE_HOURS = 12;
 
 export const ACTIONS = [
   'confirm',

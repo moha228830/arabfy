@@ -4,6 +4,7 @@
 import { sql, type RawBuilder } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { OrdersTransaction } from '../application/ports.ts';
+import { CONFIRM_LATE_HOURS } from '../domain/machines.ts';
 import type { HistoryEntry } from '../domain/types.ts';
 import { orderOf, summaryOf, type LineRow, type OrderRow, type SummaryRow } from './rows.ts';
 
@@ -64,6 +65,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
         ${filter.paymentStatus === undefined ? sql`` : sql`AND o.payment_status = ${filter.paymentStatus}`}
         ${filter.phone === undefined ? sql`` : sql`AND o.phone = ${filter.phone}`}
         ${filter.number === undefined ? sql`` : sql`AND o.number = ${filter.number}`}
+        ${filter.lateConfirm === true ? sql`AND o.status = 'pending_confirmation' AND o.created_at <= ${at}::timestamptz - make_interval(hours => ${CONFIRM_LATE_HOURS}::integer)` : sql``}
         ${filter.overdue === undefined ? sql`` : filter.overdue ? sql`AND (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days')` : sql`AND NOT (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days')`}`;
       const total = await sql<{ n: string }>`SELECT count(*) AS n FROM orders o WHERE ${where}`.execute(tx);
       const page = await sql<SummaryRow>`

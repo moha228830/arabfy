@@ -27,6 +27,8 @@ export interface ShopFacts {
   readonly nameEn: string;
   readonly currency: string | undefined;
   readonly manualInstructions: string;
+  /** The merchant's WhatsApp number (+ and digits), or '' when none: shown with a refusal the shopper cannot fix by typing again. */
+  readonly whatsappNumber: string;
 }
 
 export interface SessionData {

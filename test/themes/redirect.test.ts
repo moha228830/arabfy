@@ -155,16 +155,16 @@ describe('CAT-7: an old product address redirects', () => {
     expect(viaPreview.headers['referrer-policy']).toBe('no-referrer');
 
     await rig.stores.td.admin.query("UPDATE stores SET status = 'suspended', suspended_at = now() WHERE id = $1", [shop.storeId]);
-    expect((await get('/products/preview-a')).statusCode).toBe(404);
+    expect((await get('/products/preview-a')).statusCode).toBe(503);
     await rig.stores.td.admin.query("UPDATE stores SET status = 'active', suspended_at = NULL WHERE id = $1", [shop.storeId]);
   });
 
-  it('a store waiting for approval answers nothing in public, redirect or not (SEC-11)', async () => {
+  it('a store waiting for approval answers only "not available" in public, redirect or not (SEC-11)', async () => {
     const id = await publish('noidx-a');
     await rig.catalog.changeHandle(shop.owner, id, 'noidx-b');
     await rig.stores.td.admin.query("UPDATE stores SET status = 'pending_review' WHERE id = $1", [shop.storeId]);
     try {
-      expect((await get('/products/noidx-a')).statusCode).toBe(404);
+      expect((await get('/products/noidx-a')).statusCode).toBe(503);
     } finally {
       await rig.stores.td.admin.query("UPDATE stores SET status = 'active' WHERE id = $1", [shop.storeId]);
     }

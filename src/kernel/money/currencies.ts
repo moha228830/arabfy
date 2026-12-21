@@ -19,3 +19,13 @@ export function isCurrencyCode(value: string): value is CurrencyCode {
 }
 
 export const CURRENCY_CODES: readonly CurrencyCode[] = Object.keys(CURRENCIES).filter(isCurrencyCode);
+
+/** The short form of each currency in Arabic (spec §11.3 shows `125.00 ر.ق`): an Arabic screen holds no Latin letters. */
+export const ARABIC_SYMBOLS: Readonly<Record<CurrencyCode, string>> = {
+  QAR: 'ر.ق', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك', BHD: 'د.ب', OMR: 'ر.ع', EGP: 'ج.م', USD: '$',
+};
+
+/** How a currency is named to a reader: its Arabic short form in Arabic, its code otherwise (and for an unknown code). */
+export function currencyLabel(code: string, locale: 'ar' | 'en'): string {
+  return locale === 'ar' && isCurrencyCode(code) ? ARABIC_SYMBOLS[code] : code;
+}

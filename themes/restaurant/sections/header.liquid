@@ -17,7 +17,7 @@
     </nav>
     <form class="header__search" action="{{ routes.search_url }}" method="get" role="search" aria-label="{{ 'general.search' | t }}">
       <label class="visually-hidden" for="header-search">{{ 'search.label' | t }}</label>
-      <input id="header-search" type="search" name="q" autocomplete="off">
+      <input id="header-search" type="search" name="q" autocomplete="off" placeholder="{{ 'search.label' | t }}">
       <button class="icon-button" type="submit" aria-label="{{ 'search.submit' | t }}">{% render 'icon', name: 'search' %}</button>
     </form>
     <a class="header__cart" href="{{ routes.cart_url }}">

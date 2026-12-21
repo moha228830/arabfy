@@ -4,7 +4,7 @@
 // not known here. They always ask search engines to stay away.
 import { escapeHtml } from './head.ts';
 
-export type EnginePageKind = 'not_found' | 'error' | 'unavailable';
+export type EnginePageKind = 'not_found' | 'error' | 'unavailable' | 'store_unavailable' | 'store_gone';
 
 interface PageText {
   readonly status: number;
@@ -14,7 +14,18 @@ interface PageText {
   readonly enText: string;
 }
 
+// A store that is waiting for approval, suspended or closed says the same to a shopper and never why (the reason is the
+// platform's business). The status tells a crawler what to do: 503 for what may come back, 410 for a store its owner closed.
+const STORE_NOT_AVAILABLE = {
+  ar: 'هذا المتجر غير متاح حاليًا',
+  arText: 'المتجر غير متاح الآن. جرّب الدخول لاحقًا أو تواصل مع صاحب المتجر.',
+  en: 'This store is not available right now',
+  enText: 'The store cannot be shown at the moment. Please come back later or contact the store owner.',
+} as const;
+
 const PAGES: Readonly<Record<EnginePageKind, PageText>> = {
+  store_unavailable: { status: 503, ...STORE_NOT_AVAILABLE },
+  store_gone: { status: 410, ...STORE_NOT_AVAILABLE },
   not_found: {
     status: 404,
     ar: 'الصفحة غير موجودة',

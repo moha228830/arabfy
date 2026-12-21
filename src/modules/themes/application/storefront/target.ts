@@ -48,9 +48,12 @@ export async function resolveTarget(deps: StorefrontDeps, hostHeader: string | u
   try {
     const store = await deps.stores.resolve(host.subdomain);
     if (store === undefined) return refused;
+    // A store that is suspended or closed, or still waiting for approval, is not shown to the public (SEC-11): the shopper reads
+    // «not available», with 503 (it may come back) or 410 (its owner closed it). A deleted one is a plain 404, as if it never was.
+    if (store.status === 'suspended' || (store.status === 'pending_review' && !preview)) return { ok: false, response: engineResponse('store_unavailable', preview) };
+    if (store.status === 'closed') return { ok: false, response: engineResponse('store_gone', preview) };
     if (store.status !== 'active' && store.status !== 'pending_review') return refused;
-    // A store awaiting approval is not shown to the public; its owner sees it through a preview link (SEC-11).
-    if (store.status === 'pending_review' && !preview) return refused;
+    // The owner of a store awaiting approval sees it through a preview link.
 
     let previewVersionId: string | undefined;
     if (host.kind === 'preview') {

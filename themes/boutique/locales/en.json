@@ -12,8 +12,8 @@
     "pagination": "Pages"
   },
   "hero": {
-    "heading": "Quiet elegance for every day",
-    "text": "A carefully chosen collection of new pieces. Order and we deliver to your door.",
+    "heading": "Welcome to {{ name }}",
+    "text": "Browse our latest pieces and order with ease.",
     "button": "Shop now"
   },
   "featured_collection": {
@@ -67,12 +67,11 @@
     "heading": "Frequently asked questions"
   },
   "image_text": {
-    "heading": "Pieces that last",
-    "text": "We choose fabrics and details with care, so a piece stays with you season after season.",
+    "heading": "About us",
+    "text": "We are happy to serve you and want your order to reach you just as you like it.",
     "button": "Browse collections"
   },
   "footer": {
-    "tagline": "Fashion and accessories.",
     "about": "About us",
     "shipping": "Shipping and delivery",
     "contact": "Contact us",
@@ -96,5 +95,15 @@
     "two_text": "Order on the site or on WhatsApp in minutes.",
     "three_title": "Delivered to you",
     "three_text": "We deliver your order to the address you give."
+  },
+  "contact": {
+    "heading": "Contact us",
+    "intro": "Write to us and we will reply as soon as we can.",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "message": "Your message",
+    "submit": "Send",
+    "sent": "Your message was sent. We will get back to you soon."
   }
 }

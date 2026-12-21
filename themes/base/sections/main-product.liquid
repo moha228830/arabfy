@@ -3,6 +3,8 @@
   <div class="product__gallery">
     {%- for image in product.images -%}
       <div class="product__image">{{ image | image_url: width: 900 | img_tag: image.alt }}</div>
+    {%- else -%}
+      <div class="product__image">{% render 'placeholder' %}</div>
     {%- endfor -%}
   </div>
   <div class="product__info">

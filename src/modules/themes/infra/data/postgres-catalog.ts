@@ -212,6 +212,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
         email: row.email ?? undefined,
         phone: row.phone ?? undefined,
         whatsapp: row.whatsapp ?? undefined,
+        description: pickText(locale, row.description_ar, row.description_en),
       };
     },
 

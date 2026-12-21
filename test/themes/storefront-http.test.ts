@@ -232,22 +232,34 @@ describe('hosts and stores that are not open', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it.each(['suspended-shop', 'closed-shop', 'deleted-shop'])('%s gets the engine 404 page, never its theme', async (subdomain) => {
+  // Item 4 of the audit: a shopper told «not available», not a bare 404; the status says what it is (spec 11.6, SEC-11).
+  it.each([
+    ['suspended-shop', 503],
+    ['pending-shop', 503],
+    ['closed-shop', 410],
+  ])('%s gets the «store not available» page with %i, never its theme', async (subdomain, status) => {
     const before = h.calls.renders;
     for (const path of ['/', '/products/oud', `/assets/${alpha.versionId}/theme.css`]) {
       const res = await h.get(storeHost(subdomain), path);
-      expect(res.statusCode).toBe(404);
-      expect(isEnginePage(res.body)).toBe(true);
+      expect(res.statusCode).toBe(status);
+      expect(isThemePage(res.body)).toBe(false);
+      expect(res.body).toContain('هذا المتجر غير متاح حاليًا');
+      expect(res.body).toContain('This store is not available right now');
       expect(res.body).toContain('<meta name="robots" content="noindex">');
       expect(res.headers['x-robots-tag']).toBe('noindex');
+      expect(res.headers['cache-control']).toBe('no-store');
+      // The reason is the platform's business: the page names neither the state nor the store.
+      expect(res.body).not.toMatch(/suspend|pending|closed|موقوف|مراجعة|مغلق/iu);
+      expect(res.body).not.toContain(subdomain);
     }
     expect(h.calls.renders).toBe(before);
   });
 
-  it('a store waiting for approval is not shown to the public (SEC-11)', async () => {
-    const res = await h.get(storeHost('pending-shop'), '/');
+  it('a deleted store is a plain 404, as if it never was', async () => {
+    const res = await h.get(storeHost('deleted-shop'), '/');
     expect(res.statusCode).toBe(404);
-    expect(isThemePage(res.body)).toBe(false);
+    expect(isEnginePage(res.body)).toBe(true);
+    expect(res.body).not.toContain('هذا المتجر غير متاح حاليًا');
   });
 
   it('an active store does not carry noindex', async () => {

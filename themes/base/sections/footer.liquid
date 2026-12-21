@@ -1,11 +1,10 @@
 {%- assign brand = settings.brand_name_en -%}{%- if request.locale == 'ar' -%}{%- assign brand = settings.brand_name_ar -%}{%- endif -%}{%- assign brand = brand | default: shop.name -%}
 {%- assign hours = settings.hours_en -%}{%- if request.locale == 'ar' -%}{%- assign hours = settings.hours_ar -%}{%- endif -%}
-{%- assign tagline_default = 'footer.tagline' | t -%}
 <footer class="footer">
   <div class="container footer__grid">
     <div>
       <p class="footer__brand">{{ brand }}</p>
-      <p class="muted">{{ section.settings.tagline | default: tagline_default }}</p>
+      {%- if section.settings.tagline != blank -%}<p class="muted">{{ section.settings.tagline }}</p>{%- endif -%}
     </div>
     <nav aria-label="{{ 'general.footer_menu' | t }}">
       <ul class="footer__list" role="list">
@@ -44,7 +43,7 @@
 {
   "name": "Footer",
   "settings": [
-    { "type": "text", "id": "tagline", "label": "Tagline (empty uses the translated default)" },
+    { "type": "text", "id": "tagline", "label": "Tagline (empty shows none)" },
     { "type": "url", "id": "about_url", "label": "About page link", "default": "/pages/about" },
     { "type": "url", "id": "shipping_url", "label": "Shipping page link", "default": "/pages/shipping" }
   ]
