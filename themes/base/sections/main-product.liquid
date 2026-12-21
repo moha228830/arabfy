@@ -35,10 +35,12 @@
       {%- else -%}
         <input type="hidden" name="id" value="{{ current.id }}">
       {%- endif -%}
-      <div class="field">
-        <label for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
-        <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
-      </div>
+      {%- if product.available -%}
+        <div class="field">
+          <label for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
+          <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
+        </div>
+      {%- endif -%}
       <button class="button button--block" type="submit"{% unless current.available %} disabled{% endunless %}>
         {%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
       </button>

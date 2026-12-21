@@ -11,6 +11,18 @@ import { useLoad } from '../ui/use-load.ts';
 
 const MAX = 20_000;
 
+/** A blank left to fill in («[عدد]», «[number]»): the same rule the server refuses a text by. */
+const BLANK = /\[[^\]\n\p{N}]*\p{L}[^\]\n\p{N}]*\]/gu;
+
+function blanksIn(...texts: readonly string[]): string[] {
+  return [...new Set(texts.flatMap((text) => text.match(BLANK) ?? []))];
+}
+
+function templateHint(kind: PolicyKind): 'policies.templateReturn' | 'policies.templateContact' | undefined {
+  if (kind === 'return') return 'policies.templateReturn';
+  return kind === 'contact' ? 'policies.templateContact' : undefined;
+}
+
 function PolicyCard({ policy, liveUrl, onSaved }: { readonly policy: PolicyView; readonly liveUrl: string | undefined; readonly onSaved: (policy: PolicyView) => void }): ReactElement {
   const { api, tr, notify } = usePanel();
   const store = useStore();
@@ -18,6 +30,8 @@ function PolicyCard({ policy, liveUrl, onSaved }: { readonly policy: PolicyView;
   const [bodyEn, setBodyEn] = useState(policy.bodyEn);
   const action = useAction();
   const title = tr(`policies.kind.${policy.kind}`);
+  const blanks = blanksIn(bodyAr, bodyEn);
+  const detail = policy.customised ? undefined : templateHint(policy.kind);
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -32,12 +46,19 @@ function PolicyCard({ policy, liveUrl, onSaved }: { readonly policy: PolicyView;
   return (
     <form className="card" aria-label={title} data-policy={policy.kind} onSubmit={(event) => void submit(event)} noValidate>
       <h2>{title}</h2>
-      <p className="hint">{policy.customised ? tr('policies.custom') : tr('policies.template')}</p>
+      <p className="hint">{policy.customised ? tr('policies.custom') : detail === undefined ? tr('policies.template') : tr(detail)}</p>
+      {blanks.length === 0 ? null : (
+        <p className="notice warn" role="alert" data-blanks>
+          <span>
+            {tr('policies.placeholder')} <bdi dir="auto">{blanks.join('  ')}</bdi>
+          </span>
+        </p>
+      )}
       <TextField label={tr('policies.ar')} value={bodyAr} onChange={setBodyAr} dir="rtl" lang="ar" multiline maxLength={MAX} />
       <TextField label={tr('policies.en')} value={bodyEn} onChange={setBodyEn} dir="ltr" lang="en" multiline maxLength={MAX} />
       <ErrorNotice error={action.error} />
       <div className="actions">
-        <button type="submit" className="primary" disabled={action.busy}>
+        <button type="submit" className="primary" disabled={action.busy || blanks.length > 0}>
           {action.busy ? tr('state.saving') : tr('policies.save')}
         </button>
         {liveUrl === undefined ? (
