@@ -84,6 +84,14 @@ async function openAndPublish(language: 'ar' | 'en'): Promise<string> {
   return (await dialog.textContent()) ?? '';
 }
 
+/** What the sheet draws, line by line (visible text, with its button), after the published sentence is up. */
+async function drawnSheet(): Promise<{ lines: string[]; buttons: string[] }> {
+  const dialog = page.locator('#modal-sheet');
+  const lines = ((await dialog.innerText()) ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '');
+  return { lines, buttons: (await dialog.getByRole('button').allInnerTexts()).map((text) => text.trim()) };
+}
+const ARABIC = /[\u0600-\u06FF]/u;
+
 describe('the home’s balance card (audit 7)', () => {
   it('tells the plan’s monthly credit and what is left of it, and offers no top-up', async () => {
     await page.goto(`${rig.origin}/`);
@@ -192,6 +200,10 @@ describe('publishing is one confirmation (audit 16)', () => {
     const english = await openAndPublish('en');
     expect(english).toContain('Your site is running');
     expect(english).not.toContain('waiting for the platform');
+    const drawn = await drawnSheet();
+    expect(drawn.lines[0], 'the heading as drawn').toBe('Your site is running');
+    expect(drawn.lines.filter((line) => ARABIC.test(line)), 'no Arabic left on the English sheet').toEqual([]);
+    expect(drawn.buttons, 'one button, in English').toEqual(['Close']);
     await page.locator('#modal-sheet').getByRole('button').click();
   });
 
@@ -209,6 +221,11 @@ describe('publishing is one confirmation (audit 16)', () => {
     expect(english).toContain('waiting for the platform');
     expect(english).toContain('as soon as the platform approves your store');
     expect(english, 'no «your site is live» wording').not.toMatch(/is running|is live/u);
+    const drawn = await drawnSheet();
+    expect(drawn.lines[0], 'the heading as drawn').toBe("Your site is published and waiting for the platform's review");
+    expect(drawn.lines[1], 'the sentence as drawn').toBe('It will go live at this address as soon as the platform approves your store. Until then, visitors see that the store is not available.');
+    expect(drawn.lines.filter((line) => ARABIC.test(line)), 'no Arabic left on the English sheet').toEqual([]);
+    expect(drawn.buttons, 'one button, in English').toEqual(['Close']);
     await page.locator('#modal-sheet').getByRole('button').click();
     await page.evaluate(() => localStorage.removeItem('nobel.uiLanguage'));
     await rig.setStoreStatus(merchant.projectId, 'active');

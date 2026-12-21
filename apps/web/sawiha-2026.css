@@ -916,6 +916,7 @@ input[type="checkbox"],input[type="radio"]{accent-color:var(--accent)}
 .topbar .tabs button.on,.tabs button.on{background:var(--panel);color:var(--ink);box-shadow:var(--lift)}
 .sanono-tab[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 .sanono-tab:hover:not([aria-selected="true"]){color:var(--accent-ink)}
+.sanono-tab[aria-selected="true"]:hover:not(:disabled){background:var(--accent);color:var(--on-accent)}
 
 /* Navigation: the active place is red on a soft red wash. */
 .side-item{border-radius:14px}
