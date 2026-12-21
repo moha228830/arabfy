@@ -19,6 +19,8 @@ export interface StudioUploadsInput {
   readonly clock: Clock;
   /** The extraction image (docker/extract). Default: ARABFY_EXTRACT_IMAGE, then `arabfy-extract:dev`. */
   readonly extractImage?: string;
+  /** The deployed extraction workshop (E2B). Absent: the local Docker one. */
+  readonly extractFactory?: ExtractWorkshopFactory | undefined;
   /** A stand-in for the workshop, for a test. Refused when NODE_ENV is production. */
   readonly runner?: ExtractRunner;
 }
@@ -49,7 +51,7 @@ export function createStudioUploads(input: StudioUploadsInput): StudioUploads {
   if (input.runner !== undefined && process.env['NODE_ENV'] === 'production') throw new Error('a stand-in extraction workshop is not allowed in production');
   const stored = createPostgresAttachments(input.db, input.clock);
   const image = input.extractImage ?? process.env['ARABFY_EXTRACT_IMAGE'] ?? 'arabfy-extract:dev';
-  const workshops = input.runner === undefined ? createExtractWorkshopFactory({ image }) : undefined;
+  const workshops = input.runner === undefined ? (input.extractFactory ?? createExtractWorkshopFactory({ image })) : undefined;
   const runner: ExtractRunner = input.runner ?? createWorkshopExtractRunner(() => workshopOf(workshops).create());
   const extract: ExtractDeps = { limits: DEFAULT_EXTRACT_LIMITS, runner };
   return {

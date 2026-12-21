@@ -19,7 +19,7 @@ import { engineRun } from './engine-pass.ts';
 import { failureReasonOf } from './failure.ts';
 import { gateWorkshop } from './gating.ts';
 import { keepLease, Stopped } from './lease.ts';
-import type { RunnerDeps } from './ports.ts';
+import type { RunnerConfig, RunnerDeps } from './ports.ts';
 import { alive, createEventSink, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
 import { fillWorkshop, loadSeed } from './seed.ts';
 
@@ -28,8 +28,10 @@ export interface JobAddress {
   readonly jobId: string;
 }
 
-function doorsFor(deps: RunnerDeps, workshop: Workshop, token: string): EngineDoors {
-  const { ports, paths, modelId } = deps.config;
+export function doorsFor(config: Pick<RunnerConfig, 'ports' | 'paths' | 'modelId'>, workshop: Workshop, token: string): EngineDoors {
+  const { ports, paths, modelId } = config;
+  // A workshop on the public internet (E2B) says where the doors are; on a private network they are the platform's address and ports.
+  if (workshop.doors !== undefined) return { relayUrl: workshop.doors.relayUrl, toolsUrl: workshop.doors.toolsUrl, token, modelId };
   return {
     relayUrl: `${workshop.platformAddress}:${String(ports.relay)}${paths.relay}`,
     toolsUrl: `${workshop.platformAddress}:${String(ports.tools)}${paths.tools}`,
@@ -131,7 +133,7 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
       workshop,
       seed: await loadSeed(deps, job),
       job,
-      doors: doorsFor(deps, workshop, await deps.tokens.issue(job)),
+      doors: doorsFor(deps.config, workshop, await deps.tokens.issue(job)),
       sink: createEventSink(deps, storeId, jobId, controller.signal),
     };
     alive(ctx);

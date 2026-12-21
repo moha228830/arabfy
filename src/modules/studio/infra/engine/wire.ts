@@ -57,18 +57,20 @@ export class DshWire implements DshWireApi {
   private readonly base: string;
   private readonly cookie: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly extra: Readonly<Record<string, string>>;
 
-  private constructor(base: string, cookie: string, fetchImpl: typeof fetch) {
+  private constructor(base: string, cookie: string, fetchImpl: typeof fetch, extra: Readonly<Record<string, string>>) {
     this.base = base;
     this.cookie = cookie;
     this.fetchImpl = fetchImpl;
+    this.extra = extra;
   }
 
   /** `GET /?token=` answers 303 with the auth cookie, bound to the Host the login was made on. */
-  static async login(baseUrl: string, token: string, fetchImpl: typeof fetch = fetch): Promise<DshWire> {
+  static async login(baseUrl: string, token: string, fetchImpl: typeof fetch = fetch, extra: Readonly<Record<string, string>> = {}): Promise<DshWire> {
     const url = new URL('/', baseUrl);
     url.searchParams.set('token', token);
-    const response = await fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS) });
+    const response = await fetchImpl(url, { redirect: 'manual', headers: { ...extra }, signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS) });
     await response.body?.cancel();
     const cookie = response.headers
       .getSetCookie()
@@ -76,14 +78,14 @@ export class DshWire implements DshWireApi {
       .filter((pair) => pair.startsWith('dsh-auth-'))
       .join('; ');
     if (cookie === '') throw new DshRpcError('login', `http-${String(response.status)}`, 'no auth cookie was issued');
-    return new DshWire(baseUrl, cookie, fetchImpl);
+    return new DshWire(baseUrl, cookie, fetchImpl, extra);
   }
 
   /** One RPC. `args` are the method's parameters by name. */
   async call(endpoint: string, args: Record<string, unknown>, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<unknown> {
     const response = await this.fetchImpl(new URL(`/api/${endpoint}`, this.base), {
       method: 'POST',
-      headers: { cookie: this.cookie, 'content-type': 'application/json' },
+      headers: { ...this.extra, cookie: this.cookie, 'content-type': 'application/json' },
       body: JSON.stringify(rpcRequest(randomUUID(), endpoint, args)),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -93,7 +95,7 @@ export class DshWire implements DshWireApi {
   socket(): DshSocket {
     const url = new URL(DSH_MUX_PATH, this.base);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    return new DshSocket(url.toString(), { cookie: this.cookie });
+    return new DshSocket(url.toString(), { ...this.extra, cookie: this.cookie });
   }
 }
 

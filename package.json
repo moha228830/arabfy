@@ -12,7 +12,7 @@
     "build:panel": "vite build --config apps/panel/vite.config.ts",
     "build:admin": "vite build --config apps/admin/vite.config.ts",
     "admin:promote": "node src/modules/admin/infra/promote-cli.ts",
-    "lint": "oxlint --type-aware --deny-warnings src test tools apps/panel apps/admin",
+    "lint": "oxlint --type-aware --deny-warnings src test tools e2b apps/panel apps/admin",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "db:migrate": "node src/kernel/db/migrate-cli.ts",
@@ -20,6 +20,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm gates && pnpm test"
   },
   "dependencies": {
+    "e2b": "^2.68.0",
     "fastify": "5.12.10",
     "kysely": "0.29.10",
     "liquidjs": "10.31.0",
