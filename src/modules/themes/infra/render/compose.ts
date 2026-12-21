@@ -23,6 +23,8 @@ function blockObjects(spec: SectionSpec, schema: ReturnType<ThemeEngine['section
     if (block === undefined) throw liquidAbort(`${spec.file}: block_order names the unknown block "${blockId}" in section "${spec.id}"`, spec.file);
     // The place an app fills later (spec 15.1) is nothing in this version: no theme can draw it, count it or trip over it.
     if (block.type === APP_BLOCK_TYPE) return [];
+    // Hidden by the merchant in the theme editor.
+    if (block.disabled === true) return [];
     const defs = schema.blocks.find((b) => b.type === block.type)?.settings ?? [];
     return [{ id: blockId, type: block.type, settings: resolveSettings(defs, block.settings, spec.file) }];
   });
@@ -74,6 +76,8 @@ export async function composePage(engine: ThemeEngine, env: RenderEnv): Promise<
     if (instance === undefined) {
       throw liquidAbort(`templates/${request.template}.json: order names the unknown section "${id}"`, `templates/${request.template}.json`);
     }
+    // Hidden by the merchant: neither the section nor its wrapper is drawn.
+    if (instance.disabled === true) continue;
     content += await renderSection(engine, env, ctx, { id, instance, file: `sections/${instance.type}.liquid` });
     checkSize(content);
   }
