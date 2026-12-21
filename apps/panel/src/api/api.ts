@@ -169,6 +169,8 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
       adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),
+      /** The platform team leaves: ends the entry the token in hand belongs to. */
+      leaveEntry: () => http.empty('DELETE', '/v1/impersonation'),
     },
     stores: {
       list: () => http.json('GET', '/v1/stores', { schema: List(StoreSummary) }),

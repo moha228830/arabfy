@@ -49,6 +49,8 @@ export interface ProfileInput {
   readonly nameAr?: string | undefined;
   readonly nameEn?: string | undefined;
   readonly whatsapp?: string | undefined;
+  /** A picture of this store (media id) to be its logo; the themes show it as shop.logo. */
+  readonly logoMediaId?: string | undefined;
 }
 
 /** The English name may be empty (a store with an Arabic name only); when given it is within the length of any name. */
@@ -80,8 +82,9 @@ export async function updateProfile(ctx: StoresContext, actor: Actor, input: Pro
       ...(nameAr === undefined ? {} : { nameAr }),
       ...(nameEn === undefined ? {} : { nameEn }),
       ...(whatsapp === undefined ? {} : { whatsapp }),
+      ...(input.logoMediaId === undefined ? {} : { logoMediaId: input.logoMediaId }),
     };
-    await tx.updateProfile(patch);
+    if (!(await tx.updateProfile(patch))) throw new AppError('invalid', 'store.logo_invalid');
     await audit(ctx, tx, owner, { action: 'store.profile_changed', entityType: 'store', entityId: owner.storeId }, ctx.clock.now());
   });
 }

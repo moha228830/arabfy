@@ -3,7 +3,7 @@
 // the caller chose is refused outright when used, reserved, malformed or held; a
 // subdomain made from the name moves on to the next candidate instead. Nothing
 // is created by a refused attempt: each attempt is one transaction.
-import type { Principal } from '../../../kernel/actor.ts';
+import { OWNER_SCOPES, type Principal } from '../../../kernel/actor.ts';
 import { AppError, isAppError } from '../../../kernel/errors.ts';
 import { validateSubdomain } from '../../../kernel/http/subdomain.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
@@ -87,7 +87,7 @@ export async function createStore(ctx: StoresContext, principal: Principal, inpu
         });
         const store = await tx.store();
         if (store === undefined) throw new AppError('internal', 'store.vanished');
-        return toSummary(store, 'owner');
+        return toSummary(store, 'owner', OWNER_SCOPES);
       });
     } catch (error) {
       // A name made for the merchant may clash; try the next. A name the merchant chose never moves on.

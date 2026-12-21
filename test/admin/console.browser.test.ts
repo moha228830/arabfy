@@ -6,6 +6,8 @@
 //
 // The time of the entry is moved in the database (the entry's start and end are shifted back 31 minutes), the
 // program's clock being the system's own: the program under test reads exactly the rows a real wait would leave.
+// The function handed to `evaluate` runs in the page, so it cannot be lifted out of it.
+// oxlint-disable unicorn/consistent-function-scoping
 import { randomUUID } from 'node:crypto';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -168,6 +170,56 @@ describe('the admin console', () => {
     expect(await row.innerText()).toContain(panelT('ar', 'access.ended'));
   });
 
+  it('an admin who enters a store lands inside it: its name, its orders, the band, a Leave button anyone can read, and Leave brings him back to the console', async () => {
+    // The first entry was shifted out of its 30 minutes above; the code step it used is forgotten so a new one may start.
+    await arabfy.admin.query('UPDATE admin_mfa SET last_step = 0');
+    await admin.setViewportSize({ width: 1280, height: 900 });
+    await admin.goto(`${adminOrigin()}/admin/#/stores/${merchant.storeId}`);
+    await admin.reload();
+    await admin.getByLabel(ar('store.enter.reason')).fill(REASON);
+    await admin.getByLabel(ar('store.enter.code')).fill(codeOfStep(secret, stepOf(new Date()) + 1));
+    const [panel] = await Promise.all([adminContext.waitForEvent('page'), admin.getByRole('button', { name: ar('store.enter.go') }).click()]);
+    watch(panel, 'entry-panel-2', problems);
+    await panel.waitForLoadState();
+    await panel.locator('.entry-banner[data-entry="live"]').waitFor();
+    // Not the empty panel of an account with no store: the store's own home, named in the sidebar.
+    await panel.locator('.nav .store-name').waitFor();
+    expect(await panel.locator('.nav .store-name').innerText()).toBe('متجر الشموع');
+    expect(await panel.locator('body').innerText()).not.toContain(panelT('ar', 'stores.empty'));
+    // The address the audit followed by hand: the orders of that store.
+    await panel.evaluate((id) => { location.hash = `#/stores/${id}/orders`; }, merchant.storeId);
+    await panel.getByRole('heading', { name: panelT('ar', 'orders.title') }).waitFor();
+    expect(await panel.locator('[role="alert"]').count()).toBe(0);
+    expect(await panel.locator('main').innerText()).not.toContain(panelT('ar', 'error.not_found'));
+    // The Leave button is readable: its text and what is behind it differ enough (WCAG 4.5:1), as drawn.
+    const contrast = await panel.evaluate(() => {
+      const button = document.querySelector<HTMLElement>('.entry-banner button');
+      if (button === null) return 0;
+      const parse = (css: string): number[] => (/rgba?\(([^)]+)\)/u.exec(css)?.[1] ?? '0,0,0,0').split(/[ ,/]+/u).filter(Boolean).map(Number);
+      const light = ([r = 0, g = 0, b = 0]: number[]): number => {
+        const lin = (c: number): number => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      let behind: number[] = [255, 255, 255];
+      for (let node: HTMLElement | null = button; node !== null; node = node.parentElement) {
+        const bg = parse(getComputedStyle(node).backgroundColor);
+        if ((bg[3] ?? 1) > 0) { behind = bg; break; }
+      }
+      const a = light(parse(getComputedStyle(button).color));
+      const b = light(behind);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(contrast, 'the Leave button must be readable').toBeGreaterThanOrEqual(4.5);
+    // Leave: the entry ends in the database, the panel forgets the token, and the admin is back in the console.
+    await panel.getByRole('button', { name: panelT('ar', 'entry.leave') }).click();
+    await panel.waitForURL(/\/admin\//u);
+    expect(new URL(panel.url()).host).toBe(new URL(adminOrigin()).host);
+    await panel.getByRole('heading').first().waitFor();
+    expect(await panel.evaluate(() => sessionStorage.getItem('arabfy.entry'))).toBeNull();
+    await expect.poll(async () => (await arabfy.admin.query<{ n: string }>('SELECT count(*)::text AS n FROM admin_impersonations WHERE store_id = $1 AND ended_at IS NULL AND expires_at > now()', [merchant.storeId])).rows[0]?.n).toBe('0');
+    await panel.close();
+  });
+
   it('draws every section in both languages at 390 and 1440 with no horizontal scroll', async () => {
     for (const lang of ['ar', 'en'] as const) {
       for (const width of [390, 1440]) {
@@ -186,6 +238,16 @@ describe('the admin console', () => {
     }
     await admin.setViewportSize({ width: 1280, height: 900 });
     await admin.evaluate(() => localStorage.setItem('arabfy.adminLanguage', 'ar'));
+    // The audit page keeps an actor's e-mail on a line of its own, never glued to the actor's name.
+    await admin.goto(`${adminOrigin()}/admin/#/audit`);
+    await admin.reload();
+    await admin.locator('main h1').first().waitFor();
+    await admin.locator('main tbody tr').first().waitFor();
+    const glued = await admin.evaluate(() =>
+      [...document.querySelectorAll('td small[dir="ltr"]')].filter((email) => (email.textContent ?? '').includes('@') && email.previousElementSibling === null && getComputedStyle(email).display !== 'block').length,
+    );
+    expect(glued).toBe(0);
+    expect(await admin.locator('td small[dir="ltr"]').filter({ hasText: '@' }).count()).toBeGreaterThan(0);
     await admin.goto(`${adminOrigin()}/admin/#/stores`);
     await admin.reload();
   });

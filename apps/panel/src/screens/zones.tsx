@@ -10,6 +10,7 @@ import { codBody, zoneBody, type ZoneForm } from '../lib/sales-forms.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField, TextField } from '../ui/fields.tsx';
 import { Empty, ErrorNotice, Loaded } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 
@@ -68,9 +69,10 @@ function ZoneTable({ zones, chosen, onChoose, onDeleted }: { readonly zones: rea
   const { api, lang, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
+  const confirm = useConfirm();
 
   async function remove(zone: Zone): Promise<void> {
-    if (!globalThis.confirm(tr('zones.delete.confirm'))) return;
+    if (!(await confirm.ask(tr('zones.delete.confirm')))) return;
     const done = await action.run(async () => {
       await api.zones.remove(store.id, zone.id);
       return true;
@@ -82,6 +84,7 @@ function ZoneTable({ zones, chosen, onChoose, onDeleted }: { readonly zones: rea
 
   return (
     <>
+      {confirm.dialog}
       <ErrorNotice error={action.error} />
       <div className="table-wrap">
         <table aria-label={tr('zones.table')}>

@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { ApiError } from '../api/http.ts';
 import type { Overview } from '../api/home-schemas.ts';
 import type { StoreSummary } from '../api/schemas.ts';
+import { canOpen } from '../lib/access.ts';
 import { named, type MessageKey } from '../lib/i18n.ts';
 import { formatMinor } from '../lib/money.ts';
 import { hashOf, type Route } from '../lib/router.ts';
@@ -79,13 +80,13 @@ export function HomeScreen({ store }: { readonly store: StoreSummary }): ReactEl
   return (
     <>
       <PageHead title={store.name}>
-        <StatusPill status={store.status} />
+        <StatusPill status={store.status} of="store" />
       </PageHead>
       <p className="hint">{tr('home.status', { status: named(lang, 'store.status.', store.status) })}</p>
-      <Cards store={store} />
+      {canOpen(store, 'orders') ? <Cards store={store} /> : null}
       <h2 className="section-title">{tr('home.sections')}</h2>
       <div className="grid">
-        {doors.map(([route, title, description]) => (
+        {doors.filter(([route]) => canOpen(store, route.screen)).map(([route, title, description]) => (
           <a key={title} className="tile" href={hashOf(route)}>
             <h2>{tr(title)}</h2>
             <p>{tr(description)}</p>

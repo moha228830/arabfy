@@ -243,7 +243,7 @@ describe('account and stores', () => {
   it('reads the account and the stores', async () => {
     const { double, api } = setup();
     double.answer(200, { accountId: 'a', email: 'x@y.co', emailConfirmed: true, isPlatformAdmin: false, createdAt: '2030-01-01T00:00:00.000Z' });
-    double.answer(200, [{ id: S, name: 'متجري', subdomain: 'mine', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', createdAt: '2030-01-01T00:00:00.000Z' }]);
+    double.answer(200, [{ id: S, name: 'متجري', subdomain: 'mine', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', scopes: [], createdAt: '2030-01-01T00:00:00.000Z' }]);
     expect((await api.account.me()).email).toBe('x@y.co');
     expect((await api.stores.list())[0]?.currency).toBe('SAR');
     expect(double.sent.map((r) => r.url)).toEqual(['/v1/account', '/v1/stores']);

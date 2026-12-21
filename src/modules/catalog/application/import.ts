@@ -30,6 +30,15 @@ export interface ImportReport {
   /** The first 100, by line. */
   readonly errors: readonly ImportIssue[];
   readonly errorCount: number;
+  /** Products the file names that the store already has (by handle): left out, not wrong. The first 100, by line. */
+  readonly skipped: readonly ImportSkip[];
+  readonly skippedCount: number;
+}
+
+/** A product of the file that was left out because its handle is already the store's: the line of its first row. */
+export interface ImportSkip {
+  readonly line: number;
+  readonly handle: string;
 }
 
 const MAX_REPORTED = 100;
@@ -47,8 +56,16 @@ function priceOf(amount: Amount | undefined, currency: CurrencyCode): bigint {
   throw new AppError('invalid', 'catalog.price_invalid');
 }
 
-/** The first thing wrong with one row on its own, as the code the panel words; undefined when it is fine. */
-function rowProblem(row: ImportRow, currency: CurrencyCode): string | undefined {
+/**
+ * A product the export wrote without a price (a draft the merchant has not priced, which has no variant yet) comes back
+ * as the same: one row, not for sale, and nothing that belongs to a variant (a stock, a SKU, a price before discount).
+ */
+function mayHaveNoPrice(row: ImportRow, alone: boolean): boolean {
+  return alone && row.status !== 'active' && row.compareAt === undefined && row.sku === '' && row.available === '';
+}
+
+/** The first thing wrong with one row on its own, as the code the panel words; undefined when it is fine. `alone`: its product has no other row. */
+function rowProblem(row: ImportRow, currency: CurrencyCode, alone: boolean): string | undefined {
   if (row.titleAr === '' && row.titleEn === '') return 'import.title_required';
   if (row.titleAr.length > MAX_TITLE || row.titleEn.length > MAX_TITLE) return 'import.text_too_long';
   if (row.status !== '' && !isProductStatus(row.status)) return 'import.status_invalid';
@@ -60,7 +77,7 @@ function rowProblem(row: ImportRow, currency: CurrencyCode): string | undefined 
     }
   }
   if (row.currency !== '' && row.currency !== currency) return 'import.currency_mismatch';
-  if (row.price === undefined) return 'import.price_required';
+  if (row.price === undefined) return mayHaveNoPrice(row, alone) ? undefined : 'import.price_required';
   try {
     priceOf(row.price, currency);
     if (row.compareAt !== undefined) priceOf(row.compareAt, currency);
@@ -99,9 +116,9 @@ function grouped(rows: readonly ImportRow[]): readonly (readonly ImportRow[])[] 
   return groups;
 }
 
-const failed = (code: string): ImportReport => ({ applied: false, products: 0, variants: 0, errors: [{ line: 0, code }], errorCount: 1 });
+const failed = (code: string): ImportReport => ({ applied: false, products: 0, variants: 0, errors: [{ line: 0, code }], errorCount: 1, skipped: [], skippedCount: 0 });
 
-async function judge(tx: CatalogTransaction, rows: readonly ImportRow[], shapeIssues: readonly ImportIssue[]): Promise<{ issues: ImportIssue[]; groups: readonly Group[] }> {
+async function judge(tx: CatalogTransaction, rows: readonly ImportRow[], shapeIssues: readonly ImportIssue[]): Promise<{ issues: ImportIssue[]; groups: readonly Group[]; skipped: readonly ImportSkip[] }> {
   const currency = await tx.currency();
   const issues: ImportIssue[] = [...shapeIssues];
   const flagged = new Set<number>();
@@ -110,19 +127,28 @@ async function judge(tx: CatalogTransaction, rows: readonly ImportRow[], shapeIs
     flagged.add(line);
     issues.push({ line, code });
   };
-  for (const row of rows) {
-    const problem = rowProblem(row, currency);
-    if (problem !== undefined) flag(row.line, problem);
-  }
   const taken = await tx.handlesInUse(rows.flatMap((r) => (r.handle === '' ? [] : [r.handle])));
-  const skusTaken = await tx.skusInUse(rows.flatMap((r) => (r.sku === '' ? [] : [r.sku])));
+  // A product the store already has (by handle) is left out whole: its rows are not judged, and its SKUs are its own.
+  const skipped: ImportSkip[] = [];
+  const fresh: (readonly ImportRow[])[] = [];
+  for (const members of grouped(rows)) {
+    const first = members[0];
+    if (first !== undefined && first.handle !== '' && taken.has(first.handle)) skipped.push({ line: first.line, handle: first.handle });
+    else fresh.push(members);
+  }
+  const groups = fresh.map((members): Group => ({ rows: members, status: statusOf(members[0]) }));
+  for (const group of groups) {
+    for (const row of group.rows) {
+      const problem = rowProblem(row, currency, group.rows.length === 1);
+      if (problem !== undefined) flag(row.line, problem);
+    }
+  }
+  const skusTaken = await tx.skusInUse(groups.flatMap((g) => g.rows.flatMap((r) => (r.sku === '' ? [] : [r.sku]))));
   const seenSkus = new Set<string>();
-  const groups = grouped(rows).map((members): Group => ({ rows: members, status: statusOf(members[0]) }));
 
   for (const group of groups) {
     const first = group.rows[0];
     if (first === undefined) continue;
-    if (first.handle !== '' && taken.has(first.handle)) flag(first.line, 'import.handle_exists');
     if (group.rows.length > MAX_VARIANTS) flag(first.line, 'import.too_many_variants');
     const seenVariants = new Set<string>();
     for (const row of group.rows) {
@@ -151,7 +177,7 @@ async function judge(tx: CatalogTransaction, rows: readonly ImportRow[], shapeIs
       else flag(first.line, 'import.over_limit');
     }
   }
-  return { issues: issues.toSorted((a, b) => a.line - b.line), groups };
+  return { issues: issues.toSorted((a, b) => a.line - b.line), groups, skipped };
 }
 
 async function write(ctx: CatalogContext, tx: CatalogTransaction, who: Who, group: Group, at: Date): Promise<void> {
@@ -161,6 +187,12 @@ async function write(ctx: CatalogContext, tx: CatalogTransaction, who: Who, grou
   const id = ctx.newId();
   const handle = first.handle === '' ? await freeHandle(ctx, tx, first.titleEn) : first.handle;
   await tx.insertProduct({ id, handle, titleAr: first.titleAr, titleEn: first.titleEn, descriptionAr: '', descriptionEn: '', seoTitleAr: '', seoTitleEn: '', seoDescriptionAr: '', seoDescriptionEn: '', at });
+  // A product the export wrote with no price has no variant yet: it comes back as a draft with none.
+  if (first.price === undefined) {
+    if (group.status !== 'draft') await tx.updateProduct(id, { status: group.status }, at);
+    await announceProduct(tx, await productOf(tx, id), 'created', []);
+    return;
+  }
   const several = group.rows.length > 1;
   if (several) {
     await tx.replaceOptions(id, [{ nameAr: 'الخيار', nameEn: 'Option', valuesAr: group.rows.map((r) => r.variantAr), valuesEn: group.rows.map((r) => r.variantEn) }]);
@@ -194,15 +226,17 @@ export async function importProducts(ctx: CatalogContext, actor: Actor | undefin
   return asActor(ctx, actor, 'write_products', async (tx, who) => {
     const file = readImportFile(input.csv);
     if (file.fileError !== undefined) return failed(file.fileError);
-    const { issues, groups } = await judge(tx, file.rows, file.issues);
+    const { issues, groups, skipped } = await judge(tx, file.rows, file.issues);
     // A product counts when its own rows are right; the room the plan leaves is judged apart (over_limit).
     const wrong = new Set(issues.filter((i) => i.code !== 'import.over_limit').map((i) => i.line));
     const clean = groups.filter((g) => g.rows.every((r) => !wrong.has(r.line)));
     const report = {
       products: clean.length,
-      variants: clean.reduce((n, g) => n + g.rows.length, 0),
+      variants: clean.reduce((n, g) => n + g.rows.filter((r) => r.price !== undefined).length, 0),
       errors: issues.slice(0, MAX_REPORTED),
       errorCount: issues.length,
+      skipped: skipped.slice(0, MAX_REPORTED),
+      skippedCount: skipped.length,
     };
     if (!input.apply || issues.length > 0) return { applied: false, ...report };
     for (const group of groups) await write(ctx, tx, who, group, at);

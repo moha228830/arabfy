@@ -2,6 +2,7 @@
 // The request is the owner's alone and there is one at a time: while one is open the button gives way to its date.
 import type { ReactElement } from 'react';
 import type { PlanOverview } from '../api/plan-api.ts';
+import { usageLevel } from '../lib/usage.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
@@ -26,7 +27,7 @@ export function AiCredit({ ai }: { readonly ai: PlanOverview['ai'] }): ReactElem
             <span>{tr('plan.ai.of', { used: usd(used), limit: usd(limit) })}</span>
             <span>{tr('plan.ai.left', { left: usd(Math.max(0, limit - used)) })}</span>
           </div>
-          <progress max={Math.max(limit, 1)} value={Math.min(used, limit)} aria-label={tr('plan.ai.meter')} />
+          <progress max={Math.max(limit, 1)} value={Math.min(used, limit)} data-level={usageLevel(used, limit)} aria-label={tr('plan.ai.meter')} />
         </>
       )}
       <p className="hint">{tr('plan.orders.cycle', { from: day.format(new Date(ai.monthStart)), to: day.format(new Date(ai.monthEnd)) })}</p>

@@ -5,6 +5,7 @@ import { blockBody } from '../lib/sales-forms.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { TextField } from '../ui/fields.tsx';
 import { Empty, ErrorNotice, Loaded } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 import type { MessageKey } from '../lib/i18n.ts';
@@ -29,9 +30,10 @@ function BlockTable({ entries, onRemoved }: { readonly entries: readonly Blocked
   const { api, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
+  const confirm = useConfirm();
 
   async function remove(entry: BlockedPhone): Promise<void> {
-    if (!globalThis.confirm(tr('block.remove.confirm'))) return;
+    if (!(await confirm.ask(tr('block.remove.confirm')))) return;
     const done = await action.run(async () => {
       await api.orders.unblock(store.id, entry.id);
       return true;
@@ -43,6 +45,7 @@ function BlockTable({ entries, onRemoved }: { readonly entries: readonly Blocked
 
   return (
     <>
+      {confirm.dialog}
       <ErrorNotice error={action.error} />
       <div className="table-wrap">
         <table aria-label={tr('block.table')}>

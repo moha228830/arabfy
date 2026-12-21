@@ -8,6 +8,7 @@ import { go } from '../lib/use-route.ts';
 import { CheckField, SelectField, TextField } from '../ui/fields.tsx';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 
@@ -98,6 +99,7 @@ function TypeForm({ type, known }: { readonly type: ContentType | undefined; rea
   const [fields, setFields] = useState<readonly FieldDraft[]>(() => (type?.fields ?? []).map(draftOf));
   const [problem, setProblem] = useState<MessageKey | undefined>(undefined);
   const action = useAction();
+  const confirm = useConfirm();
   const change = (index: number, patch: Partial<FieldDraft>): void => {
     setProblem(undefined);
     setFields((was) => was.map((field, at) => (at === index ? { ...field, ...patch } : field)));
@@ -125,7 +127,7 @@ function TypeForm({ type, known }: { readonly type: ContentType | undefined; rea
   }
 
   async function remove(): Promise<void> {
-    if (type === undefined || !globalThis.confirm(tr('type.delete.confirm'))) return;
+    if (type === undefined || !(await confirm.ask(tr('type.delete.confirm')))) return;
     const done = await action.run(async () => { await api.content.deleteType(store.id, type.handle); return true; });
     if (done === undefined) return;
     notify(tr('type.deleted'));
@@ -134,6 +136,7 @@ function TypeForm({ type, known }: { readonly type: ContentType | undefined; rea
 
   return (
     <form className="card" aria-label={tr('type.form')} onSubmit={(event) => void submit(event)} noValidate>
+      {confirm.dialog}
       {type === undefined ? (
         <TextField label={tr('type.handle')} hint={tr('type.handle.hint')} value={handle} onChange={(value) => { setHandle(value); setProblem(undefined); }} dir="ltr" required />
       ) : (

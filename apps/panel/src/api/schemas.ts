@@ -10,10 +10,6 @@ const STATUS = z.enum(['draft', 'active', 'archived']);
 export const Account = z.object({ accountId: z.string(), email: z.string(), emailConfirmed: z.boolean(), isPlatformAdmin: z.boolean(), createdAt: DATE });
 export type Account = z.infer<typeof Account>;
 
-/** Whether the token in hand is a platform team entry, and until when (UI-9). */
-export const EntryState = z.object({ active: z.boolean(), storeId: z.string().optional(), startedAt: DATE.optional(), expiresAt: DATE.optional() });
-export type EntryState = z.infer<typeof EntryState>;
-
 export const StoreSummary = z.object({
   id: z.string(),
   name: z.string(),
@@ -23,9 +19,15 @@ export const StoreSummary = z.object({
   currency: z.string(),
   locale: z.string(),
   role: z.string(),
+  /** What the caller may do in the store (spec 3): the panel shows only the areas these reach. */
+  scopes: z.array(z.string()),
   createdAt: DATE,
 });
 export type StoreSummary = z.infer<typeof StoreSummary>;
+
+/** Whether the token in hand is a platform team entry, and until when (UI-9); the store it is inside comes with it. */
+export const EntryState = z.object({ active: z.boolean(), storeId: z.string().optional(), startedAt: DATE.optional(), expiresAt: DATE.optional(), store: StoreSummary.optional() });
+export type EntryState = z.infer<typeof EntryState>;
 
 export const OptionDef = z.object({ nameAr: z.string(), nameEn: z.string(), valuesAr: z.array(z.string()), valuesEn: z.array(z.string()) });
 export type OptionDef = z.infer<typeof OptionDef>;

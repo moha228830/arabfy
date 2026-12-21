@@ -52,9 +52,6 @@ export function ProductsScreen(): ReactElement {
         <button type="button" className="bordered" onClick={() => setImporting((on) => !on)}>
           {tr('import.open')}
         </button>
-        <button type="button" className="bordered" onClick={() => setImporting((on) => !on)}>
-          {tr('import.open')}
-        </button>
         <a className="btn primary" href={hashOf({ screen: 'product-new', storeId: store.id })}>
           {tr('products.new')}
         </a>

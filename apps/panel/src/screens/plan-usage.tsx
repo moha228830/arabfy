@@ -4,6 +4,7 @@
 import { useState, type ReactElement } from 'react';
 import type { ExportKind, PlanOverview } from '../api/plan-api.ts';
 import type { MessageKey } from '../lib/i18n.ts';
+import { usageLevel } from '../lib/usage.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
@@ -26,7 +27,7 @@ function Meter({ label, used, limit }: { readonly label: string; readonly used: 
         <span>{label}</span>
         <span>{tr('plan.of', { used, limit: shown })}</span>
       </div>
-      {limit === null ? null : <progress max={limit} value={Math.min(used, limit)} aria-label={label} />}
+      {limit === null ? null : <progress max={limit} value={Math.min(used, limit)} data-level={usageLevel(used, limit)} aria-label={label} />}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import type { RoutePlugin } from '../../../kernel/http/routes.ts';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { Admin } from '../application/service.ts';
 
-export type AdminAccessApi = Pick<Admin, 'currentEntry' | 'accessLog'>;
+export type AdminAccessApi = Pick<Admin, 'currentEntry' | 'leaveEntry' | 'accessLog'>;
 
 const PARAMS = z.object({ storeId: z.string().max(64) });
 
@@ -14,7 +14,10 @@ export function adminAccessRoutes({ admin }: { readonly admin: AdminAccessApi })
   return (routes) => {
     routes.get('/v1/impersonation', { kind: 'principal' }, async ({ principal }) => {
       const entry = await admin.currentEntry(principal);
-      return entry === undefined ? { active: false } : { active: true, storeId: entry.storeId, startedAt: entry.startedAt, expiresAt: entry.expiresAt };
+      return entry === undefined ? { active: false } : { active: true, storeId: entry.storeId, startedAt: entry.startedAt, expiresAt: entry.expiresAt, store: entry.store };
+    });
+    routes.delete('/v1/impersonation', { kind: 'principal' }, async ({ principal }) => {
+      await admin.leaveEntry(principal);
     });
     routes.get('/v1/account/stores/:storeId/admin-access', { kind: 'principal' }, async ({ principal, request }) => ({
       entries: await admin.accessLog(principal, parseInput(PARAMS, request.params).storeId),

@@ -121,6 +121,30 @@ describe('UI-9: the entry lasts 30 minutes', () => {
     expect(await rig.admin.currentEntry(admin.account.principal)).toMatchObject({ storeId: store.id });
   });
 
+  it('hands the panel the store the admin is inside, as an admin is in it: read scopes only, so the panel can open it (UI-9)', async () => {
+    const { store } = await merchantStore(rig, true);
+    await enter(store.id);
+    const during = await rig.admin.currentEntry(admin.account.principal);
+    expect(during?.store).toMatchObject({ id: store.id, name: store.name, subdomain: store.subdomain, role: 'platform_admin', currency: store.currency, locale: store.locale });
+    expect(during?.store.scopes).toEqual([...PLATFORM_ADMIN_STORE_SCOPES].toSorted((a, b) => a.localeCompare(b)));
+    expect(during?.store.scopes.some((scope) => scope.startsWith('write_'))).toBe(false);
+  });
+
+  it('the admin leaves with the token the panel holds: it ends that entry and no other, and the token stops working', async () => {
+    const first = await merchantStore(rig, true);
+    const entry = await enter(first.store.id);
+    const authenticate = rig.admin.entryAuthenticator({ authenticate: () => Promise.resolve(undefined) });
+    expect(await authenticate.authenticate(entry.token)).toEqual(admin.account.principal);
+    await rig.admin.leaveEntry(admin.account.principal);
+    expect(await authenticate.authenticate(entry.token)).toBeUndefined();
+    expect(await rig.admin.currentEntry(admin.account.principal)).toBeUndefined();
+    const ended = await rig.stores.td.admin.query("SELECT details FROM audit_log WHERE store_id = $1 AND action = 'admin.entry.ended'", [first.store.id]);
+    expect(ended.rows).toHaveLength(1);
+    // Nothing to leave is no error, and an ordinary account has no entry to leave.
+    await rig.admin.leaveEntry(admin.account.principal);
+    await expect(rig.admin.leaveEntry(first.owner)).rejects.toMatchObject({ kind: 'forbidden' });
+  });
+
   it('leaving early ends it, and a new entry ends the old one: one at a time', async () => {
     const first = await merchantStore(rig, true);
     const second = await merchantStore(rig, true);

@@ -6,6 +6,8 @@ import { scopesOfGroups, type Actor } from '../../src/kernel/actor.ts';
 import { isAppError } from '../../src/kernel/errors.ts';
 import { toCsv } from '../../src/modules/export/domain/csv.ts';
 import { COLUMNS } from '../../src/modules/export/domain/kinds.ts';
+import { createExportService } from '../../src/modules/export/index.ts';
+import { createPostgresExport } from '../../src/modules/export/infra/postgres-export.ts';
 import { IMPORT_MAX_ROWS } from '../../src/modules/catalog/domain/csv-import.ts';
 import { createCatalogRig, makeShop, type CatalogRig, type Shop } from './kit.ts';
 
@@ -43,7 +45,7 @@ describe('a dry run', () => {
     const shop = await makeShop(rig);
     const csv = `﻿${file('shirt,active,قميص قطن,Cotton shirt,,,SH-1,SAR,4500,5500,7', ',draft,حقيبة,,,,,SAR,12000,,')}`;
     const report = await rig.catalog.importProducts(shop.owner, { csv, apply: false });
-    expect(report).toEqual({ applied: false, products: 2, variants: 2, errors: [], errorCount: 0 });
+    expect(report).toEqual({ applied: false, products: 2, variants: 2, errors: [], errorCount: 0, skipped: [], skippedCount: 0 });
     expect(await count(shop, 'catalog_products')).toBe(0);
   });
 
@@ -53,7 +55,7 @@ describe('a dry run', () => {
       'ok,draft,جيد,Good,,,,SAR,100,,',
       'nameless,draft,,,,,,SAR,100,,',
       'badprice,draft,x,X,,,,SAR,12.5x,,',
-      'noprice,draft,y,Y,,,,SAR,,,',
+      'noprice,active,y,Y,,,,SAR,,,',
       'badstatus,gone,z,Z,,,,SAR,100,,',
       'Bad Handle!,draft,h,H,,,,SAR,100,,',
       'cur,draft,c,C,,,,USD,100,,',
@@ -82,8 +84,8 @@ describe('a dry run', () => {
     await rig.catalog.updateVariant(shop.owner, taken.id, withVariant.variants[0]?.id ?? '', { sku: 'USED' });
     const csv = file('taken,draft,a,A,,,,SAR,100,,', 'fresh,draft,b,B,,,USED,SAR,100,,', 'one,draft,c,C,,,DUP,SAR,100,,', 'two,draft,d,D,,,dup,SAR,100,,');
     const report = await rig.catalog.importProducts(shop.owner, { csv, apply: false });
+    // A handle the store has is not a wrong row: that product is left out and said so (the next test); a SKU is.
     expect(report.errors).toEqual([
-      { line: 2, code: 'import.handle_exists' },
       { line: 3, code: 'import.sku_exists' },
       { line: 5, code: 'import.sku_duplicate' },
     ]);
@@ -107,7 +109,7 @@ describe('applying', () => {
       'mug,draft,كوب,Mug,,,,SAR,2500,,',
     );
     const report = await rig.catalog.importProducts(shop.owner, { csv, apply: true });
-    expect(report).toEqual({ applied: true, products: 2, variants: 3, errors: [], errorCount: 0 });
+    expect(report).toEqual({ applied: true, products: 2, variants: 3, errors: [], errorCount: 0, skipped: [], skippedCount: 0 });
     const shirt = await rig.catalog.getProduct(shop.owner, (await rig.catalog.findByHandle(shop.owner, 'shirt').then((r) => (r.kind === 'product' ? r.product.id : ''))));
     expect(shirt).toMatchObject({ status: 'active', titleAr: 'قميص', titleEn: 'Shirt' });
     expect(shirt.options).toHaveLength(1);
@@ -151,13 +153,92 @@ describe('applying', () => {
     expect(await count(shop, 'catalog_products')).toBe(0);
   });
 
-  it('is refused for a handle that already exists, so importing twice makes no copies', async () => {
+  it('leaves out a product whose handle the store already has, says which, and still makes the new ones (importing twice makes no copies)', async () => {
     const shop = await makeShop(rig);
     const csv = file('once,draft,a,A,,,,SAR,100,,');
     expect((await rig.catalog.importProducts(shop.owner, { csv, apply: true })).applied).toBe(true);
     const again = await rig.catalog.importProducts(shop.owner, { csv, apply: true });
-    expect(again).toMatchObject({ applied: false, errors: [{ line: 2, code: 'import.handle_exists' }] });
+    expect(again).toEqual({ applied: true, products: 0, variants: 0, errors: [], errorCount: 0, skipped: [{ line: 2, handle: 'once' }], skippedCount: 1 });
     expect(await count(shop, 'catalog_products')).toBe(1);
+    // A file with an old and a new product: the dry run says so, applying makes only the new one.
+    const mixed = file('once,draft,a,A,,,,SAR,100,,', 'twice,draft,b,B,,,,SAR,200,,');
+    const dry = await rig.catalog.importProducts(shop.owner, { csv: mixed, apply: false });
+    expect(dry).toMatchObject({ applied: false, products: 1, variants: 1, errorCount: 0, skipped: [{ line: 2, handle: 'once' }], skippedCount: 1 });
+    expect(dry.errors).toEqual([]);
+    expect((await rig.catalog.importProducts(shop.owner, { csv: mixed, apply: true })).applied).toBe(true);
+    expect(await count(shop, 'catalog_products')).toBe(2);
+  });
+
+  it('keeps counting what it left out, even when the file also has wrong rows (nothing is written then)', async () => {
+    const shop = await makeShop(rig);
+    await rig.catalog.importProducts(shop.owner, { csv: file('there,draft,a,A,,,,SAR,100,,'), apply: true });
+    const report = await rig.catalog.importProducts(shop.owner, { csv: file('there,draft,a,A,,,,SAR,100,,', 'bad,draft,,,,,,SAR,100,,'), apply: true });
+    expect(report).toMatchObject({ applied: false, products: 0, errors: [{ line: 3, code: 'import.title_required' }], skipped: [{ line: 2, handle: 'there' }], skippedCount: 1 });
+    expect(await count(shop, 'catalog_products')).toBe(1);
+  });
+
+  it('takes a draft or archived product with no price (a product the export writes with an empty price), and no variant is made for it', async () => {
+    const shop = await makeShop(rig);
+    const csv = file('idea,draft,فكرة,Idea,,,,SAR,,,', 'old,archived,قديم,Old,,,,SAR,,,', 'blank,,بلا حالة,No status,,,,,,,');
+    const dry = await rig.catalog.importProducts(shop.owner, { csv, apply: false });
+    expect(dry).toMatchObject({ applied: false, products: 3, variants: 0, errors: [], errorCount: 0 });
+    expect((await rig.catalog.importProducts(shop.owner, { csv, apply: true })).applied).toBe(true);
+    const idea = await rig.catalog.findByHandle(shop.owner, 'idea');
+    expect(idea.kind === 'product' && [idea.product.status, idea.product.variants.length]).toEqual(['draft', 0]);
+    const old = await rig.catalog.findByHandle(shop.owner, 'old');
+    expect(old.kind === 'product' && [old.product.status, old.product.variants.length]).toEqual(['archived', 0]);
+  });
+
+  it('still asks for a price where one is needed: a product for sale, a row with stock, a SKU or a compare price, and every variant of a product with several', async () => {
+    const shop = await makeShop(rig);
+    const csv = file(
+      'sale,active,a,A,,,,SAR,,,',
+      'stocked,draft,b,B,,,,SAR,,,5',
+      'coded,draft,c,C,,,CODE-1,SAR,,,',
+      'was,draft,d,D,,,,SAR,,900,',
+      'multi,draft,e,E,Red,Red,,SAR,100,,',
+      'multi,draft,e,E,Blue,Blue,,SAR,,,',
+    );
+    const report = await rig.catalog.importProducts(shop.owner, { csv, apply: false });
+    expect(report.errors).toEqual([2, 3, 4, 5, 7].map((line) => ({ line, code: 'import.price_required' })));
+  });
+
+  it('brings back its own export into an empty store and into the same store: drafts without a price come back, existing handles are left out', async () => {
+    const source = await makeShop(rig);
+    const seed = file(
+      'shirt,active,قميص قطن,Cotton shirt,,,SH-1,SAR,4500,5500,7',
+      'cap,draft,قبعة,Cap,أحمر,Red,CAP-R,SAR,3000,,2',
+      'cap,draft,قبعة,Cap,أزرق,Blue,CAP-B,SAR,3200,,4',
+      'shelf,archived,رف,Shelf,,,,SAR,9900,,',
+    );
+    expect((await rig.catalog.importProducts(source.owner, { csv: seed, apply: true })).applied).toBe(true);
+    // Drafts the merchant has not priced yet: made by hand, with no variant at all.
+    await rig.catalog.createProduct(source.owner, { titleAr: 'مسودة', titleEn: 'Draft idea', handle: 'draft-idea' });
+    await rig.catalog.createProduct(source.owner, { titleEn: 'Second idea', handle: 'second-idea' });
+    const exporter = createExportService({ repository: createPostgresExport(rig.stores.td.db) });
+    for (const language of ['ar', 'en'] as const) {
+      const exported = (await exporter.exportCsv(source.owner, 'products', language)).body;
+
+      // Into an empty store: everything comes back, the priceless drafts included.
+      const empty = await makeShop(rig);
+      const dry = await rig.catalog.importProducts(empty.owner, { csv: exported, apply: false });
+      expect(dry, language).toMatchObject({ applied: false, products: 5, variants: 4, errors: [], errorCount: 0, skippedCount: 0 });
+      expect((await rig.catalog.importProducts(empty.owner, { csv: exported, apply: true })).applied, language).toBe(true);
+      const shape = async (shop: Shop): Promise<unknown[]> => {
+        const page = await rig.catalog.listProducts(shop.owner, {});
+        const full = await Promise.all(page.items.map((p) => rig.catalog.getProduct(shop.owner, p.id)));
+        return full.map((p) => [p.handle, p.status, p.titleAr, p.titleEn, p.variants.map((v) => [v.titleEn, v.sku, v.priceMinor, v.compareAtMinor, v.stock])]).toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
+      };
+      expect(await shape(empty), language).toEqual(await shape(source));
+
+      // Into the store it came from: nothing is new, nothing is wrong, nothing is made.
+      const before = await count(source, 'catalog_products');
+      const again = await rig.catalog.importProducts(source.owner, { csv: exported, apply: false });
+      expect(again, language).toMatchObject({ applied: false, products: 0, variants: 0, errors: [], errorCount: 0, skippedCount: 5 });
+      expect(again.skipped.map((x) => x.handle).toSorted((a, b) => a.localeCompare(b)), language).toEqual(['cap', 'draft-idea', 'second-idea', 'shelf', 'shirt']);
+      expect((await rig.catalog.importProducts(source.owner, { csv: exported, apply: true })).applied, language).toBe(true);
+      expect(await count(source, 'catalog_products'), language).toBe(before);
+    }
   });
 
   it('brings back what the export wrote: the export columns are the import columns', async () => {

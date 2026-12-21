@@ -1,0 +1,59 @@
+// What an account may open in a store (spec 3): the sidebar, the phone bar, the home doors and a typed address
+// all ask the same question here, so none of them can offer what another refuses. The server stays the judge
+// (every call is checked there); this only keeps the panel from showing what it knows will be turned away.
+import type { StoreSummary } from '../api/schemas.ts';
+import { assertNever } from './never.ts';
+import type { Route } from './router.ts';
+
+type Screen = Route['screen'];
+
+/** `owner`: the owner's alone. `any`: every member. Otherwise the one scope the screen reads with. */
+export type Need = 'any' | 'owner' | `read_${string}`;
+
+export function needOf(screen: Screen): Need {
+  switch (screen) {
+    case 'stores':
+    case 'notFound':
+    case 'invite':
+    case 'home':
+      return 'any';
+    case 'products':
+    case 'product-new':
+    case 'product':
+    case 'collections':
+    case 'media':
+      return 'read_products';
+    case 'content':
+    case 'type-new':
+    case 'type-edit':
+    case 'entries':
+    case 'entry-new':
+    case 'entry':
+    case 'submissions':
+      return 'read_content';
+    // The numbers of the overview, the notices and the list of what is running low are read with the orders.
+    case 'orders':
+    case 'to-collect':
+    case 'order':
+    case 'order-sheet':
+    case 'low-stock':
+    case 'notifications':
+      return 'read_orders';
+    case 'sales-settings':
+    case 'store-settings':
+    case 'policies':
+    case 'plan':
+      return 'read_settings';
+    case 'admin-access':
+    case 'staff':
+      return 'owner';
+  }
+  return assertNever(screen);
+}
+
+export function canOpen(store: Pick<StoreSummary, 'role' | 'scopes'>, screen: Screen): boolean {
+  const need = needOf(screen);
+  if (need === 'any') return true;
+  if (need === 'owner') return store.role === 'owner';
+  return store.role === 'owner' || store.scopes.includes(need);
+}

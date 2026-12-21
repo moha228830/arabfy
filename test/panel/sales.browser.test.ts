@@ -303,6 +303,41 @@ describe('the settings', () => {
     await page.getByRole('table', { name: ar('coupons.table') }).getByText('WELCOME10').waitFor();
   });
 
+  it('shows «10%» for a percent coupon (the server keeps «10.0000») and the money for a fixed one, and edits the percent as 10', async () => {
+    world.coupons = [{ ...COUPON, percent: '10.0000' }, { ...COUPON, id: 'c2', code: 'FIVE', kind: 'fixed', percent: null, amountMinor: '500' }];
+    await open('settings');
+    const table = page.getByRole('table', { name: ar('coupons.table') });
+    const ten = table.getByRole('row').filter({ hasText: 'WELCOME10' });
+    await ten.waitFor();
+    const text = await ten.innerText();
+    expect(text).toContain('10%');
+    expect(text).not.toContain('بالمئة');
+    expect(text).not.toContain('10.0000');
+    const five = await table.getByRole('row').filter({ hasText: 'FIVE' }).innerText();
+    expect(five).toContain('5.00');
+    expect(five).not.toContain('%');
+    await ten.getByRole('button', { name: ar('coupons.choose') }).click();
+    expect(await page.getByRole('form', { name: ar('coupons.edit') }).getByLabel(ar('coupons.percent')).inputValue()).toBe('10');
+    world.coupons = [COUPON];
+  });
+
+  it('asks for the end day as written text in the panel\'s own words, in both languages, not a picker in the browser\'s', async () => {
+    for (const lang of ['ar', 'en'] as const) {
+      await open('settings', lang);
+      const form = page.getByRole('form', { name: t(lang, 'coupons.new') });
+      const day = form.getByLabel(t(lang, 'coupons.expires'));
+      expect(await day.getAttribute('type')).toBe('text');
+      expect(await day.getAttribute('placeholder')).toBe(t(lang, 'coupons.expires.placeholder'));
+      expect(await form.innerText()).toContain(lang === 'ar' ? 'سنة-شهر-يوم' : 'year-month-day');
+      await form.getByLabel(t(lang, 'coupons.code')).fill('LATER');
+      await form.getByLabel(t(lang, 'coupons.percent')).fill('5');
+      await day.fill('31/12/2027');
+      await form.getByRole('button', { name: t(lang, 'coupons.create') }).click();
+      await form.getByText(t(lang, 'coupons.err.expires')).waitFor();
+      expect(await day.getAttribute('aria-invalid')).toBe('true');
+    }
+  });
+
   it('refuses a time to confirm outside 6 to 168 hours, and saves one inside', async () => {
     await open('settings');
     const form = page.getByRole('form', { name: ar('osettings.title') });
@@ -321,8 +356,8 @@ describe('the settings', () => {
     await form.getByLabel(ar('block.phone')).fill('0500000009');
     await form.getByRole('button', { name: ar('block.add') }).click();
     await expect.poll(() => lastCall('POST', '/sales/blocklist')?.body).toEqual({ phone: '0500000009' });
-    page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('table', { name: ar('block.table') }).getByRole('button', { name: ar('block.remove') }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: ar('confirm.yes') }).click();
     await expect.poll(() => lastCall('DELETE', '/sales/blocklist/b1')).toBeDefined();
   });
 });

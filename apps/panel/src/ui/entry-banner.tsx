@@ -16,10 +16,16 @@ export function EntryBanner(): ReactElement | null {
   }, [ended]);
   if (token === undefined) return null;
   const until = state.load.state === 'ready' ? state.load.data.expiresAt : undefined;
+  const storeId = state.load.state === 'ready' ? state.load.data.storeId : undefined;
   const leave = (): void => {
-    clearEntryToken(globalThis.sessionStorage);
-    setToken(undefined);
-    globalThis.location.reload();
+    // The admin's own session is on the console's host, so the entry is ended here, with the token in hand,
+    // and then the admin is sent back to the store's page in the console. A refusal must not trap him inside.
+    void api.account.leaveEntry().catch(() => undefined).finally(() => {
+      clearEntryToken(globalThis.sessionStorage);
+      setToken(undefined);
+      const { protocol, host } = globalThis.location;
+      globalThis.location.assign(`${protocol}//admin.${host}/admin/#/stores${storeId === undefined ? '' : `/${encodeURIComponent(storeId)}`}`);
+    });
   };
   return (
     <div className="entry-banner" role="status" aria-live="polite" data-entry={ended ? 'ended' : 'live'}>

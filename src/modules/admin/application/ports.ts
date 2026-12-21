@@ -1,6 +1,7 @@
 // What the admin use cases need from the outside, declared here and implemented in infra,
 // so they know nothing of Postgres. Every instant comes from the injected clock.
-import type { StoreStatus } from '../../stores/index.ts';
+import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { StoreLocale, StoreStatus } from '../../stores/index.ts';
 import type { MetricsRead } from './metrics-types.ts';
 
 export interface MfaRecord {
@@ -124,6 +125,8 @@ export interface StoreDetail extends StoreRow {
   readonly suspendedAt: Date | undefined;
   readonly closedAt: Date | undefined;
   readonly ownerEmailConfirmed: boolean;
+  readonly currency: CurrencyCode;
+  readonly locale: StoreLocale;
   readonly members: number;
   readonly jobs: number;
   /** The reason of the last suspension, when the store is suspended. */

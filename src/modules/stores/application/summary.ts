@@ -1,7 +1,8 @@
+import type { Scope } from '../../../kernel/actor.ts';
 import type { StoreRole, StoreSummary } from '../domain/store.ts';
 import type { StoreRecord } from './ports.ts';
 
-export function toSummary(store: StoreRecord, role: StoreRole): StoreSummary {
+export function toSummary(store: StoreRecord, role: StoreRole, scopes: Iterable<Scope>): StoreSummary {
   return {
     id: store.id,
     name: store.name,
@@ -11,6 +12,7 @@ export function toSummary(store: StoreRecord, role: StoreRole): StoreSummary {
     currency: store.currency,
     locale: store.locale,
     role,
+    scopes: [...scopes].toSorted((a, b) => a.localeCompare(b)),
     createdAt: store.createdAt,
   };
 }

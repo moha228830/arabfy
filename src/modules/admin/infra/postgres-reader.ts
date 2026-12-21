@@ -3,7 +3,8 @@
 // it; the orders table is deliberately not one of them, because an order says who the shopper is.
 import { sql, type RawBuilder } from 'kysely';
 import type { Database } from '../../../kernel/db/index.ts';
-import { STORE_STATUSES, type StoreStatus } from '../../stores/index.ts';
+import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
+import { STORE_STATUSES, type StoreLocale, type StoreStatus } from '../../stores/index.ts';
 import type { AdminReader, RequestRow, RequestStatus, StoreRow } from '../application/ports.ts';
 
 const LIKE_ESCAPE = /[\\%_]/gu;
@@ -20,6 +21,16 @@ interface StoreRowSql {
   owner_email: string | null;
   created_at: Date;
   status_changed_at: Date;
+}
+
+function toCurrency(value: string): CurrencyCode {
+  if (!isCurrencyCode(value)) throw new Error('a store has a currency nobody knows');
+  return value;
+}
+
+function toLocale(value: string): StoreLocale {
+  if (value !== 'ar' && value !== 'en') throw new Error('a store has a language nobody knows');
+  return value;
 }
 
 function storeRow(row: StoreRowSql): StoreRow {
@@ -65,9 +76,9 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): CoreRe
     storeDetail: (storeId) =>
       db.withPlatform(async (tx) => {
         const r = await sql<
-          StoreRowSql & { approved_at: Date | null; suspended_at: Date | null; closed_at: Date | null; confirmed: boolean | null; members: string; jobs: string; reason: string | null }
+          StoreRowSql & { currency: string; default_locale: string; approved_at: Date | null; suspended_at: Date | null; closed_at: Date | null; confirmed: boolean | null; members: string; jobs: string; reason: string | null }
         >`
-          SELECT ${STORE_COLUMNS}, s.approved_at, s.suspended_at, s.closed_at, (a.email_confirmed_at IS NOT NULL) AS confirmed,
+          SELECT ${STORE_COLUMNS}, s.currency, s.default_locale, s.approved_at, s.suspended_at, s.closed_at, (a.email_confirmed_at IS NOT NULL) AS confirmed,
                  (SELECT count(*) FROM store_members m WHERE m.store_id = s.id)::text AS members,
                  (SELECT count(*) FROM build_jobs j WHERE j.store_id = s.id)::text AS jobs,
                  (SELECT l.details ->> 'reason' FROM audit_log l WHERE l.store_id = s.id AND l.action = 'store.suspended' ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS reason
@@ -80,6 +91,8 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): CoreRe
           suspendedAt: row.suspended_at ?? undefined,
           closedAt: row.closed_at ?? undefined,
           ownerEmailConfirmed: row.confirmed === true,
+          currency: toCurrency(row.currency),
+          locale: toLocale(row.default_locale),
           members: Number(row.members),
           jobs: Number(row.jobs),
           suspensionReason: row.suspended_at === null ? undefined : (row.reason ?? undefined),

@@ -31,7 +31,7 @@ button.primary:hover, .btn.primary:hover { background: var(--accent-ink); }
 button.danger { color: var(--danger); }
 .btn { font-size: var(--t-ui); padding: .42rem .7rem; border-radius: var(--r-sm); border: 1px solid transparent; display: inline-flex; align-items: center; gap: var(--s1); text-decoration: none; color: var(--ink); }
 input, textarea, select {
-  font: inherit; font-size: var(--t-body); color: var(--ink); background: var(--ground); border: 1px solid var(--rule);
+  font: inherit; font-size: var(--t-body); color: var(--ink); background: var(--ground); border: 1px solid #8a8a8a;
   border-radius: var(--r-sm); padding: .5rem .7rem; inline-size: 100%; min-inline-size: 0; transition: border-color var(--dur) var(--ease);
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); outline: none; }
@@ -187,13 +187,19 @@ td .pill + .pill, td a + .pill { margin-inline-start: var(--s1); }
 /* The platform team's entry (UI-9): a band above everything, for as long as the entry token is held. */
 .entry-banner { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; padding: var(--s2) var(--s4); background: var(--danger); color: #fff; position: sticky; inset-block-start: 0; z-index: 20; font-size: var(--t-ui); }
 .entry-banner[data-entry='ended'] { background: var(--night); color: var(--night-ink); }
-.entry-banner button { color: inherit; border-color: currentcolor; }
+/* The button is the bordered one (white ground): inside the coloured band it must be see-through, or its white text vanishes. */
+.entry-banner button, .entry-banner button.bordered { color: inherit; border-color: currentcolor; background: transparent; }
+.entry-banner button:hover, .entry-banner button.bordered:hover { background: color-mix(in srgb, currentcolor 18%, transparent); border-color: currentcolor; }
 .topbar { inset-block-start: 0; }
 
 /* Plan and usage, policies, notices, admin access (m7). Logical properties only. */
 .meter { margin-block-end: var(--s4); }
 .meter-row { display: flex; justify-content: space-between; gap: var(--s3); margin-block-end: var(--s1); }
-.meter progress { inline-size: 100%; block-size: .6rem; accent-color: var(--accent); }
+.meter progress { inline-size: 100%; block-size: .6rem; accent-color: var(--ok); }
+/* The bar's colour says how full it is: room (green), nearly full (amber), at the limit (red). */
+progress[data-level='ok'] { accent-color: var(--ok); }
+progress[data-level='warn'] { accent-color: var(--gold); }
+progress[data-level='full'] { accent-color: var(--danger); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .notice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-block-end: var(--s4); }
 .notice-list { list-style: none; padding: 0; margin: 0 0 var(--s5); display: flex; flex-direction: column; gap: var(--s2); }
@@ -202,3 +208,10 @@ td .pill + .pill, td a + .pill { margin-inline-start: var(--s1); }
 .notice-text { flex: 1; min-inline-size: 12rem; overflow-wrap: anywhere; }
 .notice-text p { margin: 0; }
 .nav .count { margin-inline-start: var(--s2); min-inline-size: 1.4rem; padding-inline: .4rem; text-align: center; border-radius: var(--r-full); background: var(--accent); color: #fff; font-size: var(--t-meta); font-weight: 700; }
+
+/* The panel's own question box (ui/confirm.tsx): a centred card over a dimmed page. */
+.confirm-backdrop { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--night) 50%, transparent); }
+.confirm-dialog { position: fixed; z-index: 41; inset-block-start: 20vh; inset-inline: 0; margin-inline: auto; inline-size: min(26rem, 92vw); background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
+.confirm-dialog h2 { margin: 0; font-size: var(--t-h3, 1.1rem); }
+.confirm-dialog p { margin: 0; color: var(--ink-soft); line-height: 1.6; }
+.confirm-dialog .row { justify-content: flex-end; }

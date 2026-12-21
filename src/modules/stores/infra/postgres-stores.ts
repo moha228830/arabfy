@@ -41,13 +41,20 @@ export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTr
     },
 
     async updateProfile(patch) {
+      const logo = patch.logoMediaId;
+      if (logo !== undefined) {
+        const found = await sql`SELECT 1 FROM media_objects WHERE store_id = ${storeId} AND id::text = ${logo} AND kind = 'image'`.execute(tx);
+        if (found.rows.length === 0) return false;
+      }
       await sql`
         UPDATE store_profile
            SET name_ar = COALESCE(${patch.nameAr ?? null}, name_ar),
                name_en = COALESCE(${patch.nameEn ?? null}, name_en),
                whatsapp = CASE WHEN ${patch.whatsapp !== undefined} THEN NULLIF(${patch.whatsapp ?? ''}, '') ELSE whatsapp END,
+               logo_media_id = CASE WHEN ${logo !== undefined} THEN ${logo ?? null}::uuid ELSE logo_media_id END,
                updated_at = ${clock.now()}::timestamptz
          WHERE store_id = ${storeId}`.execute(tx);
+      return true;
     },
 
     async profile() {
@@ -135,8 +142,8 @@ export function createPostgresStores(db: Database, clock: Clock = systemClock): 
 
     async listForAccount(accountId) {
       const r = await db.withPlatform((tx) =>
-        sql<StoreRow & { role: string }>`
-          SELECT s.id, s.name, s.subdomain, s.status, s.currency, s.default_locale, s.starred, s.owner_account_id, s.created_at, s.closed_at, s.closed_from, m.role
+        sql<StoreRow & { role: string; staff_groups: readonly string[] | null }>`
+          SELECT s.id, s.name, s.subdomain, s.status, s.currency, s.default_locale, s.starred, s.owner_account_id, s.created_at, s.closed_at, s.closed_from, m.role, m.staff_groups
           FROM store_members AS m JOIN stores AS s ON s.id = m.store_id
           WHERE m.account_id = ${accountId} AND s.status <> 'deleted'
           ORDER BY s.starred DESC, s.created_at DESC, s.id DESC`.execute(tx),

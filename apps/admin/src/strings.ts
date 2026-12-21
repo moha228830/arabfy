@@ -230,8 +230,13 @@ export const STRINGS = {
   'audit.s.account.password': { ar: '{actor} غيّر كلمة المرور', en: '{actor} changed the password' },
   'audit.s.account.logout': { ar: '{actor} سجّل الخروج', en: '{actor} signed out' },
   'audit.s.account.codes': { ar: '{actor} أنشأ رموز استرداد جديدة', en: '{actor} made new recovery codes' },
+  'audit.s.invite.preview': { ar: '{actor} فتح دعوة للانضمام إلى متجر', en: '{actor} opened an invitation to join a store' },
+  'audit.s.invite.accept': { ar: '{actor} قبل دعوة للانضمام إلى متجر', en: '{actor} accepted an invitation to join a store' },
   'audit.s.account.email': { ar: '{actor} أكّد بريده الإلكتروني', en: '{actor} confirmed their email' },
   'audit.s.route': { ar: '{actor} {verb} {what} في المتجر {store}', en: '{actor} {verb} {what} in the store {store}' },
+  'audit.s.route.named': { ar: '{actor} {verb} عنصرًا ({what}) في المتجر {store}', en: '{actor} {verb} an item ({what}) in the store {store}' },
+  'audit.s.other.target': { ar: '{actor} {verb} الهدف «{what}»', en: '{actor} {verb} "{what}"' },
+  'audit.s.other.target.store': { ar: '{actor} {verb} الهدف «{what}» في المتجر {store}', en: '{actor} {verb} "{what}" in the store {store}' },
   'audit.s.other': { ar: '{actor} نفّذ إجراءً', en: '{actor} did something' },
   'audit.s.other.store': { ar: '{actor} نفّذ إجراءً في المتجر {store}', en: '{actor} did something in the store {store}' },
   'audit.v.add': { ar: 'أضاف', en: 'added' },
@@ -250,6 +255,7 @@ export const STRINGS = {
   'audit.n.blocklist': { ar: 'قائمة الحظر', en: 'the block list' },
   'audit.n.inventory': { ar: 'المخزون', en: 'the stock' },
   'audit.n.content': { ar: 'محتوى', en: 'content' },
+  'audit.n.catalog': { ar: 'الكتالوج', en: 'the catalogue' },
   'audit.n.other': { ar: 'عنصرًا', en: 'an item' },
 } as const satisfies Readonly<Record<string, Sentence>>;
 

@@ -60,6 +60,23 @@ describe('the sentence of an action', () => {
     expect(text('en', line('something.odd', undefined), undefined).text).not.toContain('something.odd');
   });
 
+  it('says the action and its target even for a line nobody catalogued (never the bare path, never just "did something")', () => {
+    const unknownStoreRoute = { ar: text('ar', line('PATCH /v1/stores/:storeId/gizmos/:id', 'owner')).text, en: text('en', line('PATCH /v1/stores/:storeId/gizmos/:id', 'owner'), 'Shop').text };
+    expect(unknownStoreRoute.ar).toContain('عدّل');
+    expect(unknownStoreRoute.ar).toContain('gizmos');
+    expect(unknownStoreRoute.en).toMatch(/changed .*gizmos/u);
+    const page = { ar: text('ar', line('POST /api/projects', undefined), undefined).text, en: text('en', line('DELETE /api/projects/:id/attachments', undefined), undefined).text };
+    expect(page.ar).toContain('أضاف');
+    expect(page.ar).toContain('projects');
+    expect(page.ar).not.toContain('/api');
+    expect(page.en).toMatch(/deleted .*projects attachments/u);
+    expect(page.en).not.toMatch(/\/api|:id/u);
+    // The lines the program itself writes are catalogued, so Arabic never carries a path word.
+    for (const action of ['POST /v1/invites/preview', 'POST /v1/invites/accept', 'DELETE /v1/impersonation']) expect(text('ar', line(action, undefined), undefined).text, action).not.toMatch(/[A-Za-z]/u);
+    // A line with nothing to read keeps the general sentence.
+    expect(text('en', line('something.odd', undefined), undefined).text).toBe('Platform team did something');
+  });
+
   it('has a sentence in both languages for every action it lists, and the list is what the filter offers', () => {
     expect(AUDIT_ACTIONS.length).toBeGreaterThan(10);
     for (const action of AUDIT_ACTIONS) {

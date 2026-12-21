@@ -5,8 +5,10 @@ import { useState, type ReactElement } from 'react';
 import type { Team, TeamInvite, TeamMember } from '../api/staff-api.ts';
 import { named } from '../lib/i18n.ts';
 import { hashOf } from '../lib/router.ts';
+import { usageLevel } from '../lib/usage.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 import { InviteForm } from './staff-invite.tsx';
@@ -21,6 +23,7 @@ function MemberRow({ member, reload }: { readonly member: TeamMember; readonly r
   const { api, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState<readonly string[] | undefined>(undefined);
   const name = member.email ?? member.accountId;
 
@@ -31,7 +34,7 @@ function MemberRow({ member, reload }: { readonly member: TeamMember; readonly r
     reload();
   }
   async function remove(): Promise<void> {
-    if (!globalThis.confirm(tr('staff.remove.confirm', { email: name }))) return;
+    if (!(await confirm.ask(tr('staff.remove.confirm', { email: name })))) return;
     // An empty reply is success: run() answers undefined only on failure when the work returns a value.
     const done = await action.run(async () => { await api.staff.remove(store.id, member.accountId); return true; });
     if (done === undefined) return;
@@ -41,6 +44,7 @@ function MemberRow({ member, reload }: { readonly member: TeamMember; readonly r
 
   return (
     <tr>
+      {confirm.dialog}
       <td dir="ltr">{name}</td>
       <td>{member.role === 'owner' ? tr('staff.role.owner') : tr('staff.role.staff')}</td>
       <td>
@@ -81,9 +85,10 @@ function InviteRow({ invite, reload }: { readonly invite: TeamInvite; readonly r
   const { api, lang, tr, notify } = usePanel();
   const store = useStore();
   const action = useAction();
+  const confirm = useConfirm();
   const day = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' });
   async function revoke(): Promise<void> {
-    if (!globalThis.confirm(tr('staff.revoke.confirm', { email: invite.email }))) return;
+    if (!(await confirm.ask(tr('staff.revoke.confirm', { email: invite.email })))) return;
     const done = await action.run(async () => { await api.staff.revoke(store.id, invite.id); return true; });
     if (done === undefined) return;
     notify(tr('staff.revoked'));
@@ -91,6 +96,7 @@ function InviteRow({ invite, reload }: { readonly invite: TeamInvite; readonly r
   }
   return (
     <tr>
+      {confirm.dialog}
       <td dir="ltr">{invite.email}</td>
       <td>
         <Groups groups={invite.groups} />
@@ -114,7 +120,7 @@ function TeamView({ team, reload }: { readonly team: Team; readonly reload: () =
     <>
       <div className="card">
         <p>{team.limit === null ? tr('staff.limit.unlimited', { used: team.used }) : tr('staff.limit', { used: team.used, limit: team.limit })}</p>
-        {team.limit === null ? null : <progress max={Math.max(team.limit, 1)} value={Math.min(team.used, team.limit)} aria-label={tr('staff.limit', { used: team.used, limit: team.limit })} />}
+        {team.limit === null ? null : <progress max={Math.max(team.limit, 1)} value={Math.min(team.used, team.limit)} data-level={usageLevel(team.used, team.limit)} aria-label={tr('staff.limit', { used: team.used, limit: team.limit })} />}
         {full ? (
           <p className="notice warn">
             {tr('staff.limit.full')} <a href={hashOf({ screen: 'plan', storeId: store.id })}>{tr('staff.limit.plan')}</a>

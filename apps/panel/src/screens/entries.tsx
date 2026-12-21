@@ -16,6 +16,7 @@ import { go } from '../lib/use-route.ts';
 import { SelectField, TextField } from '../ui/fields.tsx';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { Empty, ErrorNotice, Loaded, PageHead, StatusPill } from '../ui/parts.tsx';
+import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 
@@ -159,6 +160,7 @@ function EntryForm({ source, handle }: { readonly source: Source; readonly handl
   const [status, setStatus] = useState<string>(entry?.status ?? 'active');
   const [position, setPosition] = useState(String(entry?.position ?? 0));
   const action = useAction();
+  const confirm = useConfirm();
   const name = pick(lang, form.name.ar, form.name.en);
   const visible = form.fields.length > 0;
 
@@ -176,7 +178,7 @@ function EntryForm({ source, handle }: { readonly source: Source; readonly handl
   }
 
   async function remove(): Promise<void> {
-    if (entry === undefined || !globalThis.confirm(tr('entries.delete.confirm'))) return;
+    if (entry === undefined || !(await confirm.ask(tr('entries.delete.confirm')))) return;
     const done = await action.run(async () => { await api.content.deleteEntry(store.id, handle, entry.id); return true; });
     if (done === undefined) return;
     notify(tr('entries.deleted'));
@@ -185,6 +187,7 @@ function EntryForm({ source, handle }: { readonly source: Source; readonly handl
 
   return (
     <>
+      {confirm.dialog}
       <PageHead title={name}>
         <a className="btn" href={hashOf({ screen: 'entries', storeId: store.id, handle })}>
           {tr('entries.table')}
