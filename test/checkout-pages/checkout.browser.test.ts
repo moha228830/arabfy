@@ -41,8 +41,8 @@ describe('the checkout page in a browser', () => {
     await opened();
     const current = await page.locator('.picks [aria-current="true"]').innerText();
     const totalBefore = await page.locator('.totals .grand td').last().innerText();
-    // Choose the other zone: a link, no script.
-    await page.locator('.picks li a').first().click();
+    // Choose the other zone: a button of the form, no script.
+    await page.locator('.picks li button').first().click();
     await page.waitForLoadState();
     expect(await page.locator('.picks [aria-current="true"]').innerText()).not.toBe(current);
     const totalAfter = await page.locator('.totals .grand td').last().innerText();
@@ -57,6 +57,44 @@ describe('the checkout page in a browser', () => {
     expect(await kit.orderCount(shop)).toBe(before + 1);
     // The tracking page shows the total of the zone chosen.
     expect(await page.locator('body').innerText()).toContain(totalAfter.replace(/\s+/gu, ' ').trim().split(' ')[0] ?? '');
+  });
+
+  it('keeps what the shopper typed when they press a zone, and Enter in a field only updates the total (audit round 4)', async () => {
+    await opened();
+    const current = await page.locator('.picks [aria-current="true"]').innerText();
+    const before = await kit.orderCount(shop);
+    await page.getByLabel('الاسم', { exact: true }).fill('سعد');
+    await page.getByLabel('رقم الجوال').fill('+966501234567');
+    await page.getByLabel('المدينة').fill('تبوك');
+    await page.getByLabel('العنوان', { exact: true }).fill('شارع الملك فهد');
+    await page.getByLabel('ملاحظات للتاجر (اختياري)').fill('اتصل قبل الوصول');
+    // Pressing a zone with a field still empty (the e-mail is optional, the others are filled) must not be stopped by the browser's own checks.
+    await page.locator('.picks li button').first().click();
+    await page.waitForLoadState();
+    expect(await page.locator('.picks [aria-current="true"]').innerText()).not.toBe(current);
+    expect(await page.getByLabel('الاسم', { exact: true }).inputValue()).toBe('سعد');
+    expect(await page.getByLabel('رقم الجوال').inputValue()).toBe('+966501234567');
+    expect(await page.getByLabel('المدينة').inputValue()).toBe('تبوك');
+    expect(await page.getByLabel('العنوان', { exact: true }).inputValue()).toBe('شارع الملك فهد');
+    expect(await page.getByLabel('ملاحظات للتاجر (اختياري)').inputValue()).toBe('اتصل قبل الوصول');
+    expect(await kit.orderCount(shop)).toBe(before);
+    // Pressing Enter in a field is the preview, never a zone change and never an order.
+    const chosen = await page.locator('.picks [aria-current="true"]').innerText();
+    await page.getByLabel('العنوان', { exact: true }).press('Enter');
+    await page.waitForLoadState();
+    expect(await page.locator('.picks [aria-current="true"]').innerText()).toBe(chosen);
+    expect(await page.getByLabel('الاسم', { exact: true }).inputValue()).toBe('سعد');
+    expect(await kit.orderCount(shop)).toBe(before);
+    // A zone pressed while a required field is EMPTY works too (the page does not ask for it yet).
+    await page.getByLabel('الاسم', { exact: true }).fill('');
+    await page.locator('.picks li button').first().click();
+    await page.waitForLoadState();
+    expect(await page.getByLabel('المدينة').inputValue()).toBe('تبوك');
+    // And the first press of "place order" is still accepted, at the total shown.
+    await page.getByLabel('الاسم', { exact: true }).fill('سعد');
+    await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
+    await page.waitForURL(/\/o\/[^/]+\/[A-Za-z0-9_-]{22}(\?lang=(ar|en))?$/u);
+    expect(await kit.orderCount(shop)).toBe(before + 1);
   });
 
   it('draws Arabic in the platform\'s Cairo, not in a fallback face, and the letters join', async () => {

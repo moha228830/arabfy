@@ -8,7 +8,7 @@ import { PAGES_MESSAGES } from '../../src/modules/checkout/http/pages-messages.t
 import { listFilesRecursive } from '../support/list-files.ts';
 
 const ROOT = fileURLToPath(new URL('../../src/modules/checkout/', import.meta.url));
-const STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned'];
+const STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned', 'preparing', 'out_for_delivery', 'delivered', 'delivery_failed', 'returned_to_merchant'];
 const FULFILMENT = ['unfulfilled', 'preparing', 'out_for_delivery', 'delivered', 'delivery_failed', 'returned_to_merchant'];
 /** The sentences under the order number on the tracking page, picked by the order's state (`leadCodeOf`). */
 const LEADS = ['confirmed', 'out_for_delivery', 'delivered', 'delivery_failed', 'returned_to_merchant', 'returned', 'rejected', 'expired', 'cancelled'];

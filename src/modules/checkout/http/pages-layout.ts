@@ -93,10 +93,12 @@ textarea{min-height:5rem}
 .choice{display:flex;align-items:center;gap:.5rem;font-weight:400;margin:.35rem 0}
 .choice input{margin:0}
 .choices{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
-.choices a,.choices strong{display:block;padding:.55rem .9rem;border:1px solid #b9b0a3;border-radius:.4rem;background:#fff;text-decoration:none}
+.choices a,.choices strong,.choices button{display:block;padding:.55rem .9rem;border:1px solid #b9b0a3;border-radius:.4rem;background:#fff;text-decoration:none}
+.choices button{margin:0;width:auto;min-height:2.75rem;font-weight:400;color:inherit;cursor:pointer}
 .choices strong{border-color:var(--accent,#5b2a3c);background:var(--accent,#5b2a3c);color:var(--on-accent,#fff)}
 button{margin-top:1.25rem;width:100%;font:inherit;font-weight:700;padding:.8rem 1rem;border:0;border-radius:.5rem;background:var(--accent,#5b2a3c);color:var(--on-accent,#fff);cursor:pointer}
 button.secondary{background:#fff;color:var(--accent,#5b2a3c);border:1px solid var(--accent,#5b2a3c);margin-top:.75rem}
+button.default-action{position:absolute;margin:0;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);opacity:0}
 button:disabled{opacity:.5;cursor:not-allowed}
 a{color:var(--accent,#5b2a3c)}
 a.button{display:block;text-align:center;text-decoration:none;font-weight:700;padding:.8rem 1rem;border-radius:.5rem;background:var(--accent,#5b2a3c);color:var(--on-accent,#fff)}

@@ -40,25 +40,29 @@ async function setOrder(id: string, set: string, values: readonly string[]): Pro
 }
 
 const leadOf = (html: string): string => /<p class="lead">([^<]*)<\/p>/u.exec(html)?.[1] ?? '';
+const cardOf = (html: string): string => /<p class="status">([^<]*)<\/p>/u.exec(html)?.[1] ?? '';
 
 interface Case {
   readonly status: string;
   readonly fulfilment: string;
   readonly ar: string;
   readonly en: string;
+  /** The title of the card under the lead: what the order is now, not the greeting of the moment the store confirmed it. */
+  readonly card: { readonly ar: string; readonly en: string };
 }
 
 const CASES: readonly Case[] = [
-  { status: 'pending_confirmation', fulfilment: 'unfulfilled', ar: 'شكرًا لك، استلمنا طلبك', en: 'Thank you, we received your order' },
-  { status: 'confirmed', fulfilment: 'unfulfilled', ar: 'أكّد المتجر طلبك', en: 'The store confirmed your order' },
-  { status: 'confirmed', fulfilment: 'preparing', ar: 'أكّد المتجر طلبك', en: 'The store confirmed your order' },
-  { status: 'confirmed', fulfilment: 'out_for_delivery', ar: 'طلبك في الطريق إليك', en: 'Your order is on its way' },
-  { status: 'completed', fulfilment: 'delivered', ar: 'وصل طلبك', en: 'Your order was delivered' },
-  { status: 'confirmed', fulfilment: 'delivery_failed', ar: 'تعذّر تسليم طلبك', en: 'We could not deliver your order' },
-  { status: 'returned', fulfilment: 'returned_to_merchant', ar: 'أُرجع طلبك', en: 'Your order was returned' },
-  { status: 'rejected', fulfilment: 'unfulfilled', ar: 'لم يقبل المتجر طلبك', en: 'The store did not accept your order' },
-  { status: 'expired', fulfilment: 'unfulfilled', ar: 'انتهت مهلة تأكيد طلبك', en: 'The time to confirm your order ran out' },
-  { status: 'cancelled', fulfilment: 'unfulfilled', ar: 'أُلغي طلبك', en: 'Your order was cancelled' },
+  { status: 'pending_confirmation', fulfilment: 'unfulfilled', ar: 'شكرًا لك، استلمنا طلبك', en: 'Thank you, we received your order', card: { ar: 'استلمنا طلبك وننتظر تأكيد المتجر', en: 'Waiting for the store to confirm your order' } },
+  { status: 'confirmed', fulfilment: 'unfulfilled', ar: 'أكّد المتجر طلبك', en: 'The store confirmed your order', card: { ar: 'أكّد المتجر طلبك', en: 'The store confirmed your order' } },
+  { status: 'confirmed', fulfilment: 'preparing', ar: 'أكّد المتجر طلبك', en: 'The store confirmed your order', card: { ar: 'المتجر يجهّز طلبك', en: 'The store is preparing your order' } },
+  { status: 'confirmed', fulfilment: 'out_for_delivery', ar: 'طلبك في الطريق إليك', en: 'Your order is on its way', card: { ar: 'طلبك في الطريق إليك', en: 'Your order is on its way' } },
+  { status: 'confirmed', fulfilment: 'delivered', ar: 'وصل طلبك', en: 'Your order was delivered', card: { ar: 'تم تسليم الطلب', en: 'Order delivered' } },
+  { status: 'completed', fulfilment: 'delivered', ar: 'وصل طلبك', en: 'Your order was delivered', card: { ar: 'اكتمل الطلب', en: 'Order completed' } },
+  { status: 'confirmed', fulfilment: 'delivery_failed', ar: 'تعذّر تسليم طلبك', en: 'We could not deliver your order', card: { ar: 'تعذّر تسليم الطلب', en: 'The order could not be delivered' } },
+  { status: 'returned', fulfilment: 'returned_to_merchant', ar: 'أُرجع طلبك', en: 'Your order was returned', card: { ar: 'أُرجع الطلب', en: 'Order returned' } },
+  { status: 'rejected', fulfilment: 'unfulfilled', ar: 'لم يقبل المتجر طلبك', en: 'The store did not accept your order', card: { ar: 'رفض المتجر الطلب', en: 'The store rejected the order' } },
+  { status: 'expired', fulfilment: 'unfulfilled', ar: 'انتهت مهلة تأكيد طلبك', en: 'The time to confirm your order ran out', card: { ar: 'انتهت مهلة تأكيد الطلب', en: 'The confirmation time ran out' } },
+  { status: 'cancelled', fulfilment: 'unfulfilled', ar: 'أُلغي طلبك', en: 'Your order was cancelled', card: { ar: 'أُلغي الطلب', en: 'Order cancelled' } },
 ];
 
 describe('the heading of the tracking page follows the order', () => {
@@ -73,6 +77,7 @@ describe('the heading of the tracking page follows the order', () => {
         expect(reply.statusCode).toBe(200);
         const lead = leadOf(reply.body);
         expect(lead, `${language} ${c.status}/${c.fulfilment}`).toContain(c[language]);
+        expect(cardOf(reply.body), `card title, ${language} ${c.status}/${c.fulfilment}`).toBe(c.card[language]);
         if (c.status !== 'pending_confirmation') expect(reply.body).not.toContain(language === 'ar' ? 'استلمنا طلبك' : 'we received your order');
       }
     });
