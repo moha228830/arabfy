@@ -29,6 +29,7 @@ import { withRollbackRecorded } from './funnel-hooks.ts';
 import { fairUseOf } from './fair-use.ts';
 import { logLine } from './log.ts';
 import { studioServers } from './studio.ts';
+import { composeWorkshops } from './workshops.ts';
 
 /** Stand-ins a test may give instead of the real thing; the program refuses them in production. */
 export interface StudioOptions {
@@ -58,6 +59,8 @@ export interface ComposedStudio {
   readonly start: StartDeps;
   readonly relay: FastifyInstance;
   readonly tools: FastifyInstance;
+  /** With E2B workshops: the public door they reach the relay and the tool door at; absent with Docker. */
+  readonly gateway: FastifyInstance | undefined;
   /** After the listeners are open: sweeps the extraction workshops a crash left, then takes jobs from the queue. */
   begin(): Promise<void>;
   /** Stops taking jobs and waits for the ones running (their doors are still open while they end). */
@@ -68,7 +71,8 @@ export interface ComposedStudio {
 
 export function composeStudio(input: StudioInput): ComposedStudio {
   const { config, studio, db } = input;
-  const uploads = createStudioUploads({ db, clock: systemClock, ...(input.options?.extractRunner === undefined ? {} : { runner: input.options.extractRunner }) });
+  const workshops = composeWorkshops(config.workshop);
+  const uploads = createStudioUploads({ db, clock: systemClock, extractFactory: workshops.extract, ...(input.options?.extractRunner === undefined ? {} : { runner: input.options.extractRunner }) });
   const runtime = createStudioRuntime({
     studio,
     db,
@@ -76,6 +80,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     urls: config.urls,
     ports: { relay: config.ports.relay, tools: config.ports.tools },
     clock: systemClock,
+    workshopProvider: workshops.provider,
     uploads,
     data: createJobDataCheck({ catalog: input.catalog, content: input.content }),
     ...(input.options?.seams === undefined ? {} : { seams: input.options.seams }),
@@ -91,6 +96,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   const servers = studioServers(studio, db, input.renderer, {
     data: { catalog: input.catalog, content: input.content, uploads: uploads.reader },
     audit: toolAudit.audit,
+    gatewayHost: config.workshop.provider === 'e2b' ? new URL(config.workshop.publicBaseUrl).hostname : undefined,
   });
   const start: StartDeps = {
     starters,
@@ -108,7 +114,9 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     start,
     relay: servers.relay,
     tools: servers.tools,
+    gateway: servers.gateway,
     async begin() {
+      await workshops.sweep().then((n) => { if (n > 0) logLine('workshops.swept', { count: n }); }, (error: unknown) => logLine('workshops.sweep_failed', { name: error instanceof Error ? error.name : 'unknown' }));
       await uploads.sweepWorkshops().catch((error: unknown) => logLine('extract.sweep_failed', { name: error instanceof Error ? error.name : 'unknown' }));
       runtime.start();
     },
