@@ -6,6 +6,7 @@ import type { UrlConfig } from '../kernel/http/urls.ts';
 import type { MediaImages } from '../modules/catalog/index.ts';
 import { createPostgresFunnelRecorder } from '../modules/metrics/infra/postgres-funnel.ts';
 import { createPostgresIdentity } from '../modules/identity/infra/create-identity.ts';
+import type { MailSender } from '../modules/identity/application/ports.ts';
 import { createLogMailSender } from '../modules/identity/infra/log-mail-sender.ts';
 import type { Identity } from '../modules/identity/index.ts';
 import { mediaUrl, type MediaRepository } from '../modules/media/index.ts';
@@ -23,9 +24,7 @@ export interface PlatformServices {
 }
 
 /** Identity and stores on Postgres, joined the one way they may be: stores asks identity whether an email is confirmed. */
-export function composePlatform(db: Database): PlatformServices {
-  // The settings admit one transport, 'log', until the provider lands (m7): a new one makes this a switch.
-  const mail = createLogMailSender(logLine);
+export function composePlatform(db: Database, mail: MailSender = createLogMailSender(logLine)): PlatformServices {
   // A registration that took is a funnel step too (spec 18): the wrapper writes it and never fails the registration.
   const identity = withSignupRecorded(createPostgresIdentity({ db, mail }), createPostgresFunnelRecorder(db), systemClock);
   const stores = createStoresService({

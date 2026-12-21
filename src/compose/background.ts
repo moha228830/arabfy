@@ -19,7 +19,7 @@ import { createFunnelConsumer } from '../modules/metrics/index.ts';
 import { createPostgresFunnelRecorder, insertFunnelEvent } from '../modules/metrics/infra/postgres-funnel.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import type { Mailer } from '../modules/notifications/index.ts';
-import { createLogMailer } from '../modules/notifications/infra/log-mailer.ts';
+import { composeMail } from './mail.ts';
 import { createPostgresNotifications, type Notifications } from '../modules/notifications/infra/create-notifications.ts';
 import { createBuildSuccessCheck } from '../modules/studio/infra/health/postgres-build-success.ts';
 import type { CheckoutService } from '../modules/checkout/index.ts';
@@ -68,10 +68,9 @@ export interface BackgroundInput {
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
 }
 
-/** The mail leaves the way the settings say: only `log` exists until the provider is chosen. */
+/** The mail leaves the way the settings say (MAIL_TRANSPORT): see compose/mail.ts. */
 export function notificationMailer(config: AppConfig): Mailer {
-  const transports: Readonly<Record<AppConfig['mail']['transport'], () => Mailer>> = { log: () => createLogMailer(logLine) };
-  return transports[config.mail.transport]();
+  return composeMail(config.mail, logLine).notifications;
 }
 
 interface Repeating {

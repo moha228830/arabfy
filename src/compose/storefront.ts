@@ -7,6 +7,7 @@ import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { mergeMessages } from '../kernel/http/merge-messages.ts';
 import { installRouteLimits } from '../kernel/http/route-limits.ts';
+import { installIndexing } from '../kernel/http/indexing.ts';
 import { installSharedCacheGuard } from '../kernel/http/shared-cache.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../kernel/http/messages.ts';
 import { CATALOG_MESSAGES } from '../modules/catalog/http/messages.ts';
@@ -55,6 +56,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   const app = Fastify({ logger: false, ...(config.trustProxy === undefined ? {} : { trustProxy: [...config.trustProxy] }) });
   // What a shared cache in front of the stores may keep (SCL-2): a response with a cookie, or none that says, is private. Before any plugin: its hook runs first.
   installSharedCacheGuard(app);
+  installIndexing(app, { indexing: config.indexing, urls: config.urls });
   // The per-address caps on search, the cart, the checkout, tracking and the forms (spec 16), before any body is read.
   // A browser is answered with a page in its language, as every other refusal of the store is; a script, with data.
   installRouteLimits(app, { counter: fair, rules: STOREFRONT_IP_RULES, page: storefrontRefusalPage(config.urls) });

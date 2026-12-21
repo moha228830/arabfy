@@ -4,6 +4,8 @@
 // kernel from the environment; they never have a default.
 import { z } from 'zod';
 import { checkBindings, type ListenerPlan } from './kernel/http/binding.ts';
+import { type Indexing } from './kernel/http/indexing.ts';
+import { hasControl, isMailbox } from './kernel/mail/http-mail.ts';
 import { parseTrustProxy } from './kernel/http/trust-proxy.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
 
@@ -24,6 +26,18 @@ const Env = z.object({
   STOREFRONT_PORT: port.default(8081),
   RELAY_PORT: port.default(8090),
   TOOLS_PORT: port.default(8091),
+  /** Where the build workshops and the file-extraction workshops run: a local Docker container, or an E2B sandbox (spec 4.3, 5.4). */
+  WORKSHOP_PROVIDER: z.enum(['docker', 'e2b']).default('docker'),
+  /** With e2b: the listener the reverse proxy forwards https://<platform host>/_workshop/ to, so a sandbox on the internet reaches the relay and the tool door. Bound to the core address. */
+  WORKSHOP_GATEWAY_PORT: port.default(8092),
+  /** The E2B account's key, for the program only; never placed in a sandbox. Required with e2b. */
+  E2B_API_KEY: text.optional(),
+  /** The E2B template of the build workshop (e2b/workshop). Required with e2b. */
+  E2B_WORKSHOP_TEMPLATE: text.optional(),
+  /** The E2B template of the extraction workshop (e2b/extract). Required with e2b. */
+  E2B_EXTRACT_TEMPLATE: text.optional(),
+  /** The platform's public https origin the sandboxes reach the doors at, e.g. https://arabfy.example. No path. Required with e2b. */
+  WORKSHOP_PUBLIC_BASE_URL: text.optional(),
   OPENROUTER_API_KEY: text.optional(),
   OPENROUTER_MODEL: text.optional(),
   OPENROUTER_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
@@ -39,8 +53,16 @@ const Env = z.object({
   SAMPLE_MEDIA: z.enum(['0', '1']).default('0'),
   /** The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory. */
   MEDIA_DIR: text.default('./var/media'),
-  /** How confirmation mail leaves the program. Only 'log' exists until the mail provider lands (m7). */
-  MAIL_TRANSPORT: z.enum(['log']).default('log'),
+  /** How mail leaves the program (identity, notifications and the stores' form notices all use it): `log` writes who it was for and delivers nothing; `http` posts to MAIL_URL. */
+  MAIL_TRANSPORT: z.enum(['log', 'http']).default('log'),
+  /** The provider's endpoint when MAIL_TRANSPORT=http: https, no user or password in it. */
+  MAIL_URL: z.string().optional(),
+  /** The provider's key (a secret), sent as a bearer token. Use a key of this program's own. */
+  MAIL_KEY: z.string().optional(),
+  /** The one mailbox mail is sent from, for example no-reply@example.com: no name, no list. */
+  MAIL_FROM: z.string().optional(),
+  /** `off` on the closed trial: every page answers noindex, nofollow and /robots.txt disallows all. */
+  INDEXING: z.enum(['on', 'off']).default('on'),
   /** Off by default. Otherwise the reverse proxies' addresses or CIDRs, comma-separated; never "true" or a network of everyone. */
   /** How many pages one store may have rendered per second before ITS visitors are told to wait (spec 16, fair use). Pages the page cache answers are not counted. */
   STORE_RENDERS_PER_SECOND: z.coerce.number().int().min(1).max(100_000).default(60),
@@ -65,16 +87,31 @@ export interface StudioConfig {
   readonly capsUsd: { readonly job: number; readonly accountMonthly: number; readonly platformDaily: number };
 }
 
+/** Where workshops run. With e2b, everything it needs is here or the program does not start. */
+export type WorkshopConfig =
+  | { readonly provider: 'docker' }
+  | {
+      readonly provider: 'e2b';
+      readonly apiKey: string;
+      readonly workshopTemplate: string;
+      readonly extractTemplate: string;
+      /** An origin with no trailing slash. */
+      readonly publicBaseUrl: string;
+    };
+
 export interface AppConfig {
   readonly urls: UrlConfig;
   readonly coreAddress: string;
   readonly workshopAddress: string;
-  readonly ports: { readonly app: number; readonly storefront: number; readonly relay: number; readonly tools: number };
+  readonly ports: { readonly app: number; readonly storefront: number; readonly relay: number; readonly tools: number; readonly gateway: number };
+  readonly workshop: WorkshopConfig;
   /** Present only when the keys of the relay and the image provider are all given. */
   readonly studio: StudioConfig | undefined;
   readonly sampleMedia: boolean;
   readonly mediaDir: string;
-  readonly mail: { readonly transport: 'log' };
+  readonly mail: MailConfig;
+  /** `off` keeps every page out of search engines (the closed trial). */
+  readonly indexing: Indexing;
   /** The proxies whose X-Forwarded-For is believed, so request.ip is the client; undefined = none. */
   readonly trustProxy: readonly string[] | undefined;
   /** The secret salt of the hash that tells one requester of a service from another. */
@@ -90,6 +127,62 @@ function sourceSaltOf(env: z.infer<typeof Env>): string {
   if (env.SOURCE_SALT !== undefined) return env.SOURCE_SALT;
   if (env.NODE_ENV === 'production') throw new Error('invalid configuration: SOURCE_SALT is required in production (at least 16 characters)');
   return DEV_SOURCE_SALT;
+}
+
+export type MailConfig = { readonly transport: 'log' } | { readonly transport: 'http'; readonly url: string; readonly key: string; readonly from: string };
+
+const invalid = (name: string, why: string): Error => new Error(`invalid configuration: ${name} ${why}`);
+
+/** The http transport needs all three variables, whatever NODE_ENV says. A message names a variable, never its value. */
+function mailOf(env: z.infer<typeof Env>): MailConfig {
+  if (env.MAIL_TRANSPORT === 'log') return { transport: 'log' };
+  const { MAIL_URL: url, MAIL_KEY: key, MAIL_FROM: from } = env;
+  if (url === undefined || url === '') throw invalid('MAIL_URL', 'is required when MAIL_TRANSPORT=http');
+  if (key === undefined || key === '') throw invalid('MAIL_KEY', 'is required when MAIL_TRANSPORT=http');
+  if (from === undefined || from === '') throw invalid('MAIL_FROM', 'is required when MAIL_TRANSPORT=http');
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw invalid('MAIL_URL', 'is not a URL');
+  }
+  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '' || parsed.hash !== '' || url !== url.trim() || hasControl(url) || /\s/u.test(url)) {
+    throw invalid('MAIL_URL', 'must be https, with no user, password, fragment or space');
+  }
+  if (key !== key.trim() || key.length > 4096 || hasControl(key)) throw invalid('MAIL_KEY', 'is not a plain token');
+  if (!isMailbox(from)) throw invalid('MAIL_FROM', 'must be one plain mailbox');
+  return { transport: 'http', url: parsed.href, key, from };
+}
+
+function workshopOf(env: z.infer<typeof Env>): WorkshopConfig {
+  if (env.WORKSHOP_PROVIDER === 'docker') return { provider: 'docker' };
+  const { E2B_API_KEY: apiKey, E2B_WORKSHOP_TEMPLATE: workshopTemplate, E2B_EXTRACT_TEMPLATE: extractTemplate, WORKSHOP_PUBLIC_BASE_URL: base } = env;
+  const given: readonly (readonly [string, string | undefined])[] = [['E2B_API_KEY', apiKey], ['E2B_WORKSHOP_TEMPLATE', workshopTemplate], ['E2B_EXTRACT_TEMPLATE', extractTemplate], ['WORKSHOP_PUBLIC_BASE_URL', base]];
+  const missing = given.filter(([, value]) => value === undefined).map(([name]) => name);
+  if (apiKey === undefined || workshopTemplate === undefined || extractTemplate === undefined || base === undefined) {
+    throw new Error(`invalid configuration: WORKSHOP_PROVIDER=e2b needs ${missing.join(', ')}`);
+  }
+  return { provider: 'e2b', apiKey, workshopTemplate, extractTemplate, publicBaseUrl: publicBaseOf(env, base) };
+}
+
+/** The sandboxes send a job token to this address: https in production, the platform's own host, never a store's. */
+function publicBaseOf(env: z.infer<typeof Env>, base: string): string {
+  let url: URL;
+  try {
+    url = new URL(base);
+  } catch {
+    throw new Error('invalid configuration: WORKSHOP_PUBLIC_BASE_URL is not a url');
+  }
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '' || url.username !== '') {
+    throw new Error('invalid configuration: WORKSHOP_PUBLIC_BASE_URL is an origin only (no path, query or user)');
+  }
+  if (env.NODE_ENV === 'production' && url.protocol !== 'https:') throw new Error('invalid configuration: WORKSHOP_PUBLIC_BASE_URL must be https in production');
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('invalid configuration: WORKSHOP_PUBLIC_BASE_URL must be http or https');
+  const host = url.hostname;
+  if (host === env.STORES_DOMAIN || host.endsWith(`.${env.STORES_DOMAIN}`) || host === `admin.${env.PLATFORM_DOMAIN}`) {
+    throw new Error('invalid configuration: WORKSHOP_PUBLIC_BASE_URL must not be a store host, the stores domain or the admin host');
+  }
+  return url.origin;
 }
 
 function studioOf(env: z.infer<typeof Env>): StudioConfig | undefined {
@@ -119,6 +212,8 @@ export function listenerPlans(config: AppConfig): ListenerPlan[] {
       { name: 'relay', role: 'workshop', host: config.workshopAddress, port: config.ports.relay },
       { name: 'tools', role: 'workshop', host: config.workshopAddress, port: config.ports.tools },
     );
+    // E2B workshops are on the internet: the proxy forwards /_workshop/ to this core listener, not to the workshop address.
+    if (config.workshop.provider === 'e2b') plans.push({ name: 'workshop-gateway', role: 'core', host: config.coreAddress, port: config.ports.gateway });
   }
   return plans;
 }
@@ -133,11 +228,13 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     urls: { scheme: e.PUBLIC_SCHEME, platformDomain: e.PLATFORM_DOMAIN, storesDomain: e.STORES_DOMAIN, ...(e.PUBLIC_PORT === undefined ? {} : { port: e.PUBLIC_PORT }) },
     coreAddress: e.CORE_ADDRESS,
     workshopAddress: e.WORKSHOP_ADDRESS,
-    ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT },
+    ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT, gateway: e.WORKSHOP_GATEWAY_PORT },
+    workshop: workshopOf(e),
     studio: studioOf(e),
     sampleMedia: e.SAMPLE_MEDIA === '1',
     mediaDir: e.MEDIA_DIR,
-    mail: { transport: e.MAIL_TRANSPORT },
+    mail: mailOf(e),
+    indexing: e.INDEXING,
     trustProxy: e.TRUST_PROXY,
     sourceSalt: sourceSaltOf(e),
     fairUse: { storeRendersPerSecond: e.STORE_RENDERS_PER_SECOND },

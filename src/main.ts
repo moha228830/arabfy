@@ -17,11 +17,13 @@ import { loadConfig, type AppConfig } from './config.ts';
 import { healthRoutes } from './compose/health.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
+import { composeMail } from './compose/mail.ts';
 import { composePanelHome } from './compose/panel-home.ts';
 import { catalogMedia, composePlatform, type PlatformServices } from './compose/platform.ts';
 import { logLine } from './compose/log.ts';
 import { APP_IP_RULES, fairUseOf } from './compose/fair-use.ts';
 import { storefrontServer } from './compose/storefront.ts';
+import { installIndexing } from './kernel/http/indexing.ts';
 import { installRouteLimits } from './kernel/http/route-limits.ts';
 import { systemClock } from './kernel/clock.ts';
 import { createDatabase } from './kernel/db/index.ts';
@@ -57,7 +59,6 @@ import { merchantRoutes as checkoutRoutes } from './modules/checkout/http/mercha
 import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
 import { createPostgresSessions } from './modules/checkout/infra/postgres-sessions.ts';
 import { createCheckoutHold, createCheckoutPages, createCheckoutService, type CheckoutHold } from './modules/checkout/index.ts';
-import { createLogFormMailer } from './modules/content/infra/log-form-mailer.ts';
 import { createPostgresContent } from './modules/content/infra/postgres-content.ts';
 import { createContentService } from './modules/content/index.ts';
 import { storeRoutes } from './modules/stores/http/store-routes.ts';
@@ -111,9 +112,10 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const db = createDatabase();
   const renderer = createRenderPool();
   await renderer.ready();
-  const services = composePlatform(db);
-  // Form notices go to the log until the mail provider lands (m7), the same transport as the identity module's.
-  const content = createContentService({ repository: createPostgresContent(db), mailer: createLogFormMailer(logLine), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
+  const mail = composeMail(config.mail, logLine);
+  const services = composePlatform(db, mail.confirmations);
+  // Form notices leave by the same transport as the identity module's and the notifications' (MAIL_TRANSPORT, compose/mail.ts).
+  const content = createContentService({ repository: createPostgresContent(db), mailer: mail.forms, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
   const mediaRepository = createPostgresMedia(db);
   const catalog = createCatalogService({ repository: createPostgresCatalog(db, systemClock), media: catalogMedia(mediaRepository, config.urls), clock: systemClock });
   // Checkout: the cart, coupons, zones and the pricing orders call on their own transaction (spec 10.1, 10.2).
@@ -155,6 +157,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
+  installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
   const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
@@ -178,6 +181,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages),
     relay: studio?.relay,
     tools: studio?.tools,
+    'workshop-gateway': studio?.gateway,
   };
   const listeners = await listenAll(
     listenerPlans(config).flatMap((plan) => {
