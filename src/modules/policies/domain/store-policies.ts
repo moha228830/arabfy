@@ -92,6 +92,9 @@ const TITLES: Readonly<Record<StorePolicyKind, Readonly<Record<PolicyLanguage, s
   contact: { ar: 'تواصل معنا', en: 'Contact us' },
 };
 
+/** A language by its own name, written in itself: the link to the other language of a page, which must not repeat the page's title. */
+const LANGUAGE_NAMES: Readonly<Record<PolicyLanguage, string>> = { ar: 'العربية', en: 'English' };
+
 /** The language to draw: the one asked for if the policy has text in it, else the other, else none. */
 export function languageFor(texts: PolicyTexts, wanted: PolicyLanguage): PolicyLanguage | undefined {
   const has = { ar: texts.bodyAr.trim() !== '', en: texts.bodyEn.trim() !== '' };
@@ -111,7 +114,7 @@ export function storePolicyHtml(kind: StorePolicyKind, texts: PolicyTexts, lang:
     heading: `${TITLES[kind][lang]}${storeName === '' ? '' : ` - ${storeName}`}`,
     bodyHtml: paragraphsOf(body),
     homeHref: '/',
-    alternate: otherHas ? { lang: other, href: `${storePolicyPath(kind)}?lang=${other}`, label: TITLES[kind][other] } : undefined,
+    alternate: otherHas ? { lang: other, href: `${storePolicyPath(kind)}?lang=${other}`, label: LANGUAGE_NAMES[other] } : undefined,
   });
 }
 

@@ -37,6 +37,6 @@ export function legalPageHtml(kind: LegalKind, lang: LegalLanguage): string {
     title: text.title,
     heading: text.title,
     bodyHtml: `${body}\n<p>${others}</p>`,
-    alternate: { lang: other, href: legalPath(kind, other), label: doc[other].title },
+    alternate: { lang: other, href: legalPath(kind, other), label: other === 'ar' ? 'العربية' : 'English' },
   });
 }

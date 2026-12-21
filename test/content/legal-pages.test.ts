@@ -61,6 +61,14 @@ describe('the platform policy pages', () => {
     expect(reply.body).toContain('href="/legal/en/acceptable-use"');
   });
 
+  it('the link to the other language is named by that language, so the English page carries no Arabic title', async () => {
+    const en = await kit.get(kit.platform, PLATFORM_HOST, '/legal/en/terms');
+    const ar = await kit.get(kit.platform, PLATFORM_HOST, '/legal/ar/terms');
+    expect(en.body).toContain('العربية');
+    expect(en.body).not.toContain('شروط الاستخدام');
+    expect(ar.body).toContain('English');
+  });
+
   it('an unknown policy, an unknown language or a store host is a 404', async () => {
     expect((await kit.get(kit.platform, PLATFORM_HOST, '/legal/ar/nothing')).status).toBe(404);
     expect((await kit.get(kit.platform, PLATFORM_HOST, '/legal/fr/terms')).status).toBe(404);
