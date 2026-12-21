@@ -69,6 +69,7 @@ import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
 import { createRenderPool } from './modules/themes/infra/render/index.ts';
 import { STARTER_THEMES } from './modules/themes/index.ts';
+import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/fonts/platform-fonts.ts';
 
 export type { PlatformServices } from './compose/platform.ts';
 
@@ -157,7 +158,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
-    merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls), "'self'"] }),
+    merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls), "'self'"], platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }) }),
     starterPreviews({ dir: PREVIEWS_ROOT, ids: STARTER_THEMES.map((theme) => theme.id) }),
     // The store panel (spec 13.4), built by `pnpm build:panel` before the server starts.
     panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls) }),

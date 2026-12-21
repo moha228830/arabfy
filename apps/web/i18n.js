@@ -156,6 +156,12 @@ export async function startI18n(load = catalogues) {
   walk(document.documentElement);
   // The policies have an English edition the server draws on `?lang=en` (#253); the links in the page are static.
   for (const link of document.querySelectorAll('a[href="/terms"], a[href="/privacy"], a[href="/refund"]')) link.setAttribute('href', `${link.getAttribute('href')}?lang=en`);
+  // The guide is drawn the same way, in the language of the page it is opened from; its parts keep their `#` address.
+  for (const link of document.querySelectorAll('a[href^="/guide"]')) {
+    const url = new URL(link.getAttribute('href') ?? '/guide', location.origin);
+    url.searchParams.set('lang', 'en');
+    link.setAttribute('href', `${url.pathname}${url.search}${url.hash}`);
+  }
   new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'characterData') text(record.target);

@@ -126,7 +126,7 @@ function boot() {
     if (sending) return;
     const values = { name: byId('order-name').value, phone: byId('order-phone').value.trim(), need: byId('order-need').value, website: byId('order-website').value };
     if (values.name.trim().length < 2) { fail('اكتب اسم نشاطك.', byId('order-name')); return; }
-    if (!phoneOk(values.phone)) { fail('اكتب رقم هاتف صحيحًا نصلك عليه، مثل 50909048 أو 96550909048.', byId('order-phone')); return; }
+    if (!phoneOk(values.phone)) { fail('اكتب رقم هاتف صحيحًا نصلك عليه، مثل +966 50 000 0000.', byId('order-phone')); return; }
     if (recorder.recording()) note = await recorder.stop();
     if (values.need.trim().length < 8 && note === undefined) { fail('صِف نشاطك بجملة أو جملتين، أو سجّل رسالة صوتية.', byId('order-need')); return; }
     quiet();

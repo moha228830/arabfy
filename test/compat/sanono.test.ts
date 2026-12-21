@@ -121,6 +121,9 @@ describe('POST /api/sanono/:id/start', () => {
       },
     });
     expect(rig.start.applied[0]?.choices.logoMediaId).toMatch(/^[0-9a-f-]{36}$/u);
+    // The logo is the store's (its profile), which the themes read as shop.logo; the theme settings no longer carry it.
+    const profile = rig.fakes.calls.filter((call) => call.name === 'updateProfile').map((call) => call.args[1]);
+    expect(profile).toContainEqual(expect.objectContaining({ logoMediaId: rig.start.applied[0]?.choices.logoMediaId }));
   });
 
   it('reads a palette by its id, by {a, b} and by {brand, accent}', async () => {

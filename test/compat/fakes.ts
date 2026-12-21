@@ -42,6 +42,7 @@ export function storeOf(input: Partial<StoreSummary> = {}): StoreSummary {
     currency: 'SAR',
     locale: 'ar',
     role: 'owner',
+    scopes: [],
     createdAt: new Date('2030-02-01T00:00:00.000Z'),
     ...input,
   };

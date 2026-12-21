@@ -14,6 +14,7 @@ let browser: Browser;
 let page: Page;
 let merchant: Merchant;
 const problems: string[] = [];
+const nativeDialogs: string[] = [];
 
 const THEME_CSS = (marker: string): string => `/* ${marker} */\nbody { margin: 0; font-family: sans-serif; }\n`;
 
@@ -38,7 +39,11 @@ beforeAll(async () => {
   page = await context.newPage();
   page.setDefaultTimeout(20_000);
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  page.on('dialog', (dialog) => void dialog.accept());
+  // A native dialog is a defect (audit 14): it is recorded, accepted so a run does not hang, and the version test fails on it.
+  page.on('dialog', (dialog) => {
+    nativeDialogs.push(dialog.message());
+    void dialog.accept();
+  });
 }, 120_000);
 
 afterAll(async () => {
@@ -92,6 +97,12 @@ describe('stopping the first build (audit 17)', () => {
     await expect.poll(() => resume.isEnabled(), { timeout: 15_000 }).toBe(true);
     expect(await page.locator('#stage .stage-wait .busy-ring').first().isVisible().catch(() => false), 'the ring still turning').toBe(false);
     expect((await page.locator('#stage').textContent()) ?? '').not.toContain('يُحمَّل مشروعك');
+    // The elapsed clock above the band is a number of minutes and seconds, not «ليس رقمًا» (NaN) from a stop that had no time.
+    const clock = page.locator('#live-elapsed');
+    await expect.poll(async () => (await clock.textContent()) ?? '', { timeout: 15_000 }).toMatch(/\S/u);
+    const said = (await clock.textContent()) ?? '';
+    expect(said, 'the clock after a stop').not.toMatch(/ليس رقم|NaN/u);
+    expect(said).toMatch(/[0-9٠-٩]/u);
   });
 
   it('«أكمِل البناء» carries the build on to a version', async () => {
@@ -103,7 +114,7 @@ describe('stopping the first build (audit 17)', () => {
 });
 
 describe('the version list and the way back', () => {
-  it('lists a version for each build, and going back to the first makes a new one', async () => {
+  it('lists a version for each build, and going back to one asks in the page’s own dialog, never the browser’s', async () => {
     await page.fill('#input', 'غيّر اللون');
     await page.click('#send');
     await expect.poll(async () => (await versionsOf()).length, { timeout: 60_000 }).toBe(2);
@@ -111,8 +122,20 @@ describe('the version list and the way back', () => {
     await page.click('#history-btn');
     const rows = page.locator('#modal-sheet .list button');
     await expect.poll(() => rows.count(), { timeout: 15_000 }).toBe(2);
+    // Declining leaves everything as it was, and the list is back.
     await rows.last().click();
+    const sheet = page.locator('#modal-sheet');
+    const decline = sheet.getByRole('button', { name: 'ألغِ', exact: true });
+    await decline.waitFor();
+    expect(await sheet.textContent(), 'the dialog says what going back does').toContain('ستُنشأ نسخة جديدة');
+    await decline.click();
+    await expect.poll(() => rows.count(), { timeout: 15_000 }).toBe(2);
+    expect((await versionsOf()).length).toBe(2);
+    // Accepting makes the new version.
+    await rows.last().click();
+    await sheet.getByRole('button', { name: 'ارجع إلى هذه النسخة', exact: true }).click();
     await expect.poll(async () => (await versionsOf()).length, { timeout: 30_000 }).toBe(3);
+    expect(nativeDialogs, 'the browser’s own confirm() was never used').toEqual([]);
   });
 });
 

@@ -17,7 +17,7 @@ export const unavailable = (field: string): string => `${field} غير متاح.
 export const tooLong = (field: string, max: number): string => `${field} أطول من ${String(max)} حرفًا.`;
 
 export const SERVICE_KIND_UNKNOWN = 'نوع الخدمة غير معروف.';
-export const SERVICE_PHONE = 'اكتب رقم هاتف صحيحًا نصلك عليه، مثل 50909048 أو 96550909048.';
+export const SERVICE_PHONE = 'اكتب رقم هاتف صحيحًا نصلك عليه، مثل +966 50 000 0000.';
 export const SERVICE_NEED = 'اكتب ما تحتاجه بجملة أو جملتين على الأقل.';
 export const SERVICE_TOO_MANY = 'أرسلت طلبات كثيرة في ساعة. سنردّ عليك قريبًا، ويمكنك المحاولة بعد قليل.';
 export const UPLOAD_KIND = 'نوع الملف غير معروف.';

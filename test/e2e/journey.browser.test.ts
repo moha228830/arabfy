@@ -168,7 +168,6 @@ describe('UI-3: a merchant opens a store and a shopper’s order is confirmed', 
     await shopper.getByLabel('رقم الجوال').fill(SHOPPER.phone);
     await shopper.getByLabel('المدينة').fill(SHOPPER.city);
     await shopper.getByLabel('العنوان', { exact: true }).fill(SHOPPER.address);
-    await shopper.getByLabel('الدفع عند الاستلام').check();
     // The server's own totals: 45.00 for the candle and the zone's 10.00 for delivery.
     expect(await shopper.locator('.totals').innerText()).toContain('55');
     await shopper.getByRole('button', { name: 'تأكيد الطلب' }).click();
