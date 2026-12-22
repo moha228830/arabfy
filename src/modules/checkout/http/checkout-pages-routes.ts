@@ -28,7 +28,7 @@ import type { CheckoutView } from '../application/sessions.ts';
 import { checkoutPageHtml } from './checkout-page-html.ts';
 import { fieldsOf } from './form-fields.ts';
 import { cookieValue, escapeRegExp, fromOtherSite, installFormParser, paramText, queryText, typedOf } from './pages-request.ts';
-import { refusePreviewCheckout } from './preview-refusal.ts';
+import { refusePreviewCheckout, type PreviewBarFor } from './preview-refusal.ts';
 import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
 import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
 import { trackingRoutes } from './tracking-routes.ts';
@@ -48,6 +48,8 @@ export interface CheckoutPagesRouteDeps {
   readonly messages: MessageCatalog;
   /** The platform's fonts, served under /_fonts/ on the checkout host too (the pages wear the platform's Arabic face). */
   readonly platformFonts?: PageFonts;
+  /** The engine's preview bar for a preview address's store: the page that refuses a checkout from a preview carries it like every preview page (EDT-11). */
+  readonly previewBar?: PreviewBarFor;
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
@@ -86,7 +88,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       setStorefrontHeaders(reply, urls);
       const host = classifyHost(normalizeHostHeader(request.headers.host), urls);
       // A preview address makes no order, whatever its page's button did (spec 11.4.1, EDT-10).
-      if (host.kind === 'preview') return refusePreviewCheckout(request, reply, urls, deps.messages);
+      if (host.kind === 'preview') return refusePreviewCheckout(request, reply, { urls, messages: deps.messages, subdomain: host.subdomain, previewBar: deps.previewBar });
       if (host.kind !== 'store') return plain(reply, 404, 'Not found');
       // A checkout started from a page of another origin (another store included): refused.
       if (fromOtherSite(request, storeOrigin(urls, host.subdomain))) return plain(reply, 403, 'Forbidden');

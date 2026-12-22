@@ -23,6 +23,7 @@ import type { MediaService } from '../modules/media/index.ts';
 import { ORDERS_MESSAGES } from '../modules/orders/http/messages.ts';
 import type { StoresService } from '../modules/stores/index.ts';
 import { createPreviewTokens } from '../modules/themes/application/preview-token.ts';
+import { previewBarHtml } from '../modules/themes/application/storefront/preview-bar.ts';
 import { createPageCache, createStorefront, type PolicyPageSource } from '../modules/themes/application/storefront/index.ts';
 import { storefrontRoutes } from '../modules/themes/http/storefront-routes.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from '../modules/themes/infra/fonts/platform-fonts.ts';
@@ -67,8 +68,13 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
   void app.register(storefrontCartRoutes({ checkout: cart, urls: config.urls }));
+  // The notice that refuses a checkout from a preview carries the engine's preview bar (EDT-11); a store that cannot be read for the moment leaves the bar off, never the notice.
+  const previewBar = async (input: { readonly subdomain: string; readonly language: 'ar' | 'en' }): Promise<string | undefined> => {
+    const store = await ports.stores.resolve(input.subdomain).catch(() => undefined);
+    return store === undefined ? undefined : previewBarHtml({ urls: config.urls, storeId: store.id, locale: input.language });
+  };
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
-  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)) }));
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)), previewBar }));
   // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
   void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
