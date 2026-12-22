@@ -1,92 +1,92 @@
 [
   {
-    "name": "Colors",
+    "name": { "ar": "الألوان", "en": "Colors" },
     "settings": [
       {
         "type": "color",
         "id": "color_background",
-        "label": "Background",
+        "label": { "ar": "الخلفية", "en": "Background" },
         "default": "#ffffff"
       },
       {
         "type": "color",
         "id": "color_surface",
-        "label": "Surface",
+        "label": { "ar": "لون الأسطح", "en": "Surface" },
         "default": "#f6f2ec"
       },
       {
         "type": "color",
         "id": "color_text",
-        "label": "Text",
+        "label": { "ar": "النص", "en": "Text" },
         "default": "#1b1b1b"
       },
       {
         "type": "color",
         "id": "color_muted",
-        "label": "Muted text",
+        "label": { "ar": "النص الخافت", "en": "Muted text" },
         "default": "#5c5650"
       },
       {
         "type": "color",
         "id": "color_primary",
-        "label": "Primary",
+        "label": { "ar": "اللون الأساسي", "en": "Primary" },
         "default": "#5b2a3c"
       },
       {
         "type": "color",
         "id": "color_on_primary",
-        "label": "Text on primary",
+        "label": { "ar": "النص فوق اللون الأساسي", "en": "Text on primary" },
         "default": "#ffffff"
       },
       {
         "type": "color",
         "id": "color_accent",
-        "label": "Sale price",
+        "label": { "ar": "سعر التخفيض", "en": "Sale price" },
         "default": "#a1281b"
       },
       {
         "type": "color",
         "id": "color_border",
-        "label": "Borders",
+        "label": { "ar": "الحدود", "en": "Borders" },
         "default": "#d9d2c7"
       }
     ]
   },
   {
-    "name": "Typography",
+    "name": { "ar": "الخطوط", "en": "Typography" },
     "settings": [
       {
         "type": "select",
         "id": "font_ar",
-        "label": "Arabic font (platform list)",
+        "label": { "ar": "الخط العربي (من قائمة المنصة)", "en": "Arabic font (platform list)" },
         "options": [
           {
             "value": "system",
-            "label": "Device default"
+            "label": { "ar": "خط الجهاز", "en": "Device default" }
           },
           {
             "value": "Tajawal",
-            "label": "Tajawal"
+            "label": { "ar": "Tajawal", "en": "Tajawal" }
           },
           {
             "value": "Cairo",
-            "label": "Cairo"
+            "label": { "ar": "Cairo", "en": "Cairo" }
           },
           {
             "value": "Almarai",
-            "label": "Almarai"
+            "label": { "ar": "Almarai", "en": "Almarai" }
           },
           {
             "value": "IBM Plex Sans Arabic",
-            "label": "IBM Plex Sans Arabic"
+            "label": { "ar": "IBM Plex Sans Arabic", "en": "IBM Plex Sans Arabic" }
           },
           {
             "value": "Readex Pro",
-            "label": "Readex Pro"
+            "label": { "ar": "Readex Pro", "en": "Readex Pro" }
           },
           {
             "value": "El Messiri",
-            "label": "El Messiri"
+            "label": { "ar": "El Messiri", "en": "El Messiri" }
           }
         ],
         "default": "Readex Pro"
@@ -94,31 +94,31 @@
       {
         "type": "select",
         "id": "font_en",
-        "label": "English font (platform list)",
+        "label": { "ar": "الخط الإنجليزي (من قائمة المنصة)", "en": "English font (platform list)" },
         "options": [
           {
             "value": "system",
-            "label": "Device default"
+            "label": { "ar": "خط الجهاز", "en": "Device default" }
           },
           {
             "value": "Inter",
-            "label": "Inter"
+            "label": { "ar": "Inter", "en": "Inter" }
           },
           {
             "value": "Poppins",
-            "label": "Poppins"
+            "label": { "ar": "Poppins", "en": "Poppins" }
           },
           {
             "value": "Montserrat",
-            "label": "Montserrat"
+            "label": { "ar": "Montserrat", "en": "Montserrat" }
           },
           {
             "value": "Playfair Display",
-            "label": "Playfair Display"
+            "label": { "ar": "Playfair Display", "en": "Playfair Display" }
           },
           {
             "value": "Tajawal",
-            "label": "Tajawal"
+            "label": { "ar": "Tajawal", "en": "Tajawal" }
           }
         ],
         "default": "Montserrat"
@@ -126,17 +126,17 @@
     ]
   },
   {
-    "name": "Logo",
+    "name": { "ar": "الشعار", "en": "Logo" },
     "settings": [
       {
         "type": "image_picker",
         "id": "logo",
-        "label": "Logo"
+        "label": { "ar": "الشعار", "en": "Logo" }
       },
       {
         "type": "range",
         "id": "logo_height",
-        "label": "Logo height",
+        "label": { "ar": "ارتفاع الشعار", "en": "Logo height" },
         "min": 24,
         "max": 72,
         "step": 4,
@@ -146,32 +146,32 @@
     ]
   },
   {
-    "name": "Store details",
+    "name": { "ar": "بيانات المتجر", "en": "Store details" },
     "settings": [
       {
         "type": "text",
         "id": "brand_name_ar",
-        "label": "Store name in Arabic (empty uses the shop name)"
+        "label": { "ar": "اسم المتجر بالعربية (الفارغ يستعمل اسم المتجر)", "en": "Store name in Arabic (empty uses the shop name)" }
       },
       {
         "type": "text",
         "id": "brand_name_en",
-        "label": "Store name in English (empty uses the shop name)"
+        "label": { "ar": "اسم المتجر بالإنجليزية (الفارغ يستعمل اسم المتجر)", "en": "Store name in English (empty uses the shop name)" }
       },
       {
         "type": "text",
         "id": "hours_ar",
-        "label": "Opening hours in Arabic"
+        "label": { "ar": "ساعات العمل بالعربية", "en": "Opening hours in Arabic" }
       },
       {
         "type": "text",
         "id": "hours_en",
-        "label": "Opening hours in English"
+        "label": { "ar": "ساعات العمل بالإنجليزية", "en": "Opening hours in English" }
       },
       {
         "type": "text",
         "id": "whatsapp_number",
-        "label": "WhatsApp number, international form (+974...)"
+        "label": { "ar": "رقم الواتساب بالصيغة الدولية (+974...)", "en": "WhatsApp number, international form (+974...)" }
       }
     ]
   }

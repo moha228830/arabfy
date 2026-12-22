@@ -99,7 +99,7 @@ describe('PLT-5: the engine renders an app block as nothing', () => {
 
 const withApp = async () => {
   const base = await baseTheme();
-  const hero = replaceIn(base, 'sections/hero.liquid', '"name": "Hero",', '"name": "Hero",\n  "blocks": [{ "type": "@app" }],');
+  const hero = replaceIn(base, 'sections/hero.liquid', '"en": "Hero" },', '"en": "Hero" },\n  "blocks": [{ "type": "@app" }],');
   const looped = replaceIn(hero, 'sections/hero.liquid', '<section', '{% for block in section.blocks %}<aside class="slot">{{ block.id }}</aside>{% endfor %}\n<section');
   return replaceIn(looped, 'templates/index.json', '"hero": { "type": "hero", "settings": {} },', '"hero": { "type": "hero", "settings": {}, "blocks": { "app-1": { "type": "@app", "settings": {} } }, "block_order": ["app-1"] },');
 };

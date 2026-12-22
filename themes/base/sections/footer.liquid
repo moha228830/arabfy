@@ -42,11 +42,11 @@
 
 {% schema %}
 {
-  "name": "Footer",
+  "name": { "ar": "التذييل", "en": "Footer" },
   "settings": [
-    { "type": "text", "id": "tagline", "label": "Tagline (empty shows none)" },
-    { "type": "url", "id": "about_url", "label": "About page link", "default": "/pages/about" },
-    { "type": "url", "id": "shipping_url", "label": "Shipping page link", "default": "/pages/shipping" }
+    { "type": "text", "id": "tagline", "label": { "ar": "الشعار النصي (الفارغ لا يعرض شيئًا)", "en": "Tagline (empty shows none)" } },
+    { "type": "url", "id": "about_url", "label": { "ar": "رابط صفحة «من نحن»", "en": "About page link" }, "default": "/pages/about" },
+    { "type": "url", "id": "shipping_url", "label": { "ar": "رابط صفحة الشحن", "en": "Shipping page link" }, "default": "/pages/shipping" }
   ]
 }
 {% endschema %}

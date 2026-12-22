@@ -2,6 +2,7 @@
 // template files, section schemas, theme settings and locale files. A file that
 // does not parse is a render failure that names the file.
 import { z } from 'zod';
+import { schemaWords } from '../../domain/schema-words.ts';
 import { liquidAbort } from './errors.ts';
 
 export type Obj = Record<string, unknown>;
@@ -10,7 +11,7 @@ const settingDef = z.looseObject({ type: z.string(), id: z.string().optional(), 
 export type SettingDef = z.infer<typeof settingDef>;
 
 export const sectionSchema = z.looseObject({
-  name: z.string().optional(),
+  name: schemaWords.optional(),
   settings: z.array(settingDef).default([]),
   blocks: z.array(z.looseObject({ type: z.string(), settings: z.array(settingDef).default([]) })).default([]),
 });

@@ -153,7 +153,9 @@ describe('base theme: sections, templates and settings', () => {
   it('gives every section a valid schema with a name and unique setting ids', () => {
     for (const name of sectionNames()) {
       const schema = schemaOf(`sections/${name}.liquid`);
-      expect(typeof schema['name'], name).toBe('string');
+      const words = schema['name'];
+      expect(typeof words === 'object' ? record(words)['ar'] : words, `${name}: Arabic name`).toEqual(expect.any(String));
+      expect(typeof words === 'object' ? record(words)['en'] : words, `${name}: English name`).toEqual(expect.any(String));
       const ids = settingIds(schema['settings']);
       expect(new Set(ids).size, `${name}: duplicate setting id`).toBe(ids.length);
       for (const s of list(schema['settings'])) {
