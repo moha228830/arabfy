@@ -8,6 +8,7 @@ import { checkExternal } from './check-b9.ts';
 import { checkReading } from './check-b2.ts';
 import { checkStructure } from './check-b1.ts';
 import { sampleStrings } from './sample-text.ts';
+import { settingStrings } from './setting-text.ts';
 
 export function createStaticChecks(): StaticChecks {
   return {
@@ -18,10 +19,12 @@ export function createStaticChecks(): StaticChecks {
     b5: checkSizes,
     b9: checkExternal,
     b10Keys: checkLanguageKeys,
-    async b10Render(_theme: GateTheme, renders: readonly RenderedPage[]) {
+    async b10Render(theme: GateTheme, renders: readonly RenderedPage[]) {
       const queries = renders.flatMap((r) => Object.values(r.target.query));
+      // Store data and what the merchant typed into settings are not the theme's text (spec 11.5 b10).
+      const merchant = [...queries, ...settingStrings(theme)];
       const [ar, en] = await Promise.all([sampleStrings('ar'), sampleStrings('en')]);
-      return checkLanguageRender(renders, { ar: [...ar, ...queries], en: [...en, ...queries] });
+      return checkLanguageRender(renders, { ar: [...ar, ...merchant], en: [...en, ...merchant] });
     },
   };
 }

@@ -142,3 +142,36 @@ describe('applyEdit', () => {
     expect(result['config/settings_data.json']).not.toContain(OLD);
   });
 });
+
+describe('EDT-15: a text setting may be written once per language', () => {
+  it('accepts {ar, en} for text, long text and richtext, with either language missing', () => {
+    expect(bad({ heading: { ar: 'مرحبا', en: 'Hello' } })).toEqual([]);
+    expect(bad({ heading: { ar: 'مرحبا' } })).toEqual([]);
+    expect(bad({ text: { en: 'Only English' } })).toEqual([]);
+    expect(bad({ heading: { ar: '', en: '' } })).toEqual([]);
+  });
+
+  it('still accepts the plain string of the old form', () => {
+    expect(bad({ heading: 'Same in both' })).toEqual([]);
+  });
+
+  it('refuses a language that is not ar or en, a value that is not text, and too long a value in either language', () => {
+    expect(bad({ heading: { ar: 'a', fr: 'b' } })).toContain('value_invalid@pages.index.h.heading');
+    expect(bad({ heading: { ar: 5 } })).toContain('value_invalid@pages.index.h.heading');
+    expect(bad({ heading: { ar: 'x'.repeat(5001) } })).toContain('value_invalid@pages.index.h.heading');
+    expect(bad({ heading: ['a'] })).toContain('value_invalid@pages.index.h.heading');
+  });
+
+  it('refuses the per-language form for a setting that is not words (a link, a colour)', () => {
+    expect(bad({ link: { ar: '/a', en: '/b' } })).toContain('value_invalid@pages.index.h.link');
+    expect(bad({ tint: { ar: '#ffffff' } })).toContain('value_invalid@pages.index.h.tint');
+  });
+
+  it('writes the object into the template as it was sent', () => {
+    const edit: ThemeEdit = { pages: [{ template: 'index', sections: [{ id: 'hero', type: 'hero', settings: { heading: { ar: 'مرحبا', en: 'Hello' } } }] }] };
+    expect(problems(edit)).toEqual([]);
+    const files = applyEdit(THEME, edit, { assetVersionId: VERSION });
+    const hero = rec(sectionsOf(files, 'templates/index.json')['hero']);
+    expect(rec(hero['settings'])['heading']).toEqual({ ar: 'مرحبا', en: 'Hello' });
+  });
+});

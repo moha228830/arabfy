@@ -100,6 +100,17 @@ describe('skills', () => {
     expect(repair).toMatch(/لا تعد كتابة|الحد الأدنى|minimal/i);
   });
 
+  it('EDT-15: tell the engine to write the words of a text setting as {ar, en}', () => {
+    for (const name of ['build-theme', 'edit-theme', 'repair-theme']) {
+      const text = SKILLS.find((skill) => skill.name === name)?.text ?? '';
+      expect(text, name).toMatch(/\{ "ar": "\.\.\.", "en": "\.\.\." \}/u);
+      expect(text, name).toMatch(/default/u);
+    }
+    for (const name of ['build-theme', 'edit-theme']) {
+      expect(SKILLS.find((skill) => skill.name === name)?.text, name).toMatch(/textarea/u);
+    }
+  });
+
   it('are written where dsh discovers them, under the theme root', async () => {
     const workshop = new ScriptedWorkshop();
     await installSkills(workshop, THEME_ROOT);

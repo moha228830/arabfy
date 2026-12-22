@@ -6,8 +6,9 @@
 //
 // Rendered (checkLanguageRender), on the SAMPLE data only: the visible text of
 // each page (body text plus alt, title, placeholder and aria-label values) is
-// read, every string of the sample store in that language is removed from it
-// (that is store data, not theme text), and what is left is the theme's own
+// read, every string of the sample store in that language and every string the
+// merchant typed into a setting (any language) is removed from it (that is
+// store data and merchant content, not theme text), and what is left is the theme's own
 // text: locale-file values and literal template text. In an English page none
 // of that may contain an Arabic letter (U+0600 to U+06FF and the presentation
 // forms); in an Arabic page none may contain an English word (two or more Latin

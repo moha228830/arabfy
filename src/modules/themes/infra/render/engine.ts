@@ -95,7 +95,7 @@ export class ThemeEngine implements ThemeAccess {
   private readonly sectionCache = new Map<string, ParsedSection>();
   private readonly templateCache = new Map<string, TemplateJson>();
   private readonly localeCache = new Map<Locale, unknown>();
-  private themeValues: { settings: Obj; statics: Obj } | undefined;
+  private readonly themeValues = new Map<Locale, { settings: Obj; statics: Obj }>();
 
   constructor(themeVersionId: string, files: ThemeSource, limits: LiquidLimits) {
     this.themeVersionId = themeVersionId;
@@ -145,17 +145,20 @@ export class ThemeEngine implements ThemeAccess {
     return parsed;
   }
 
-  private values(): { settings: Obj; statics: Obj } {
-    this.themeValues ??= themeSettings(this.read('config/settings_data.json'), this.read('config/settings_schema.json'));
-    return this.themeValues;
+  private values(locale: Locale): { settings: Obj; statics: Obj } {
+    const cached = this.themeValues.get(locale);
+    if (cached !== undefined) return cached;
+    const values = themeSettings(this.read('config/settings_data.json'), this.read('config/settings_schema.json'), locale);
+    this.themeValues.set(locale, values);
+    return values;
   }
 
-  settings(): Obj {
-    return this.values().settings;
+  settings(locale: Locale): Obj {
+    return this.values(locale).settings;
   }
 
-  staticSection(name: string): SectionInstance {
-    return staticSectionInstance(this.values().statics, name);
+  staticSection(name: string, locale: Locale): SectionInstance {
+    return staticSectionInstance(this.values(locale).statics, name);
   }
 
   translations(locale: Locale): unknown {

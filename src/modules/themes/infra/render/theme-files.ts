@@ -2,6 +2,8 @@
 // template files, section schemas, theme settings and locale files. A file that
 // does not parse is a render failure that names the file.
 import { z } from 'zod';
+import type { Locale } from '../../domain/contract.ts';
+import { isLocalizedType, textFor } from '../../domain/localized-text.ts';
 import { schemaWords } from '../../domain/schema-words.ts';
 import { liquidAbort } from './errors.ts';
 
@@ -65,7 +67,7 @@ function imageValue(value: unknown, id: string, file: string): Obj | undefined {
   return { ...parsed.data };
 }
 
-function settingValue(def: SettingDef, value: unknown, file: string): unknown {
+function settingValue(def: SettingDef, value: unknown, file: string, locale: Locale): unknown {
   const id = def.id ?? '';
   const raw = value === undefined ? def.default : value;
   switch (def.type) {
@@ -79,27 +81,28 @@ function settingValue(def: SettingDef, value: unknown, file: string): unknown {
       return typeof raw === 'string' && raw.trim() !== '' && Number.isFinite(Number(raw)) ? Number(raw) : undefined;
     }
     default:
-      return raw;
+      // Words a visitor reads may be written per language (spec 11.4.1); the page takes its own, blank when none.
+      return isLocalizedType(def.type) ? textFor(raw, locale) : raw;
   }
 }
 
-/** Setting values with schema defaults and types applied; unknown keys pass through. */
-export function resolveSettings(defs: readonly SettingDef[], values: Readonly<Obj>, file: string): Obj {
+/** Setting values with schema defaults and types applied, for the page's language; unknown keys pass through. */
+export function resolveSettings(defs: readonly SettingDef[], values: Readonly<Obj>, file: string, locale: Locale): Obj {
   const out: Obj = { ...values };
   for (const def of defs) {
     if (def.id === undefined) continue;
-    out[def.id] = settingValue(def, values[def.id], file);
+    out[def.id] = settingValue(def, values[def.id], file, locale);
   }
   return out;
 }
 
 /** `config/settings_data.json` under `current`, with `settings_schema.json` defaults. */
-export function themeSettings(dataText: string | undefined, schemaText: string | undefined): { settings: Obj; statics: Obj } {
+export function themeSettings(dataText: string | undefined, schemaText: string | undefined, locale: Locale): { settings: Obj; statics: Obj } {
   const current = dataText === undefined ? {} : readJson(dataText, settingsData, 'config/settings_data.json').current;
   const groups = schemaText === undefined ? [] : readJson(schemaText, schemaGroups, 'config/settings_schema.json');
   const { sections, ...values } = current;
   const defs = groups.flatMap((group) => group.settings);
-  return { settings: resolveSettings(defs, values, 'config/settings_data.json'), statics: z.record(z.string(), z.unknown()).catch({}).parse(sections) };
+  return { settings: resolveSettings(defs, values, 'config/settings_data.json', locale), statics: z.record(z.string(), z.unknown()).catch({}).parse(sections) };
 }
 
 /** `current.sections.<name>`: a static section's own settings and blocks. */

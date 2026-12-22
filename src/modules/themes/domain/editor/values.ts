@@ -1,6 +1,7 @@
 // Is a value one a setting may hold (spec 13.4)? The editor sends values, the theme's own schema says what
 // each may be, and a value that does not fit is refused with the setting it was for, never fixed up silently.
 import { LIMITS } from '../contract.ts';
+import { isLocalizedText } from '../localized-text.ts';
 import type { EditorSetting } from './schema.ts';
 
 export const TEXT_MAX = 5000;
@@ -34,7 +35,8 @@ export function fits(setting: EditorSetting, value: unknown): boolean {
     case 'text':
     case 'textarea':
     case 'richtext':
-      return typeof value === 'string' && value.length <= TEXT_MAX;
+      // One string for both languages, or one per language (spec 11.4.1); each is held to the same length.
+      return typeof value === 'string' ? value.length <= TEXT_MAX : isLocalizedText(value) && Object.values(value).every((text) => text.length <= TEXT_MAX);
     case 'url':
       return typeof value === 'string' && value.length <= 2000 && (value === '' || SAFE_URL.test(value));
     case 'number':
