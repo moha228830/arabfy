@@ -104,7 +104,7 @@ describe('the editor of a store just started from a ready theme', () => {
     const shown = await frame.locator('body').evaluate((body) => ({ text: (body.textContent ?? '').trim().length, children: body.children.length }));
     expect(shown.children).toBeGreaterThan(0);
     expect(shown.text).toBeGreaterThan(20);
-    expect(await page.locator('#stage .frame-wrap .stage-wait').count(), 'the wait is gone once the frame is in').toBe(0);
+    await expect.poll(() => page.locator('#stage .frame-wrap .stage-wait').count(), { message: 'the wait is gone once the frame is in', timeout: 20_000 }).toBe(0);
   });
 
   it('left no failed request or console error behind', () => {

@@ -229,7 +229,7 @@ describe('the history, in Arabic', () => {
     await expect.poll(() => double.restores).toEqual([{ versionId: OLD_STAFF, base: DRAFT }]);
     expect(double.publishes).toEqual([]);
     await page.getByText('أُنشئت مسودة من النسخة القديمة').waitFor();
-    expect(await history().count()).toBe(0);
+    await expect.poll(() => history().count()).toBe(0);
   });
 
   it('does not restore when the question is answered no', async () => {
@@ -271,7 +271,7 @@ describe('the history, in Arabic', () => {
     await history().locator(`[data-version="${OLD_STAFF}"]`).getByRole('button', { name: /^استعادة نسخة/u }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، أنشئ المسودة' }).click();
     await history().getByRole('alert').waitFor();
-    expect(await history().count()).toBe(1);
+    await expect.poll(() => history().count()).toBe(1);
   });
 });
 
@@ -300,7 +300,7 @@ describe('the approval window, in Arabic', () => {
     await page.getByRole('button', { name: 'انشر' }).click();
     const products = review().locator('[data-suggested="products"] input[type="checkbox"]');
     const pages = review().locator('[data-suggested="pages"] input[type="checkbox"]');
-    expect(await products.count()).toBe(2);
+    await expect.poll(() => products.count()).toBe(2);
     expect(await products.evaluateAll((boxes) => boxes.map((b) => b instanceof HTMLInputElement && b.checked))).toEqual([false, false]);
     await review().getByLabel('كوب').check();
     await pages.first().check();
@@ -313,9 +313,9 @@ describe('the approval window, in Arabic', () => {
     await open();
     await page.getByRole('button', { name: 'انشر' }).click();
     await review().getByLabel('اعتمد كل المقترحات').check();
-    expect(await review().locator('[data-suggested] input:checked').count()).toBe(3);
+    await expect.poll(() => review().locator('[data-suggested] input:checked').count()).toBe(3);
     await review().getByLabel('اعتمد كل المقترحات').uncheck();
-    expect(await review().locator('[data-suggested] input:checked').count()).toBe(0);
+    await expect.poll(() => review().locator('[data-suggested] input:checked').count()).toBe(0);
     await review().getByRole('button', { name: 'انشر الآن' }).click();
     await expect.poll(() => double.publishes).toEqual([{ versionId: DRAFT }]);
   });
@@ -335,7 +335,7 @@ describe('the approval window, in Arabic', () => {
     await page.getByRole('button', { name: 'انشر' }).click();
     await review().getByText('لا فرق في التصميم').waitFor();
     await review().getByRole('button', { name: 'ليس الآن' }).click();
-    expect(await review().count()).toBe(0);
+    await expect.poll(() => review().count()).toBe(0);
     expect(double.publishes).toEqual([]);
   });
 });
@@ -362,7 +362,7 @@ describe('arriving from the preview bar', () => {
     await review().waitFor();
     await page.reload();
     await page.waitForSelector('.cz-bar');
-    expect(await review().count()).toBe(0);
+    await expect.poll(() => review().count()).toBe(0);
   });
 
   it('opens the discard question for «تجاهل» and discards only on yes', async () => {
