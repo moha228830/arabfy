@@ -20,6 +20,7 @@ import { engineRun } from './engine-pass.ts';
 import { failureReasonOf } from './failure.ts';
 import { gateWorkshop, type GateEnding } from './gating.ts';
 import { keepLease, Stopped } from './lease.ts';
+import { startLivePreview, type LivePreview } from './live-preview.ts';
 import type { RunnerConfig, RunnerDeps } from './ports.ts';
 import { alive, createEventSink, dropDraftsOfEnded, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
 import { fillWorkshop, loadSeed } from './seed.ts';
@@ -50,6 +51,12 @@ async function keepSummary(ctx: RunContext, summary: string): Promise<void> {
   await ctx.deps.jobs.setSummary({ storeId: ctx.storeId, jobId: ctx.jobId, owner: ctx.owner, summary }).catch((error: unknown) => {
     ctx.deps.log(`runner.summary_failed job=${ctx.jobId} ${error instanceof Error ? error.message : String(error)}`);
   });
+}
+
+/** The versions a preview address may name and still be shown the job's snapshot: the one the work started from and the draft head now. */
+async function previewVersionsOf(deps: RunnerDeps, seedVersion: string | undefined, storeId: string): Promise<readonly string[]> {
+  const head = await deps.drafts.head(storeId).catch(() => undefined);
+  return [seedVersion, head?.versionId].filter((id): id is string => id !== undefined);
 }
 
 /** The engine's loop: work, gate, and on a refusal work again with the gate's problems. */
@@ -145,6 +152,7 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
     log: deps.log,
   });
   let workshop: Workshop | undefined;
+  let preview: LivePreview | undefined;
   try {
     workshop = await deps.workshops.create({ jobId, storeId, env: deps.config.workshopEnv });
     const seed = await loadSeed(deps, job);
@@ -165,12 +173,15 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
     await fillWorkshop(workshop, deps.config.themeRoot, ctx.seed.files, ctx.seed.binaries);
     alive(ctx);
     const start = await resumeFrom(ctx);
+    preview = deps.livePreview === undefined ? undefined : startLivePreview(ctx, deps.livePreview, await previewVersionsOf(deps, ctx.seed.versionId, storeId));
     return typeof start === 'string' ? await drive(ctx, start) : start;
   } catch (error) {
     if (error instanceof Stopped) return { outcome: 'stopped', why: error.why };
     deps.log(`runner.error job=${jobId} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
     return await endAfterError(deps, address, controller.signal);
   } finally {
+    // Every way out of the run: the snapshot goes with it (spec 11.8).
+    preview?.stop();
     lease.stop();
     unregister();
     await workshop?.kill().catch((error: unknown) => deps.log(`runner.kill_failed job=${jobId} ${error instanceof Error ? error.message : String(error)}`));

@@ -20,6 +20,7 @@ import { matchRoute } from './routes.ts';
 import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
 import { bridgeTag } from './preview-bridge.ts';
 import { previewBarHtml, withPreviewBar } from './preview-bar.ts';
+import type { LiveEntry, LiveSnapshot } from './live-snapshot.ts';
 import type { PageRequest, PageResponse, StorefrontDeps } from './types.ts';
 
 
@@ -168,13 +169,13 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   const facts = await deps.head.load(
     target.storeId,
     route.subject === undefined || route.handle === undefined ? undefined : { kind: route.subject, handle: route.handle },
-    { publishedVersion: target.previewVersionId === undefined, suggestions: target.preview },
+    { publishedVersion: target.previewVersionId === undefined && !target.liveOnly, suggestions: target.preview },
   );
   const late = shed();
   if (late !== undefined) return late;
   const versionId = target.previewVersionId ?? facts?.publishedVersionId;
-  // No profile, or no published theme yet: there is nothing to show.
-  if (facts === undefined || versionId === undefined) return engineResponse('not_found', target.preview);
+  // No profile, or no published theme yet (and no running build to show): there is nothing to show.
+  if (facts === undefined || (versionId === undefined && target.live === undefined)) return engineResponse('not_found', target.preview);
   // An old product address goes to the new one, before any file of the theme is read (CAT-7).
   if (route.subject === 'product' && facts.subject.status === 'moved') return redirectResponse(target, `/products/${encodeURIComponent(facts.subject.handle)}`);
   // The cart is read before the cache is asked: a shopper with something in it is never answered from, nor stored in, the cache.
@@ -188,7 +189,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   // Previews are never kept, a search page is asked about something new nearly every time,
   // and a page that is one shopper's is not everyone's.
   const key =
-    deps.cache === undefined || target.preview || personal || route.template === 'search' || route.policy !== undefined
+    deps.cache === undefined || versionId === undefined || target.preview || personal || route.template === 'search' || route.policy !== undefined
       ? undefined
       : pageCacheKey({
           storeId: target.storeId,
@@ -205,58 +206,79 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     deps.admission?.leave(target.subdomain);
     return kept;
   }
+  // What a running job has pulled comes first (spec 11.8): the newest snapshot, then the newest that rendered, then the draft.
+  // A snapshot that cannot be drawn never replaces the one that could; only a failure that is not the snapshot's own (a slow render, a busy database) ends the request.
+  const draw = async (id: string, files: ThemeSource, building: boolean): Promise<PageResponse | { readonly failed: RenderFailure; readonly ms: number; readonly template: string }> => {
+    const chosen = plan(target, deps, route, facts, files, locale, policy);
+    const result = await deps.renderer.render({
+      themeVersionId: id,
+      files,
+      template: chosen.template,
+      locale: chosen.locale,
+      path: route.path,
+      query: route.query,
+      handle: chosen.handle,
+      // Only a preview address reads what the AI suggested (spec 11.4.1); the flag is the host's, never the request's.
+      data: { kind: 'store', storeId: target.storeId, mediaOrigin: mediaOrigin(deps.urls), ...(target.preview ? { suggestions: true } : {}) },
+      head: chosen.head,
+      ...(cart === undefined ? {} : { cart }),
+      ...(policy === undefined || chosen.template === '404' || route.policy === undefined ? {} : { policyPage: { title: policy.title, body: policy.body, url: route.path } }),
+    });
+    if (!result.ok) return { failed: result.failure, ms: result.ms, template: chosen.template };
+    const carried = carryLanguage({ html: result.html, locale, primary: facts.shop.primaryLocale, multilingual: facts.shop.locales.length > 1 });
+    return {
+      kind: 'page',
+      status: chosen.template === '404' ? 404 : 200,
+      html: target.preview ? withBridge(withPreviewBar(carried, previewBarHtml({ urls: deps.urls, storeId: target.storeId, locale, building })), id) : carried,
+      cache: target.preview ? 'none' : personal ? 'private' : 'revalidate',
+      preview: target.preview,
+      noindex: chosen.noindex,
+      etag: target.preview || personal ? undefined : weakEtag(id, carried),
+      retryAfterSeconds: undefined,
+      location: undefined,
+      engine: undefined,
+    };
+  };
+
+  for (const snapshot of liveCandidates(target.live)) {
+    const drawn = await draw(snapshot.id, snapshot.files, true);
+    if ('kind' in drawn) {
+      deps.live?.markRendered(target.storeId, snapshot.id);
+      return drawn;
+    }
+    if (failureKind(drawn.failed) === 'unavailable') return engineResponse('unavailable', true, RETRY_AFTER_SECONDS);
+  }
+  // A first build has no draft to fall back to: the page is not there yet, and the next snapshot may be.
+  if (versionId === undefined) return engineResponse('unavailable', true, RETRY_AFTER_SECONDS);
+
   const files = await deps.themes.files(target.storeId, versionId);
   // The version is gone (a preview of a deleted draft).
   if (files === undefined) return engineResponse('not_found', target.preview);
 
-  const chosen = plan(target, deps, route, facts, files, locale, policy);
-  const result = await deps.renderer.render({
-    themeVersionId: versionId,
-    files,
-    template: chosen.template,
-    locale: chosen.locale,
-    path: route.path,
-    query: route.query,
-    handle: chosen.handle,
-    // Only a preview address reads what the AI suggested (spec 11.4.1); the flag is the host's, never the request's.
-    data: { kind: 'store', storeId: target.storeId, mediaOrigin: mediaOrigin(deps.urls), ...(target.preview ? { suggestions: true } : {}) },
-    head: chosen.head,
-    ...(cart === undefined ? {} : { cart }),
-    ...(policy === undefined || chosen.template === '404' || route.policy === undefined ? {} : { policyPage: { title: policy.title, body: policy.body, url: route.path } }),
-  });
-
-  if (!result.ok) {
-    const kind = failureKind(result.failure);
+  const drawn = await draw(versionId, files, false);
+  if (!('kind' in drawn)) {
+    const kind = failureKind(drawn.failed);
     deps.log.error('storefront.render_failed', {
       storeId: target.storeId,
       versionId,
-      template: chosen.template,
+      template: drawn.template,
       path: route.path,
-      failure: failureOfLog(result.failure),
+      failure: failureOfLog(drawn.failed),
       // Why the visitor got a 503 or a 500, in one word for whoever reads the log.
-      reason: kind === 'unavailable' ? (result.failure.kind === 'timeout' ? 'render_timeout' : 'data_unavailable') : 'render_error',
-      ms: result.ms,
+      reason: kind === 'unavailable' ? (drawn.failed.kind === 'timeout' ? 'render_timeout' : 'data_unavailable') : 'render_error',
+      ms: drawn.ms,
     });
     return engineResponse(kind, target.preview, kind === 'unavailable' ? RETRY_AFTER_SECONDS : undefined);
   }
-
-  const status = chosen.template === '404' ? 404 : 200;
-  const carried = carryLanguage({ html: result.html, locale, primary: facts.shop.primaryLocale, multilingual: facts.shop.locales.length > 1 });
-  const page: PageResponse = {
-    kind: 'page',
-    status,
-    html: target.preview ? withBridge(withPreviewBar(carried, previewBarHtml({ urls: deps.urls, storeId: target.storeId, locale })), versionId) : carried,
-    cache: target.preview ? 'none' : personal ? 'private' : 'revalidate',
-    preview: target.preview,
-    noindex: chosen.noindex,
-    etag: target.preview || personal ? undefined : weakEtag(versionId, carried),
-    retryAfterSeconds: undefined,
-    location: undefined,
-    engine: undefined,
-  };
   // Only a page that is there is kept: a crawler asking for a thousand paths that are not would push every real page out.
-  if (key !== undefined && status === 200) deps.cache?.set(key, page);
-  return page;
+  if (key !== undefined && drawn.status === 200) deps.cache?.set(key, drawn);
+  return drawn;
+}
+
+/** The snapshots of a running job to try, best first: the newest, then the newest that rendered. */
+function liveCandidates(live: LiveEntry | undefined): readonly LiveSnapshot[] {
+  if (live === undefined) return [];
+  return live.lastGood === undefined || live.lastGood.id === live.current.id ? [live.current] : [live.current, live.lastGood];
 }
 
 /** The store address a request is for, when it is one the cap counts. */

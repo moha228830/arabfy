@@ -76,6 +76,19 @@ export interface RunnerConfig {
   readonly workshopEnv: Readonly<Record<string, string>>;
 }
 
+/** What the run hands a snapshot to: the themes module's live store, seen through the types of this one. */
+export interface LivePreviewSink {
+  put(input: { readonly storeId: string; readonly jobId: string; readonly forVersions: readonly string[]; readonly files: Readonly<Record<string, string>>; readonly binaries: Readonly<Record<string, Uint8Array>> }): void;
+  touch(storeId: string, jobId: string): void;
+  clear(storeId: string, jobId: string): void;
+}
+
+export interface LivePreviewConfig {
+  readonly sink: LivePreviewSink;
+  /** At most one pull in this many milliseconds (the contract says 8 s). */
+  readonly intervalMs: number;
+}
+
 export interface RunnerDeps {
   readonly jobs: Jobs;
   readonly workshops: WorkshopProvider;
@@ -97,6 +110,8 @@ export interface RunnerDeps {
   readonly canLook?: (workshop: Workshop) => Promise<boolean>;
   readonly active: ActiveRuns;
   readonly config: RunnerConfig;
+  /** Absent: a running job shows nothing of its work until it ends (spec 11.8). */
+  readonly livePreview?: LivePreviewConfig;
   /** Aborts the job's requests in flight at the relay (a stop). */
   readonly abortRelay: (jobId: string) => number;
   readonly log: (line: string) => void;

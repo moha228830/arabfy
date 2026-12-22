@@ -23,6 +23,8 @@ export { GATE_CHECKS, RUNNER_CHECKS, PUBLISH_RECHECKS, gatePassed } from './doma
 export type { GateCheckId, GateOutcome, GateProblem, GateCheckResult, GateResult } from './domain/gate-types.ts';
 export type { ThemeSource, CartSnapshot, CartSnapshotItem, CartSnapshotNotice } from './domain/render-types.ts';
 export type { CartReader } from './application/storefront/ports.ts';
+export { createLiveSnapshots } from './application/storefront/live-snapshot.ts';
+export type { LiveEntry, LiveSnapshotReader, LiveSnapshotSink, LiveSnapshots } from './application/storefront/live-snapshot.ts';
 
 export { GATE_OPTIONS, versionIdOf, runGate, isInfrastructureFailure } from './application/gate/run-gate.ts';
 export type { BinarySniff, BinaryFile, GateTheme, GateInput, GateDeps, GateOptions } from './application/gate/types.ts';

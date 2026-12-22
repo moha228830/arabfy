@@ -18,6 +18,7 @@ import {
   type JobAddress,
   type JobDataCheck,
   type JobDraftCleaner,
+  type LivePreviewConfig,
   type RunnerConfig,
   type RunnerDeps,
   type RunResult,
@@ -64,6 +65,8 @@ export interface StudioRunnerConfig {
   readonly looks?: LookLedger;
   /** Whether the workshop's tool client offers `look_at_pages`; default: its baked file names the tool. */
   readonly canLook?: (workshop: Workshop) => Promise<boolean>;
+  /** Where a running job's theme is shown while it builds (spec 11.8); without it nothing is shown until the job ends. */
+  readonly livePreview?: LivePreviewConfig;
   readonly owner?: string;
   readonly concurrency?: number;
   readonly themeRoot?: string;
@@ -116,6 +119,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     ...(config.data === undefined ? {} : { data: config.data }),
     ...(config.cleaner === undefined ? {} : { cleaner: config.cleaner }),
     ...(config.looks === undefined ? {} : { looks: config.looks, canLook: config.canLook ?? offersLookTool }),
+    ...(config.livePreview === undefined ? {} : { livePreview: config.livePreview }),
     active: createActiveRuns(),
     config: runnerConfig,
     abortRelay: config.abortRelay ?? abortJob,

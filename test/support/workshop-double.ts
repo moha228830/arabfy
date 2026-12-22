@@ -3,6 +3,7 @@
 // so a test can say what the engine did to the workshop and in which order.
 // The real workshop is the provider's own (src/modules/studio/infra/workshop);
 // engine-contract.test.ts uses that against the real image.
+import { createHash } from 'node:crypto';
 import type { ExecOptions, ExecResult, Workshop, WorkshopEntry } from '../../src/modules/studio/domain/workshop.ts';
 
 export interface ExecCall {
@@ -38,7 +39,16 @@ export class ScriptedWorkshop implements Workshop {
     const call = { argv, options };
     this.execs.push(call);
     if (argv.join(' ') === HOME_PROBE) return Promise.resolve({ exitCode: 0, stdout: this.home, stderr: '' });
+    // What the live preview asks (`find . -type f -exec sha256sum {} +`), answered from the map the way a real workshop answers it.
+    if (argv[0] === 'find' && argv.includes('sha256sum')) return Promise.resolve({ exitCode: 0, stdout: this.hashes(options.cwd ?? '/'), stderr: '' });
     return Promise.resolve(this.handler(call, this) ?? OK);
+  }
+  private hashes(cwd: string): string {
+    const prefix = cwd.endsWith('/') ? cwd : `${cwd}/`;
+    return [...this.files]
+      .filter(([path]) => path.startsWith(prefix))
+      .map(([path, content]) => `${createHash('sha256').update(content).digest('hex')}  ./${path.slice(prefix.length)}`)
+      .join('\n');
   }
   writeFile(path: string, content: string | Uint8Array): Promise<void> {
     this.files.set(path, content);

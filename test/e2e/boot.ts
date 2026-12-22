@@ -41,7 +41,7 @@ function freePort(): Promise<number> {
 }
 
 /** `script` is what the fake engine plays for each run (default: finish at once); a function of the run's input chooses by the merchant's words. */
-export async function bootArabfy(script: FakeScript = [{ do: 'finish', summary: 'nothing to do' }]): Promise<Arabfy> {
+export async function bootArabfy(script: FakeScript = [{ do: 'finish', summary: 'nothing to do' }], options: { readonly liveMs?: number } = {}): Promise<Arabfy> {
   const { loadConfig } = await import('../../src/config.ts');
   const { startApplication } = await import('../../src/main.ts');
   const { runMigrations } = await import('../../src/kernel/db/migrate.ts');
@@ -90,6 +90,7 @@ export async function bootArabfy(script: FakeScript = [{ do: 'finish', summary: 
         workshops: { name: 'scripted', create: () => Promise.resolve(new ScriptedWorkshop(`ws-${String((workshops += 1))}`)) },
         browser: { run: () => Promise.resolve({ available: true, findings: [], pagesChecked: 0 }) },
         runner: { pollMs: 100, heartbeatMs: 300, retryDelayMs: 0 },
+        ...(options.liveMs === undefined ? {} : { liveMs: options.liveMs }),
       },
       extractRunner: { run: () => Promise.resolve({ ok: false, reason: 'failed' }) },
     },

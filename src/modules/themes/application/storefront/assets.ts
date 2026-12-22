@@ -42,6 +42,16 @@ export async function serveAsset(deps: StorefrontDeps, request: AssetRequest): P
   const contentType = file === undefined ? undefined : (contentTypeOf(file) ?? binaryType);
   if (file === undefined || contentType === undefined || !UUID.test(request.version)) return missing;
 
+  // A running job's snapshot (spec 11.8): its own address, which no version has, and only on the preview address that is shown it.
+  const snapshot = target.live === undefined ? undefined : [target.live.current, target.live.lastGood].find((candidate) => candidate?.id === request.version);
+  if (snapshot !== undefined) {
+    if (file === BRIDGE_FILE) return { kind: 'file', status: 200, body: previewBridgeScript(deps.urls), contentType, cache: 'none', preview: true };
+    const key = `assets/${file}`;
+    const source = binaryType === undefined ? snapshot.files : snapshot.binaries;
+    const body = Object.hasOwn(source, key) ? source[key] : undefined;
+    return body === undefined ? missing : { kind: 'file', status: 200, body, contentType, cache: 'none', preview: true };
+  }
+
   // The bridge is the preview host's own file (spec 11.4): the version of the token, from no theme, and on no store address.
   if (file === BRIDGE_FILE) {
     return target.preview && target.previewVersionId === request.version

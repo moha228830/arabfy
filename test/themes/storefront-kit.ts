@@ -13,7 +13,7 @@ import { createCheckoutService, type CheckoutService } from '../../src/modules/c
 import { createCartReader } from '../../src/storefront-cart.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
 import { createPreviewTokens, type PreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
-import { createPageCache, createStorefront, type PolicyPageSource, type StoreAdmission, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPageCache, createStorefront, type LiveSnapshotReader, type PolicyPageSource, type StoreAdmission, type StorefrontLog } from '../../src/modules/themes/application/storefront/index.ts';
 import type { RenderRequest, RenderResult, Renderer, ThemeSource } from '../../src/modules/themes/domain/render-types.ts';
 import { createPostgresPreviewTokenStore } from '../../src/modules/themes/infra/postgres-preview-tokens.ts';
 import { createRenderPool, type RenderPool } from '../../src/modules/themes/infra/render/index.ts';
@@ -68,6 +68,8 @@ export interface HarnessOptions {
   readonly cart?: boolean;
   /** The store policies the storefront draws at /policies/<kind> (the composition root wires the real ones). */
   readonly policies?: PolicyPageSource;
+  /** What a running build shows on a preview address (spec 11.8). */
+  readonly live?: LiveSnapshotReader;
   /** An existing test database to serve from (its owner drops it); the harness makes and drops its own otherwise. */
   readonly database?: TestDatabase;
 }
@@ -131,6 +133,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     previews,
     renderer,
     log,
+    ...(options.live === undefined ? {} : { live: options.live }),
     ...(options.admission === undefined ? {} : { admission: options.admission }),
     ...(options.pageCacheBytes === undefined ? {} : { cache: createPageCache({ maxBytes: options.pageCacheBytes }) }),
   });

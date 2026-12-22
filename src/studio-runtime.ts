@@ -13,7 +13,7 @@ import type { Database } from './kernel/db/index.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
 import type { CompatPreviewLinks, CompatStudio, CompatVersions, ModelTier, TierChoices } from './modules/compat/index.ts';
 import { Refusal } from './modules/compat/application/refusal.ts';
-import { createGateRecheck, createThemePublisher, createThemeVersions, createWorkingDraft, LIMITS, loadStoredTheme, runGate, type ThemePublisher, type ThemeVersions, type WorkingDraft } from './modules/themes/index.ts';
+import { createGateRecheck, createThemePublisher, createThemeVersions, createWorkingDraft, LIMITS, loadStoredTheme, runGate, type LiveSnapshots, type ThemePublisher, type ThemeVersions, type WorkingDraft } from './modules/themes/index.ts';
 import { createPreviewTokens } from './modules/themes/application/preview-token.ts';
 import { createPostgresThemeVersions } from './modules/themes/infra/data/postgres-theme-versions.ts';
 import { createGateDeps, createPlaywrightChecks } from './modules/themes/infra/gate/index.ts';
@@ -44,6 +44,8 @@ import { theme as contract } from './studio-contract.ts';
 const BASE_THEME_DIR = fileURLToPath(new URL('../themes/base/', import.meta.url));
 /** What the page is told a build is expected to cost, in its units (1000 to the dollar): half a dollar. */
 const BUILD_FLOOR_UNITS = 500;
+/** A running job's theme is pulled for the preview at most this often (spec 11.8). */
+export const LIVE_PREVIEW_MS = 8000;
 const TIER_ID = 'standard';
 /** The states of a job that is still working on a store (the editors are read-only meanwhile, THM-19). */
 const ACTIVE_JOB_STATES: ReadonlySet<string> = new Set(['queued', 'running', 'waiting_answer', 'gating', 'repairing']);
@@ -55,6 +57,8 @@ export interface StudioSeams {
   readonly browser?: BrowserChecks;
   /** The runner's own timings, shortened for a test. */
   readonly runner?: { readonly pollMs?: number; readonly heartbeatMs?: number; readonly retryDelayMs?: number };
+  /** How often a running job's theme is pulled for the live preview, shortened for a test (spec 11.8). */
+  readonly liveMs?: number;
   readonly previewIdleMs?: number;
 }
 
@@ -66,6 +70,8 @@ export interface StudioRuntimeInput {
   /** The ports the relay and the tool door listen on, on the workshop address. */
   readonly ports: { readonly relay: number; readonly tools: number };
   readonly clock?: Clock;
+  /** What shows a running job's theme on the preview address (spec 11.8); the storefront is given the same one. Without it the preview shows the draft only. */
+  readonly live?: LiveSnapshots;
   readonly workshopImage?: string;
   /** The deployed workshop provider (E2B). Absent: the local Docker one. Unlike a seam, this is allowed in production. */
   readonly workshopProvider?: WorkshopProvider | undefined;
@@ -188,6 +194,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     ...(input.cleanerFor === undefined ? {} : { cleaner: input.cleanerFor(jobs) }),
     // A build or edit that changed the theme is sent back once to look at it (spec 11.8): the ledger says whether it did.
     looks: createPostgresLookLedger(db),
+    ...(input.live === undefined ? {} : { livePreview: { sink: input.live, intervalMs: seams.liveMs ?? LIVE_PREVIEW_MS } }),
     ...seams.runner,
     ...(input.log === undefined ? {} : { log: input.log }),
   });
@@ -213,6 +220,14 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     tierChoices: input.uploads?.tierChoices ?? memoryTierChoices(),
     buildFloorUnits: BUILD_FLOOR_UNITS,
     previewIdleMs: seams.previewIdleMs ?? LIMITS.previewTokenTtlMs,
+    ...(input.live === undefined
+      ? {}
+      : {
+          live: (storeId: string) => {
+            const entry = input.live?.entry(storeId);
+            return entry === undefined ? undefined : { token: entry.token, seq: entry.seq };
+          },
+        }),
   };
   return { studio: compat, jobs, runner, themes, publisher, drafts, start: () => runner.start(), stop: () => runner.stop() };
 }

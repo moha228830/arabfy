@@ -71,7 +71,7 @@ import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
 import { createGateRenderPool, createRenderPool } from './modules/themes/infra/render/index.ts';
-import { STARTER_THEMES } from './modules/themes/index.ts';
+import { createLiveSnapshots, STARTER_THEMES } from './modules/themes/index.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/fonts/platform-fonts.ts';
 
 export type { PlatformServices } from './compose/platform.ts';
@@ -142,11 +142,13 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     clock: systemClock,
   });
 
+  // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
+  const live = createLiveSnapshots();
   // The studio exists only when its keys are given: the worker, the ready themes' start, the attached files, the relay and the tool door.
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel });
+      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
@@ -182,7 +184,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live),
     relay: studio?.relay,
     tools: studio?.tools,
     'workshop-gateway': studio?.gateway,
