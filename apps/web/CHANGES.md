@@ -40,3 +40,8 @@ The start form drew its font samples from fonts.googleapis.com, which the page p
 ## The selected category tab stays readable under the pointer (audit 4, templates 2)
 
 - `sawiha-2026.css` — `.sanono-tab[aria-selected="true"]:hover:not(:disabled)` keeps the selected tab's own background and text. In nobel's page the general `button:hover:not(:disabled)` (a light grey background) is more specific than the selected tab's rule, so the white text of the selected tab of «كل القوالب» sat on light grey (contrast 1.1) while the pointer was on it. The look at rest is unchanged.
+
+## A build that failed is said and offered again (audit round 7, R7-2)
+
+- `index.html` — a project whose first build failed no longer spins on «يُحمَّل مشروعك…». `stageWaitWords` takes a third argument, the `failure` that `/state` now sends beside `built`: the stage shows a mark (not the ring), «تعذّر بناء موقعك», the reason and a «أعد المحاولة» button that sends the same request again through `send` (`retryRequest`); `setPublishStanding` takes `built` and disables «نشر», with the reason as its title, while nothing was built successfully.
+- `i18n/page-screens-2.js` — the English of the four new sentences (the failed stage, the two pill labels the server now sends short, the publish button's reason).

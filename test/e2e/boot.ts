@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { adminClient, adminPool, dropDatabase } from '../support/admin.ts';
 import { ScriptedWorkshop } from '../support/workshop-double.ts';
+import type { FakeBuildEngine, FakeScript } from '../../src/modules/studio/infra/engine/fake/fake-engine.ts';
 
 const BOOTSTRAP = fileURLToPath(new URL('../../db/bootstrap.sql', import.meta.url));
 
@@ -21,6 +22,8 @@ export interface Arabfy {
   readonly storesDomain: string;
   /** Superuser pool on the program's database: what an admin's review and an email link do. */
   readonly admin: pg.Pool;
+  /** The build engine the studio runs on: its `runs` are what the merchant asked for, in order. */
+  readonly engine: FakeBuildEngine;
   /** `http://<name>.stores.localhost:<port>`. */
   storeOrigin(subdomain: string): string;
   close(): Promise<void>;
@@ -37,7 +40,8 @@ function freePort(): Promise<number> {
   });
 }
 
-export async function bootArabfy(): Promise<Arabfy> {
+/** `script` is what the fake engine plays for each run (default: finish at once); a function of the run's input chooses by the merchant's words. */
+export async function bootArabfy(script: FakeScript = [{ do: 'finish', summary: 'nothing to do' }]): Promise<Arabfy> {
   const { loadConfig } = await import('../../src/config.ts');
   const { startApplication } = await import('../../src/main.ts');
   const { runMigrations } = await import('../../src/kernel/db/migrate.ts');
@@ -78,10 +82,11 @@ export async function bootArabfy(): Promise<Arabfy> {
     FAL_API_KEY: 'not-a-key',
   });
   let workshops = 0;
+  const engine = createFakeBuildEngine(script);
   const app = await startApplication(config, {
     studio: {
       seams: {
-        engine: createFakeBuildEngine([{ do: 'finish', summary: 'nothing to do' }]),
+        engine,
         workshops: { name: 'scripted', create: () => Promise.resolve(new ScriptedWorkshop(`ws-${String((workshops += 1))}`)) },
         browser: { run: () => Promise.resolve({ available: true, findings: [], pagesChecked: 0 }) },
         runner: { pollMs: 100, heartbeatMs: 300, retryDelayMs: 0 },
@@ -124,6 +129,7 @@ export async function bootArabfy(): Promise<Arabfy> {
     port: publicPort,
     storesDomain: config.urls.storesDomain,
     admin,
+    engine,
     storeOrigin: (subdomain) => `http://${subdomain}.${config.urls.storesDomain}:${String(publicPort)}`,
     async close() {
       front.closeAllConnections();

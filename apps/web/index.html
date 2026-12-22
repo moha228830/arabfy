@@ -1388,6 +1388,9 @@ button, [role="tab"], a { touch-action: manipulation; }
   /* #253: the wait reads as work in progress, in the merchant's words, never as a grey sentence about a server. */
   .stage-wait-title { font-size: 1.2rem; font-weight: 700; color: var(--ink); }
   .stage-wait-note { max-width: 26rem; line-height: 1.8; }
+  /* R7-2: a build that failed is not waited on. A mark and a way on, never the ring. */
+  .stage-fail-mark { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 3px solid var(--danger); color: var(--danger); font-weight: 800; font-size: 1.3rem; line-height: 1; display: inline-grid; place-items: center; box-sizing: border-box; }
+  .stage-wait-retry { min-height: 44px; padding-inline: 1.4rem; }
   .stage-wait-bar { width: min(16rem, 70%); height: 4px; border-radius: 4px; background: var(--rule); overflow: hidden; }
   .stage-wait-bar > i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent, var(--ink)); }
   @media (prefers-reduced-motion: no-preference) { .stage-wait-bar > i { animation: stage-wait-run 1.4s ease-in-out infinite; } }
@@ -8402,9 +8405,21 @@ function liveUrlFor(projectId) {
  * behind. The dot is on the third alone — a badge that is always there is a
  * badge nobody notices on the day it appears.
  */
-function setPublishStanding(standing) {
+function setPublishStanding(standing, built = true) {
   const btn = $('publish-btn');
   if (btn === null) return;
+  // Nothing was ever built successfully (R7-2): there is nothing to publish, and the button says why. Only the
+  // disabling this function did is undone here, so a publish in flight (which disables it too) is left alone.
+  if (built === false) {
+    btn.disabled = true;
+    btn.dataset.unbuilt = '1';
+    btn.textContent = 'نشر';
+    btn.title = 'لا يمكن النشر قبل أن يُبنى موقعك بنجاح';
+    btn.setAttribute('aria-description', 'لا يمكن النشر قبل أن يُبنى موقعك بنجاح');
+    btn.classList.remove('attention');
+    return;
+  }
+  if (btn.dataset.unbuilt === '1') { btn.disabled = false; delete btn.dataset.unbuilt; btn.removeAttribute('aria-description'); }
   const stale = standing === 'stale';
   btn.textContent = stale ? 'نشر التعديلات ●' : 'نشر';
   btn.title = stale
@@ -11720,11 +11735,35 @@ function stageWaiting() {
  * built is «building», and the site appears in this place as soon as its first page is written. The investor read
  * the old grey sentence about a development server, over a still stage, as a product that had hung.
  */
-function stageWaitWords(building, stopped = false) {
+function stageWaitWords(building, stopped = false, failure = null) {
   const box = $('stage').querySelector('.stage-wait');
   if (!box) return;
   const title = box.querySelector('.stage-wait-title');
   const note = box.querySelector('.stage-wait-note');
+  // A build that failed before anything was built (R7-2): no ring and no bar, the reason the platform gave, and the way
+  // on — the same request sent again. The mark and the button are made once and taken away when a new build starts.
+  if (failure !== null && !building && !stopped) {
+    if (title) title.textContent = 'تعذّر بناء موقعك';
+    if (note) note.textContent = failure.text;
+    box.setAttribute('role', 'alert');
+    box.querySelector('.busy-ring')?.classList.add('hidden');
+    box.querySelector('.stage-wait-bar')?.classList.add('hidden');
+    if (!box.querySelector('.stage-fail-mark')) {
+      const mark = Object.assign(document.createElement('span'), { className: 'stage-fail-mark', textContent: '!' });
+      mark.setAttribute('aria-hidden', 'true');
+      box.prepend(mark);
+    }
+    let retry = box.querySelector('.stage-wait-retry');
+    if (!retry) {
+      retry = Object.assign(document.createElement('button'), { type: 'button', className: 'primary stage-wait-retry', textContent: 'أعد المحاولة' });
+      box.append(retry);
+    }
+    retry.onclick = () => { void retryRequest(failure.retry); };
+    return;
+  }
+  box.querySelector('.stage-fail-mark')?.remove();
+  box.querySelector('.stage-wait-retry')?.remove();
+  box.setAttribute('role', 'status');
   // A build its owner stopped before the first page was written is not being waited on: nothing turns, and the
   // sentence says what happened and the way on (the card in the chat carries «أكمِل البناء»).
   if (stopped) {
@@ -11735,6 +11774,18 @@ function stageWaitWords(building, stopped = false) {
     return;
   }  if (title) title.textContent = building ? 'يُبنى موقعك…' : 'يُحمَّل مشروعك…';
   if (note) note.textContent = building ? 'يظهر موقعك هنا فور كتابة صفحته الأولى.' : 'نجهّز موقعك للمعاينة، ويظهر هنا خلال لحظات.';
+}
+
+/**
+ * «أعد المحاولة»: the request that failed, sent again as the merchant wrote it, through the one door every request
+ * uses (`send`). A draft being typed is not lost: it is put back once the request is on its way.
+ */
+async function retryRequest(text) {
+  if (!state.projectId || typeof text !== 'string' || text.trim() === '' || $('send').disabled) return;
+  const draft = $('input').value;
+  $('input').value = text;
+  await send();
+  if ($('input').value === text) $('input').value = draft;
 }
 
 function setPreview(preview) {
@@ -15848,7 +15899,7 @@ function startPolling() {
      */
     const requestedAt = Date.now();
     try {
-      const { preview, status, messages, spend, turnSpend, stopped, verdict, accounts, resume, publish, outstanding, question, suggestions, reception, generation, workMs, conversation, surfaces, connections, liveUrl, publishedAt, opening } =
+      const { preview, status, built, failure, messages, spend, turnSpend, stopped, verdict, accounts, resume, publish, outstanding, question, suggestions, reception, generation, workMs, conversation, surfaces, connections, liveUrl, publishedAt, opening } =
         await api(`/api/projects/${watched}/state`);
       /**
        * Whether the answer describes the screen, or a project being watched
@@ -15898,7 +15949,7 @@ function startPolling() {
         return;
       }
       setPreview(preview);
-      stageWaitWords(status.busy === true, status.busy !== true && stopped !== undefined && stopped !== null);
+      stageWaitWords(status.busy === true, status.busy !== true && stopped !== undefined && stopped !== null, built === false && failure ? failure : null);
       renderTaskProgress(generation);
       // On the same tick as the preview, because they answer one question
       // together: «here is the site, and here is what opens it». Every project
@@ -16016,7 +16067,7 @@ function startPolling() {
        * timestamps, and this reads its one-word answer. Anything that looks
        * like a comparison creeping into these lines belongs there instead.
        */
-      setPublishStanding(publish);
+      setPublishStanding(publish, built !== false);
       // The handoff card, on the same tick and from the same facts: the
       // transcript it summarises, the verdict that says whether to celebrate,
       // and `busy` that keeps it silent while the build band has the column.
