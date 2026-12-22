@@ -7,6 +7,7 @@ export type { CatalogDeps } from './application/context.ts';
 export type { CatalogRepository, CatalogTransaction, MediaImages, MediaLookup } from './application/ports.ts';
 export type { CollectionInput } from './application/collections.ts';
 export type { DraftProblem, DraftReport, JobDraftProduct } from './application/drafts.ts';
+export type { DropReport } from './application/drop-drafts.ts';
 export type { AttachImageInput, UpdateImageInput } from './application/images.ts';
 export { MAX_IMAGES } from './application/images.ts';
 export type { CreateProductInput, ListProductsInput, UpdateProductInput } from './application/products.ts';

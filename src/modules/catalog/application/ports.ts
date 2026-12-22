@@ -199,6 +199,37 @@ export interface CatalogTransaction {
 
   /** Writes an event on this transaction: it commits or rolls back with the change it announces. */
   announce(event: NewEvent): Promise<void>;
+
+  /**
+   * Says the writes of this transaction are an AI job's own, so they do not count as a person touching the job's
+   * drafts (migration 0042). Never said for anyone else: a write that does not say it is a person's.
+   */
+  actingAsAi(): Promise<void>;
+  /** What a clean-up needs to judge each product a job made. */
+  jobProductFacts(jobId: string): Promise<readonly DraftProductFacts[]>;
+  /** What a clean-up needs to judge each collection a job made. */
+  jobCollectionFacts(jobId: string): Promise<readonly DraftCollectionFacts[]>;
+  /** Removes these products with their variants, options, pictures and collection links (the media files stay in the library). */
+  deleteProducts(ids: readonly string[]): Promise<void>;
+  deleteCollections(ids: readonly string[]): Promise<void>;
+}
+
+/** What is known of a product an AI job made, for deciding whether a clean-up may remove it. */
+export interface DraftProductFacts {
+  readonly id: string;
+  readonly status: string;
+  /** A person wrote to it, or to its variants, pictures or options (migration 0042). */
+  readonly touchedByPerson: boolean;
+  /** A cart, an order, a stock level or an old-address redirect names it: removing it would break that. */
+  readonly referenced: boolean;
+  /** It is in a collection that is not one of this job's own plain drafts: that collection would lose a product. */
+  readonly inOtherCollection: boolean;
+}
+
+export interface DraftCollectionFacts {
+  readonly id: string;
+  readonly status: string;
+  readonly touchedByPerson: boolean;
 }
 
 export interface CatalogRepository {

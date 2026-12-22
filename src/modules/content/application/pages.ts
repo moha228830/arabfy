@@ -4,7 +4,7 @@ import { markerOf, refuseAi, requireOwnDraft, type Actor } from '../../../kernel
 import { AppError } from '../../../kernel/errors.ts';
 import { checkPageHandle, checkPageTexts, checkTemplate } from '../domain/pages.ts';
 import { checkStatus } from './entries.ts';
-import { guard, type ContentContext } from './context.ts';
+import { guard, inStoreAs, type ContentContext } from './context.ts';
 import type { ContentTransaction, PageRecord, PageStatus } from './ports.ts';
 
 export interface PageView {
@@ -63,7 +63,7 @@ export async function createPage(ctx: ContentContext, actor: Actor | undefined, 
   checkPageTexts(texts);
   const template = checkTemplate(input.template ?? 'page');
   const status = statusFor(who, input.status, 'draft');
-  return ctx.repository.inStore(who.storeId, async (tx) => {
+  return inStoreAs(ctx, who, async (tx) => {
     if ((await tx.page(handle)) !== undefined) throw new AppError('conflict', 'content.page_exists');
     const page = { id: ctx.newId(), handle, status, ...texts, template, createdByJob: markerOf(who) };
     const at = ctx.clock.now();
@@ -80,7 +80,7 @@ export async function listAiDraftPages(ctx: ContentContext, actor: Actor | undef
 
 export async function updatePage(ctx: ContentContext, actor: Actor | undefined, handle: string, input: PageInput): Promise<PageView> {
   const who = guard(actor, 'write_content', { ai: true });
-  return ctx.repository.inStore(who.storeId, async (tx) => {
+  return inStoreAs(ctx, who, async (tx) => {
     const current = await thePage(tx, handle);
     requireOwnDraft(who, current);
     const next = {

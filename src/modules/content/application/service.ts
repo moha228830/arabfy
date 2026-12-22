@@ -4,6 +4,7 @@
 import type { Actor } from '../../../kernel/actor.ts';
 import type { FormDescription } from '../domain/form-description.ts';
 import { contextOf, type ContentDeps } from './context.ts';
+import { dropJobDrafts, type DropReport } from './drop-drafts.ts';
 import { reviewJobDrafts, type DraftReport } from './drafts.ts';
 import { createPage, getPage, listAiDraftPages, updatePage, type NewPageInput, type PageInput, type PageView } from './pages.ts';
 import { createEntry, deleteEntry, getEntry, listEntries, updateEntry, type EntryListQuery, type EntryPage, type EntryView, type NewEntryInput } from './entries.ts';
@@ -33,6 +34,8 @@ export interface ContentService {
 
   /** What an AI job made, judged as the merchant's own screens would judge it (the studio's data check). */
   reviewJobDrafts(actor: Actor | undefined, jobId: string): Promise<DraftReport>;
+  /** Removes the types, entries and pages a job made that no person has touched (a failed job's clean-up). Only the job itself may ask. */
+  dropJobDrafts(actor: Actor | undefined, jobId: string): Promise<DropReport>;
 
   listSubmissions(actor: Actor | undefined, query: { readonly page?: number | undefined; readonly pageSize?: number | undefined }): Promise<SubmissionPage>;
   deleteSubmission(actor: Actor | undefined, id: string): Promise<void>;
@@ -62,6 +65,7 @@ export function createContentService(deps: ContentDeps): ContentService & FormIn
     createPage: (actor, input) => createPage(ctx, actor, input),
     updatePage: (actor, handle, input) => updatePage(ctx, actor, handle, input),
     reviewJobDrafts: (actor, jobId) => reviewJobDrafts(ctx, actor, jobId),
+    dropJobDrafts: (actor, jobId) => dropJobDrafts(ctx, actor, jobId),
     listSubmissions: (actor, query) => listSubmissions(ctx, actor, query),
     deleteSubmission: (actor, id) => deleteSubmission(ctx, actor, id),
     submit: (request) => submitForm(ctx, request),

@@ -8,6 +8,7 @@ import type { Database } from '../../../kernel/db/index.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
 import type { CatalogRepository } from '../application/ports.ts';
 import { collectionMethods } from './collections-sql.ts';
+import { draftMethods } from './drafts-sql.ts';
 import { translate } from './errors.ts';
 import { imageMethods } from './images-sql.ts';
 import { productMethods } from './products-sql.ts';
@@ -21,6 +22,7 @@ export function createPostgresCatalog(db: Database, clock: Clock = systemClock):
           fn({
             ...productMethods(tx, storeId),
             ...collectionMethods(tx, storeId),
+            ...draftMethods(tx, storeId),
             ...imageMethods(tx, storeId),
             ...stockMethods(tx, storeId),
             async announce(event) {

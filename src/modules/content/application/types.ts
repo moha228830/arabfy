@@ -9,7 +9,7 @@ import { AppError } from '../../../kernel/errors.ts';
 import { breakingChanges, checkHandle, checkName, parseFieldDefs, type FieldDef, type FieldDefInput, type SchemaChange } from '../domain/field-defs.ts';
 import { describeForm, type FormDescription } from '../domain/form-description.ts';
 import { versionsUsingField, versionsUsingType, type ThemeSourceFile, type VersionUse } from '../domain/theme-usage.ts';
-import { guard, type ContentContext } from './context.ts';
+import { guard, inStoreAs, type ContentContext } from './context.ts';
 import type { ContentTransaction, TypeRecord } from './ports.ts';
 
 export interface TypeInput {
@@ -64,7 +64,7 @@ export async function createType(ctx: ContentContext, actor: Actor | undefined, 
   const handle = checkHandle(input.handle);
   checkName(input.nameAr, input.nameEn);
   const fields = parseFieldDefs(input.fields);
-  return ctx.repository.inStore(who.storeId, async (tx) => {
+  return inStoreAs(ctx, who, async (tx) => {
     if ((await tx.type(handle)) !== undefined) throw new AppError('conflict', 'content.type_exists');
     const at = ctx.clock.now();
     const record = { id: ctx.newId(), handle, nameAr: input.nameAr, nameEn: input.nameEn, fields, createdByJob: markerOf(who) };
@@ -90,7 +90,7 @@ export async function updateType(ctx: ContentContext, actor: Actor | undefined, 
   const who = guard(actor, 'write_content', { ai: true });
   checkName(input.nameAr, input.nameEn);
   const fields = parseFieldDefs(input.fields);
-  return ctx.repository.inStore(who.storeId, async (tx) => {
+  return inStoreAs(ctx, who, async (tx) => {
     const type = await tx.lockType(handle, 'update');
     if (type === undefined) throw new AppError('not_found', 'content.type_not_found');
     requireOwnDraft(who, type);

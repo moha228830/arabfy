@@ -13,6 +13,7 @@ import type {
   StockView,
 } from '../domain/model.ts';
 import { bulkUpdate, type BulkAction, type BulkResult } from './bulk.ts';
+import { dropJobDrafts, type DropReport } from './drop-drafts.ts';
 import { jobDraftProducts, reviewJobDrafts, type DraftReport, type JobDraftProduct } from './drafts.ts';
 import { importProducts, type ImportInput, type ImportReport } from './import.ts';
 import { createCollection, listCollections, setCollectionProducts, updateCollection, type CollectionInput } from './collections.ts';
@@ -81,6 +82,8 @@ export interface CatalogService {
   reviewJobDrafts(actor: Actor | undefined, jobId: string): Promise<DraftReport>;
   /** The draft products a job made, with their picture counts: what the job may decorate. */
   jobDraftProducts(actor: Actor | undefined, jobId: string): Promise<readonly JobDraftProduct[]>;
+  /** Removes the products and collections a job made that no person has touched (a failed job's clean-up). Only the job itself may ask. */
+  dropJobDrafts(actor: Actor | undefined, jobId: string): Promise<DropReport>;
 }
 
 export function createCatalogService(deps: CatalogDeps): CatalogService {
@@ -116,5 +119,6 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     importProducts: (actor, input) => importProducts(ctx, actor, input),
     reviewJobDrafts: (actor, jobId) => reviewJobDrafts(ctx, actor, jobId),
     jobDraftProducts: (actor, jobId) => jobDraftProducts(ctx, actor, jobId),
+    dropJobDrafts: (actor, jobId) => dropJobDrafts(ctx, actor, jobId),
   };
 }
