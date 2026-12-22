@@ -685,6 +685,12 @@
   tests:
     - test/studio/queue-timeout.test.ts
 
+- id: BLD-24
+  milestone: m6
+  text: "مهمة انتهت `failed` أو أُوقفت تُزيل مسوداتها التي لم يلمسها أحد (منتجات وتصنيفات ومحتوى) وتُبقي ما عدّله شخص أو نشره أو أشار إليه شيء آخر، ومهمة نجحت لا تُمسّ مسوداتها"
+  tests:
+    - test/studio/failed-drafts.test.ts
+
 - id: UI-1
   milestone: m8
   text: "كل شاشة بالعربية والإنجليزية بلا نص من اللغة الأخرى"
