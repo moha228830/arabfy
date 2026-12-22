@@ -71,7 +71,8 @@ export function createLookAtPages(deps: LookAtPagesDeps): (claims: JobTokenClaim
         throw error;
       }
       if (outcome.kind === 'unavailable') {
-        await deps.images.fail(entry).catch(() => false);
+        // Marked as such: the runner reads it, so a job whose eyes do not work is not sent back to use them.
+        await deps.images.fail(entry, 'unavailable').catch(() => false);
         throw new AppError('unavailable', 'look.unavailable');
       }
       if (outcome.kind === 'render_error') {

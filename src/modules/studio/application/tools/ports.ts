@@ -118,7 +118,13 @@ export interface PageLooker {
 
 /** What the job has looked at so far, from the usage ledger (a failed attempt is not a look). */
 export interface LookLedger {
-  state(storeId: string, jobId: string): Promise<{ readonly count: number; /** The theme the last look saw: see themeFingerprint. */ readonly lastFingerprint: string | undefined }>;
+  state(storeId: string, jobId: string): Promise<{
+    readonly count: number;
+    /** The theme the last look saw: see themeFingerprint. */
+    readonly lastFingerprint: string | undefined;
+    /** A look of this job found the browser unable to run: looking cannot work for it, so it is not sent back to look. */
+    readonly unavailable: boolean;
+  }>;
 }
 
 export interface ToolsConfig {

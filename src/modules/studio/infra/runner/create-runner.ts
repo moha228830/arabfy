@@ -25,10 +25,20 @@ import {
 } from '../../application/runner/index.ts';
 import { JOB_LIMITS } from '../../domain/job.ts';
 import type { BuildEngine } from '../../domain/engine.ts';
-import type { WorkshopProvider } from '../../domain/workshop.ts';
+import type { Workshop, WorkshopProvider } from '../../domain/workshop.ts';
+import { TOOLS_SCRIPT } from '../engine/pin.ts';
 import type { CancelResult } from '../../application/jobs/service.ts';
 import { cachedBaseTheme } from './base-theme.ts';
 import { createPostgresTokenIssuer } from './postgres-token-issuer.ts';
+
+/** The tool client is a file baked into the image: an image built before look_at_pages does not name it, and a job on it cannot look. */
+async function offersLookTool(workshop: Workshop): Promise<boolean> {
+  try {
+    return (await workshop.exec(['grep', '-q', 'look_at_pages', TOOLS_SCRIPT])).exitCode === 0;
+  } catch {
+    return false;
+  }
+}
 
 export interface StudioRunnerConfig {
   readonly db: Pick<Database, 'withStore'>;
@@ -52,6 +62,8 @@ export interface StudioRunnerConfig {
   readonly cleaner?: JobDraftCleaner;
   /** What the jobs have looked at (look_at_pages); with it, a job that changed the theme is sent back once to look at it. */
   readonly looks?: LookLedger;
+  /** Whether the workshop's tool client offers `look_at_pages`; default: its baked file names the tool. */
+  readonly canLook?: (workshop: Workshop) => Promise<boolean>;
   readonly owner?: string;
   readonly concurrency?: number;
   readonly themeRoot?: string;
@@ -103,7 +115,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     ...(config.facts === undefined ? {} : { facts: config.facts }),
     ...(config.data === undefined ? {} : { data: config.data }),
     ...(config.cleaner === undefined ? {} : { cleaner: config.cleaner }),
-    ...(config.looks === undefined ? {} : { looks: config.looks }),
+    ...(config.looks === undefined ? {} : { looks: config.looks, canLook: config.canLook ?? offersLookTool }),
     active: createActiveRuns(),
     config: runnerConfig,
     abortRelay: config.abortRelay ?? abortJob,

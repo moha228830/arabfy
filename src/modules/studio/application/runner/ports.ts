@@ -3,7 +3,7 @@
 // insides. The composition root builds each one.
 import type { ThemeSource, ThemeVersions, WorkingDraft } from '../../../themes/index.ts';
 import type { BuildEngine } from '../../domain/engine.ts';
-import type { WorkshopProvider } from '../../domain/workshop.ts';
+import type { Workshop, WorkshopProvider } from '../../domain/workshop.ts';
 import type { Jobs } from '../jobs/service.ts';
 import type { JobRecord } from '../jobs/ports.ts';
 import type { PullPolicy } from '../pull/pull-theme.ts';
@@ -93,6 +93,8 @@ export interface RunnerDeps {
   readonly cleaner?: JobDraftCleaner;
   /** Absent: no design review (a test of something else). Present: a job that changed the theme is sent back once to look at it (spec 11.8). */
   readonly looks?: LookLedger;
+  /** Whether the tools this workshop's client offers include `look_at_pages` (an older image does not). Absent: assumed. */
+  readonly canLook?: (workshop: Workshop) => Promise<boolean>;
   readonly active: ActiveRuns;
   readonly config: RunnerConfig;
   /** Aborts the job's requests in flight at the relay (a stop). */

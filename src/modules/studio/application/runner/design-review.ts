@@ -7,7 +7,8 @@
 // "Looked" is the server's fact, not the engine's word: each look writes the fingerprint of the theme it saw into the
 // ledger, and the review compares it with the theme pulled from the workshop now. A theme changed after the last look,
 // by any means (a file written, a picture generated, a shell command), is a theme not looked at.
-// A job that cannot look any more (its three looks are used) is not sent back for one.
+// A job that cannot look any more (its three looks are used, the browser reported itself unavailable, or the workshop's
+// tool client does not offer the tool) is not sent back for one.
 import { MAX_LOOKS_PER_JOB } from '../../domain/tools.ts';
 import { themeFingerprint } from '../tools/theme-fingerprint.ts';
 import { pullTheme } from '../pull/pull-theme.ts';
@@ -41,7 +42,11 @@ export async function needsReview(ctx: RunContext): Promise<boolean> {
     if (sameFiles(pulled.files, ctx.seed.files) && sameBinaries(pulled.binaryContents, ctx.seed.binaries)) return false;
     const looked = await deps.looks.state(ctx.storeId, ctx.jobId);
     alive(ctx);
-    if (looked.count >= MAX_LOOKS_PER_JOB) return false;
+    // No looks left, or looking is known not to work for this job: sending it back would only spend a stretch on nothing.
+    if (looked.count >= MAX_LOOKS_PER_JOB || looked.unavailable) return false;
+    // A workshop whose tool client does not offer the tool (an image built before it existed) cannot be told to use it.
+    if (deps.canLook !== undefined && !(await deps.canLook(ctx.workshop))) return false;
+    alive(ctx);
     return looked.lastFingerprint !== themeFingerprint({ files: pulled.files, binaryContents: pulled.binaryContents });
   } catch (error) {
     if (error instanceof Stopped) throw error;

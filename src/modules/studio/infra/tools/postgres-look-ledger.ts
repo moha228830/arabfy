@@ -9,12 +9,14 @@ export function createPostgresLookLedger(db: Pick<Database, 'withStore'>): LookL
   return {
     async state(storeId, jobId) {
       return db.withStore(storeId, async (tx) => {
-        const rows = await sql<{ provider_id: string | null; status: string }>`
-          SELECT provider_id, status FROM usage_entries
-          WHERE store_id = ${storeId} AND job_id = ${jobId} AND kind = 'image' AND model = ${LOOK_USAGE_MODEL} AND error_kind IS NULL
+        const rows = await sql<{ provider_id: string | null; status: string; error_kind: string | null }>`
+          SELECT provider_id, status, error_kind FROM usage_entries
+          WHERE store_id = ${storeId} AND job_id = ${jobId} AND kind = 'image' AND model = ${LOOK_USAGE_MODEL}
           ORDER BY created_at DESC, id DESC`.execute(tx);
-        const last = rows.rows.find((row) => row.status === 'settled' && row.provider_id?.startsWith(LOOK_PROVIDER_PREFIX) === true);
-        return { count: rows.rows.length, lastFingerprint: last?.provider_id?.slice(LOOK_PROVIDER_PREFIX.length) };
+        // A look that failed is not a look taken; one that failed because the browser could not run says looking cannot work here.
+        const taken = rows.rows.filter((row) => row.error_kind === null);
+        const last = taken.find((row) => row.status === 'settled' && row.provider_id?.startsWith(LOOK_PROVIDER_PREFIX) === true);
+        return { count: taken.length, lastFingerprint: last?.provider_id?.slice(LOOK_PROVIDER_PREFIX.length), unavailable: rows.rows.some((row) => row.error_kind === 'unavailable') };
       });
     },
   };
