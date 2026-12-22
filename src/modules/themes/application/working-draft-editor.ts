@@ -17,13 +17,7 @@ export interface EditorDraftDeps {
   readonly newId?: () => string;
 }
 
-/** What the port adds for a history screen and for going back: not yet in `ThemeEditorDraftPort`, so plugged in beside it. */
-export interface EditorDraftHistory {
-  history(actor: Actor): ReturnType<WorkingDraft['history']>;
-  restore(actor: Actor, input: { readonly versionId: string }): ReturnType<WorkingDraft['restore']>;
-}
-
-export function createEditorDraft(deps: EditorDraftDeps): ThemeEditorHeads & ThemeEditorDraftPort & EditorDraftHistory {
+export function createEditorDraft(deps: EditorDraftDeps): ThemeEditorHeads & ThemeEditorDraftPort {
   const makeId = deps.newId ?? newId;
   return {
     async head(storeId) {
@@ -32,6 +26,11 @@ export function createEditorDraft(deps: EditorDraftDeps): ThemeEditorHeads & The
       const files = await deps.versions.files(storeId, head.versionId);
       if (files === undefined) return undefined;
       return { versionId: head.versionId, kind: head.kind, files, publishedId: head.publishedId };
+    },
+
+    async version(storeId, versionId) {
+      const [files, binaries] = await Promise.all([deps.versions.files(storeId, versionId), deps.versions.binaries(storeId, versionId)]);
+      return files === undefined ? undefined : { files, binaries: binaries ?? {} };
     },
 
     async saveDraft(actor: Actor, input: DraftSaveInput): Promise<DraftSaveResult> {
@@ -60,6 +59,10 @@ export function createEditorDraft(deps: EditorDraftDeps): ThemeEditorHeads & The
 
     discard: (actor) => deps.drafts.discard(actor.storeId),
     history: (actor) => deps.drafts.history(actor.storeId),
-    restore: (actor, input) => deps.drafts.restore(actor.storeId, input.versionId, { actorKind: actor.kind, actorId: actor.id }),
+    async restore(actor, input) {
+      const restored = await deps.drafts.restore(actor.storeId, input.versionId, { actorKind: actor.kind, actorId: actor.id }, { base: input.base });
+      if (restored.ok) return { ok: true, versionId: restored.versionId, status: restored.status, problems: restored.problems };
+      return { ok: false, reason: restored.reason === 'not_found' ? 'not_found' : 'draft_moved' };
+    },
   };
 }

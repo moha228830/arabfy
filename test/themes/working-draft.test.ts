@@ -108,7 +108,7 @@ describe('EDT-3: a save carries the head it started from', () => {
 
     const [a, b] = await Promise.all([drafts.saveOnto(storeId, liveId, theme('a'), OWNER), drafts.saveOnto(storeId, liveId, theme('b'), { ...OWNER, source: 'code' })]);
 
-    expect([a.ok, b.ok].toSorted()).toEqual([false, true]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
     const winner = a.ok ? a : b;
     const loser = a.ok ? b : a;
     expect(loser).toMatchObject({ ok: false, reason: 'draft_moved' });
@@ -164,6 +164,8 @@ describe('EDT-6: a ready theme on a live store is a working draft only', () => {
       starterId: 'restaurant',
       choices: { storeName: { ar: 'متجري' }, palette: { primary: '#1f6f4a', secondary: '#c2410c' }, fonts: { ar: 'Cairo', en: 'Montserrat' }, defaultLanguage: 'ar' },
       actor: { kind: 'account', id: 'acc-1' },
+      // The merchant was warned that this replaces the design with a draft, and said yes.
+      confirmReplace: true,
     });
 
     expect(started).toMatchObject({ ok: true, published: false });
@@ -254,6 +256,21 @@ describe('EDT-8: a restore is a new working draft, with its pictures, and never 
     expect(row.rows[0]).toEqual({ source: 'restore', parent_id: savedId(v2) });
   });
 
+  it('held to a base, refuses when the head is another one and writes nothing', async () => {
+    const storeId = await newStore();
+    const v1 = await drafts.saveOnto(storeId, undefined, theme('one'), OWNER);
+    await drafts.publish(storeId, savedId(v1));
+    const v2 = await drafts.saveOnto(storeId, savedId(v1), theme('two'), OWNER);
+    const before = await td.admin.query<{ n: string }>('SELECT count(*)::text AS n FROM theme_versions WHERE store_id = $1', [storeId]);
+
+    expect(await drafts.restore(storeId, savedId(v1), OWNER, { base: savedId(v1) })).toEqual({ ok: false, reason: 'draft_moved' });
+    const after = await td.admin.query<{ n: string }>('SELECT count(*)::text AS n FROM theme_versions WHERE store_id = $1', [storeId]);
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+    expect(await workingId(storeId)).toBe(savedId(v2));
+
+    expect(await drafts.restore(storeId, savedId(v1), OWNER, { base: savedId(v2) })).toMatchObject({ ok: true, status: 'passed' });
+  });
+
   it('refuses a version that does not exist or never passed', async () => {
     const { storeId } = await liveStore();
     answer = () => Promise.resolve(GATE_FAILED);
@@ -279,6 +296,29 @@ describe('the history says where each version came from', () => {
       [savedId(v1), 'published', 'ai', 'ai_job', 'job-1', 'مطعم قهوة', false],
     ]);
     expect(history.every((h) => h.createdAt instanceof Date)).toBe(true);
+  });
+});
+
+describe('the shape editor port reads versions and restores from them', () => {
+  it('gives any version of the store with its files and pictures, and restores one held to its base', async () => {
+    const storeId = await newStore();
+    const v1 = await drafts.saveOnto(storeId, undefined, theme('one', true), OWNER);
+    await drafts.publish(storeId, savedId(v1));
+    const v2 = await drafts.saveOnto(storeId, savedId(v1), theme('two'), OWNER);
+    const port = createEditorDraft({ drafts, versions: createThemeVersions({ store: createPostgresThemeVersions(td.db), gate: () => Promise.resolve(GATE_PASSED) }) });
+    const actor = { kind: 'staff', id: 'acc-9', storeId, scopes: new Set<never>() } as const;
+
+    const live = await port.version?.(storeId, savedId(v1));
+    expect(Object.keys(live?.binaries ?? {})).toEqual(['assets/logo.png']);
+    expect(live?.files['layout/theme.liquid']).toContain('<!-- one -->');
+    expect(await port.version?.(storeId, '00000000-0000-7000-8000-000000000000')).toBeUndefined();
+
+    expect(await port.restore(actor, { versionId: savedId(v1), base: savedId(v1) })).toEqual({ ok: false, reason: 'draft_moved' });
+    expect(await port.restore(actor, { versionId: '00000000-0000-7000-8000-000000000000', base: savedId(v2) })).toEqual({ ok: false, reason: 'not_found' });
+    const restored = await port.restore(actor, { versionId: savedId(v1), base: savedId(v2) });
+    expect(restored).toMatchObject({ ok: true, status: 'passed' });
+    const history = await port.history(actor);
+    expect(history[0]).toMatchObject({ working: true, provenance: { source: 'restore', actorKind: 'staff', actorId: 'acc-9' } });
   });
 });
 

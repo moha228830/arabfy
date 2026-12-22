@@ -21,7 +21,7 @@ import { KERNEL_MESSAGES, createMessageCatalog, messageFor, pickLanguage, type L
 import { mergeMessages } from '../../../kernel/http/merge-messages.ts';
 import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
 import { fromOtherSite } from '../../../kernel/http/same-origin.ts';
-import { storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
+import { previewOrigin, storeOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
 import type { CartResult } from '../application/cart.ts';
 import type { StorefrontCheckout } from '../application/service.ts';
 import { CART_IDLE_DAYS } from '../application/sweeper.ts';
@@ -86,12 +86,17 @@ const ACTIONS: Readonly<Record<'add' | 'change' | 'update', Action>> = {
     checkout.updateCart({ subdomain, token, updates: (fields.all('updates[]').length > 0 ? fields.all('updates[]') : fields.all('updates')).map(integerOf) }),
 };
 
+/** The origin a cart change must come from: the address's own. A preview address keeps its cart apart from the store's (the cookie is host-only). */
+function ownOrigin(urls: UrlConfig, host: { readonly kind: 'store'; readonly subdomain: string } | { readonly kind: 'preview'; readonly token: string; readonly subdomain: string }): string {
+  return host.kind === 'store' ? storeOrigin(urls, host.subdomain) : previewOrigin(urls, host.token, host.subdomain);
+}
+
 function doorFor(deps: StorefrontCartDeps, action: keyof typeof ACTIONS): (request: FastifyRequest, reply: FastifyReply) => Promise<FastifyReply> {
   return async (request, reply) => {
     const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
-    if (host.kind !== 'store') return plain(reply, 404, 'Not found');
-    // A cart changed from a page of another origin (another store included): refused.
-    if (fromOtherSite(request, storeOrigin(deps.urls, host.subdomain))) return plain(reply, 403, 'Forbidden');
+    if (host.kind !== 'store' && host.kind !== 'preview') return plain(reply, 404, 'Not found');
+    // A cart changed from a page of another origin (another store included): refused. A preview address is its own origin.
+    if (fromOtherSite(request, ownOrigin(deps.urls, host))) return plain(reply, 403, 'Forbidden');
     const fields = fieldsOf(request.body);
     try {
       const result = await ACTIONS[action](deps.checkout, host.subdomain, cookieValue(request.headers.cookie), fields);
@@ -126,7 +131,7 @@ export function storefrontCartRoutes(deps: StorefrontCartDeps): FastifyPluginAsy
 
     app.get('/cart.json', async (request, reply) => {
       const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
-      if (host.kind !== 'store') return plain(reply, 404, 'Not found');
+      if (host.kind !== 'store' && host.kind !== 'preview') return plain(reply, 404, 'Not found');
       try {
         const result = await deps.checkout.readCart({ subdomain: host.subdomain, token: cookieValue(request.headers.cookie) });
         if (result.token !== undefined) reply.header('set-cookie', buildSetCookie({ kind: 'cart', name: 'cart', value: result.token, maxAgeSeconds: COOKIE_SECONDS }).value);

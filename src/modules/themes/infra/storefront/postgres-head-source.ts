@@ -8,6 +8,7 @@ import type { HeadFacts, HeadSource, SubjectFacts } from '../../application/stor
 import type { HandleSubject } from '../../application/storefront/routes.ts';
 import { LOCALES, type Locale } from '../../domain/contract.ts';
 import { safeText } from '../data/locale-text.ts';
+import { viewsFor } from '../data/views.ts';
 import { collectionSubject, pageSubject, productSubject } from './head-subjects.ts';
 
 const HANDLE_MAX = 255;
@@ -34,9 +35,10 @@ function shopFacts(row: ProfileRow): HeadFacts['shop'] {
   };
 }
 
-function subjectOf(tx: Tx, kind: HandleSubject, handle: string): Promise<SubjectFacts> {
-  if (kind === 'product') return productSubject(tx, handle);
-  return kind === 'collection' ? collectionSubject(tx, handle) : pageSubject(tx, handle);
+function subjectOf(tx: Tx, kind: HandleSubject, handle: string, suggestions: boolean): Promise<SubjectFacts> {
+  const views = viewsFor(suggestions);
+  if (kind === 'product') return productSubject(tx, handle, views);
+  return kind === 'collection' ? collectionSubject(tx, handle, views) : pageSubject(tx, handle, views);
 }
 
 export function createPostgresHeadSource(db: Database): HeadSource {
@@ -65,7 +67,7 @@ export function createPostgresHeadSource(db: Database): HeadSource {
         const handle = safeText(ask.handle, HANDLE_MAX);
         if (handle === undefined) return { revision, shop, subject: { status: 'missing' }, publishedVersionId };
 
-        const subject = await subjectOf(tx, ask.kind, handle);
+        const subject = await subjectOf(tx, ask.kind, handle, options.suggestions);
         return { revision, shop, subject, publishedVersionId };
       }),
   };

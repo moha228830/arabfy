@@ -4,9 +4,12 @@
 // can look, preview and take pictures, and the save answers `theme_editor.unavailable`.
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
+import type { CatalogService } from '../modules/catalog/index.ts';
+import type { ContentService } from '../modules/content/index.ts';
 import type { RoutePlugin } from '../kernel/http/routes.ts';
 import type { UrlConfig } from '../kernel/http/urls.ts';
 import { createPreviewTokens } from '../modules/themes/application/preview-token.ts';
+import { createEditorFacts, createEditorSuggestions } from './theme-editor-extras.ts';
 import { createThemeEditor, createUploadStage, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
 import { themeEditorRoutes } from '../modules/themes/http/theme-editor-routes.ts';
 import { createPostgresBuildJobActivity } from '../modules/themes/infra/postgres-build-job-activity.ts';
@@ -14,7 +17,19 @@ import { createPostgresEditorHeads } from '../modules/themes/infra/postgres-edit
 import { createPostgresEditorPreviews } from '../modules/themes/infra/postgres-editor-previews.ts';
 import { createPostgresPreviewTokenStore } from '../modules/themes/infra/postgres-preview-tokens.ts';
 
-export function composeThemeEditor(input: { readonly db: Database; readonly urls: UrlConfig; readonly clock: Clock; readonly draft?: ThemeEditorDraftPort; readonly heads?: ThemeEditorHeads }): readonly RoutePlugin[] {
+export interface ThemeEditorComposition {
+  readonly db: Database;
+  readonly urls: UrlConfig;
+  readonly clock: Clock;
+  readonly draft?: ThemeEditorDraftPort;
+  readonly heads?: ThemeEditorHeads;
+  /** The data modules the approval window reads the AI's drafts from, and the way to name a member. */
+  readonly catalog: CatalogService;
+  readonly content: ContentService;
+  readonly emailsOf: (accountIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+}
+
+export function composeThemeEditor(input: ThemeEditorComposition): readonly RoutePlugin[] {
   const { db, urls, clock, draft, heads } = input;
   const editor = createThemeEditor({
     // The working draft's head when the studio is composed; the older stand-in (newest passed, else published) otherwise.
@@ -23,6 +38,8 @@ export function composeThemeEditor(input: { readonly db: Database; readonly urls
     jobs: createPostgresBuildJobActivity(db),
     stage: createUploadStage({ clock }),
     ...(draft === undefined ? {} : { draft }),
+    suggestions: createEditorSuggestions({ catalog: input.catalog, content: input.content }),
+    facts: createEditorFacts({ db, emailsOf: input.emailsOf }),
   });
   return [themeEditorRoutes({ editor })];
 }

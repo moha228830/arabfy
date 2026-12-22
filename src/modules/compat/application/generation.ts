@@ -38,7 +38,13 @@ function positionOf(entry: JobWithEvents): number {
     case 'gating': return 2;
     case 'succeeded': return 4;
     case 'failed': case 'timed_out': case 'cancelled': return entry.events.some((event) => event.kind === 'gate_result') ? 2 : 1;
+    default: return assertNever(entry.job.state);
   }
+}
+
+/** A state added to the job without a place here is a compile error, not a silent step. */
+function assertNever(state: never): never {
+  throw new Error(`a job state the task list does not know: ${String(state)}`);
 }
 
 /** The task list of the latest job while it works or after it failed; nothing for a job that ended well or was stopped. */

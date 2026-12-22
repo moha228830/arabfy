@@ -42,6 +42,11 @@ export interface SaveOntoOptions {
   readonly versionId?: string;
 }
 
+export interface RestoreOptions {
+  /** The head the person was looking at: the restore is refused with `draft_moved` if the head is another one by the time it lands. */
+  readonly base?: string;
+}
+
 export type RestoreResult = SaveOntoResult | { readonly ok: false; readonly reason: 'not_found' };
 
 export type PublishHeadResult =
@@ -64,7 +69,7 @@ export interface WorkingDraft {
   /** Empties the working draft. The versions stay in the history; the published one is untouched. */
   discard(storeId: string): Promise<void>;
   /** A new version copied from an old one (files and pictures) on top of the head, as the working draft. Never publishes. */
-  restore(storeId: string, oldVersionId: string, actor: Omit<Provenance, 'source'>): Promise<RestoreResult>;
+  restore(storeId: string, oldVersionId: string, actor: Omit<Provenance, 'source'>, options?: RestoreOptions): Promise<RestoreResult>;
   history(storeId: string, limit?: number): Promise<readonly HistoryEntry[]>;
 }
 
@@ -143,14 +148,15 @@ export function createWorkingDraft(deps: WorkingDraftDeps): WorkingDraft {
         await tx.setWorkingId(undefined);
       });
     },
-    async restore(storeId, oldVersionId, actor) {
+    async restore(storeId, oldVersionId, actor, options = {}) {
       const old = await store.inTransaction(storeId, (tx) => tx.version(oldVersionId));
       // A draft was never finished and a failed version never passed: neither is something to go back to.
       if (old === undefined || !(old.status === 'passed' || old.status === 'published' || old.status === 'superseded')) return { ok: false, reason: 'not_found' };
       const theme = await loadStoredTheme(versions, storeId, oldVersionId);
       if (theme === undefined) return { ok: false, reason: 'not_found' };
       const current = await head(storeId);
-      return saveOnto(storeId, current?.versionId, theme, { ...actor, source: 'restore' });
+      // A caller that names its base is held to it: saveOnto refuses when the head is another one, before the gate and again under the lock.
+      return saveOnto(storeId, options.base ?? current?.versionId, theme, { ...actor, source: 'restore' });
     },
     async history(storeId, limit = HISTORY_LIMIT) {
       const [rows, working] = await Promise.all([versions.history(storeId, limit), store.inTransaction(storeId, (tx) => tx.workingId())]);

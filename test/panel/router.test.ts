@@ -35,6 +35,15 @@ const CASES: readonly (readonly [string, Route])[] = [
   [`#/stores/${S}/orders?show=collected`, { screen: 'orders', storeId: S, preset: 'collected' }],
 ];
 
+describe('the customizer address', () => {
+  it('carries the preview bar word, and only publish or discard', () => {
+    expect(parseHash('#/stores/abc/customize?confirm=publish')).toEqual({ screen: 'customize', storeId: 'abc', confirm: 'publish' });
+    expect(parseHash('#/stores/abc/customize?confirm=discard')).toEqual({ screen: 'customize', storeId: 'abc', confirm: 'discard' });
+    expect(parseHash('#/stores/abc/customize?confirm=delete')).toEqual({ screen: 'customize', storeId: 'abc' });
+    expect(parseHash('#/stores/abc/customize')).toEqual({ screen: 'customize', storeId: 'abc' });
+  });
+});
+
 describe('parseHash and hashOf', () => {
   for (const [hash, route] of CASES) {
     it(`reads ${hash}`, () => {

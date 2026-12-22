@@ -80,6 +80,8 @@ export interface HeadFacts {
 export interface HeadOptions {
   /** Also read which version is published, in the same snapshot (a store address; a preview names its own version). */
   readonly publishedVersion: boolean;
+  /** Also find what the AI suggested and the merchant has not approved (a preview address only, spec 11.4.1). */
+  readonly suggestions: boolean;
 }
 
 /** The few published facts the engine's own head needs, read in one short snapshot. */

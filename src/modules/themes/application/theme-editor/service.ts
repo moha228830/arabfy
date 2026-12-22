@@ -7,10 +7,12 @@ import { AppError } from '../../../../kernel/errors.ts';
 import { requireScope, type Actor } from '../../../../kernel/actor.ts';
 import { LIMITS } from '../../domain/contract.ts';
 import { checkEdit, type ThemeEdit } from '../../domain/editor/edit.ts';
+import { summarizeChanges, type ChangeSummary } from '../../domain/editor/changes.ts';
 import { checkThemeImage } from '../../domain/editor/image.ts';
 import { buildEditorView, type EditorView } from '../../domain/editor/view.ts';
 import type { GateProblem } from '../../domain/gate-types.ts';
-import type { DraftPublishResult, EditorBuildActivity, EditorHead, EditorPreviewAddress, ThemeEditorDraftPort, ThemeEditorHeads, ThemeEditorPreviews } from './ports.ts';
+import type { VersionActorKind, VersionSource } from '../../domain/provenance.ts';
+import type { ApprovedSuggestions, DraftPublishResult, EditorBuildActivity, EditorFacts, EditorHead, EditorPreviewAddress, EditorSuggested, EditorSuggestions, ThemeEditorDraftPort, ThemeEditorHeads, ThemeEditorPreviews } from './ports.ts';
 import type { UploadStage } from './upload-stage.ts';
 
 /** The most bytes an upload's body may have: the picture limit, and a little over so a picture just over it is told why. */
@@ -39,13 +41,57 @@ export interface SavedDraft {
   readonly problems: readonly GateProblem[];
 }
 
+/** One row of the history the screen draws: who and how are facts, the words for them are the screen's. */
+export interface HistoryItem {
+  readonly id: string;
+  readonly status: 'draft' | 'passed' | 'failed' | 'published' | 'superseded';
+  readonly createdAt: string;
+  readonly source: VersionSource;
+  readonly actorKind: VersionActorKind;
+  /** The caller made it: the screen says «تعديلك», not a name. */
+  readonly mine: boolean;
+  /** Who a staff member is, given only to the owner (an address is not for a colleague to read). */
+  readonly actorLabel: string | null;
+  readonly summary: string | null;
+  /** The working draft's head. */
+  readonly working: boolean;
+  /** The live version. */
+  readonly live: boolean;
+}
+
+export interface History {
+  readonly timeZone: string;
+  readonly items: readonly HistoryItem[];
+}
+
+export interface ChangesView {
+  /** The working draft's head, which a publish names; absent when there is no draft. */
+  readonly versionId: string | null;
+  readonly summary: ChangeSummary;
+  readonly suggested: EditorSuggested;
+}
+
+export interface PublishInput {
+  readonly versionId: string;
+  /** The AI's draft products (by id) and pages (by handle) the merchant chose to approve with the design. */
+  readonly approve?: { readonly products: readonly string[]; readonly pages: readonly string[] } | undefined;
+}
+
+export interface Published {
+  readonly versionId: string;
+  readonly approved: ApprovedSuggestions;
+}
+
 export interface ThemeEditor {
   state(actor: Actor): Promise<EditorState>;
   stageUpload(actor: Actor, file: { readonly bytes: Uint8Array; readonly filename: string }): Promise<StagedUpload>;
   preview(actor: Actor, versionId: string): Promise<EditorPreviewAddress>;
   saveDraft(actor: Actor, input: { readonly base: string; readonly edit: ThemeEdit }): Promise<SavedDraft>;
-  publish(actor: Actor, versionId: string): Promise<{ readonly versionId: string }>;
+  publish(actor: Actor, input: PublishInput): Promise<Published>;
   discard(actor: Actor): Promise<void>;
+  history(actor: Actor): Promise<History>;
+  restore(actor: Actor, input: { readonly versionId: string; readonly base: string }): Promise<SavedDraft>;
+  changes(actor: Actor): Promise<ChangesView>;
 }
 
 export interface ThemeEditorDeps {
@@ -55,7 +101,14 @@ export interface ThemeEditorDeps {
   readonly stage: UploadStage;
   /** The working draft's save, publish and discard. Absent until that step is plugged in. */
   readonly draft?: ThemeEditorDraftPort;
+  /** The AI's draft products and pages, to approve with the design. Absent: the window shows only the design. */
+  readonly suggestions?: EditorSuggestions;
+  /** The store's clock and its members' labels, for the history. Absent: the history is in UTC and names no one. */
+  readonly facts?: EditorFacts;
 }
+
+const NOTHING_APPROVED: ApprovedSuggestions = { products: 0, pages: 0, failed: 0 };
+const NOTHING_SUGGESTED: EditorSuggested = { products: [], pages: [] };
 
 export function createThemeEditor(deps: ThemeEditorDeps): ThemeEditor {
   async function headOf(storeId: string): Promise<EditorHead> {
@@ -112,18 +165,77 @@ export function createThemeEditor(deps: ThemeEditorDeps): ThemeEditor {
       return { versionId: result.versionId, status: result.status, problems: result.problems };
     },
 
-    async publish(actor, versionId) {
+    async publish(actor, input) {
       const port = await changing(actor);
-      const result = await port.publish(actor, { versionId });
+      const result = await port.publish(actor, { versionId: input.versionId });
       if (!result.ok) throw refusal(result);
-      return { versionId: result.versionId };
+      return { versionId: result.versionId, approved: await approving(actor, input.approve) };
     },
 
     async discard(actor) {
       const port = await changing(actor);
       await port.discard(actor);
     },
+
+    async history(actor) {
+      requireScope(actor, actor.storeId, 'read_themes');
+      if (deps.draft === undefined) throw new AppError('unavailable', 'theme_editor.unavailable');
+      const entries = await deps.draft.history(actor);
+      const staff = actor.kind === 'owner' ? [...new Set(entries.filter((e) => e.provenance.actorKind === 'staff' && e.provenance.actorId !== undefined).map((e) => e.provenance.actorId ?? ''))] : [];
+      const labels = deps.facts === undefined || staff.length === 0 ? new Map<string, string>() : await deps.facts.labels(actor.storeId, staff);
+      return {
+        timeZone: (await deps.facts?.timeZone(actor.storeId)) ?? 'UTC',
+        items: entries.map((entry): HistoryItem => ({
+          id: entry.id,
+          status: entry.status,
+          createdAt: entry.createdAt.toISOString(),
+          source: entry.provenance.source,
+          actorKind: entry.provenance.actorKind,
+          mine: entry.provenance.actorId === actor.id && entry.provenance.actorKind !== 'ai_job',
+          actorLabel: entry.provenance.actorId === undefined ? null : (labels.get(entry.provenance.actorId) ?? null),
+          summary: entry.provenance.summary ?? null,
+          working: entry.working,
+          live: entry.status === 'published',
+        })),
+      };
+    },
+
+    async restore(actor, input) {
+      const port = await changing(actor);
+      const head = await headOf(actor.storeId);
+      // The cheap early refusal; the port holds the restore to the same base under the store's lock.
+      if (head.versionId !== input.base) throw new AppError('conflict', 'theme.draft_moved');
+      const result = await port.restore(actor, input);
+      if (!result.ok) throw result.reason === 'draft_moved' ? new AppError('conflict', 'theme.draft_moved') : new AppError('not_found', 'theme_editor.version_not_found');
+      return { versionId: result.versionId, status: result.status, problems: result.problems };
+    },
+
+    async changes(actor) {
+      requireScope(actor, actor.storeId, 'read_themes');
+      const head = await headOf(actor.storeId);
+      const read = deps.heads.version?.bind(deps.heads);
+      if (read === undefined) throw new AppError('unavailable', 'theme_editor.unavailable');
+      const suggested = (await deps.suggestions?.list(actor)) ?? NOTHING_SUGGESTED;
+      if (head.kind !== 'working') {
+        return { versionId: null, summary: summarizeChanges({ files: head.files, binaries: {} }, { files: head.files, binaries: {} }), suggested };
+      }
+      const draft = await read(actor.storeId, head.versionId);
+      if (draft === undefined) throw new AppError('not_found', 'theme_editor.version_not_found');
+      const live = head.publishedId === undefined ? undefined : await read(actor.storeId, head.publishedId);
+      return { versionId: head.versionId, summary: summarizeChanges({ files: live?.files, binaries: live?.binaries ?? {} }, draft), suggested };
+    },
   };
+
+  /** Approves what the merchant chose, and only what is on the list the merchant was shown: never an id of his own making. */
+  async function approving(actor: Actor, chosen: PublishInput['approve']): Promise<ApprovedSuggestions> {
+    if (chosen === undefined || deps.suggestions === undefined || chosen.products.length + chosen.pages.length === 0) return NOTHING_APPROVED;
+    const listed = await deps.suggestions.list(actor);
+    const products = chosen.products.filter((id) => listed.products.some((item) => item.id === id));
+    const pages = chosen.pages.filter((handle) => listed.pages.some((item) => item.handle === handle));
+    const unlisted = chosen.products.length - products.length + (chosen.pages.length - pages.length);
+    const done = products.length + pages.length === 0 ? NOTHING_APPROVED : await deps.suggestions.approve(actor, { products, pages });
+    return { ...done, failed: done.failed + unlisted };
+  }
 }
 
 function refusal(result: Exclude<DraftPublishResult, { ok: true }>): AppError {

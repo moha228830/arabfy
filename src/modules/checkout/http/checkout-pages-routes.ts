@@ -28,6 +28,7 @@ import type { CheckoutView } from '../application/sessions.ts';
 import { checkoutPageHtml } from './checkout-page-html.ts';
 import { fieldsOf } from './form-fields.ts';
 import { cookieValue, escapeRegExp, fromOtherSite, installFormParser, paramText, queryText, typedOf } from './pages-request.ts';
+import { refusePreviewCheckout } from './preview-refusal.ts';
 import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
 import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
 import { trackingRoutes } from './tracking-routes.ts';
@@ -84,6 +85,8 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       reply.header('cache-control', 'no-store');
       setStorefrontHeaders(reply, urls);
       const host = classifyHost(normalizeHostHeader(request.headers.host), urls);
+      // A preview address makes no order, whatever its page's button did (spec 11.4.1, EDT-10).
+      if (host.kind === 'preview') return refusePreviewCheckout(request, reply, urls, deps.messages);
       if (host.kind !== 'store') return plain(reply, 404, 'Not found');
       // A checkout started from a page of another origin (another store included): refused.
       if (fromOtherSite(request, storeOrigin(urls, host.subdomain))) return plain(reply, 403, 'Forbidden');

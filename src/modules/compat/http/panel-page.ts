@@ -13,6 +13,12 @@ export interface PanelPageOptions {
   readonly distRoot: string;
   /** The origin pictures are served from (media.<stores domain>), the one origin besides its own the panel may load from. */
   readonly mediaOrigin?: string;
+  /**
+   * The one source the customizer's preview frame and the theme pictures in its thumbnails come from: a host
+   * pattern below the stores domain, as `previewFrameSource(urls)` writes it (`https://*.stores.example`). Absent
+   * in a page that has no preview, which then frames nothing.
+   */
+  readonly previewFrameSource?: string;
 }
 
 interface Served {
@@ -35,6 +41,8 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'no-cache';
+/** A scheme, one wildcard label, then a stores domain of at least two labels: never `*`, never a whole TLD. */
+const FRAME_SOURCE = /^https?:\/\/\*\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?$/iu;
 const ORIGIN = /^https?:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/iu;
 
 const etagOf = (bytes: Buffer): string => `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`;
@@ -63,8 +71,9 @@ function inlineProblem(html: string): string | undefined {
   return undefined;
 }
 
-export function panelPolicy(mediaOrigin: string | undefined): string {
-  const images = ["'self'", 'data:', 'blob:', ...(mediaOrigin === undefined ? [] : [mediaOrigin])].join(' ');
+export function panelPolicy(mediaOrigin: string | undefined, previewFrameSource?: string): string {
+  // Theme pictures in the customizer's thumbnails are read from the preview host, so the one source serves both.
+  const images = ["'self'", 'data:', 'blob:', ...(mediaOrigin === undefined ? [] : [mediaOrigin]), ...(previewFrameSource === undefined ? [] : [previewFrameSource])].join(' ');
   return [
     "default-src 'none'",
     "script-src 'self'",
@@ -72,6 +81,7 @@ export function panelPolicy(mediaOrigin: string | undefined): string {
     "font-src 'self'",
     "connect-src 'self'",
     `img-src ${images}`,
+    ...(previewFrameSource === undefined ? [] : [`frame-src ${previewFrameSource}`]),
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -84,7 +94,10 @@ export function panelPage(options: PanelPageOptions): RoutePlugin {
     if (options.mediaOrigin !== undefined && !ORIGIN.test(options.mediaOrigin)) {
       throw new Error(`panelPage: mediaOrigin must be a bare origin such as https://media.example.com, got ${JSON.stringify(options.mediaOrigin)}`);
     }
-    const policy = panelPolicy(options.mediaOrigin);
+    if (options.previewFrameSource !== undefined && !FRAME_SOURCE.test(options.previewFrameSource)) {
+      throw new Error(`panelPage: previewFrameSource must be one wildcard host below the stores domain such as https://*.example.com, got ${JSON.stringify(options.previewFrameSource)}`);
+    }
+    const policy = panelPolicy(options.mediaOrigin, options.previewFrameSource);
     const html = await readFile(join(options.distRoot, 'index.html'), 'utf8').catch((error: unknown) => {
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT') throw new Error(`panelPage: no build in ${options.distRoot}; run pnpm build:panel first`);
       throw error;

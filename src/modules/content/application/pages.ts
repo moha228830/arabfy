@@ -72,6 +72,12 @@ export async function createPage(ctx: ContentContext, actor: Actor | undefined, 
   });
 }
 
+/** The pages the AI made and nobody has approved yet, for the approval window. */
+export async function listAiDraftPages(ctx: ContentContext, actor: Actor | undefined, limit: number): Promise<readonly PageView[]> {
+  const who = guard(actor, 'read_content');
+  return ctx.repository.inStore(who.storeId, async (tx) => (await tx.aiDraftPages(limit)).map(viewOf));
+}
+
 export async function updatePage(ctx: ContentContext, actor: Actor | undefined, handle: string, input: PageInput): Promise<PageView> {
   const who = guard(actor, 'write_content', { ai: true });
   return ctx.repository.inStore(who.storeId, async (tx) => {

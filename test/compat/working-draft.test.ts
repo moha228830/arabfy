@@ -1,6 +1,7 @@
 // Spec 11.4.1 on nobel's page: it shows and publishes the WORKING DRAFT (the head every edit meets on), not "the
 // newest passed version"; and a job keeps the page language the merchant asked in. Over the fake studio, like the
 // other editor route tests. What the working draft itself does is in test/themes/working-draft.test.ts.
+import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixedClock } from '../../src/kernel/clock.ts';
 import { compatRoutes, installAttachmentBody } from '../../src/modules/compat/http/routes.ts';
@@ -80,7 +81,7 @@ describe('a job keeps the language of the page it was asked in', () => {
   it('the chat answers in the stored language even when the request text is in the other one', async () => {
     await call('POST', `${base}/prompt`, { text: 'متجر عطور', ui: 'en' });
     studio.move(studio.jobs[0]?.id ?? '', 'running', { kind: 'step', payload: { text: 'tool', tool: 'check_theme' } });
-    const messages = field((await call('GET', `${base}/state`)).body, 'messages') as readonly { role: string; text: string }[];
+    const messages = z.array(z.object({ role: z.string(), text: z.string() }).loose()).parse(field((await call('GET', `${base}/state`)).body, 'messages'));
     const said = messages.filter((m) => m.role === 'tool').map((m) => m.text);
     expect(said.length).toBeGreaterThan(0);
     // The merchant's own Arabic words stay as he wrote them; the step the platform shows is English.

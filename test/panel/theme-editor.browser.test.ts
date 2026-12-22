@@ -80,9 +80,10 @@ beforeAll(async () => {
   page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  // The panel's own policy lets no frame open (the engine's preview step widens it); that refusal is not what is asked here.
+  // Nothing is ignored but a refused request the double answers on purpose (400, 409, 503, or a 404 on a theme image it invents). A frame
+  // or a picture the panel's own policy refuses is a console error and fails the run (task: the preview is allowed in).
   page.on('console', (message) => {
-    if (message.type() === 'error' && !/frame|Content Security Policy|status of [45]\d\d/u.test(message.text())) problems.push(`console: ${message.text()}`);
+    if (message.type() === 'error' && !/status of [45]\d\d/u.test(message.text())) problems.push(`console: ${message.text()}`);
   });
   await page.route(/\/v1\/stores\/[^/]+\/theme-editor/u, async (route) => {
     const request = route.request();
@@ -92,7 +93,7 @@ beforeAll(async () => {
     if (method === 'POST' && path === '/preview') {
       const { versionId } = VERSION.parse(JSON.parse(request.postData() ?? '{}'));
       double.previews.push(versionId);
-      return json(route, 200, { origin: `http://aaaaaaaaaaaaaaaaaaaa--shop.stores.localhost:1`, expiresAt: '2030-01-01T00:00:00.000Z' });
+      return json(route, 200, { origin: rig.previewOrigin, expiresAt: '2030-01-01T00:00:00.000Z' });
     }
     if (method === 'PUT' && path === '/draft') {
       double.saves.push(SAVE.parse(JSON.parse(request.postData() ?? '{}')));
@@ -102,9 +103,12 @@ beforeAll(async () => {
       double.uploads += 1;
       return json(route, 201, { path: 'assets/hero-1a2b3c4d.png', name: 'hero-1a2b3c4d.png', width: 4, height: 3, bytes: PNG.length });
     }
+    if (method === 'GET' && path === '/changes') {
+      return json(route, 200, { versionId: V2, summary: { changed: false, sections: { added: [], removed: [], reordered: [], hidden: [], shown: [] }, settings: { count: 0, names: [] }, images: { added: [], changed: [], removed: [] } }, suggested: { products: [], pages: [] } });
+    }
     if (method === 'POST' && path === '/publish') {
       double.publishes.push(VERSION.parse(JSON.parse(request.postData() ?? '{}')).versionId);
-      return json(route, 200, { versionId: V2 });
+      return json(route, 200, { versionId: V2, approved: { products: 0, pages: 0, failed: 0 } });
     }
     if (method === 'DELETE' && path === '/draft') {
       double.discards += 1;
@@ -183,9 +187,20 @@ describe('Arabic, on a desktop', () => {
     expect(await page.locator('[data-section="about"]').textContent()).toContain('مخفي');
     expect(await page.locator('html').getAttribute('dir')).toBe('rtl');
     await expect.poll(() => [...new Set(double.previews)]).toEqual([V1]);
-    expect(await page.locator('.cz-stage iframe').getAttribute('src')).toMatch(/^http:\/\/aaaaaaaaaaaaaaaaaaaa--shop\.stores\.localhost:1\/\?lang=ar$/u);
+    expect(await page.locator('.cz-stage iframe').getAttribute('src')).toBe(`${rig.previewOrigin}/?lang=ar`);
     await noHorizontalScroll();
     await page.screenshot({ path: `${SHOTS}customize-list.ar.png`, fullPage: true });
+  });
+
+  it('loads the preview host in the frame under the panel policy, with no policy refusal', async () => {
+    await open();
+    await page.waitForSelector('.cz-stage iframe');
+    const frame = page.frameLocator('.cz-stage iframe');
+    await frame.locator('h1').waitFor();
+    expect(await frame.locator('h1').textContent()).toBe('preview host');
+    const policy = await page.evaluate(async () => (await fetch('/panel/')).headers.get('content-security-policy'));
+    expect(policy).toContain(`frame-src ${new URL(rig.previewOrigin).protocol}//*.stores.localhost`);
+    expect(problems.filter((line) => /Content Security Policy|Refused to/u.test(line))).toEqual([]);
   });
 
   it('reorders by the buttons, hides, and saves one draft that starts from the version it opened on', async () => {
@@ -345,14 +360,15 @@ describe('publishing and discarding a working draft', () => {
     double.get = { status: 200, body: editorBody({ base: { versionId: V2, kind: 'working', publishedId: V1 } }) };
   });
 
-  it('publishes the draft after a question, and not while there are unsaved changes', async () => {
+  it('publishes the draft from the approval window, and not while there are unsaved changes', async () => {
     await open();
     expect(await page.locator('[data-base]').getAttribute('data-base')).toBe('working');
     await page.getByRole('button', { name: 'انقل البطل للأسفل' }).first().click();
     expect(await page.getByRole('button', { name: 'انشر' }).isDisabled()).toBe(true);
     await page.getByRole('button', { name: 'تراجع عن التعديلات' }).click();
     await page.getByRole('button', { name: 'انشر' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'نعم، انشر' }).click();
+    expect(double.publishes).toEqual([]);
+    await page.getByRole('dialog', { name: 'مراجعة قبل النشر' }).getByRole('button', { name: 'انشر الآن' }).click();
     await expect.poll(() => double.publishes).toEqual([V2]);
   });
 

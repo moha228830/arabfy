@@ -4,7 +4,10 @@
 //   POST    ../preview         read_themes   a preview address for a version of the store
 //   PUT     ../draft           write_themes  an edit that started from `base`, saved as the working draft
 //   DELETE  ../draft           write_themes  discard the working draft
-//   POST    ../publish         write_themes  publish the working draft's head
+//   POST    ../publish         write_themes  publish the working draft's head, with the AI's draft products and pages the merchant approved
+//   GET     ../history         read_themes   every version of the store with who made it and how
+//   POST    ../restore         write_themes  a new working draft copied from an old version, on top of `base`; never publishes
+//   GET     ../changes         read_themes   what publishing the working draft would change, and the AI's drafts to approve with it
 // A platform admin holds read scopes only, so it can look and never change. Every non-GET call is written to the audit log by the server.
 import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
@@ -31,6 +34,10 @@ const EDIT = z.strictObject({
 });
 const DRAFT = z.strictObject({ base: UUID, edit: EDIT });
 const VERSION = z.strictObject({ versionId: UUID });
+/** A page's handle as the content module accepts it (it may be Arabic): no space, slash, query mark, hash or percent. */
+const HANDLE = z.string().min(1).max(200).regex(/^[^\s/?#%]+$/u);
+const PUBLISH = z.strictObject({ versionId: UUID, approve: z.strictObject({ products: z.array(UUID).max(200), pages: z.array(HANDLE).max(200) }).optional() });
+const RESTORE = z.strictObject({ versionId: UUID, base: UUID });
 const NAME_MAX = 255;
 
 function filenameOf(header: string | string[] | undefined): string {
@@ -68,6 +75,9 @@ export function themeEditorRoutes({ editor }: ThemeEditorRoutesDeps): RoutePlugi
     routes.delete(`${BASE}/draft`, WRITE, async ({ actor }) => {
       await editor.discard(actor);
     });
-    routes.post(`${BASE}/publish`, WRITE, ({ actor, request }) => editor.publish(actor, parseInput(VERSION, request.body).versionId));
+    routes.post(`${BASE}/publish`, WRITE, ({ actor, request }) => editor.publish(actor, parseInput(PUBLISH, request.body)));
+    routes.get(`${BASE}/history`, READ, ({ actor }) => editor.history(actor));
+    routes.post(`${BASE}/restore`, WRITE, ({ actor, request }) => editor.restore(actor, parseInput(RESTORE, request.body)));
+    routes.get(`${BASE}/changes`, READ, ({ actor }) => editor.changes(actor));
   };
 }

@@ -17,6 +17,8 @@ export interface ThemeAccess {
   translations(locale: Locale): unknown;
   /** True when a template reads `collections` as a whole list (not only by handle). */
   readonly usesBareCollections: boolean;
+  /** True when a template reads `.suggested` itself: the engine then adds no badge to a suggestion's title. */
+  readonly readsSuggested: boolean;
 }
 
 /** What a render needs from its request: everything but the theme's files, which the engine already holds. */
@@ -78,6 +80,15 @@ export class RenderEnv {
     this.request = request;
     this.data = data;
     this.theme = theme;
+  }
+
+  /**
+   * What a suggestion's title reads as. A theme that draws its own badge from `.suggested` gets the plain title;
+   * any other theme gets «مقترح · » / "Suggested · " in front of it, so the marker shows whatever the theme prints.
+   */
+  titleOf(title: string, suggested: boolean | undefined): string {
+    if (suggested !== true || this.theme.readsSuggested) return title;
+    return `${this.request.locale === 'ar' ? 'مقترح' : 'Suggested'} · ${title}`;
   }
 
   charge(): void {

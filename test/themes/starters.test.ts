@@ -210,12 +210,34 @@ describe('applying a starter to a store', () => {
     const s = await fresh('start-twice');
     const first = await starters.applyStarter(input(s.id, 'base'));
     expect(first).toMatchObject({ ok: true, published: true });
-    const second = await starters.applyStarter(input(s.id, 'restaurant'));
+    const second = await starters.applyStarter({ ...input(s.id, 'restaurant'), confirmReplace: true });
     expect(second).toMatchObject({ ok: true, published: false });
     const firstId = first.ok ? first.themeVersionId : '';
     const secondId = second.ok ? second.themeVersionId : '';
     expect(await statusOf(td, s.id, firstId)).toBe('published');
     expect(await statusOf(td, s.id, secondId)).toBe('passed');
+  });
+
+  // Spec 11.4.1: «البدء من قالب لمتجر منشور ينشئ مسودة عمل من القالب بعد تحذير صريح». The warning is the caller's to show;
+  // the answer to it travels as `confirmReplace`, and without it nothing is checked, saved or replaced.
+  it('on a store that is live, asks for the merchant confirmation first and writes nothing without it', async () => {
+    const s = await fresh('start-confirm');
+    const first = await starters.applyStarter(input(s.id, 'base'));
+    const gateRunsBefore = gateSeen.length;
+    const versionsBefore = await td.admin.query<{ n: string }>('SELECT count(*)::text AS n FROM theme_versions WHERE store_id = $1', [s.id]);
+
+    expect(await starters.applyStarter(input(s.id, 'restaurant'))).toEqual({ ok: false, reason: 'confirm_required' });
+    expect(await starters.applyStarter({ ...input(s.id, 'restaurant'), confirmReplace: false })).toEqual({ ok: false, reason: 'confirm_required' });
+
+    expect(gateSeen).toHaveLength(gateRunsBefore);
+    const versionsAfter = await td.admin.query<{ n: string }>('SELECT count(*)::text AS n FROM theme_versions WHERE store_id = $1', [s.id]);
+    expect(versionsAfter.rows[0]?.n).toBe(versionsBefore.rows[0]?.n);
+    expect(await versions.publishedId(s.id)).toBe(first.ok ? first.themeVersionId : '');
+  });
+
+  it('does not ask a store that has nothing live yet: its first theme goes live as before', async () => {
+    const s = await fresh('start-first');
+    expect(await starters.applyStarter(input(s.id, 'base'))).toMatchObject({ ok: true, published: true });
   });
 
   it('refuses an unknown starter, including one that tries to leave the themes folder', async () => {

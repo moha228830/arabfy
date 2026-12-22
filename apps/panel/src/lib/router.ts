@@ -8,6 +8,8 @@ import { assertNever } from './never.ts';
 export const ORDER_PRESETS = ['pending', 'late', 'collected'] as const;
 export type OrderPreset = (typeof ORDER_PRESETS)[number];
 
+export type CustomizeConfirm = 'publish' | 'discard';
+
 export type Route =
   | { readonly screen: 'stores' }
   | { readonly screen: 'notFound' }
@@ -36,7 +38,8 @@ export type Route =
   | { readonly screen: 'notifications'; readonly storeId: string }
   | { readonly screen: 'admin-access'; readonly storeId: string }
   | { readonly screen: 'staff'; readonly storeId: string }
-  | { readonly screen: 'customize'; readonly storeId: string }
+  /** `confirm`: the preview bar's «نشر» or «تجاهل» arrived here, and the screen opens that question (never acts by itself). */
+  | { readonly screen: 'customize'; readonly storeId: string; readonly confirm?: CustomizeConfirm }
   /** The address a staff invitation mail links to: outside every store, since the person is not in one yet. */
   | { readonly screen: 'invite'; readonly token: string };
 
@@ -67,7 +70,10 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'low-stock') return { screen: 'low-stock', storeId };
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
-  if (area === 'customize') return { screen: 'customize', storeId };
+  if (area === 'customize') {
+    const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
+    return confirm === undefined ? { screen: 'customize', storeId } : { screen: 'customize', storeId, confirm };
+  }
   return area === 'staff' ? { screen: 'staff', storeId } : NOT_FOUND;
 }
 
@@ -99,7 +105,7 @@ function inContent(storeId: string, first: string | undefined, second: string | 
 }
 
 export function parseHash(hash: string): Route {
-  // A query is only the orders list's preset; the path in front of it is the address.
+  // A query is only the orders list's preset and the customizer's confirm word; the path in front of it is the address.
   const [address = '', queryText = ''] = hash.replace(/^#/u, '').split('?', 2);
   const path = address.replace(/\/+$/u, '');
   if (path === '' ) return { screen: 'stores' };

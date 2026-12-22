@@ -90,6 +90,8 @@ export interface ProductSeed {
   readonly optionNamesEn?: readonly string[];
   readonly fields?: Readonly<Record<string, unknown>>;
   readonly createdAt?: string;
+  /** The build job that made the row: what an AI-made row carries (migration 0020). The trigger only lets it be born a draft. */
+  readonly createdByJob?: string;
   readonly variants?: readonly VariantSeed[];
   readonly images?: readonly { readonly src: string; readonly altAr?: string; readonly altEn?: string }[];
 }
@@ -105,8 +107,8 @@ export async function seedProduct(td: TestDatabase, storeId: string, seed: Produ
     `INSERT INTO catalog_products
        (store_id, id, handle, status, title_ar, title_en, description_ar, description_en,
         option_names_ar, option_names_en, fields, created_at,
-        seo_title_ar, seo_title_en, seo_description_ar, seo_description_en)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::timestamptz, now()), $13, $14, $15, $16)`,
+        seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, created_by_job)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::timestamptz, now()), $13, $14, $15, $16, $17)`,
     [
       storeId,
       id,
@@ -124,6 +126,7 @@ export async function seedProduct(td: TestDatabase, storeId: string, seed: Produ
       seed.seoTitleEn ?? '',
       seed.seoDescriptionAr ?? '',
       seed.seoDescriptionEn ?? '',
+      seed.createdByJob ?? null,
     ],
   );
   const variantIds: string[] = [];
@@ -169,6 +172,7 @@ export interface CollectionSeed {
   readonly titleAr?: string;
   readonly titleEn?: string;
   readonly image?: string;
+  readonly createdByJob?: string;
   readonly fields?: Readonly<Record<string, unknown>>;
   readonly productIds?: readonly string[];
 }
@@ -178,8 +182,8 @@ export async function seedCollection(td: TestDatabase, storeId: string, seed: Co
   await td.admin.query(
     `INSERT INTO catalog_collections
        (store_id, id, handle, status, position, title_ar, title_en, image_src, image_alt_ar, image_alt_en,
-        image_width, image_height, fields)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        image_width, image_height, fields, created_by_job)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
     [
       storeId,
       id,
@@ -194,6 +198,7 @@ export async function seedCollection(td: TestDatabase, storeId: string, seed: Co
       seed.image === undefined ? null : 400,
       seed.image === undefined ? null : 300,
       JSON.stringify(seed.fields ?? {}),
+      seed.createdByJob ?? null,
     ],
   );
   for (const [index, productId] of (seed.productIds ?? []).entries()) {
@@ -232,13 +237,23 @@ export async function seedEntry(
 export async function seedPage(
   td: TestDatabase,
   storeId: string,
-  seed: { readonly handle: string; readonly status?: 'draft' | 'active' | 'archived'; readonly template?: string },
+  seed: { readonly handle: string; readonly status?: 'draft' | 'active' | 'archived'; readonly template?: string; readonly createdByJob?: string },
 ): Promise<string> {
   const id = newId();
   await td.admin.query(
-    `INSERT INTO content_pages (store_id, id, handle, status, title_ar, title_en, body_ar, body_en, template)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, 'page'))`,
-    [storeId, id, seed.handle, seed.status ?? 'active', `صفحة ${seed.handle}`, `Page ${seed.handle}`, 'نص', 'body', seed.template ?? null],
+    `INSERT INTO content_pages (store_id, id, handle, status, title_ar, title_en, body_ar, body_en, template, created_by_job)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, 'page'), $10)`,
+    [storeId, id, seed.handle, seed.status ?? 'active', `صفحة ${seed.handle}`, `Page ${seed.handle}`, 'نص', 'body', seed.template ?? null, seed.createdByJob ?? null],
+  );
+  return id;
+}
+
+/** A build job row, so rows can carry its id as the AI's marker. Nothing here runs a job. */
+export async function seedBuildJob(td: TestDatabase, storeId: string): Promise<string> {
+  const id = newId();
+  await td.admin.query(
+    `INSERT INTO build_jobs (store_id, id, account_id, kind, request, created_at, state_since) VALUES ($1, $2, $3, 'build', 'x', now(), now())`,
+    [storeId, id, newId()],
   );
   return id;
 }

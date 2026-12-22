@@ -59,3 +59,24 @@
   .cz-side { max-block-size: none; }
   .cz-preview { position: static; }
 }
+
+/* The version history drawer and the approval window (spec 11.4.1): both over the screen, under the confirm box. */
+.cz-drawer-backdrop { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--night) 50%, transparent); }
+.cz-drawer { position: fixed; z-index: 31; inset-block: 0; inset-inline-end: 0; inline-size: min(28rem, 100vw); background: var(--panel); color: var(--ink); border-inline-start: 1px solid var(--rule); box-shadow: var(--shadow); padding: var(--s4); overflow: auto; display: flex; flex-direction: column; gap: var(--s3); }
+.cz-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.cz-drawer-head h2 { margin: 0; font-size: var(--t-h2); }
+.cz-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.cz-history-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: var(--s3); }
+.cz-history-main { display: flex; flex-direction: column; gap: var(--s1); min-inline-size: 0; }
+.cz-history-tags { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.cz-history-summary { margin: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+.cz-review { position: fixed; z-index: 31; inset-block-start: 6vh; inset-inline: 0; margin-inline: auto; inline-size: min(36rem, 96vw); max-block-size: 88vh; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+.cz-review h2 { margin: 0; font-size: var(--t-h2); }
+.cz-review-body { overflow: auto; min-block-size: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.cz-review-group { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: var(--s3); }
+.cz-review-group h3 { margin: 0 0 var(--s2); font-size: var(--t-ui); }
+.cz-review-group h4 { margin: var(--s2) 0 var(--s1); font-size: var(--t-micro); color: var(--ink-soft); }
+.cz-review-group ul { margin: 0; padding-inline-start: var(--s5); }
+.cz-suggested { border: 0; margin: var(--s2) 0 0; padding: 0; }
+.cz-check { display: flex; align-items: center; gap: var(--s2); padding-block: var(--s1); }
+.cz-review-actions { justify-content: flex-end; }

@@ -369,7 +369,7 @@ describe('custom content and pages', () => {
 
   it('a page by handle with its template; drafts are undefined', async () => {
     const data = (await open(a, 'en')).data;
-    expect(await data.page('about')).toEqual({ handle: 'about', title: 'Page about', body: 'body', template: 'page' });
+    expect(await data.page('about')).toEqual({ handle: 'about', title: 'Page about', body: 'body', template: 'page', suggested: false });
     expect((await data.page('faq'))?.template).toBe('page.faq');
     expect(await data.page('unreleased')).toBeUndefined();
     expect(await data.page('nope')).toBeUndefined();

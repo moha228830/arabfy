@@ -1,5 +1,6 @@
 // The customizer's moves and its calls (spec 13.4, 11.4.1): the working state, what was selected, saving the
-// edit as a draft that starts from the version the screen opened on (`base`), publishing and discarding it.
+// edit as a draft that starts from the version the screen opened on (`base`), publishing it through the approval
+// window and discarding it.
 // A save that the gate refuses keeps the merchant's changes and shows the verdict; a draft that moved under
 // him (`theme.draft_moved`) is never overwritten: the screen says so and offers a reload.
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -45,6 +46,7 @@ export function useCustomizer(loaded: EditorState, reload: () => void) {
   const saving = useAction();
   const publishing = useAction();
   const asking = useConfirm();
+  const [reviewing, setReviewing] = useState(false);
 
   const dirty = useMemo(() => isDirty(baseline, state), [baseline, state]);
   const edit = (change: (was: EditState) => EditState): void => {
@@ -75,11 +77,20 @@ export function useCustomizer(loaded: EditorState, reload: () => void) {
     notify(tr('customize.undone'));
   };
 
-  const publish = async (): Promise<void> => {
-    if (!(await asking.ask(tr('customize.publish.ask'), tr('customize.publish.yes')))) return;
-    const done = await publishing.run(() => api.themeEditor.publish(store.id, base.versionId));
+  /** «انشر» opens the approval window; nothing goes live until its own button is pressed. */
+  const review = (): void => {
+    publishing.clear();
+    setReviewing(true);
+  };
+
+  const publish = async (approval: { readonly products: readonly string[]; readonly pages: readonly string[] }): Promise<void> => {
+    const chosen = approval.products.length + approval.pages.length > 0 ? approval : undefined;
+    const done = await publishing.run(() => api.themeEditor.publish(store.id, base.versionId, chosen));
+    // Whatever the answer, the window has done its part: a refusal is read on the screen, where its banner offers the way on.
+    setReviewing(false);
     if (done === undefined) return;
-    notify(tr('customize.published'));
+    const { products, pages, failed } = done.approved;
+    notify(failed > 0 ? tr('customize.review.done.partial', { count: failed }) : products + pages > 0 ? tr('customize.review.done.with', { products, pages }) : tr('customize.published'));
     reload();
   };
 
@@ -113,6 +124,9 @@ export function useCustomizer(loaded: EditorState, reload: () => void) {
     edit,
     save,
     undo,
+    review,
+    reviewing,
+    cancelReview: () => setReviewing(false),
     publish,
     discard,
     upload,

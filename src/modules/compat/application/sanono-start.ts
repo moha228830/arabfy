@@ -46,6 +46,13 @@ async function keepLogo(ctx: StartContext, actor: Actor, form: StartForm): Promi
   }
 }
 
+/** What the page is told for each way the theme step can refuse. */
+function refusalFor(reason: 'unknown_starter' | 'gate_failed' | 'draft_moved' | 'confirm_required'): Refusal {
+  if (reason === 'unknown_starter') return new Refusal(404, words.THEME_NOT_FOUND);
+  if (reason === 'confirm_required') return new Refusal(409, words.REPLACE_NEEDS_CONFIRM);
+  return new Refusal(503, words.START_FAILED);
+}
+
 async function build(ctx: StartContext, principal: Principal, themeId: string, form: StartForm): Promise<StoreSummary> {
   const store = await through('project', () =>
     ctx.stores.createStore(principal, { name: form.storeName.ar, currency: form.currency, locale: form.defaultLanguage }), { name: form.storeName.ar });
@@ -65,6 +72,7 @@ async function build(ctx: StartContext, principal: Principal, themeId: string, f
       storeId: store.id,
       starterId: themeId,
       actor: { kind: 'account', id: principal.id },
+      confirmReplace: form.confirmReplace,
       choices: {
         storeName: form.storeName,
         palette: form.palette,
@@ -75,7 +83,7 @@ async function build(ctx: StartContext, principal: Principal, themeId: string, f
         ...(logoMediaId === undefined ? {} : { logoMediaId }),
       },
     });
-    if (!applied.ok) throw new Refusal(applied.reason === 'unknown_starter' ? 404 : 503, applied.reason === 'unknown_starter' ? words.THEME_NOT_FOUND : words.START_FAILED);
+    if (!applied.ok) throw refusalFor(applied.reason);
     return store;
   } catch (error) {
     await discard(ctx, principal, store.id);

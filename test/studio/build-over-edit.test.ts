@@ -1,6 +1,7 @@
 // EDT-4 (spec 11.4.1): an AI build goes on top of the merchant's manual edit, not over it. Real Postgres, Docker
 // workshop and gate (as the runner tests), the scripted engine in place of the model. Also: the job records the head
 // it was queued on, and a head that moves while the build runs is never overwritten.
+import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -26,7 +27,9 @@ const SETTINGS = 'config/settings_data.json';
 const MERCHANT_COLOUR = '#123456';
 const baseFile = (path: string): Promise<string> => readFile(join(BASE_THEME_DIR, path), 'utf8');
 const asTheme = (files: ThemeSource): GateTheme => ({ files, binaries: {}, symlinks: [], extraTemplates: [] });
-const colourOf = (files: ThemeSource | undefined): unknown => (JSON.parse(files?.[SETTINGS] ?? '{}') as { current?: Record<string, unknown> }).current?.['color_primary'];
+/** settings_data.json as the theme contract shapes it: only `current` is read here. */
+const SettingsData = z.object({ current: z.record(z.string(), z.unknown()).default({}) }).loose();
+const colourOf = (files: ThemeSource | undefined): unknown => SettingsData.parse(JSON.parse(files?.[SETTINGS] ?? '{}')).current['color_primary'];
 
 /** A store with a first build published, and the merchant's own edit of one setting waiting as the working draft. */
 async function storeWithManualEdit(name: string): Promise<{ storeId: string; liveId: string; editId: string }> {
@@ -38,7 +41,7 @@ async function storeWithManualEdit(name: string): Promise<{ storeId: string; liv
   if (built.outcome !== 'succeeded') throw new Error(`the first build did not succeed: ${built.outcome}`);
   const liveId = built.versionId;
   const files = (await kit.versions.files(storeId, liveId)) ?? {};
-  const data = JSON.parse(files[SETTINGS] ?? '{}') as { current: Record<string, unknown> };
+  const data = SettingsData.parse(JSON.parse(files[SETTINGS] ?? '{}'));
   data.current['color_primary'] = MERCHANT_COLOUR;
   const edit = await kit.drafts.saveOnto(storeId, liveId, asTheme({ ...files, [SETTINGS]: `${JSON.stringify(data, null, 2)}\n` }), { source: 'editor', actorKind: 'owner', actorId: 'acc-1' });
   if (!edit.ok || edit.status !== 'passed') throw new Error('the manual edit was not saved');

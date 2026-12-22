@@ -7,6 +7,7 @@
 import { sql } from 'kysely';
 import type { Tx } from '../../../../kernel/db/index.ts';
 import type { SubjectFacts } from '../../application/storefront/index.ts';
+import { PUBLISHED_VIEWS, type DataViews } from '../data/views.ts';
 
 /** The collection every store has: all its products (docs/spec/theme-liquid.md). */
 const ALL_PRODUCTS = {
@@ -37,15 +38,15 @@ async function movedOrMissing(tx: Tx, handle: string): Promise<SubjectFacts> {
   return moved === undefined ? MISSING : { status: 'moved', handle: moved.handle };
 }
 
-export async function productSubject(tx: Tx, handle: string): Promise<SubjectFacts> {
+export async function productSubject(tx: Tx, handle: string, views: DataViews = PUBLISHED_VIEWS): Promise<SubjectFacts> {
   const r = await sql<ProductRow>`
     SELECT p.title_ar, p.title_en, p.description_ar, p.description_en,
            p.seo_title_ar, p.seo_title_en, p.seo_description_ar, p.seo_description_en,
-           (SELECT i.src FROM pub_catalog_product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image,
+           (SELECT i.src FROM ${sql.raw(views.images)} i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image,
            lowest.price_amount::text AS price_amount, lowest.currency
-    FROM pub_catalog_products p
+    FROM ${sql.raw(views.products)} p
     LEFT JOIN LATERAL (
-      SELECT v.price_amount, v.currency FROM pub_catalog_variants v WHERE v.product_id = p.id ORDER BY v.price_amount, v.id LIMIT 1
+      SELECT v.price_amount, v.currency FROM ${sql.raw(views.variants)} v WHERE v.product_id = p.id ORDER BY v.price_amount, v.id LIMIT 1
     ) lowest ON true
     WHERE p.handle = ${handle}`.execute(tx);
   const p = r.rows[0];
@@ -61,11 +62,11 @@ export async function productSubject(tx: Tx, handle: string): Promise<SubjectFac
   };
 }
 
-export async function collectionSubject(tx: Tx, handle: string): Promise<SubjectFacts> {
+export async function collectionSubject(tx: Tx, handle: string, views: DataViews = PUBLISHED_VIEWS): Promise<SubjectFacts> {
   if (handle === 'all') return { status: 'found', ...ALL_PRODUCTS, seo: undefined, imageSrc: undefined, price: undefined, template: undefined };
   const r = await sql<{ title_ar: string; title_en: string; description_ar: string; description_en: string; image_src: string | null }>`
     SELECT title_ar, title_en, description_ar, description_en, image_src
-    FROM pub_catalog_collections WHERE handle = ${handle}`.execute(tx);
+    FROM ${sql.raw(views.collections)} WHERE handle = ${handle}`.execute(tx);
   const c = r.rows[0];
   if (c === undefined) return MISSING;
   return {
@@ -79,9 +80,9 @@ export async function collectionSubject(tx: Tx, handle: string): Promise<Subject
   };
 }
 
-export async function pageSubject(tx: Tx, handle: string): Promise<SubjectFacts> {
+export async function pageSubject(tx: Tx, handle: string, views: DataViews = PUBLISHED_VIEWS): Promise<SubjectFacts> {
   const r = await sql<{ title_ar: string; title_en: string; body_ar: string; body_en: string; template: string }>`
-    SELECT title_ar, title_en, body_ar, body_en, template FROM pub_content_pages WHERE handle = ${handle}`.execute(tx);
+    SELECT title_ar, title_en, body_ar, body_en, template FROM ${sql.raw(views.pages)} WHERE handle = ${handle}`.execute(tx);
   const p = r.rows[0];
   if (p === undefined) return MISSING;
   return {

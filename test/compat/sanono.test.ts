@@ -229,6 +229,26 @@ describe('POST /api/sanono/:id/start', () => {
     expect(reply.text).not.toContain(PASSWORD);
   });
 
+  // The page starts a store of its own, so a live theme never meets this today; the endpoint still holds the rule for the day
+  // it starts a theme on a store that has one (spec 11.4.1): the answer to the warning travels as `confirmReplace`, and a start
+  // without it is refused in words the page already prints.
+  describe('a theme started on a store that is live', () => {
+    it('forwards the merchant\'s confirmation, and only a true one', async () => {
+      await rig.request('POST', startUrl(), { body: form({ confirmReplace: true }) });
+      await rig.request('POST', startUrl(), { body: form({ confirmReplace: 'yes' }) });
+      await rig.request('POST', startUrl(), { body: form() });
+      expect(rig.start.applied.map((call) => call.confirmReplace === true)).toEqual([true, false, false]);
+    });
+
+    it('is refused with the sentence that says the design would be replaced, the data kept and the live store untouched', async () => {
+      rig.start.failStarter('confirm_required');
+      const reply = await rig.request('POST', startUrl(), { body: form() });
+      expect(reply.status).toBe(409);
+      expect(errorOf(reply)).toBe('هذا المتجر منشور. البدء من قالب جاهز ينشئ مسودة تستبدل التصميم الحالي ولا يمسّ بياناتك، ولا يتغيّر المتجر المنشور حتى تنشر المسودة. أكّد الاستبدال للمتابعة.');
+      expect(rig.start.operations.size).toBe(0);
+    });
+  });
+
   describe('a failure after the store was made', () => {
     it.each([
       ['the theme fails its gate', () => rig.start.failStarter('gate_failed'), 503],

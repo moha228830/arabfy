@@ -3,6 +3,8 @@
 export const THEME_NOT_FOUND = 'الثيم غير موجود.';
 export const START_UNAVAILABLE = '«ابدأ مع سنونو» غير متاح الآن — حاول لاحقًا.';
 export const START_FAILED = 'تعذّر تجهيز الثيم الآن. لم يُنشأ شيء، حاول مرة أخرى بعد قليل.';
+/** A theme started on a store that is live: what it does and does not do, and that the merchant must say yes (spec 11.4.1). */
+export const REPLACE_NEEDS_CONFIRM = 'هذا المتجر منشور. البدء من قالب جاهز ينشئ مسودة تستبدل التصميم الحالي ولا يمسّ بياناتك، ولا يتغيّر المتجر المنشور حتى تنشر المسودة. أكّد الاستبدال للمتابعة.';
 export const OPERATION_REQUIRED = 'معرّف العمليّة مطلوب؛ حدّث الصفحة وأعد المحاولة.';
 export const LOGO_TYPE = 'الشعار يجب أن يكون صورة PNG أو JPG أو WebP.';
 export const LOGO_TOO_BIG = 'حجم الشعار أكبر من ١ ميجا.';

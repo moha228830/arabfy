@@ -161,14 +161,14 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
     merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls), "'self'"], platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }) }),
     starterPreviews({ dir: PREVIEWS_ROOT, ids: STARTER_THEMES.map((theme) => theme.id) }),
     // The store panel (spec 13.4), built by `pnpm build:panel` before the server starts.
-    panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls) }),
+    panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls), previewFrameSource: previewFrameSource(config.urls) }),
     ...(options.extraPlugins?.(services) ?? []),
   ];
   // Uploads arrive as raw bytes: the parser is in place before any route is.

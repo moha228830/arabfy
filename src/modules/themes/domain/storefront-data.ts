@@ -60,6 +60,8 @@ export interface ProductView {
   readonly available: boolean;
   readonly priceMin: MoneyView;
   readonly priceMax: MoneyView;
+  /** True for something the AI suggested and the merchant has not approved: only a preview address is ever given one (spec 11.4.1). */
+  readonly suggested?: boolean;
   readonly fields: Readonly<Record<string, FieldValue>>;
 }
 
@@ -70,6 +72,8 @@ export interface CollectionView {
   readonly description: string;
   readonly image: ImageView | undefined;
   readonly productCount: number;
+  /** True for something the AI suggested and the merchant has not approved: only a preview address is ever given one (spec 11.4.1). */
+  readonly suggested?: boolean;
   readonly fields: Readonly<Record<string, FieldValue>>;
 }
 
@@ -99,6 +103,8 @@ export interface PageView {
   readonly body: string;
   /** Theme template name for this page, `page` unless set. */
   readonly template: string;
+  /** True for something the AI suggested and the merchant has not approved: only a preview address is ever given one (spec 11.4.1). */
+  readonly suggested?: boolean;
 }
 
 export interface Paginated<T> {

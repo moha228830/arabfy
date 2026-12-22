@@ -44,6 +44,8 @@ const port: ThemeEditorDraftPort = {
     discards += 1;
     return Promise.resolve();
   },
+  history: () => Promise.resolve([]),
+  restore: () => Promise.resolve({ ok: false, reason: 'not_found' }),
 };
 
 async function start(): Promise<Fixture> {
@@ -249,7 +251,7 @@ describe('saving a draft', () => {
 
 describe('publishing, discarding and previewing', () => {
   it('publishes the version named, and maps what the port refuses', async () => {
-    expect((await call('/publish', { versionId: HEAD_ID })).json()).toEqual({ versionId: HEAD_ID });
+    expect((await call('/publish', { versionId: HEAD_ID })).json()).toEqual({ versionId: HEAD_ID, approved: { products: 0, pages: 0, failed: 0 } });
     publishAnswer = { ok: false, reason: 'draft_moved' };
     expect((await call('/publish', { versionId: HEAD_ID })).json<{ code: string }>().code).toBe('theme.draft_moved');
     publishAnswer = { ok: false, reason: 'nothing_to_publish' };
