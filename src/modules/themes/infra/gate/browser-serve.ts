@@ -8,6 +8,7 @@ import type { BrowserContext, Route } from 'playwright';
 import type { BrowserRun } from '../../application/gate/types.ts';
 import { PLATFORM_FONTS_PREFIX, type PlatformFonts } from '../../application/platform-fonts.ts';
 import { PLATFORM_FONTS_DIR, createPlatformFonts } from '../fonts/platform-fonts.ts';
+import { LIMITS } from '../../domain/contract.ts';
 import { GATE_CSP, GATE_ORIGIN } from './csp.ts';
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -28,6 +29,20 @@ export interface ServeState {
   readonly violations: string[];
 }
 
+/**
+ * One store's media library as a page of that store would reach it (a look, spec 11.8): the pictures of its products, its logo and
+ * its library, which live on the media host. The browser still has no way out: a request to the media origin is answered from
+ * `read` (bytes from the platform's own storage, never fetched) and only for a path of THIS store; anything else is aborted.
+ */
+export interface ServeMedia {
+  /** The media host's origin, as the store's pages print it in an image address. */
+  readonly origin: string;
+  readonly storeId: string;
+  readonly read: (storeId: string, mediaId: string) => Promise<{ readonly bytes: Uint8Array; readonly contentType: string } | undefined>;
+}
+
+const MEDIA_PATH = /^\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(?:png|jpg|webp|avif)$/iu;
+
 export interface ServeOptions {
   readonly run: BrowserRun;
   readonly mediaDir: string;
@@ -35,11 +50,15 @@ export interface ServeOptions {
   readonly fonts?: PlatformFonts;
   readonly path: string;
   readonly html: string;
+  /** Absent (the gate): the media host is out of reach like every other. */
+  readonly media?: ServeMedia;
+  /** The document's policy; the gate's own unless a look widens `img-src` to its media origin. */
+  readonly csp?: string;
 }
 
 const defaultFonts = createPlatformFonts({ dir: PLATFORM_FONTS_DIR });
 
-const DOCUMENT_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': GATE_CSP, 'x-content-type-options': 'nosniff' };
+const documentHeaders = (options: ServeOptions): Record<string, string> => ({ 'content-type': 'text/html; charset=utf-8', 'content-security-policy': options.csp ?? GATE_CSP, 'x-content-type-options': 'nosniff' });
 
 function decoded(path: string): string | undefined {
   try {
@@ -70,20 +89,39 @@ async function sampleMedia(options: ServeOptions, pathname: string): Promise<Buf
   }
 }
 
+/** A picture of this store, by its address; the store in the address must be the page's own, and the bytes within the theme's picture limit. */
+async function storeMedia(media: ServeMedia, pathname: string): Promise<{ bytes: Uint8Array; contentType: string } | undefined> {
+  const [, storeId, mediaId] = MEDIA_PATH.exec(pathname) ?? [];
+  if (storeId === undefined || mediaId === undefined || storeId !== media.storeId) return undefined;
+  try {
+    const found = await media.read(storeId, mediaId);
+    return found !== undefined && found.bytes.byteLength <= LIMITS.imageFileBytes ? found : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function answer(route: Route, state: ServeState, options: ServeOptions): Promise<void> {
   const request = route.request();
   const url = new URL(request.url());
+  if (options.media !== undefined && url.origin === options.media.origin && request.method() === 'GET') {
+    const found = await storeMedia(options.media, url.pathname);
+    if (found !== undefined) {
+      await route.fulfill({ status: 200, headers: { 'content-type': found.contentType, 'x-content-type-options': 'nosniff' }, body: Buffer.from(found.bytes) });
+      return;
+    }
+  }
   if (url.origin !== GATE_ORIGIN) {
     state.violations.push(`${request.method()} ${request.url().slice(0, 200)} (${request.resourceType()})`);
     await route.abort('blockedbyclient');
     return;
   }
   if (request.method() === 'POST') {
-    await route.fulfill({ status: 200, headers: DOCUMENT_HEADERS, body: '<!doctype html><title>received</title>' });
+    await route.fulfill({ status: 200, headers: documentHeaders(options), body: '<!doctype html><title>received</title>' });
     return;
   }
   if (request.isNavigationRequest() && `${url.pathname}${url.search}` === options.path) {
-    await route.fulfill({ status: 200, headers: DOCUMENT_HEADERS, body: options.html });
+    await route.fulfill({ status: 200, headers: documentHeaders(options), body: options.html });
     return;
   }
   if (url.pathname.startsWith('/sample-media/')) {

@@ -47,6 +47,8 @@ function quietFastify(): FastifyInstance {
 /** What the tool door is given beyond the gate and the images: the data tools' use cases and the audit trail. */
 export interface DoorExtras {
   readonly data: ToolData;
+  /** The store's media library as the looker reads it: the media host's origin, and a picture of a store by its id. */
+  readonly media: { readonly origin: string; readonly read: (storeId: string, mediaId: string) => Promise<{ readonly bytes: Uint8Array; readonly contentType: string } | undefined> };
   readonly audit: ToolAudit;
   /** The platform's host the gateway answers (WORKSHOP_PUBLIC_BASE_URL); absent with Docker workshops: no gateway exists. */
   readonly gatewayHost?: string | undefined;
@@ -98,7 +100,7 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
     config: TOOLS_LIMITS,
     data: extras.data,
     // The model's eyes: the gate's renderer and browser path, on the store's data with the job's drafts (spec 11.8).
-    looker: createPageLooker({ renderer }),
+    looker: createPageLooker({ renderer, media: extras.media }),
     looks: createPostgresLookLedger(db),
   });
   const audit = (entry: ToolAuditEntry): void => {

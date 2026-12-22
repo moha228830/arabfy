@@ -169,6 +169,10 @@ describe('DSN-10: what the skills teach about looking, empty stores and the clos
     expect(build).toMatch(/font_\*/u);
   });
 
+  it('does not tell the model to ignore missing product pictures: a look shows the store\'s own media', () => {
+    for (const name of ['build-theme', 'edit-theme']) expect(text(name), name).not.toMatch(/لا تظهر في صور النظرة|فلا تحكم بغيابها/u);
+  });
+
   it('the closing words describe store data only from what read_store returned, and never say "passed" for anything but the gate', () => {
     for (const name of ['build-theme', 'edit-theme']) {
       expect(text(name), name).toContain(SUMMARY_RULE);

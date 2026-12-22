@@ -25,6 +25,7 @@ import { STARTER_FONTS, createEditorDraft, createStarters, type ThemeEditorDraft
 import { createFolderCatalog, THEMES_DIR } from '../modules/themes/infra/starters/folder-catalog.ts';
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
+import { mediaOrigin } from '../kernel/http/urls.ts';
 import { createStudioUploads } from '../studio-uploads.ts';
 import { withRollbackRecorded } from './funnel-hooks.ts';
 import { fairUseOf } from './fair-use.ts';
@@ -100,6 +101,14 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   const servers = studioServers(studio, db, input.renderer, {
     data: { catalog: input.catalog, content: input.content, uploads: uploads.reader, pictures: createMediaPictures(input.media) },
     audit: toolAudit.audit,
+    // Pictures at 1080 wide at most: a look is small, and the media service answers a copy of that width (never larger than the original).
+    media: {
+      origin: mediaOrigin(config.urls),
+      read: async (storeId, mediaId) => {
+        const opened = await input.media.open(storeId, mediaId, { width: 1080 });
+        return opened === undefined ? undefined : { bytes: opened.bytes, contentType: opened.object.contentType };
+      },
+    },
     gatewayHost: config.workshop.provider === 'e2b' ? new URL(config.workshop.publicBaseUrl).hostname : undefined,
   });
   const start: StartDeps = {

@@ -14,8 +14,8 @@ import { versionIdOf } from '../../application/gate/run-gate.ts';
 import { request } from '../../application/gate/gate-render.ts';
 import type { BrowserRun } from '../../application/gate/types.ts';
 import { openStorefrontData, type OpenedStorefront } from '../data/open.ts';
-import { serveGate } from './browser-serve.ts';
-import { GATE_ORIGIN } from './csp.ts';
+import { serveGate, type ServeMedia } from './browser-serve.ts';
+import { GATE_CSP, GATE_ORIGIN } from './csp.ts';
 import { sharedGateSemaphore, type Semaphore } from './semaphore.ts';
 
 /** What the studio's look_at_pages asks for: structurally its `LookRequest`, so this module imports nothing of the studio. */
@@ -44,6 +44,11 @@ export interface PageLookerOptions {
   readonly data?: (storeId: string) => DataSourceRef;
   /** Opens that data to find the first product. Default: the themes module's own reader. */
   readonly open?: (ref: DataSourceRef, locale: Locale) => Promise<OpenedStorefront>;
+  /**
+   * The store's media library, so its product pictures, logo and library images draw (a page prints them with the media host's
+   * address). The bytes come from `read`, scoped to the store; the browser still reaches nothing else.
+   */
+  readonly media?: { readonly origin: string; readonly read: ServeMedia['read'] };
   /** Upper bound on a page going quiet after it loaded. */
   readonly settleMs?: number;
 }
@@ -123,14 +128,17 @@ async function loadedImages(page: import('playwright').Page, settleMs: number): 
   await page.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => undefined);
 }
 
-async function photograph(browser: Browser, run: BrowserRun, mediaDir: string, settleMs: number, page: { html: string; path: string; locale: Locale }, screen: Screen): Promise<Uint8Array> {
+async function photograph(browser: Browser, run: BrowserRun, shared: { mediaDir: string; settleMs: number; media?: ServeMedia }, page: { html: string; path: string; locale: Locale }, screen: Screen): Promise<Uint8Array> {
   const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: screen.scale, serviceWorkers: 'block', locale: page.locale });
   try {
-    await serveGate(context, { run, mediaDir, path: page.path, html: page.html });
+    const { media } = shared;
+    // The page may print the media host's address for a picture; the policy lets the browser ask for exactly that origin, and the route answers it.
+    const csp = media === undefined ? undefined : GATE_CSP.replace("img-src 'self' https://media.gate.invalid", `img-src 'self' ${media.origin}`);
+    await serveGate(context, { run, mediaDir: shared.mediaDir, path: page.path, html: page.html, ...(media === undefined ? {} : { media }), ...(csp === undefined ? {} : { csp }) });
     const tab = await context.newPage();
     tab.setDefaultTimeout(LOAD_MS);
     await tab.goto(`${GATE_ORIGIN}${page.path}`, { waitUntil: 'load', timeout: LOAD_MS });
-    await loadedImages(tab, settleMs);
+    await loadedImages(tab, shared.settleMs);
     const total = await tab.evaluate(() => document.documentElement.scrollHeight);
     const height = Math.max(1, Math.min(total, screen.height * SCREENS_TALL));
     return await tab.screenshot({ type: 'jpeg', quality: JPEG_QUALITY, fullPage: true, clip: { x: 0, y: 0, width: screen.width, height } });
@@ -143,7 +151,7 @@ export function createPageLooker(options: PageLookerOptions): PageLooker {
   const semaphore = options.semaphore ?? sharedGateSemaphore();
   const mediaDir = options.mediaDir ?? DEFAULT_MEDIA;
   const settleMs = options.settleMs ?? DEFAULT_SETTLE_MS;
-  const dataOf = options.data ?? ((storeId: string): DataSourceRef => ({ kind: 'store', storeId, suggestions: true }));
+  const dataOf = options.data ?? ((storeId: string): DataSourceRef => ({ kind: 'store', storeId, suggestions: true, ...(options.media === undefined ? {} : { mediaOrigin: options.media.origin }) }));
   const open = options.open ?? openStorefrontData;
 
   async function render(input: LookInput): Promise<{ readonly pages: readonly (Target & { html: string; locale: Locale })[] } | { readonly error: string } | { readonly down: string }> {
@@ -199,7 +207,8 @@ export function createPageLooker(options: PageLookerOptions): PageLooker {
             for (const screen of SCREENS) {
               const label = `${page.name}, ${screen.name} (${String(screen.width)} px wide)`;
               try {
-                shots.push({ label, bytes: await photograph(browser, run, mediaDir, settleMs, page, screen) });
+                const media = options.media === undefined ? undefined : { ...options.media, storeId: input.storeId };
+                shots.push({ label, bytes: await photograph(browser, run, { mediaDir, settleMs, ...(media === undefined ? {} : { media }) }, page, screen) });
               } catch (error) {
                 if (input.signal.aborted) return { kind: 'unavailable', reason: 'the look took too long' };
                 return { kind: 'render_error', message: `${label}: the page did not finish loading in the browser (${error instanceof Error ? (error.message.split('\n')[0] ?? 'error') : 'error'}).` };
