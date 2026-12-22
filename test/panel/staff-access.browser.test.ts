@@ -142,7 +142,7 @@ describe('the staff member sees what the permission groups reach', () => {
   });
 
   it('a typed address to an area the account cannot open says so, and does not say the screen failed to load', async () => {
-    for (const area of ['orders', 'content', 'settings', 'plan', 'general', 'admin-access', 'staff', 'notifications']) {
+    for (const area of ['orders', 'content', 'settings', 'plan', 'general', 'admin-access', 'staff', 'notifications', 'customize']) {
       await open(staff, area);
       await staff.getByRole('heading', { name: ar('noaccess.title') }).waitFor();
       const body = await staff.locator('main').innerText();
@@ -156,7 +156,7 @@ describe('the staff member sees what the permission groups reach', () => {
 
   it('the owner still sees every area', async () => {
     await open(owner, '');
-    expect((await sidebar(owner)).length).toBe(14);
+    expect((await sidebar(owner)).length).toBe(15);
   });
 });
 

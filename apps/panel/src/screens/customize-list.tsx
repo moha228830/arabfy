@@ -21,7 +21,11 @@ export interface ListProps {
 
 export function pageName(tr: ReturnType<typeof usePanel>['tr'], template: string): string {
   const key = `customize.page.${template}`;
-  return isMessageKey(key) ? tr(key) : template;
+  if (isMessageKey(key)) return tr(key);
+  // An alternate template `<base>.<suffix>` with no words of its own reads as its base page, then the suffix.
+  const dot = template.indexOf('.');
+  const baseKey = `customize.page.${template.slice(0, dot)}`;
+  return dot > 0 && isMessageKey(baseKey) ? `${tr(baseKey)} (${template.slice(dot + 1)})` : template;
 }
 
 function AddSection({ types, onPick, disabled }: { readonly types: readonly SectionType[]; readonly onPick: (type: SectionType) => void; readonly disabled: boolean }): ReactElement {

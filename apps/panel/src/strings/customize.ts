@@ -28,6 +28,7 @@ export const CUSTOMIZE = {
   'customize.page.list-collections': { ar: 'قائمة التصنيفات', en: 'Collections list' },
   'customize.page.cart': { ar: 'السلة', en: 'Cart' },
   'customize.page.page': { ar: 'الصفحات', en: 'Pages' },
+  'customize.page.page.contact': { ar: 'صفحة تواصل معنا', en: 'Contact page' },
   'customize.page.search': { ar: 'البحث', en: 'Search' },
   'customize.page.404': { ar: 'صفحة غير موجودة', en: 'Page not found' },
 
