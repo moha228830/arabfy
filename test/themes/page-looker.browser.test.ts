@@ -1,6 +1,7 @@
 // The model's eyes in a real browser (spec 11.8, DSN-8): the theme drawn on the data and photographed at two widths.
 // The sample store stands in for a merchant's store (its pages draw the same way); the studio's door, ledger and
 // limits are proved in test/studio/look-at-pages.test.ts with a fake looker.
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DataSourceRef } from '../../src/modules/themes/domain/render-types.ts';
 import { createSemaphore } from '../../src/modules/themes/infra/gate/semaphore.ts';
@@ -17,6 +18,24 @@ beforeAll(() => {
 afterAll(async () => {
   await renderer.close();
 });
+
+const MEDIA_ORIGIN = 'https://media.example.test';
+const STORE = '0192f0a0-0000-7000-8000-0000000000aa';
+const OTHER_STORE = '0192f0a0-0000-7000-8000-0000000000bb';
+const PICTURE = '0192f0a0-0000-7000-8000-0000000000cc';
+
+/** How much of a JPEG is magenta (the colour of the store's picture in these tests). */
+async function magentaShare(jpeg: Uint8Array): Promise<number> {
+  const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
+  let hits = 0;
+  for (let i = 0; i < data.length; i += info.channels) if ((data[i] ?? 0) > 200 && (data[i + 1] ?? 255) < 90 && (data[i + 2] ?? 0) > 200) hits += 1;
+  return hits / (info.width * info.height);
+}
+
+/** The home page with a full-width picture from the media host first thing in the hero. */
+async function themeWithPicture(address: string) {
+  return edit(await baseTheme(), { set: { 'sections/hero.liquid': `<img src="${address}" alt="" width="1440" height="300" style="display:block;width:100%;height:300px;object-fit:cover">\n${(await baseTheme()).files['sections/hero.liquid'] ?? ''}` } });
+}
 
 /** The width and height a JPEG says it has (its start-of-frame marker). */
 function jpegSize(bytes: Uint8Array): { width: number; height: number } {
@@ -37,6 +56,8 @@ const shotsOf = (result: LookResult): { label: string; bytes: Uint8Array }[] => 
   if (result.kind !== 'shots') throw new Error(`expected shots, got ${JSON.stringify(result)}`);
   return [...result.shots];
 };
+
+const png = (): Promise<Buffer> => sharp({ create: { width: 200, height: 200, channels: 3, background: '#ff00ff' } }).png().toBuffer();
 
 describe('DSN-8: the page looker', () => {
   it('photographs the home page and a product page at 1440 and 390: four small JPEGs, none taller than two screens', async () => {
@@ -97,4 +118,52 @@ describe('DSN-8: the page looker', () => {
     expect((await pending).kind).toBe('shots');
     expect(semaphore.stats()).toMatchObject({ running: 0, waiting: 0 });
   }, 120_000);
+
+  describe('the store\'s media in a look', () => {
+
+    it('draws the store\'s own picture from the media port (bytes never fetched), so the page is not a field of grey boxes', async () => {
+      const bytes = await png();
+      const asked: string[] = [];
+      const read = (storeId: string, mediaId: string) => {
+        asked.push(`${storeId}/${mediaId}`);
+        return Promise.resolve({ bytes, contentType: 'image/png' });
+      };
+      const theme = await themeWithPicture(`${MEDIA_ORIGIN}/${STORE}/${PICTURE}.png`);
+      const looker = createPageLooker({ renderer, data: () => SAMPLE, media: { origin: MEDIA_ORIGIN, read } });
+      const shots = shotsOf(await looker.look({ storeId: STORE, files: theme.files, binaryContents: undefined, signal: AbortSignal.timeout(90_000) }));
+      expect(asked).toContain(`${STORE}/${PICTURE}`);
+      expect(await magentaShare(shots[0]?.bytes ?? new Uint8Array())).toBeGreaterThan(0.08);
+    }, 120_000);
+
+    it('shows nothing of it when the port has no such picture, and asks the port for no other store\'s picture', async () => {
+      const asked: string[] = [];
+      const read = (storeId: string, mediaId: string) => {
+        asked.push(`${storeId}/${mediaId}`);
+        return Promise.resolve(undefined);
+      };
+      const theirs = await themeWithPicture(`${MEDIA_ORIGIN}/${OTHER_STORE}/${PICTURE}.png`);
+      const looker = createPageLooker({ renderer, data: () => SAMPLE, media: { origin: MEDIA_ORIGIN, read } });
+      const shots = shotsOf(await looker.look({ storeId: STORE, files: theirs.files, binaryContents: undefined, signal: AbortSignal.timeout(90_000) }));
+      expect(asked).toEqual([]);
+      expect(await magentaShare(shots[0]?.bytes ?? new Uint8Array())).toBeLessThan(0.001);
+
+      const mine = await themeWithPicture(`${MEDIA_ORIGIN}/${STORE}/${PICTURE}.png`);
+      const empty = shotsOf(await looker.look({ storeId: STORE, files: mine.files, binaryContents: undefined, signal: AbortSignal.timeout(90_000) }));
+      expect([...new Set(asked)]).toEqual([`${STORE}/${PICTURE}`]);
+      expect(await magentaShare(empty[0]?.bytes ?? new Uint8Array())).toBeLessThan(0.001);
+    }, 120_000);
+
+    it('reaches no other host: a picture from anywhere else, or from the media host without a port, is not drawn', async () => {
+      const bytes = await png();
+      const read = (): Promise<{ bytes: Uint8Array; contentType: string }> => Promise.resolve({ bytes, contentType: 'image/png' });
+      const elsewhere = await themeWithPicture(`https://cdn.example.test/${STORE}/${PICTURE}.png`);
+      const looker = createPageLooker({ renderer, data: () => SAMPLE, media: { origin: MEDIA_ORIGIN, read } });
+      const a = shotsOf(await looker.look({ storeId: STORE, files: elsewhere.files, binaryContents: undefined, signal: AbortSignal.timeout(90_000) }));
+      expect(await magentaShare(a[0]?.bytes ?? new Uint8Array())).toBeLessThan(0.001);
+      const mediaHost = await themeWithPicture(`${MEDIA_ORIGIN}/${STORE}/${PICTURE}.png`);
+      const noPort = createPageLooker({ renderer, data: () => SAMPLE });
+      const b = shotsOf(await noPort.look({ storeId: STORE, files: mediaHost.files, binaryContents: undefined, signal: AbortSignal.timeout(90_000) }));
+      expect(await magentaShare(b[0]?.bytes ?? new Uint8Array())).toBeLessThan(0.001);
+    }, 120_000);
+  });
 });
