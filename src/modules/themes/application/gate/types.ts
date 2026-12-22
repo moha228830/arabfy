@@ -126,6 +126,12 @@ export type BrowserOutcome =
 /** b7 and b8: untrusted theme code in a real browser, behind this port. */
 export interface BrowserChecks {
   run(request: BrowserRun): Promise<BrowserOutcome>;
+  /**
+   * Waits for this process's turn to run a browser (only so many run at once), and answers what gives the turn back.
+   * The gate asks before its clock is spent on the browser, and does not count the wait as its own time: a server
+   * busy with other gates makes a save wait, never fail.
+   */
+  turn?(): Promise<() => void>;
 }
 
 export interface GateOptions {

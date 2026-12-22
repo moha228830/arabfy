@@ -6,7 +6,7 @@ import type { BinaryFile, BrowserChecks, GateInput } from '../../../../src/modul
 import type { Renderer } from '../../../../src/modules/themes/domain/render-types.ts';
 import { openStorefrontData } from '../../../../src/modules/themes/infra/data/open.ts';
 import { DEFAULT_LIQUID_LIMITS } from '../../../../src/modules/themes/infra/render/engine.ts';
-import { createRenderPool } from '../../../../src/modules/themes/infra/render/index.ts';
+import { createGateRenderPool, GATE_RENDER_LIMITS } from '../../../../src/modules/themes/infra/render/index.ts';
 import { EngineCache, renderTheme } from '../../../../src/modules/themes/infra/render/render-theme.ts';
 import { readThemeDirectory } from '../../../../src/modules/themes/infra/gate/theme-directory.ts';
 
@@ -103,13 +103,14 @@ export function browserTestRenderer(): Renderer & { readonly kind: 'pool' | 'in-
   const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
   const native = major > 22 || (major === 22 && minor >= 18) || (process.env['NODE_OPTIONS'] ?? '').includes('--experimental-strip-types');
   if (native) {
-    const pool = createRenderPool({ size: 2 });
+    // The pool the production gate renders with (a gate's time limits, not a shopper's): a test that shares the machine with another run must not fail a valid theme on the clock.
+    const pool = createGateRenderPool();
     return { kind: 'pool', render: (request) => pool.render(request), close: () => pool.close() };
   }
   if (process.env['ARABFY_ALLOW_IN_PROCESS_RENDER'] !== '1') {
     throw new Error('browser tests need the real render pool: run node 22.18+ or set NODE_OPTIONS=--experimental-strip-types (docker-compose.yml does)');
   }
-  const engines = new EngineCache(16, DEFAULT_LIQUID_LIMITS);
+  const engines = new EngineCache(16, { ...DEFAULT_LIQUID_LIMITS, renderLimit: GATE_RENDER_LIMITS.liquidRenderLimitMs });
   return {
     kind: 'in-process',
     render: async (request) => {
