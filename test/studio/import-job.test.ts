@@ -106,8 +106,8 @@ describe('a draft that breaks its schema', () => {
     // The repairs were told what to fix.
     expect(engine.runs.map((r) => r.mode)).toEqual(['import', 'repair', 'repair']);
     expect(engine.runs[1]?.instructions).toContain('content.value_invalid');
-    // The store is untouched in what it shows: the draft stays a draft, nothing was published.
-    expect((await kit.h.td.admin.query("SELECT status FROM content_entries WHERE store_id = $1", [storeId])).rows).toEqual([{ status: 'draft' }]);
+    // The job failed, so the draft it made goes with it (spec 12.2): the store shows nothing of it, and nothing was published.
+    expect((await kit.h.td.admin.query('SELECT status FROM content_entries WHERE store_id = $1', [storeId])).rows).toEqual([]);
   });
 
   it('passes after a repair that fixes the draft, and the passing check is the repair\'s own round', async () => {

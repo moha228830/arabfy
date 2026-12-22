@@ -26,3 +26,12 @@ export function aiActorFor(claims: Pick<JobTokenClaims, 'jobId' | 'storeId' | 'a
 export function aiReaderFor(job: { readonly id: string; readonly storeId: string }): Actor {
   return { kind: 'ai_job', id: job.id, storeId: job.storeId, scopes: new Set<Scope>(['read_products', 'read_content']) };
 }
+
+/**
+ * Who removes a finished-badly job's drafts: the job itself, holding the two write scopes the clean-up needs and
+ * nothing else. The modules refuse anyone but the job whose drafts they are, so this actor can reach its own
+ * untouched drafts in its own store and no other row.
+ */
+export function aiCleanerFor(job: { readonly id: string; readonly storeId: string }): Actor {
+  return { kind: 'ai_job', id: job.id, storeId: job.storeId, scopes: withImpliedReads(['write_products', 'write_content']) };
+}

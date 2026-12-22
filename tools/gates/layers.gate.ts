@@ -41,7 +41,7 @@ function isLayer(name: string | undefined): name is Layer {
 }
 
 /** The files that build modules' infrastructure into one running program (spec 5): main.ts, and the studio's own wiring beside it (the files merchants attach included). */
-const COMPOSITION_ROOTS: ReadonlySet<string> = new Set(['main.ts', 'studio-runtime.ts', 'studio-sql.ts', 'studio-contract.ts', 'studio-uploads.ts', 'compose/log.ts', 'compose/limits.ts', 'compose/platform.ts', 'compose/storefront.ts', 'compose/studio.ts', 'compose/studio-app.ts', 'compose/studio-doors.ts', 'compose/workshops.ts', 'compose/background.ts', 'compose/mail.ts', 'compose/m7.ts', 'compose/m9.ts', 'compose/legal.ts', 'compose/funnel-hooks.ts', 'compose/fair-use.ts', 'compose/panel-home.ts', 'compose/theme-editor.ts']);
+const COMPOSITION_ROOTS: ReadonlySet<string> = new Set(['main.ts', 'studio-runtime.ts', 'studio-sql.ts', 'studio-contract.ts', 'studio-uploads.ts', 'compose/log.ts', 'compose/limits.ts', 'compose/platform.ts', 'compose/storefront.ts', 'compose/studio.ts', 'compose/studio-app.ts', 'compose/studio-doors.ts', 'compose/workshops.ts', 'compose/background.ts', 'compose/mail.ts', 'compose/m7.ts', 'compose/m9.ts', 'compose/legal.ts', 'compose/funnel-hooks.ts', 'compose/fair-use.ts', 'compose/panel-home.ts', 'compose/theme-editor.ts', 'modules/studio/infra/drop-failed-drafts-cli.ts']);
 
 // `path` is relative to src/ with forward slashes.
 function classify(path: string): Place {

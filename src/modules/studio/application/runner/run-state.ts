@@ -69,6 +69,22 @@ export function createEventSink(deps: RunnerDeps, storeId: string, jobId: string
   };
 }
 
+/**
+ * A job that ended without keeping its work takes its untouched data drafts with it (spec 12.2), so the next build
+ * does not meet them and make its own beside them. It runs after the job has reached its end state, never before:
+ * a run that lost the move (a lease lost, a stop that won) has not ended the job, and its drafts are still the
+ * job's. A clean-up that throws is logged and goes no further: the job's end is already written and must stay.
+ */
+export async function dropDraftsOfEnded(deps: Pick<RunnerDeps, 'cleaner' | 'log'>, address: { readonly storeId: string; readonly jobId: string }): Promise<void> {
+  if (deps.cleaner === undefined) return;
+  try {
+    const done = await deps.cleaner.dropUntouched(address);
+    if (done !== undefined) deps.log(`runner.drafts_dropped job=${address.jobId} removed=${String(done.removed)} kept=${String(done.kept)}`);
+  } catch (error) {
+    deps.log(`runner.drafts_drop_failed job=${address.jobId} ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 /** Throws when this run was stopped; the reason is the one the stop gave. */
 export function alive(ctx: RunContext): void {
   if (!ctx.signal.aborted) return;
@@ -81,6 +97,7 @@ export async function move(ctx: RunContext, input: Omit<TransitionInput, 'storeI
   await ctx.sink.flush();
   const result = await ctx.deps.jobs.transition({ storeId: ctx.storeId, jobId: ctx.jobId, owner: ctx.owner, ...input });
   if (!result.ok && result.reason === 'lost') throw new Stopped('lease_lost');
+  if (result.ok && input.to === 'failed') await dropDraftsOfEnded(ctx.deps, ctx);
   return result;
 }
 
