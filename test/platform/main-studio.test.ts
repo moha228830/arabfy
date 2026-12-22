@@ -257,15 +257,19 @@ describe('the studio in the running program', () => {
     expect((await api(owner.token, 'POST', `/api/projects/${storeA}/prompt`, { text: 'READ-OWN' })).status).toBe(202);
     await until(async () => (await stateOfLatestJob(storeA)) === 'succeeded');
     const own = calls.filter((c) => c.tool === 'read_upload');
-    expect(own.length).toBe(1);
-    expect(own[0]?.status).toBe(200);
+    // The job is sent back once to look at its theme (spec 11.8), and the scripted engine reads again in that stretch.
+    expect(own.length).toBeGreaterThanOrEqual(1);
+    expect(own.every((c) => c.status === 200)).toBe(true);
     expect(JSON.stringify(own[0]?.json)).toContain('menu.txt');
 
     calls.length = 0;
     expect((await api(owner.token, 'POST', `/api/projects/${storeB}/prompt`, { text: 'READ-FOREIGN' })).status).toBe(202);
     await until(async () => (await stateOfLatestJob(storeB)) === 'succeeded');
     const other = calls.filter((c) => c.tool === 'read_upload');
-    expect(other.map((c) => c.status)).toEqual([200, 404]);
+    // One pair per stretch of the job: its own (empty) list answers, the other store's file never does.
+    expect(other.length).toBeGreaterThanOrEqual(2);
+    expect(other.length % 2).toBe(0);
+    expect(other.map((c) => c.status)).toEqual(other.map((_, at) => (at % 2 === 0 ? 200 : 404)));
     expect(JSON.stringify(other[0]?.json)).not.toContain('menu.txt');
   }, 180_000);
 });
