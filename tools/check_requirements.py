@@ -1,6 +1,6 @@
 """Checks docs/spec/requirements.yaml (generated from the spec by
 tools/requirements/generate.ts): it parses, ids are well formed and unique, every
-criterion has a milestone m0..m8, a text, and at least one test path.
+criterion has a milestone m0..m19, a text, and at least one test path.
 
 Whether the file matches the spec is checked by tools/gates/requirements.gate.ts.
 Usage: python tools/check_requirements.py [path]"""
@@ -11,7 +11,7 @@ import yaml
 
 DEFAULT_PATH = "docs/spec/requirements.yaml"
 ID_RE = re.compile(r"[A-Z]+-\d+")
-MILESTONE_RE = re.compile(r"m[0-8]")
+MILESTONE_RE = re.compile(r"m(?:[0-9]|1[0-9])")
 
 
 def check(reqs: object) -> list[str]:
@@ -31,7 +31,7 @@ def check(reqs: object) -> list[str]:
         seen.add(rid)
         milestone = req.get("milestone", "")
         if not isinstance(milestone, str) or not MILESTONE_RE.fullmatch(milestone):
-            errors.append(f"{rid}: milestone must be m0..m8, got {milestone!r}")
+            errors.append(f"{rid}: milestone must be m0..m19, got {milestone!r}")
         text = req.get("text")
         if not isinstance(text, str) or not text.strip():
             errors.append(f"{rid}: missing text")
