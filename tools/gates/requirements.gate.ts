@@ -31,9 +31,9 @@ function parseDone(raw: string | undefined, problems: string[]): string[] {
     return [];
   }
   const parsed: unknown = JSON.parse(raw);
-  const names = Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === 'string' && /^m[0-8]$/u.test(m)) : [];
+  const names = Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === 'string' && /^m(?:[0-9]|1[0-9])$/u.test(m)) : [];
   if (!Array.isArray(parsed) || names.length !== parsed.length) {
-    problems.push('tools/requirements/done-milestones.json must be an array of "m0".."m8"');
+    problems.push('tools/requirements/done-milestones.json must be an array of milestone names "m0".."m19"');
     return [];
   }
   return names;
