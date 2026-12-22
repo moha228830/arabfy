@@ -8,7 +8,7 @@ import { previewOrigin, storeOrigin } from '../../../kernel/http/urls.ts';
 import * as words from '../domain/studio-messages.ts';
 import type { CompatDeps } from './deps.ts';
 import { tierOf } from './points.ts';
-import { isBusy, messagesOf, openQuestion, requestOf, verdictOf, type JobWithEvents, type ViewMessage } from './job-view.ts';
+import { failureOf, isBusy, messagesOf, openQuestion, requestOf, verdictOf, type JobWithEvents, type ViewMessage } from './job-view.ts';
 import { generationOf, type Generation } from './generation.ts';
 import { keeperOf } from './preview-link.ts';
 import { actorOf, studioOf, summaryOf } from './studio-access.ts';
@@ -24,6 +24,10 @@ export interface StateAnswer {
   readonly verdict: ReturnType<typeof verdictOf>;
   /** The loading state the page draws while a build works, and where a failed one stopped. */
   readonly generation?: Generation;
+  /** Whether a version was ever built: «نشر» has nothing to publish until it was. */
+  readonly built: boolean;
+  /** How the last request ended when it failed, and the words to send again for «أعد المحاولة». */
+  readonly failure?: { readonly text: string; readonly retry: string };
   readonly messages: readonly ViewMessage[];
   readonly question?: ReturnType<typeof openQuestion>;
   readonly spend: { readonly steps: number; readonly requests: number; readonly input: number; readonly output: number };
@@ -89,9 +93,12 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
   const question = openQuestion(latest);
   const generation = generationOf(latest);
   const livePublished = publishedId !== undefined;
+  const failureText = latest === undefined ? undefined : failureOf(latest.job);
   return {
     status: { busy: isBusy(latest?.job) },
     verdict: verdictOf(latest?.job, built),
+    built,
+    ...(latest === undefined || failureText === undefined ? {} : { failure: { text: failureText, retry: requestOf(latest.job) } }),
     ...(generation === undefined ? {} : { generation }),
     messages,
     ...(question === undefined ? {} : { question }),

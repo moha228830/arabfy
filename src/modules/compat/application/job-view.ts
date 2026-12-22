@@ -158,10 +158,9 @@ export function messagesOf({ job, events }: JobWithEvents, versionLabel: string 
     out.push({ role: 'assistant', text: versionLabel === undefined ? gate.draftsPassed(language) : gate.gatePassed(published, language), createdAt: ended });
     if (versionLabel !== undefined) out.push({ role: 'assistant', kind: 'version', text: versionLabel, createdAt: ended });
   }
-  if ((job.state === 'failed' || job.state === 'timed_out') && job.failureReason !== undefined) {
-    out.push({ role: 'assistant', text: failureText(job.failureReason, language), createdAt: ended });
-  } else if (job.state === 'timed_out') {
-    out.push({ role: 'assistant', text: words.JOB_TIMED_OUT, createdAt: ended });
+  const failure = failureOf(job);
+  if (failure !== undefined && (job.failureReason !== undefined || job.state === 'timed_out')) {
+    out.push({ role: 'assistant', text: failure, createdAt: ended });
   } else if (job.state === 'cancelled') {
     out.push({ role: 'assistant', text: words.JOB_STOPPED, createdAt: ended });
   }
@@ -172,7 +171,16 @@ export function messagesOf({ job, events }: JobWithEvents, versionLabel: string 
 function failureText(reason: NonNullable<JobRecord['failureReason']>, language: Language): string {
   if (reason === 'design_rejected' && language === 'en') return gate.rejectedFinal(language);
   if (reason === 'draft_moved') return gate.draftMoved(language);
+  if (language === 'en' && gate.isEnglishFailure(reason)) return gate.failureInEnglish(reason);
   return merchantMessage(reason);
+}
+
+/** What a failed or timed-out job says of itself, in the job's language: the sentence the transcript ends with and the preview shows. */
+export function failureOf(job: JobRecord): string | undefined {
+  if (job.state !== 'failed' && job.state !== 'timed_out') return undefined;
+  const language = languageOf(job);
+  if (job.failureReason !== undefined) return failureText(job.failureReason, language);
+  return language === 'en' ? gate.timedOutInEnglish() : words.JOB_TIMED_OUT;
 }
 
 /** The language a job is told in: the page language the merchant asked in, kept with the job; for an older job, the one its request was written in. */
@@ -185,10 +193,10 @@ export function verdictOf(latest: JobRecord | undefined, built: boolean): Verdic
     return { kind: 'building', label: built ? words.VERDICT_EDITING : words.VERDICT_BUILDING, tone: 'busy' };
   }
   if (latest !== undefined && (latest.state === 'failed' || latest.state === 'timed_out')) {
-    const detail = latest.failureReason === undefined ? words.JOB_TIMED_OUT : merchantMessage(latest.failureReason);
+    // Short on purpose: the pill is one line of the top bar. The reason has its own places (the preview, the chat).
     return built
-      ? { kind: 'edit-failed', label: words.editFailed(detail), tone: 'warn' }
-      : { kind: 'build-failed', label: words.buildFailed(detail), tone: 'fail' };
+      ? { kind: 'edit-failed', label: words.EDIT_FAILED, tone: 'warn' }
+      : { kind: 'build-failed', label: words.BUILD_FAILED, tone: 'fail' };
   }
   if (!built) return { kind: 'unbuilt', label: words.VERDICT_UNBUILT, tone: '' };
   return { kind: 'ready', label: words.VERDICT_READY, tone: 'live' };

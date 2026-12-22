@@ -53,3 +53,17 @@ export function gatePassed(published: boolean, language: Language): string {
 }
 
 export const draftsPassed = (language: Language): string => DRAFTS_PASSED[language];
+
+/** How a build that ended badly is told in English, one sentence per reason the platform keeps (the Arabic ones are the studio's `MERCHANT_MESSAGES`). */
+const FAILURE_EN = {
+  provider_unavailable: 'The AI provider had a temporary problem. Try again in a moment.',
+  budget_exhausted: 'The budget set aside for this job has run out.',
+  nothing_changed: 'Nothing changed in the store.',
+  recoveries_exhausted: 'The build could not be completed after several attempts. Try again.',
+  engine_error: 'The build could not be completed. Try again.',
+  busy: 'The service is busy right now. Try again in a moment.',
+} as const;
+
+export const failureInEnglish = (reason: keyof typeof FAILURE_EN): string => FAILURE_EN[reason];
+export const timedOutInEnglish = (): string => 'The build timed out before it finished. Try again.';
+export const isEnglishFailure = (reason: string): reason is keyof typeof FAILURE_EN => reason in FAILURE_EN;

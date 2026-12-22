@@ -1302,4 +1302,9 @@ export const PAGE_SCREENS_2 = {
   'كافيهات': 'Cafés',
   'هدايا': 'Gifts',
   'ألعاب وأطفال': 'Toys and kids',
+  // R7-2: a build that failed before anything was built.
+  'تعذّر بناء موقعك': 'Your site could not be built',
+  'تعذّر بناء الموقع': 'Site build failed',
+  'تعذّر آخر طلب': 'Last request failed',
+  'لا يمكن النشر قبل أن يُبنى موقعك بنجاح': 'You cannot publish until your site has been built successfully',
 };

@@ -9,8 +9,9 @@ export const VERDICT_EDITING = 'يُنفَّذ التعديل…';
 export const VERDICT_WAITING = 'ينتظر جوابك';
 export const VERDICT_UNBUILT = 'لم يُبنَ بعد';
 export const VERDICT_READY = 'جاهز';
-export const buildFailed = (detail: string): string => `لم يُبنَ بعد — تعذّر: ${detail}`;
-export const editFailed = (detail: string): string => `مبنيّ — تعذّر آخر طلب: ${detail}`;
+/** The pill's words for a request that ended badly: what is true, never why (a sentence cut at the pill's width, and doubled with its reason, was R7-2). */
+export const BUILD_FAILED = 'تعذّر بناء الموقع';
+export const EDIT_FAILED = 'تعذّر آخر طلب';
 
 export const JOB_TIMED_OUT = 'انتهت مهلة البناء قبل أن يكتمل. جرّب مرة أخرى.';
 export const JOB_STOPPED = 'أوقفتَ البناء.';
