@@ -42,13 +42,18 @@ type Timed<T> = { readonly done: true; readonly value: T } | { readonly done: fa
 
 class Run {
   readonly results = new Map<GateCheckId, GateCheckResult>();
-  readonly started = performance.now();
+  started = performance.now();
   readonly options: GateOptions;
   readonly recheck: boolean;
 
   constructor(options: GateOptions, recheck: boolean) {
     this.options = options;
     this.recheck = recheck;
+  }
+
+  /** Time the gate spent waiting for something that is not its own work (a browser's turn) is not charged to it. */
+  excuse(ms: number): void {
+    this.started += Math.max(0, ms);
   }
 
   remaining(): number {
@@ -192,6 +197,9 @@ export async function runGate(input: GateInput, deps: GateDeps): Promise<GateRes
       contents !== undefined && Object.hasOwn(contents, path) ? contents[path] : fallback(path);
     const readBinary = readerFor(input.binaryContents);
     const publishedReadBinary = readerFor(input.publishedBinaries);
+    const waitedFrom = performance.now();
+    const giveTurnBack = (await deps.browser.turn?.()) ?? (() => undefined);
+    run.excuse(performance.now() - waitedFrom);
     const timed = await run.within('b7', options.browserCheckMs, async (signal) => {
       const found = await runBrowser({ browser: deps.browser, versionId, files: input.files, pages: verdict.pages, readBinary, signal });
       const baseline = async (): Promise<ReadonlySet<string> | undefined> => {
@@ -202,7 +210,7 @@ export async function runGate(input: GateInput, deps: GateDeps): Promise<GateRes
         return baselineKeys(await runBrowser({ browser: deps.browser, versionId: versionIdOf(input.publishedFiles), files: input.publishedFiles, pages, readBinary: publishedReadBinary, signal }));
       };
       return judgeFindings(found, baseline);
-    });
+    }).finally(giveTurnBack);
     const record = (id: 'b7' | 'b8', v: CheckVerdict): void => run.record(id, v.outcome, v.problems, since);
     if (timed.done) {
       record('b7', timed.value.b7);

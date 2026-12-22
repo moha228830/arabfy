@@ -70,7 +70,7 @@ import { installServiceUploadBody } from './modules/compat/http/start-routes.ts'
 import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
-import { createRenderPool } from './modules/themes/infra/render/index.ts';
+import { createGateRenderPool, createRenderPool } from './modules/themes/infra/render/index.ts';
 import { STARTER_THEMES } from './modules/themes/index.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/fonts/platform-fonts.ts';
 
@@ -113,7 +113,9 @@ export interface Application {
 export async function startApplication(config: AppConfig, options: ApplicationOptions = {}): Promise<Application> {
   const db = createDatabase();
   const renderer = createRenderPool();
-  await renderer.ready();
+  // The theme gate renders with a pool of its own and a gate's time limits: a busy server must not fail a valid save, nor a long gate render hold a shopper's page up.
+  const gateRenderer = createGateRenderPool();
+  await Promise.all([renderer.ready(), gateRenderer.ready()]);
   const mail = composeMail(config.mail, logLine);
   const services = composePlatform(db, mail.confirmations);
   // Form notices leave by the same transport as the identity module's and the notifications' (MAIL_TRANSPORT, compose/mail.ts).
@@ -144,7 +146,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel });
+      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
@@ -192,7 +194,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     }),
     config,
   ).catch(async (error: unknown) => {
-    await Promise.allSettled([studio?.close(), renderer.close(), db.close()]);
+    await Promise.allSettled([studio?.close(), renderer.close(), gateRenderer.close(), db.close()]);
     throw error;
   });
   for (const bound of listeners.addresses()) logLine('listening', { ...bound });
@@ -210,7 +212,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
       await background.halt();
       await listeners.close();
       await fairUseOf(db).stop();
-      await Promise.allSettled([studio?.close(), renderer.close(), db.close()]);
+      await Promise.allSettled([studio?.close(), renderer.close(), gateRenderer.close(), db.close()]);
     },
   };
 }
