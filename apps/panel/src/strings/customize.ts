@@ -57,6 +57,8 @@ export const CUSTOMIZE = {
   'customize.blocks.full': { ar: 'وصلت إلى أقصى عدد من العناصر.', en: 'You have reached the most blocks this section holds.' },
   'customize.blocks.empty': { ar: 'لا عناصر بعد.', en: 'No blocks yet.' },
   'customize.block.label': { ar: 'عنصر {name} {n}', en: '{name} {n}' },
+  'customize.lang.ar': { ar: 'العربية', en: 'Arabic' },
+  'customize.lang.en': { ar: 'الإنجليزية', en: 'English' },
   'customize.noSettings': { ar: 'لا إعدادات لهذا القسم.', en: 'This section has no settings.' },
 
   'customize.image.none': { ar: 'لا صورة', en: 'No picture' },

@@ -246,7 +246,7 @@ describe('Arabic, on a desktop', () => {
   it('edits a text setting and the design colour, and saves only what changed', async () => {
     await open();
     await page.getByRole('button', { name: 'عدّل البطل' }).first().click();
-    await page.getByLabel('العنوان').fill('أهلًا بكم');
+    await page.getByRole('group', { name: 'العنوان' }).getByLabel('العربية').fill('أهلًا بكم');
     await page.getByRole('button', { name: /رجوع/u }).click();
     await page.getByRole('button', { name: 'إعدادات التصميم' }).click();
     await page.getByRole('textbox', { name: 'الأساسي' }).last().fill('#abcdef');
@@ -254,7 +254,8 @@ describe('Arabic, on a desktop', () => {
     await expect.poll(() => double.saves.length).toBe(1);
     const edit = double.saves[0]?.edit;
     expect(edit?.theme).toEqual({ color_primary: '#abcdef' });
-    expect(edit?.pages?.[0]?.sections[0]?.settings).toEqual({ heading: 'أهلًا بكم' });
+    // The plain «Welcome» the section held reads the same in both languages; typing the Arabic one keeps it as the English one.
+    expect(edit?.pages?.[0]?.sections[0]?.settings).toEqual({ heading: { ar: 'أهلًا بكم', en: 'Welcome' } });
   });
 
   it('uploads a picture, shows it, and saves it as an upload of the new version', async () => {
@@ -307,7 +308,7 @@ describe('Arabic, on a desktop', () => {
     double.save = { status: 400, body: { code: 'theme_editor.edit_invalid', message: 'الحقل غير مقبول', details: { problems: [{ code: 'value_invalid', path: 'pages.index.hero.heading' }] } } };
     await open();
     await page.getByRole('button', { name: 'عدّل البطل' }).first().click();
-    await page.getByLabel('العنوان').fill('x');
+    await page.getByRole('group', { name: 'العنوان' }).getByLabel('العربية').fill('x');
     await page.getByRole('button', { name: /رجوع/u }).click();
     await page.getByRole('button', { name: 'احفظ المسودة' }).click();
     await page.getByText('في التعديل ما لا يقبله التصميم').waitFor();
