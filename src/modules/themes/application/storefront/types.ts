@@ -5,6 +5,7 @@ import type { UrlConfig } from '../../../../kernel/http/urls.ts';
 import type { Renderer } from '../../domain/render-types.ts';
 import type { CartReader, HeadSource, PolicyPageSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
 import type { EnginePageKind } from './engine-pages.ts';
+import type { LiveSnapshotReader } from './live-snapshot.ts';
 
 export interface StorefrontDeps {
   readonly urls: UrlConfig;
@@ -20,6 +21,8 @@ export interface StorefrontDeps {
   /** Rendered store pages (spec 11.6). Without one every request renders. */
   readonly cache?: PageCache;
   readonly log: StorefrontLog;
+  /** What a running build job has pulled out of its workshop (spec 11.8): shown on a preview address only, never on a store's own. */
+  readonly live?: LiveSnapshotReader;
   /** How hard one store may work the renderer (spec 16, fair use). Without one every store may render as much as it is asked. */
   readonly admission?: StoreAdmission;
   /** How long a request may have waited, in total, before it is answered 503 instead of rendered. Default: the render timeout. */

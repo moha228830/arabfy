@@ -24,7 +24,7 @@ import { ORDERS_MESSAGES } from '../modules/orders/http/messages.ts';
 import type { StoresService } from '../modules/stores/index.ts';
 import { createPreviewTokens } from '../modules/themes/application/preview-token.ts';
 import { previewBarHtml } from '../modules/themes/application/storefront/preview-bar.ts';
-import { createPageCache, createStorefront, type PolicyPageSource } from '../modules/themes/application/storefront/index.ts';
+import { createPageCache, createStorefront, type LiveSnapshotReader, type PolicyPageSource } from '../modules/themes/application/storefront/index.ts';
 import { storefrontRoutes } from '../modules/themes/http/storefront-routes.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from '../modules/themes/infra/fonts/platform-fonts.ts';
 import { createPostgresPreviewTokenStore } from '../modules/themes/infra/postgres-preview-tokens.ts';
@@ -38,7 +38,7 @@ const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', im
 /** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
 const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource): FastifyInstance {
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -50,6 +50,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     renderer,
     cart: createCartReader(cart),
     ...(policies === undefined ? {} : { policies }),
+    ...(live === undefined ? {} : { live }),
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
     log: { error: (event, fields) => logLine(event, fields) },
   });

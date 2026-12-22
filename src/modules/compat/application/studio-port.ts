@@ -79,4 +79,9 @@ export interface CompatStudio {
   readonly buildFloorUnits: number;
   /** A preview address stays the same while the merchant is working; after this much idle time it is renewed (spec 13.3). */
   readonly previewIdleMs: number;
+  /**
+   * What the store's running build shows on the preview address (spec 11.8), when it shows anything: the token of an address that
+   * shows it whatever versions the store has (a first build has none), and a number that moves with every new snapshot.
+   */
+  readonly live?: (storeId: string) => { readonly token: string; readonly seq: number } | undefined;
 }

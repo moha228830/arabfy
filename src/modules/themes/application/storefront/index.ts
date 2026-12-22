@@ -13,6 +13,8 @@ export function createStorefront(deps: StorefrontDeps): Storefront {
 
 export { storefrontCsp } from './csp.ts';
 export { escapeHtml } from './head.ts';
+export { createLiveSnapshots } from './live-snapshot.ts';
+export type { LiveEntry, LiveSnapshot, LiveSnapshotOptions, LiveSnapshotReader, LiveSnapshotSink, LiveSnapshots } from './live-snapshot.ts';
 export { createPageCache, pageCacheKey } from './page-cache.ts';
 export type { PageCacheOptions, PageKeyParts } from './page-cache.ts';
 export type {

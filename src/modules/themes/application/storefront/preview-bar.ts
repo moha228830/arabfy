@@ -25,8 +25,8 @@ export function barLink(urls: UrlConfig, storeId: string, action: BarAction): st
 }
 
 const WORDS = {
-  ar: { sentence: 'هذه معاينة، والزبائن يرون النسخة المنشورة', publish: 'نشر', discard: 'تجاهل', label: 'شريط المعاينة' },
-  en: { sentence: 'This is a preview — customers still see the published version', publish: 'Publish', discard: 'Discard', label: 'Preview bar' },
+  ar: { sentence: 'هذه معاينة، والزبائن يرون النسخة المنشورة', building: 'يُبنى الآن', publish: 'نشر', discard: 'تجاهل', label: 'شريط المعاينة' },
+  en: { sentence: 'This is a preview — customers still see the published version', building: 'Building now', publish: 'Publish', discard: 'Discard', label: 'Preview bar' },
 } as const satisfies Record<Locale, unknown>;
 
 // Inline on the host and `!important` on each declaration: the one place a theme's own rules cannot win.
@@ -58,16 +58,20 @@ const SHADOW_CSS = `
 .bar a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 `;
 
-/** The bar for a page in `locale`, for the store `storeId`, as HTML to put straight after the body's opening tag. */
-export function previewBarHtml(input: { readonly urls: UrlConfig; readonly storeId: string; readonly locale: Locale }): string {
+/**
+ * The bar for a page in `locale`, for the store `storeId`, as HTML to put straight after the body's opening tag.
+ * `building`: the page is a live snapshot of a running build (spec 11.8), which is neither publishable nor discardable yet,
+ * so the bar says «يُبنى الآن» and draws neither button.
+ */
+export function previewBarHtml(input: { readonly urls: UrlConfig; readonly storeId: string; readonly locale: Locale; readonly building?: boolean }): string {
   const words = WORDS[input.locale];
   const dir = input.locale === 'ar' ? 'rtl' : 'ltr';
   return (
     `<${PREVIEW_BAR_TAG} style="${HOST_STYLE}"><template shadowrootmode="open"><style>${SHADOW_CSS}</style>` +
-    `<div class="bar" data-bar dir="${dir}" lang="${input.locale}" role="region" aria-label="${words.label}">` +
-    `<span class="text">${words.sentence}</span>` +
-    `<span class="actions"><a class="publish" href="${barLink(input.urls, input.storeId, 'publish')}" target="_top" rel="noopener">${words.publish}</a>` +
-    `<a class="discard" href="${barLink(input.urls, input.storeId, 'discard')}" target="_top" rel="noopener">${words.discard}</a></span>` +
+    `<div class="bar" data-bar${input.building === true ? ' data-building' : ''} dir="${dir}" lang="${input.locale}" role="region" aria-label="${words.label}">` +
+    `<span class="text">${input.building === true ? words.building : words.sentence}</span>` +
+    (input.building === true ? '' : `<span class="actions"><a class="publish" href="${barLink(input.urls, input.storeId, 'publish')}" target="_top" rel="noopener">${words.publish}</a>` +
+    `<a class="discard" href="${barLink(input.urls, input.storeId, 'discard')}" target="_top" rel="noopener">${words.discard}</a></span>`) +
     `</div></template></${PREVIEW_BAR_TAG}>`
   );
 }

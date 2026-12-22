@@ -14105,7 +14105,9 @@ function noteBuild(answer, requestedAt) {
   liveUnreadable = false;
   const messages = answer.messages ?? [];
   // A version the new engine just saved is a step whose files are on disk: the preview follows it (#295).
-  previewRefresh.version(state.watching, messages.findLast((m) => m.kind === 'version')?.createdAt ?? null);
+  // A build that shows its work on the address (`preview.live`) moves the key with every new snapshot, and again when it ends (arabfy, spec 11.8).
+  const savedAt = messages.findLast((m) => m.kind === 'version')?.createdAt ?? null;
+  previewRefresh.version(state.watching, answer.preview?.live === undefined ? savedAt : `${String(savedAt)}|${String(answer.preview.live)}`);
   const spend = answer.spend;
   const busy = answer.status?.busy === true || pendingPromptProjectId === state.watching;
   const previewReady = answer.preview?.state === 'ready';

@@ -3,6 +3,7 @@
 // store the engine will show is answered here, before any theme is read.
 import { isAppError } from '../../../../kernel/errors.ts';
 import { classifyHost, normalizeHostHeader } from '../../../../kernel/http/hosts.ts';
+import type { LiveEntry } from './live-snapshot.ts';
 import { enginePageHtml, enginePageStatus, type EnginePageKind } from './engine-pages.ts';
 import type { PageResponse, StorefrontDeps } from './types.ts';
 
@@ -14,6 +15,10 @@ export interface Target {
   readonly previewVersionId: string | undefined;
   /** The store waits for approval: served, but not to search engines. */
   readonly pendingReview: boolean;
+  /** For a preview address while a build job runs: what the job has pulled so far, shown in place of the version (spec 11.8). */
+  readonly live: LiveEntry | undefined;
+  /** The address is the live entry's own token and names no version (a first build has none). */
+  readonly liveOnly: boolean;
 }
 
 export type Resolved = { readonly ok: true; readonly target: Target } | { readonly ok: false; readonly response: PageResponse };
@@ -56,13 +61,23 @@ export async function resolveTarget(deps: StorefrontDeps, hostHeader: string | u
     // The owner of a store awaiting approval sees it through a preview link.
 
     let previewVersionId: string | undefined;
+    let live: LiveEntry | undefined;
+    let liveOnly = false;
     if (host.kind === 'preview') {
-      previewVersionId = await deps.previews.resolve({ storeId: store.id, token: host.token });
-      if (previewVersionId === undefined) return refused;
+      // A running job's entry is looked up by the store the HOST names, so no other store ever meets it; a store's own address never asks (spec 11.8).
+      const entry = deps.live?.entry(store.id);
+      if (entry !== undefined && entry.token === host.token) {
+        live = entry;
+        liveOnly = true;
+      } else {
+        previewVersionId = await deps.previews.resolve({ storeId: store.id, token: host.token });
+        if (previewVersionId === undefined) return refused;
+        if (entry?.forVersions.has(previewVersionId) === true) live = entry;
+      }
     }
     return {
       ok: true,
-      target: { storeId: store.id, subdomain: host.subdomain, preview, previewVersionId, pendingReview: store.status === 'pending_review' },
+      target: { storeId: store.id, subdomain: host.subdomain, preview, previewVersionId, pendingReview: store.status === 'pending_review', live, liveOnly },
     };
   } catch (error) {
     // The store directory could not be reached for the moment: ask the visitor to come back, never a 500.

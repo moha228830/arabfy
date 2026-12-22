@@ -21,7 +21,7 @@ import { createJobDraftCleaner } from '../modules/studio/application/data/job-dr
 import type { ExtractRunner } from '../modules/studio/application/extract/index.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import { createToolAuditLog } from '../modules/studio/infra/tools/audit-log.ts';
-import { STARTER_FONTS, createEditorDraft, createStarters, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
+import { STARTER_FONTS, createEditorDraft, createStarters, type LiveSnapshots, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
 import { createFolderCatalog, THEMES_DIR } from '../modules/themes/infra/starters/folder-catalog.ts';
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
@@ -53,6 +53,8 @@ export interface StudioInput {
   readonly options?: StudioOptions | undefined;
   /** Where a revert that took is written as a funnel step (spec 18). */
   readonly funnel: FunnelRecorder;
+  /** What a running build shows on the preview address (spec 11.8): the same object the storefront reads. */
+  readonly live?: LiveSnapshots;
 }
 
 export interface ComposedStudio {
@@ -85,6 +87,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     urls: config.urls,
     ports: { relay: config.ports.relay, tools: config.ports.tools },
     clock: systemClock,
+    ...(input.live === undefined ? {} : { live: input.live }),
     workshopProvider: workshops.provider,
     uploads,
     data: createJobDataCheck({ catalog: input.catalog, content: input.content }),

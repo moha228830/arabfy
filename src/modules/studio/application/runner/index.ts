@@ -8,4 +8,4 @@ export { createActiveRuns } from './active-runs.ts';
 export type { ActiveRuns } from './active-runs.ts';
 export { merchantMessage, MERCHANT_MESSAGES } from './failure.ts';
 export { Stopped } from './lease.ts';
-export type { DataProblem, DataReport, JobDataCheck, JobDraftCleaner, JobTokenIssuer, RunnerConfig, RunnerDeps, StoreFactsSource } from './ports.ts';
+export type { DataProblem, DataReport, JobDataCheck, JobDraftCleaner, JobTokenIssuer, LivePreviewConfig, LivePreviewSink, RunnerConfig, RunnerDeps, StoreFactsSource } from './ports.ts';

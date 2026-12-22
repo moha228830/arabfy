@@ -34,7 +34,8 @@ export interface StateAnswer {
   readonly turnSpend?: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number };
   readonly stopped?: { readonly at: number; readonly spend: { readonly input: number; readonly output: number; readonly usd: number; readonly elapsedMs: number } };
   readonly workMs?: number;
-  readonly preview: { readonly state: 'ready'; readonly label: string; readonly url?: string };
+  /** `live`: the build is showing its work on the address (spec 11.8); it moves with every new snapshot, so the page reloads the frame. */
+  readonly preview: { readonly state: 'ready'; readonly label: string; readonly url?: string; readonly live?: number };
   readonly publish: 'never' | 'live' | 'stale';
   readonly liveUrl: string;
   readonly resume: { readonly allowed: boolean; readonly reason: string };
@@ -86,10 +87,15 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
   const turn = latest === undefined ? undefined : { input: 0, output: 0, usd, elapsedMs: elapsedMs(latest, now) };
 
   let preview: StateAnswer['preview'] = { state: 'ready', label: words.PREVIEW_NONE };
+  const live = studio.live?.(storeId);
   if (shownVersion !== undefined) {
     const token = await keeperOf(studio, deps.clock).tokenFor(storeId, shownVersion);
     preview = { state: 'ready', label: words.PREVIEW_READY, url: previewOrigin(deps.urls, token, store.subdomain) };
+  } else if (live !== undefined) {
+    // A first build has no version to point an address at: the build's own address shows it (spec 11.8).
+    preview = { state: 'ready', label: words.PREVIEW_READY, url: previewOrigin(deps.urls, live.token, store.subdomain) };
   }
+  if (live !== undefined) preview = { ...preview, live: live.seq };
   const question = openQuestion(latest);
   const generation = generationOf(latest);
   const livePublished = publishedId !== undefined;

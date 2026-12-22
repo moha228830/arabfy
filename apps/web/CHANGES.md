@@ -25,6 +25,7 @@ One bullet per file, then what changed in it. Everything else the page hides, it
 - `i18n.js` — in English, the links to the guide (`/guide…`) carry `lang=en` the way the policy links already do, so the guide opens in the language of the page; their `#` part is kept.
 - `i18n/page-screens-1.js` — the English of the three sentences of the rollback sheet and of the phone sentence's new example.
 - `order-site.js` — the sentence that refuses a bad phone number carries the same neutral example as the page's.
+- `index.html` — M16, the live preview of a running build (spec 11.8): in `noteBuild` the key given to `previewRefresh.version` is the last saved version's time as before, and while `/state` carries `preview.live` (a number that moves with every new snapshot) it carries that number too. A new snapshot, and the end of the build, are then a change of the key, so the frame reloads through the page's own throttle; nothing else of the page moves.
 
 Not yet changed, and owed to m6 with the editor: the tab-bar button «متجري» (spec 13.2).
 
