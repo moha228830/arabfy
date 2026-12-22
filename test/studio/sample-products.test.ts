@@ -53,7 +53,9 @@ describe('a build on a store with no products', () => {
     expect(facts).toMatch(/لا يقبل منتجًا غير منتجاتك/);
   });
 
-  it('leaves an edit alone: only a build suggests products', () => {
-    expect(skill('edit-theme')).not.toContain('totalProducts');
+  it('DSN-10: an edit that changes the theme is told the same rule, from the same text, as a build (the old rule left edits alone, and an edit on an empty store added nothing)', () => {
+    expect(skill('edit-theme')).toContain('totalProducts');
+    expect(skill('edit-theme')).toContain('product_images');
+    expect(skill('repair-theme')).not.toContain('totalProducts');
   });
 });

@@ -15,7 +15,9 @@ import {
   THEME_OBJECTS,
 } from '../../src/modules/themes/domain/contract.ts';
 import { renderThemeFacts } from '../../src/modules/studio/infra/engine/facts.ts';
+import { readFile } from 'node:fs/promises';
 import { composePrompt } from '../../src/modules/studio/infra/engine/prompt.ts';
+import { EMPTY_STORE_RULE, LOOK_AND_REVIEW, SUMMARY_RULE } from '../../src/modules/studio/infra/engine/skills/shared.ts';
 import { installSkills, SKILLS, skillForMode } from '../../src/modules/studio/infra/engine/skills.ts';
 import { DSH_SKILLS_DIR } from '../../src/modules/studio/infra/engine/pin.ts';
 import { engineInput, TEST_DOORS, THEME_ROOT } from '../support/engine-input.ts';
@@ -61,7 +63,7 @@ describe('renderThemeFacts', () => {
   });
 
   it('names the tools by the names the model sees, and the theme root', () => {
-    for (const tool of ['check_theme', 'generate_images', 'read_store']) expect(facts).toContain(`mcp__arabfy__${tool}`);
+    for (const tool of ['check_theme', 'generate_images', 'read_store', 'look_at_pages']) expect(facts).toContain(`mcp__arabfy__${tool}`);
     expect(facts).toContain(THEME_ROOT);
   });
 
@@ -82,7 +84,7 @@ describe('skills', () => {
   it.each(SKILLS.map((skill) => [skill.name, skill.text] as const))('%s is well-formed and short', (name, text) => {
     expect(text.startsWith(`---\nname: ${name}\ndescription: `)).toBe(true);
     expect(text.split('\n---\n')).toHaveLength(2);
-    expect(text.length).toBeLessThan(4_000);
+    expect(text.length).toBeLessThan(8_000);
     expect(text).toContain('check_theme');
   });
 
@@ -122,6 +124,63 @@ describe('skills', () => {
     expect(skillForMode('edit')).toBe('edit-theme');
     expect(skillForMode('repair')).toBe('repair-theme');
     expect(skillForMode('import')).toBe('build-theme');
+    expect(skillForMode('review')).toBe('edit-theme');
+  });
+});
+
+const text = (name: string): string => SKILLS.find((skill) => skill.name === name)?.text ?? '';
+
+describe('DSN-10: what the skills teach about looking, empty stores and the closing words', () => {
+  it('the build and the edit skill both carry the rule for a store with no products, and the rule is written once', async () => {
+    for (const name of ['build-theme', 'edit-theme']) {
+      expect(text(name), name).toContain(EMPTY_STORE_RULE);
+      expect(text(name), name).toMatch(/totalProducts/u);
+      expect(text(name), name).toMatch(/5 إلى 8/u);
+      expect(text(name), name).toContain('product_images');
+      expect(text(name), name).toContain('upsert_collections');
+    }
+    // Neither skill's own file repeats it: the one source is shared.ts.
+    for (const file of ['build-theme', 'edit-theme']) {
+      const source = await readFile(new URL(`../../src/modules/studio/infra/engine/skills/${file}.ts`, import.meta.url), 'utf8');
+      expect(source, file).not.toContain('upsert_products');
+    }
+    expect(text('repair-theme')).not.toContain('totalProducts');
+  });
+
+  it('the build and the edit skill tell the model to look at its pages, review them on the ten questions, fix, and look again', () => {
+    for (const name of ['build-theme', 'edit-theme']) {
+      expect(text(name), name).toContain(LOOK_AND_REVIEW);
+      expect(text(name), name).toContain('look_at_pages');
+      for (let n = 1; n <= 10; n += 1) expect(text(name), `${name} ${String(n)}`).toContain(`\n${String(n)}. `);
+      expect(text(name), name).toMatch(/نظرة، فإصلاح، فنظرة أخيرة/u);
+    }
+  });
+
+  it('the build skill orders the work: read the store, brief, compose from the library, tokens, images, look, check', () => {
+    const build = text('build-theme');
+    // `check_theme` is also named in the front matter; its place in the work is the last one.
+    const at = (needle: string): number => (needle === 'check_theme' ? build.lastIndexOf(needle) : build.indexOf(needle));
+    const order = ['read_store', 'مذكرة التصميم', 'ركّب من مكتبته أولًا', 'الرموز لا القيم', 'generate_images', 'look_at_pages', 'check_theme'].map(at);
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    // The library is named generically: the folder is listed, not hard-coded.
+    expect(build).toMatch(/اسرد `sections\//u);
+    expect(build).toMatch(/presets\//u);
+    expect(build).toMatch(/font_\*/u);
+  });
+
+  it('the closing words describe store data only from what read_store returned, and never say "passed" for anything but the gate', () => {
+    for (const name of ['build-theme', 'edit-theme']) {
+      expect(text(name), name).toContain(SUMMARY_RULE);
+      expect(text(name), name).toMatch(/إلا بما أعاده `read_store`/u);
+      expect(text(name), name).toMatch(/البوابة وحدها تقولها/u);
+    }
+    expect(text('repair-theme')).toMatch(/البوابة وحدها تقولها/u);
+  });
+
+  it('the build skill gives the concrete design rules: no empty section, the real name, a varied rhythm, one call to action, the phone checked', () => {
+    const build = text('build-theme');
+    for (const rule of [/لا قسم فارغ/u, /اسم المتجر الحقيقي/u, /إيقاع متنوع/u, /دعوة واحدة/u, /الجوال أولًا/u]) expect(build).toMatch(rule);
   });
 });
 
@@ -146,6 +205,14 @@ describe('composePrompt', () => {
     expect(prompt).toContain('بُني الثيم الأول بألوان ذهبية');
     expect(prompt).toContain('أي لون تفضّل؟');
     expect(prompt).toContain('ذهبي');
+  });
+
+  it('on a review run names the edit skill and labels the instruction as the platform\'s, not the merchant\'s', () => {
+    const { input } = engineInput(new ScriptedWorkshop(), { mode: 'review', instructions: 'شغّل look_at_pages' });
+    const prompt = composePrompt(input);
+    expect(prompt).toContain('edit-theme');
+    expect(prompt).toContain('## طلب المراجعة قبل التسليم\nشغّل look_at_pages');
+    expect(prompt).not.toContain('## طلب التاجر');
   });
 
   it('on a repair run puts the gate\'s problems first-class', () => {
