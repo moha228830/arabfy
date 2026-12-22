@@ -9,6 +9,7 @@ export type { CreateTypeInput, TypeInput, TypeView } from './application/types.t
 export type { EntryView, EntryPage, NewEntryInput } from './application/entries.ts';
 export type { PageInput, NewPageInput, PageView } from './application/pages.ts';
 export type { DraftProblem, DraftReport } from './application/drafts.ts';
+export type { DropReport } from './application/drop-drafts.ts';
 export type { FormRequest, SubmissionAccepted } from './application/submissions.ts';
 
 export { FIELD_TYPES, ITEM_TYPES, LIMITS as CONTENT_LIMITS } from './domain/field-defs.ts';

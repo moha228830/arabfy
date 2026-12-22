@@ -6,7 +6,7 @@ import { markerOf, refuseAi, requireOwnDraft, type Actor } from '../../../kernel
 import { AppError } from '../../../kernel/errors.ts';
 import { toApi, toStored, type Json } from '../domain/entry-values.ts';
 import { LIMITS } from '../domain/field-defs.ts';
-import { guard, type ContentContext } from './context.ts';
+import { guard, inStoreAs, type ContentContext } from './context.ts';
 import { ENTRY_STATUSES, type ContentTransaction, type EntryRecord, type EntryStatus, type TypeRecord } from './ports.ts';
 
 export interface EntryView {
@@ -107,7 +107,7 @@ export async function createEntry(ctx: ContentContext, actor: Actor | undefined,
   // What the AI makes is a draft, whatever it asks for (spec 12.5).
   if (who.kind === 'ai_job' && status !== 'draft') refuseAi(who);
   const given = checkPosition(input.position);
-  return ctx.repository.inStore(who.storeId, async (tx) => {
+  return inStoreAs(ctx, who, async (tx) => {
     const type = await lockedType(tx, handle);
     const values = toStored(type.fields, input.values);
     const existing = await tx.entries(type.id, { limit: 1, offset: 0 });
@@ -122,7 +122,7 @@ export async function createEntry(ctx: ContentContext, actor: Actor | undefined,
 export async function updateEntry(ctx: ContentContext, actor: Actor | undefined, handle: string, id: string, input: NewEntryInput): Promise<EntryView> {
   const who = guard(actor, 'write_content', { ai: true });
   const given = checkPosition(input.position);
-  return ctx.repository.inStore(who.storeId, async (tx) => {
+  return inStoreAs(ctx, who, async (tx) => {
     const type = await lockedType(tx, handle);
     const current = await theEntry(tx, type, id);
     requireOwnDraft(who, current);

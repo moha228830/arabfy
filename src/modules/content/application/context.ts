@@ -4,7 +4,7 @@ import { refuseAi, requireScope, type Actor, type Scope } from '../../../kernel/
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { newId } from '../../../kernel/ids.ts';
 import { FORM_LIMITS } from '../domain/forms.ts';
-import type { ContentRepository, FormMailer, StoreDirectory } from './ports.ts';
+import type { ContentRepository, ContentTransaction, FormMailer, StoreDirectory } from './ports.ts';
 
 /** The flood limits of spec 9.5, as a deployment or a test may set them. */
 export interface FormRateLimits {
@@ -55,4 +55,16 @@ export function contextOf(deps: ContentDeps): ContentContext {
 export function guard(actor: Actor | undefined, scope: Scope, options: { readonly ai?: true } = {}): Actor {
   if (actor !== undefined && options.ai !== true) refuseAi(actor);
   return requireScope(actor, actor?.storeId ?? '', scope);
+}
+
+/**
+ * Opens the actor's store transaction for a write the AI may make. When the actor is an AI job the transaction says
+ * so (migration 0042), so what the job writes is not counted as a person touching its drafts; for anyone else it
+ * says nothing, and the write is a person's.
+ */
+export function inStoreAs<T>(ctx: ContentContext, who: Actor, work: (tx: ContentTransaction) => Promise<T>): Promise<T> {
+  return ctx.repository.inStore(who.storeId, async (tx) => {
+    if (who.kind === 'ai_job') await tx.actingAsAi();
+    return work(tx);
+  });
 }

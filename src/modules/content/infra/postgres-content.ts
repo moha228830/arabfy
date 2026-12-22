@@ -11,6 +11,7 @@
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { ContentRepository, ContentTransaction } from '../application/ports.ts';
+import { draftMethods } from './drafts-sql.ts';
 import { toEntryRecord, toPageRecord, toSubmissionRecord, toTypeRecord, translate, type EntryRow, type PageRow, type SubmissionRow, type TypeRow } from './rows.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,6 +32,7 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
       ORDER BY handle ${lock}`.execute(tx);
 
   return {
+    ...draftMethods(tx, storeId),
     async types() {
       return (await typeRows()).rows.map(toTypeRecord);
     },

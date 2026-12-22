@@ -134,6 +134,48 @@ export interface ContentTransaction {
   setMailStatus(id: string, status: MailStatus): Promise<void>;
   submissions(query: { readonly limit: number; readonly offset: number }): Promise<{ readonly items: readonly SubmissionRecord[]; readonly total: number }>;
   deleteSubmission(id: string): Promise<boolean>;
+
+  /**
+   * Says the writes of this transaction are an AI job's own, so they do not count as a person touching the job's
+   * drafts (migration 0042). Never said for anyone else: a write that does not say it is a person's.
+   */
+  actingAsAi(): Promise<void>;
+  /** What a clean-up needs to judge each type, entry and page a job made. */
+  jobDraftFacts(jobId: string): Promise<JobDraftFacts>;
+  deleteEntries(ids: readonly string[]): Promise<void>;
+  deletePages(ids: readonly string[]): Promise<void>;
+}
+
+/** What is known of an entry an AI job made, for deciding whether a clean-up may remove it. */
+export interface DraftEntryFacts {
+  readonly id: string;
+  readonly typeId: string;
+  readonly status: string;
+  /** A person wrote to it (migration 0042). */
+  readonly touchedByPerson: boolean;
+  /** Another entry that the clean-up would keep holds its id in a field. */
+  readonly referenced: boolean;
+}
+
+export interface DraftPageFacts {
+  readonly id: string;
+  readonly handle: string;
+  readonly status: string;
+  readonly touchedByPerson: boolean;
+}
+
+export interface DraftTypeFacts {
+  readonly id: string;
+  readonly handle: string;
+  readonly touchedByPerson: boolean;
+  /** Every entry of the type, whoever made it. */
+  readonly entryIds: readonly string[];
+}
+
+export interface JobDraftFacts {
+  readonly types: readonly DraftTypeFacts[];
+  readonly entries: readonly DraftEntryFacts[];
+  readonly pages: readonly DraftPageFacts[];
 }
 
 export interface ContentRepository {

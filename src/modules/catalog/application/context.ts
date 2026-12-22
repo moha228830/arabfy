@@ -43,7 +43,11 @@ export async function asActor<T>(
 ): Promise<T> {
   if (actor !== undefined && options.ai !== true) refuseAi(actor);
   const checked = requireScope(actor, actor?.storeId ?? '', scope);
-  return ctx.repository.inStore(checked.storeId, (tx) => fn(tx, { kind: checked.kind, id: checked.id }, checked));
+  return ctx.repository.inStore(checked.storeId, async (tx) => {
+    // What the AI writes is not a person's touch (migration 0042); a write that does not say so is.
+    if (checked.kind === 'ai_job') await tx.actingAsAi();
+    return fn(tx, { kind: checked.kind, id: checked.id }, checked);
+  });
 }
 
 export async function productOf(tx: CatalogTransaction, id: string): Promise<ProductView> {

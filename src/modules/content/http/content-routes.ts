@@ -9,7 +9,7 @@ import type { ContentService } from '../application/service.ts';
 
 /** What the routes use of the content module. */
 // The merchant routes use the merchant use cases; pages and the job-draft review are the AI tools' alone.
-export type ContentApi = Omit<ContentService, 'getPage' | 'createPage' | 'updatePage' | 'reviewJobDrafts'>;
+export type ContentApi = Omit<ContentService, 'getPage' | 'createPage' | 'updatePage' | 'reviewJobDrafts' | 'dropJobDrafts'>;
 
 export interface ContentRoutesDeps {
   readonly content: ContentApi;
