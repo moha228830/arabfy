@@ -54,7 +54,7 @@ const EXACT = {
 /** What the action filter offers: the lines that stand for something an admin or a merchant decided (the edge's refused attempts are left to the details). */
 export const AUDIT_ACTIONS: readonly string[] = Object.keys(EXACT).filter((action) => !action.startsWith('POST /v1/admin/stores/') && !action.startsWith('POST /v1/account/'));
 
-const NOUNS = ['products', 'collections', 'coupons', 'delivery-zones', 'orders', 'settings', 'checkout-settings', 'media', 'members', 'policies', 'blocklist', 'inventory', 'content', 'catalog'] as const;
+const NOUNS = ['products', 'collections', 'coupons', 'delivery-zones', 'orders', 'settings', 'checkout-settings', 'media', 'members', 'policies', 'blocklist', 'inventory', 'content', 'catalog', 'theme-editor', 'themes'] as const;
 const ROUTE = /^(POST|PUT|PATCH|DELETE) \/v1\/stores\/:storeId\/([a-z-]+)(.*)$/u;
 const ANY_ROUTE = /^(POST|PUT|PATCH|DELETE) (\/[^\s]*)$/u;
 const MARK = '\u0001';

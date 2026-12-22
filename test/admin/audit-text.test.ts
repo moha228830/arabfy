@@ -33,6 +33,15 @@ describe('the sentence of an action', () => {
     expect(text('en', line('plan.changed', 'platform_admin', { from: 'growth', to: 'scale' }), 'Shop').text).toContain('Growth');
   });
 
+  it('names a change to the design in words, never the route\'s own name', () => {
+    for (const action of ['PUT /v1/stores/:storeId/theme-editor/draft', 'POST /v1/stores/:storeId/theme-editor/publish', 'POST /v1/stores/:storeId/themes/x/restore']) {
+      const ar = text('ar', line(action, 'owner')).text;
+      expect(ar, action).toContain('التصميم');
+      expect(ar, action).not.toMatch(/theme|[()]/u);
+      expect(text('en', line(action, 'owner'), 'Shop').text, action).toContain('the design');
+    }
+  });
+
   it('reads the entry into a store and its end', () => {
     expect(text('ar', line('admin.entry.started')).text).toContain('دخل');
     expect(text('ar', line('admin.entry.ended')).text).toContain('انتهى');

@@ -256,6 +256,8 @@ export const STRINGS = {
   'audit.n.inventory': { ar: 'المخزون', en: 'the stock' },
   'audit.n.content': { ar: 'محتوى', en: 'content' },
   'audit.n.catalog': { ar: 'الكتالوج', en: 'the catalogue' },
+  'audit.n.theme-editor': { ar: 'التصميم', en: 'the design' },
+  'audit.n.themes': { ar: 'التصميم', en: 'the design' },
   'audit.n.other': { ar: 'عنصرًا', en: 'an item' },
 } as const satisfies Readonly<Record<string, Sentence>>;
 
