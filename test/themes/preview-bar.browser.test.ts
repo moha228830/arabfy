@@ -62,7 +62,9 @@ interface Seen {
   readonly overflowX: boolean;
   readonly clipped: boolean;
   readonly dir: string;
-  readonly buttons: readonly { readonly label: string; readonly href: string; readonly width: number; readonly height: number; readonly inside: boolean; readonly color: string; readonly size: number }[];
+  /** The bar's own font family, which its buttons must share. */
+  readonly font: string;
+  readonly buttons: readonly { readonly label: string; readonly href: string; readonly width: number; readonly height: number; readonly inside: boolean; readonly color: string; readonly size: number; readonly font: string; readonly weight: string }[];
 }
 
 /** What the page shows of the bar, measured in the browser: where it is, what it says, and whether anything is cut off. */
@@ -80,7 +82,7 @@ async function look(url: string, width: number, locale: string): Promise<{ seen:
     const host = document.querySelector(tag);
     const root = host?.shadowRoot ?? null;
     if (host === null || root === null) {
-      return { present: false, text: '', top: 0, bottom: 0, firstContentTop: 0, scrollTopAfter: 0, overflowX: false, clipped: false, dir: '', buttons: [] };
+      return { present: false, text: '', top: 0, bottom: 0, firstContentTop: 0, scrollTopAfter: 0, overflowX: false, clipped: false, dir: '', font: '', buttons: [] };
     }
     const box = host.getBoundingClientRect();
     const bar = root.querySelector('[data-bar]');
@@ -98,10 +100,11 @@ async function look(url: string, width: number, locale: string): Promise<{ seen:
       overflowX: document.documentElement.scrollWidth > window.innerWidth,
       clipped: bar === null || bar.scrollWidth > bar.clientWidth + 1,
       dir: bar?.getAttribute('dir') ?? '',
+      font: bar === null ? '' : getComputedStyle(bar).fontFamily,
       buttons: links.map((a) => {
         const r = a.getBoundingClientRect();
         const style = getComputedStyle(a);
-        return { label: a.textContent?.trim() ?? '', href: a.href, width: r.width, height: r.height, inside: r.left >= -0.5 && r.right <= window.innerWidth + 0.5, color: style.color, size: Number.parseFloat(style.fontSize) };
+        return { label: a.textContent?.trim() ?? '', href: a.href, width: r.width, height: r.height, inside: r.left >= -0.5 && r.right <= window.innerWidth + 0.5, color: style.color, size: Number.parseFloat(style.fontSize), font: style.fontFamily, weight: style.fontWeight };
       }),
     };
   }, BAR);
@@ -128,6 +131,9 @@ describe.each([['ar', 'rtl', 'هذه معاينة، والزبائن يرون ا
         expect(button.inside, `${button.label} is inside the window`).toBe(true);
         expect(button.height, `${button.label} is tall enough to touch`).toBeGreaterThanOrEqual(32);
         expect(button.size).toBeGreaterThanOrEqual(12);
+        // The buttons are written in the bar's own font, not the browser's default one, which has no Arabic and splits its letters.
+        expect(button.font, `${button.label} is in the bar's font`).toBe(seen.font);
+        expect(button.weight).toBe('600');
       }
       expect(csp).toEqual([]);
     });
