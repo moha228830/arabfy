@@ -574,6 +574,84 @@
     - test/themes/gate-browser-load.browser.test.ts
     - test/themes/gate-render-pool.test.ts
 
+- id: DSN-1
+  milestone: m16
+  text: "الثيم الأساسي يعرّف رموز العقد كلها في `:root`، ولا يحمل قسم فيه لونًا ولا خطًّا حرفيًّا، ولا خاصية اتجاه فيزيائية (`left`/`right`/`margin-left`…)"
+  tests:
+    - test/themes/design-tokens.test.ts
+
+- id: DSN-2
+  milestone: m16
+  text: "كل قسم في المكتبة له `schema` باسمين عربي وإنجليزي و`presets`، ونصوصه تقبل `{ar,en}`، ولا يُرسم شيئًا ببيانات فارغة"
+  tests:
+    - test/themes/section-library.test.ts
+
+- id: DSN-3
+  milestone: m16
+  text: "كل نمط من الستة يجتاز بوابة الثيم كاملة على بيانات المثال وعلى متجر فارغ، بالعربية والإنجليزية"
+  tests:
+    - test/themes/presets.browser.test.ts
+
+- id: DSN-4
+  milestone: m16
+  text: "لا تمرير أفقي ولا عنصر خارج الشاشة في الرئيسية والمنتج والتصنيف والسلة لكل نمط على 320 و390 و768 و1440 بالعربية والإنجليزية، ولا إزاحة تخطيط بعد التحميل"
+  tests:
+    - test/themes/presets-layout.browser.test.ts
+
+- id: DSN-5
+  milestone: m16
+  text: "`theme.css` لا يتجاوز 60 ك.ب و`theme.js` 25 ك.ب بلا مكتبة خارجية، والتباين في كل نمط يجتاز axe `color-contrast`"
+  tests:
+    - test/themes/design-budget.browser.test.ts
+
+- id: DSN-6
+  milestone: m16
+  text: "السلة المنزلقة تفتح بعد الإضافة وتُغلق بلوحة المفاتيح، وصفحة المنتج تبدّل المتغيّر والصورة والسعر، وشريط الإضافة الثابت في الجوال يعمل، وكلها تعمل بلا JavaScript كصفحات عادية"
+  tests:
+    - test/themes/base-interactions.browser.test.ts
+
+- id: DSN-7
+  milestone: m16
+  text: "تطبيق نمط يكتب `settings_data.json` و`templates/index.json` فقط، وبدء متجر جديد يعرض الأنماط الستة ولا يعرض `boutique` ولا `restaurant`، والمتاجر المنشورة عليهما تُعرض كما كانت"
+  tests:
+    - test/themes/presets-apply.test.ts
+
+- id: DSN-8
+  milestone: m16
+  text: "`look_at_pages` تعيد أربع صور (صفحتان × مقاسان) من ملفات الورشة الحالية على بيانات المتجر ومسوداته، ولا تكتب نسخة، وترفض النظرة الرابعة، وتُسجَّل في دفتر المهمة"
+  tests:
+    - test/studio/look-at-pages.test.ts
+
+- id: DSN-9
+  milestone: m16
+  text: "مهمة غيّرت الثيم وأنهاها المحرّك بلا نظرة بعد آخر تعديل تُعاد مرة واحدة بطلب المراجعة، ثم تمضي إلى البوابة"
+  tests:
+    - test/studio/design-review.test.ts
+
+- id: DSN-10
+  milestone: m16
+  text: "مهمة تعديل على متجر بلا منتجات تُخبر المحرّك بقاعدة المنتجات المقترحة كما تُخبره مهمة البناء، ومعارف المحرّك الثلاث تحمل قاعدة النظر وقاعدة «لا تصف ما لم تقرأ»"
+  tests:
+    - test/studio/engine-knowledge.test.ts
+
+- id: DSN-11
+  milestone: m16
+  text: "أثناء مهمة جارية يعرض عنوان المعاينة آخر لقطة من الورشة خلال 10 ثوانٍ من تغيّرها، بشريط «يُبنى الآن» وبلا «نشر»، ولا يُكتب صف في `theme_versions`، ولقطة فاسدة لا تستبدل السليمة، وبعد المهمة تُمسح اللقطة وتعود المعاينة إلى رأس المسودة"
+  tests:
+    - test/themes/live-preview.test.ts
+
+- id: DSN-12
+  milestone: m16
+  text: "اللقطة العابرة لا تُعرض على عنوان المتجر المنشور ولا لمتجر آخر، ولا تبقى بعد مهمة فشلت أو أُلغيت أو تعطّل عاملها"
+  tests:
+    - test/themes/live-preview-isolation.test.ts
+
+- id: DSN-13
+  milestone: m16
+  text: "كل اختبار حارس سُجّل في `docs/problems.md` على ثيم سابق يُشغَّل على الثيم الأساسي الجديد وأنماطه"
+  tests:
+    - test/themes/base-guards.browser.test.ts
+
 - id: BLD-1
   milestone: m2
   text: "من وصف عربي لمتجر، تنتهي المهمة `succeeded` بنسخة ثيم اجتازت البوابة"
