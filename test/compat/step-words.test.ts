@@ -10,7 +10,7 @@ import { languageOfRequest, safeSpeech, stepFor } from '../../src/modules/compat
 const LEAKS = /bash|\/work|mcp__|find \.|\bcd\b|grep|glob|\.liquid|\.json/i;
 
 const RAW_TOOLS = [
-  'bash', 'mcp__arabfy__read_store', 'mcp__arabfy__generate_images', 'mcp__arabfy__check_theme', 'mcp__arabfy__upsert_products',
+  'bash', 'mcp__arabfy__read_store', 'mcp__arabfy__generate_images', 'mcp__arabfy__check_theme', 'mcp__arabfy__upsert_products', 'mcp__arabfy__look_at_pages',
   'skill', 'grep', 'glob', 'read', 'write', 'edit', 'multi_edit', 'str_replace_editor', 'something_new_and_odd', 'mcp__other__whatever',
 ];
 
@@ -36,6 +36,12 @@ describe('stepFor', () => {
     expect(stepFor('mcp__arabfy__generate_images', 'en').text).toBe('Generating images');
     expect(stepFor('edit', 'en').text).toBe('Editing the design');
     expect(stepFor('mcp__arabfy__check_theme', 'en').text).toBe('Checking the design');
+  });
+
+  it('says the look at the page in plain words, and does not take it for an edit of the design', () => {
+    expect(stepFor('mcp__arabfy__look_at_pages', 'ar').text).toBe('يراجع شكل الصفحة');
+    expect(stepFor('mcp__arabfy__look_at_pages', 'en').text).toBe("Reviewing the page's look");
+    expect(stepFor('mcp__arabfy__look_at_pages', 'ar').tool).not.toBe('write');
   });
 
   it('tells a tool it does not know in general words, never by its identifier', () => {

@@ -5,7 +5,7 @@
 
 export type Language = 'ar' | 'en';
 
-type StepKind = 'store' | 'images' | 'check' | 'edit' | 'products' | 'collections' | 'content' | 'upload' | 'review' | 'other';
+type StepKind = 'store' | 'images' | 'check' | 'edit' | 'products' | 'collections' | 'content' | 'upload' | 'look' | 'review' | 'other';
 
 const SENTENCES: Readonly<Record<StepKind, Readonly<Record<Language, string>>>> = {
   store: { ar: 'يقرأ بيانات متجرك', en: 'Reading your store data' },
@@ -16,6 +16,7 @@ const SENTENCES: Readonly<Record<StepKind, Readonly<Record<Language, string>>>> 
   collections: { ar: 'يرتّب التصنيفات', en: 'Organising the collections' },
   content: { ar: 'يجهّز محتوى المتجر', en: 'Preparing your store content' },
   upload: { ar: 'يقرأ ملفّك المرفق', en: 'Reading your attached file' },
+  look: { ar: 'يراجع شكل الصفحة', en: "Reviewing the page's look" },
   review: { ar: 'يراجع التصميم', en: 'Reviewing the design' },
   other: { ar: 'يعمل على متجرك', en: 'Working on your store' },
 };
@@ -23,7 +24,7 @@ const SENTENCES: Readonly<Record<StepKind, Readonly<Record<Language, string>>>> 
 /** The `tool` field the page reads: its own test for «this step changed the site» looks for `write`. */
 const PAGE_TOOL: Readonly<Record<StepKind, string>> = {
   store: 'store', images: 'images', check: 'check', edit: 'write', products: 'products', collections: 'collections',
-  content: 'content', upload: 'upload', review: 'review', other: 'work',
+  content: 'content', upload: 'upload', look: 'look', review: 'review', other: 'work',
 };
 
 const PLATFORM_TOOLS: Readonly<Record<string, StepKind>> = {
@@ -36,6 +37,7 @@ const PLATFORM_TOOLS: Readonly<Record<string, StepKind>> = {
   upsert_entries: 'content',
   upsert_pages: 'content',
   read_upload: 'upload',
+  look_at_pages: 'look',
 };
 
 const EDITING = /^(write|edit|multi_?edit|create|str_?replace|apply_?patch|replace|notebook_?edit)/u;
