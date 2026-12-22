@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { LookOutcome, LookRequest, PageLooker } from '../../src/modules/studio/application/tools/index.ts';
+import { createPostgresLookLedger } from '../../src/modules/studio/infra/tools/postgres-look-ledger.ts';
 import { createToolsHarness, type ToolsHarness } from './support/tools-harness.ts';
 
 const reply = z.discriminatedUnion('ok', [
@@ -148,6 +149,10 @@ describe('DSN-8: look_at_pages', () => {
     next = { kind: 'unavailable', reason: 'Chromium did not start' };
     const res = await h.call('look_at_pages', job.token, { files: FILES });
     expect(res.status).toBe(503);
+    // The ledger says so, for the runner: looking cannot work for this job.
+    const rows = await h.td.admin.query<{ error_kind: string }>("SELECT error_kind FROM usage_entries WHERE store_id = $1 AND model = 'look'", [job.storeId]);
+    expect(rows.rows).toEqual([{ error_kind: 'unavailable' }]);
+    expect(await createPostgresLookLedger(h.td.db).state(job.storeId, job.jobId)).toEqual({ count: 0, lastFingerprint: undefined, unavailable: true });
     next = FOUR;
     expect((await look(job.token)).ok).toBe(true);
     expect((await look(job.token)).ok).toBe(true);

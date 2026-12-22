@@ -14,6 +14,7 @@ import type { LookLedger } from '../../src/modules/studio/application/tools/inde
 import { themeFingerprint } from '../../src/modules/studio/application/tools/index.ts';
 import { pullTheme } from '../../src/modules/studio/application/pull/pull-theme.ts';
 import { createFakeBuildEngine, type FakeStep } from '../../src/modules/studio/infra/engine/fake/fake-engine.ts';
+import type { Workshop } from '../../src/modules/studio/domain/workshop.ts';
 import { BASE_THEME_DIR, createRunnerKit, type RunnerKit } from './runner-kit.ts';
 import { rawJob } from './jobs-kit.ts';
 
@@ -34,6 +35,7 @@ interface Looks {
   readonly look: (input: EngineRunInput) => Promise<void>;
   readonly seen: string[];
   count: number;
+  unavailable: boolean;
 }
 
 /** The ledger a door would keep, in memory: what each look saw, in order. */
@@ -42,7 +44,8 @@ function looksLedger(): Looks {
   const state: Looks = {
     seen,
     count: 0,
-    ledger: { state: () => Promise.resolve({ count: state.count, lastFingerprint: seen.at(-1) }) },
+    unavailable: false,
+    ledger: { state: () => Promise.resolve({ count: state.count, lastFingerprint: seen.at(-1), unavailable: state.unavailable }) },
     look: async (input) => {
       const pulled = await pullTheme(input.workshop, input.themeRoot, PULL);
       seen.push(themeFingerprint({ files: pulled.files, binaryContents: pulled.binaryContents }));
@@ -55,10 +58,10 @@ function looksLedger(): Looks {
 const hero = (): Promise<string> => readFile(join(BASE_THEME_DIR, 'sections/hero.liquid'), 'utf8');
 const edit = async (note: string): Promise<FakeStep> => ({ do: 'write', path: 'sections/hero.liquid', content: `${await hero()}\n<!-- ${note} -->\n` });
 
-async function run(script: (input: EngineRunInput, run: number) => readonly FakeStep[], over: { looks?: LookLedger; look?: (input: EngineRunInput) => Promise<void>; kind?: 'build' | 'edit'; request?: string } = {}) {
+async function run(script: (input: EngineRunInput, run: number) => readonly FakeStep[], over: { looks?: LookLedger; canLook?: (workshop: Workshop) => Promise<boolean>; look?: (input: EngineRunInput) => Promise<void>; kind?: 'build' | 'edit'; request?: string } = {}) {
   const storeId = await kit.store('review');
   const engine = createFakeBuildEngine(script, over.look === undefined ? {} : { look: over.look });
-  const runner = kit.runner(engine, over.looks === undefined ? {} : { looks: over.looks });
+  const runner = kit.runner(engine, over.looks === undefined ? {} : { looks: over.looks, canLook: over.canLook ?? (() => Promise.resolve(true)) });
   const { job } = await kit.claimed(storeId, over.request ?? 'ابنِ متجر قهوة', over.kind ?? 'build');
   const result = await runner.run({ storeId, jobId: job.id });
   const events = await kit.jobs.events({ storeId, jobId: job.id });
@@ -142,6 +145,30 @@ describe('DSN-9: the design review', () => {
     const out = await run(() => [note, { do: 'finish', summary: 'a' }], { looks: spent.ledger, look: spent.look });
     expect(out.engine.runs.map((one) => one.mode)).toEqual(['build']);
     expect(out.result.outcome).toBe('succeeded');
+  });
+
+  it('does not send a job back to look when the workshop\'s tool client does not offer the tool (an image built before it)', async () => {
+    const looks = looksLedger();
+    const note = await edit('old image');
+    const { engine, result } = await run(() => [note, { do: 'finish', summary: 'a' }], { looks: looks.ledger, look: looks.look, canLook: () => Promise.resolve(false) });
+    expect(engine.runs.map((one) => one.mode)).toEqual(['build']);
+    expect(result.outcome).toBe('succeeded');
+  });
+
+  it('does send it back when the workshop offers the tool', async () => {
+    const looks = looksLedger();
+    const note = await edit('new image');
+    const { engine } = await run((_input, n) => (n === 0 ? [note, { do: 'finish', summary: 'a' }] : [{ do: 'look' }, { do: 'finish', summary: 'b' }]), { looks: looks.ledger, look: looks.look, canLook: () => Promise.resolve(true) });
+    expect(engine.runs.map((one) => one.mode)).toEqual(['build', 'review']);
+  });
+
+  it('does not send a job back to look once the looker reported itself unavailable to it', async () => {
+    const looks = looksLedger();
+    looks.unavailable = true;
+    const note = await edit('browser down');
+    const { engine, result } = await run(() => [note, { do: 'finish', summary: 'a' }], { looks: looks.ledger, look: looks.look });
+    expect(engine.runs.map((one) => one.mode)).toEqual(['build']);
+    expect(result.outcome).toBe('succeeded');
   });
 
   it('is not asked for at all when no look ledger is wired: the job runs as it always did', async () => {

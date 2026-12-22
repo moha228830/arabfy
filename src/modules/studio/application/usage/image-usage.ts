@@ -6,7 +6,7 @@
 import type { Clock } from '../../../../kernel/clock.ts';
 import type { CapHit, JobTokenClaims } from '../../domain/usage.ts';
 import { checkCaps } from './caps.ts';
-import type { CapDeps, ReservationLock, UsageLedger, UsageRef } from './ports.ts';
+import type { CapDeps, FailureKind, ReservationLock, UsageLedger, UsageRef } from './ports.ts';
 
 export interface ImageUsageDeps extends CapDeps {
   readonly lock: ReservationLock;
@@ -24,7 +24,7 @@ export interface ImageUsage {
   /** Records the cost the image provider reported. False when the row was already settled. */
   settle(entry: UsageRef, costMicroUsd: bigint, providerId?: string): Promise<boolean>;
   /** The image failed and cost nothing: the row settles at zero. */
-  fail(entry: UsageRef): Promise<boolean>;
+  fail(entry: UsageRef, errorKind?: FailureKind): Promise<boolean>;
 }
 
 export function createImageUsage(deps: ImageUsageDeps): ImageUsage {
@@ -55,7 +55,7 @@ export function createImageUsage(deps: ImageUsageDeps): ImageUsage {
         settledAt: deps.clock.now(),
       }),
 
-    fail: (entry) =>
-      deps.ledger.settle(entry, { status: 'settled', costMicroUsd: 0n, errorKind: 'unknown', settledAt: deps.clock.now() }),
+    fail: (entry, errorKind = 'unknown') =>
+      deps.ledger.settle(entry, { status: 'settled', costMicroUsd: 0n, errorKind, settledAt: deps.clock.now() }),
   };
 }
