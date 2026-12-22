@@ -27,6 +27,8 @@ const SKILL_FOR_MODE: Readonly<Record<EngineRunInput['mode'], string>> = {
   import: 'build-theme',
   edit: 'edit-theme',
   repair: 'repair-theme',
+  // The review sends a build or an edit back to look at its own work: the part of those skills that says how.
+  review: 'edit-theme',
 };
 
 export function skillForMode(mode: EngineRunInput['mode']): string {

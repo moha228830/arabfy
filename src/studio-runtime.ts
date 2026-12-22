@@ -29,6 +29,7 @@ import type { BuildEngine } from './modules/studio/domain/engine.ts';
 import type { WorkshopProvider } from './modules/studio/domain/workshop.ts';
 import { createDshBuildEngine } from './modules/studio/infra/engine/engine.ts';
 import { createPostgresJobStore } from './modules/studio/infra/jobs/postgres-job-store.ts';
+import { createPostgresLookLedger } from './modules/studio/infra/tools/postgres-look-ledger.ts';
 import { createStudioRunner, type StudioRunner } from './modules/studio/infra/runner/create-runner.ts';
 import { createPostgresUsage } from './modules/studio/infra/usage/postgres-usage-ledger.ts';
 import { createPostgresBalance } from './modules/studio/infra/usage/postgres-balance.ts';
@@ -185,6 +186,8 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     ports: input.ports,
     ...(input.data === undefined ? {} : { data: input.data }),
     ...(input.cleanerFor === undefined ? {} : { cleaner: input.cleanerFor(jobs) }),
+    // A build or edit that changed the theme is sent back once to look at it (spec 11.8): the ledger says whether it did.
+    looks: createPostgresLookLedger(db),
     ...seams.runner,
     ...(input.log === undefined ? {} : { log: input.log }),
   });

@@ -34,6 +34,9 @@ export type EngineEvent =
   | { readonly kind: 'file_changed'; readonly path: string }
   | { readonly kind: 'tool'; readonly name: string };
 
+/** `review`: the one stretch a build or edit job is sent back for when it has not looked at what it made (spec 11.8). */
+export type EngineMode = 'build' | 'edit' | 'repair' | 'import' | 'review';
+
 export interface EngineRunInput {
   readonly jobId: string;
   readonly workshop: Workshop;
@@ -41,7 +44,7 @@ export interface EngineRunInput {
   readonly themeRoot: string;
   /** The merchant's words, or the gate's problems on a repair run. */
   readonly instructions: string;
-  readonly mode: 'build' | 'edit' | 'repair' | 'import';
+  readonly mode: EngineMode;
   readonly context: ContextPack;
   readonly doors: EngineDoors;
   readonly signal: AbortSignal;
