@@ -8,6 +8,8 @@ import type {
   DefineContentTypeResponse,
   GenerateImagesRequest,
   GenerateImagesResponse,
+  LookAtPagesRequest,
+  LookAtPagesResponse,
   ProductImagesRequest,
   ProductImagesResponse,
   ReadStoreResponse,
@@ -33,12 +35,13 @@ import { createDefineContentType, createUpsertEntries, createUpsertPages } from 
 import { createUpsertCollections, createUpsertProducts } from './data-products.ts';
 import type { UploadReader } from './uploads.ts';
 import { createGenerateImages } from './generate-images.ts';
+import { createLookAtPages } from './look-at-pages.ts';
 import { createProductImages } from './product-images.ts';
 import { createKeyedMutex, type KeyedMutex } from './keyed-mutex.ts';
-import type { GateRunner, ImageCounter, ImageProvider, PictureStore, StoreReader, ToolsConfig } from './ports.ts';
+import type { GateRunner, ImageCounter, ImageProvider, LookLedger, PageLooker, PictureStore, StoreReader, ToolsConfig } from './ports.ts';
 import { createReadStore } from './read-store.ts';
 
-export { MAX_IMAGES_PER_CALL, IMAGE_SHAPES, TOOL_NAMES, toolPath } from '../../domain/tools.ts';
+export { MAX_IMAGES_PER_CALL, MAX_LOOKS_PER_JOB, IMAGE_SHAPES, TOOL_NAMES, toolPath } from '../../domain/tools.ts';
 export type {
   CheckThemeRequest,
   CheckThemeResponse,
@@ -50,6 +53,9 @@ export type {
   UpsertProductsRequest,
   GenerateImageSpec,
   GenerateImagesRequest,
+  LookAtPagesRequest,
+  LookAtPagesResponse,
+  LookShot,
   ProductImageResult,
   ProductImageSpec,
   ProductImagesRequest,
@@ -69,6 +75,8 @@ export { aiActorFor, aiReaderFor } from './ai-actor.ts';
 export { createUploadReader, framed } from './uploads.ts';
 export type { UploadReader, UploadReaderDeps, UploadSource } from './uploads.ts';
 export { createKeyedMutex } from './keyed-mutex.ts';
+export { themeFingerprint } from './theme-fingerprint.ts';
+export { LOOK_PROVIDER_PREFIX, LOOK_USAGE_MODEL } from './look-at-pages.ts';
 export type { KeyedMutex } from './keyed-mutex.ts';
 export { IMAGE_FORMATS, ImageProviderError } from './ports.ts';
 export type {
@@ -76,6 +84,11 @@ export type {
   ImageCounter,
   ImageFormat,
   ImageProvider,
+  LookLedger,
+  LookOutcome,
+  LookRequest,
+  PageLooker,
+  PageShot,
   PictureStore,
   ProviderImage,
   ProviderImageRequest,
@@ -99,6 +112,7 @@ export const TOOL_SCOPES: Readonly<Record<ToolName, JobScope>> = {
   read_upload: 'theme',
   // A picture for a product is data written to the catalog (the generation behind it is paid for by the same ledger).
   product_images: 'catalog',
+  look_at_pages: 'theme',
 };
 
 /** What the data tools need: the same use cases a merchant's screens run, and the merchant's files. */
@@ -120,6 +134,10 @@ export interface ToolDoorDeps {
   readonly mutex?: KeyedMutex;
   /** Absent: the data tools answer `unavailable`, and nothing else is affected. */
   readonly data?: ToolData;
+  /** Absent: look_at_pages answers `unavailable` (no browser here), and nothing else is affected. */
+  readonly looker?: PageLooker;
+  /** Needed with `looker`: how many looks the job has taken. */
+  readonly looks?: LookLedger;
 }
 
 export interface ToolDoor {
@@ -133,6 +151,7 @@ export interface ToolDoor {
   upsertPages(claims: JobTokenClaims, request: UpsertPagesRequest): Promise<UpsertPagesResponse>;
   readUpload(claims: JobTokenClaims, request: ReadUploadRequest): Promise<ReadUploadResponse>;
   productImages(claims: JobTokenClaims, request: ProductImagesRequest): Promise<ProductImagesResponse>;
+  lookAtPages(claims: JobTokenClaims, request: LookAtPagesRequest): Promise<LookAtPagesResponse>;
 }
 
 function unavailable(): never {
@@ -144,7 +163,8 @@ export function createToolDoor(deps: ToolDoorDeps): ToolDoor {
   const checkTheme = createCheckTheme({ gate: deps.gate, mutex });
   const readStore = createReadStore({ reader: deps.store });
   const generateImages = createGenerateImages({ images: deps.images, provider: deps.provider, counter: deps.counter, config: deps.config, mutex });
-  const { data } = deps;
+  const { data, looker, looks } = deps;
+  const lookAtPages = looker === undefined || looks === undefined ? unavailable : createLookAtPages({ looker, looks, images: deps.images, config: deps.config, mutex });
   const upsertProducts = data === undefined ? unavailable : createUpsertProducts(data);
   const upsertCollections = data === undefined ? unavailable : createUpsertCollections(data);
   const defineContentType = data === undefined ? unavailable : createDefineContentType(data);
@@ -160,6 +180,7 @@ export function createToolDoor(deps: ToolDoorDeps): ToolDoor {
     upsertEntries,
     upsertPages,
     readUpload: data === undefined ? unavailable : (claims, request) => data.uploads.read(claims, request),
+    lookAtPages,
     productImages: data === undefined ? unavailable : createProductImages({ catalog: data.catalog, pictures: data.pictures, generate: generateImages }),
   };
 }

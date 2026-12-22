@@ -10,9 +10,10 @@ import { createFixedClock, type FixedClock } from '../../../src/kernel/clock.ts'
 import { createImageUsage } from '../../../src/modules/studio/application/usage/index.ts';
 import { createJobs, type Jobs } from '../../../src/modules/studio/application/jobs/service.ts';
 import { createJobTokenVerifier } from '../../../src/modules/studio/application/jobs/token-verifier.ts';
-import { createToolDoor, type GateRunner, type StoreReader, type ToolAuditEntry, type ToolData, type ToolsConfig } from '../../../src/modules/studio/application/tools/index.ts';
+import { createToolDoor, type GateRunner, type PageLooker, type StoreReader, type ToolAuditEntry, type ToolData, type ToolsConfig } from '../../../src/modules/studio/application/tools/index.ts';
 import { createFakeImageProvider, type FakeImageProvider } from '../../../src/modules/studio/infra/tools/fake-image-provider.ts';
 import { createPostgresImageCounter } from '../../../src/modules/studio/infra/tools/postgres-image-counter.ts';
+import { createPostgresLookLedger } from '../../../src/modules/studio/infra/tools/postgres-look-ledger.ts';
 import { toolsRoutes } from '../../../src/modules/studio/http/tools-routes.ts';
 import { createPostgresJobStore } from '../../../src/modules/studio/infra/jobs/postgres-job-store.ts';
 import { createPostgresReservationLock } from '../../../src/modules/studio/infra/usage/postgres-reservation-lock.ts';
@@ -62,6 +63,8 @@ export interface ToolsHarnessOptions {
   readonly config?: Partial<ToolsConfig>;
   readonly gate?: GateRunner;
   readonly store?: StoreReader;
+  /** The eyes of look_at_pages; absent, the tool answers `unavailable`. */
+  readonly looker?: PageLooker;
   /** The data tools' use cases, made over the test's database; absent, they answer `unavailable`. */
   readonly data?: (database: { readonly td: TestDatabase; readonly clock: FixedClock }) => ToolData;
   readonly bodyLimits?: { readonly checkTheme?: number; readonly generateImages?: number; readonly readStore?: number };
@@ -106,6 +109,7 @@ export async function createToolsHarness(options: ToolsHarnessOptions = {}): Pro
     counter: createPostgresImageCounter(td.db),
     config: { ...DEFAULT_CONFIG, ...options.config },
     ...(options.data === undefined ? {} : { data: options.data({ td, clock }) }),
+    ...(options.looker === undefined ? {} : { looker: options.looker, looks: createPostgresLookLedger(td.db) }),
   });
   const audit: ToolAuditEntry[] = [];
   const lines: string[] = [];

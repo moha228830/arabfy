@@ -10,6 +10,7 @@ import { openStorefrontData } from '../modules/themes/infra/data/open.ts';
 import { openPostgresStorefrontWith } from '../modules/themes/infra/data/postgres-storefront.ts';
 import { CONTENT_SEEDS } from '../modules/themes/infra/data/sample-data.ts';
 import { createGateDeps } from '../modules/themes/infra/gate/index.ts';
+import { createPageLooker } from '../modules/themes/infra/gate/page-looker.ts';
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { runGate } from '../modules/themes/index.ts';
 import { createJobTokenVerifier } from '../modules/studio/application/jobs/token-verifier.ts';
@@ -20,6 +21,7 @@ import { workshopGateway } from '../modules/studio/http/workshop-gateway.ts';
 import { createPostgresJobStore } from '../modules/studio/infra/jobs/postgres-job-store.ts';
 import { createOpenRouterGateway } from '../modules/studio/infra/relay/openrouter-gateway.ts';
 import { createFalImageProvider } from '../modules/studio/infra/tools/fal-image-provider.ts';
+import { createPostgresLookLedger } from '../modules/studio/infra/tools/postgres-look-ledger.ts';
 import { createPostgresImageCounter } from '../modules/studio/infra/tools/postgres-image-counter.ts';
 import { createPostgresStoreFacts } from '../modules/studio/infra/tools/postgres-store-facts.ts';
 import { createStorefrontStoreReader } from '../modules/studio/infra/tools/storefront-store-reader.ts';
@@ -95,6 +97,9 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
     counter: createPostgresImageCounter(db),
     config: TOOLS_LIMITS,
     data: extras.data,
+    // The model's eyes: the gate's renderer and browser path, on the store's data with the job's drafts (spec 11.8).
+    looker: createPageLooker({ renderer }),
+    looks: createPostgresLookLedger(db),
   });
   const audit = (entry: ToolAuditEntry): void => {
     logLine('tool', { ...entry });

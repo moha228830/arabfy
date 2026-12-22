@@ -20,7 +20,7 @@ export type ImageReservation =
 
 export interface ImageUsage {
   /** Checks the three caps and writes a pending `image` row; refuses with the cap that is reached. */
-  reserve(claims: JobTokenClaims, estimateMicroUsd: bigint): Promise<ImageReservation>;
+  reserve(claims: JobTokenClaims, estimateMicroUsd: bigint, model?: string): Promise<ImageReservation>;
   /** Records the cost the image provider reported. False when the row was already settled. */
   settle(entry: UsageRef, costMicroUsd: bigint, providerId?: string): Promise<boolean>;
   /** The image failed and cost nothing: the row settles at zero. */
@@ -29,7 +29,7 @@ export interface ImageUsage {
 
 export function createImageUsage(deps: ImageUsageDeps): ImageUsage {
   return {
-    async reserve(claims, estimateMicroUsd) {
+    async reserve(claims, estimateMicroUsd, model) {
       return deps.lock.withAccount(claims.accountId, async (): Promise<ImageReservation> => {
         const now = deps.clock.now();
         const cap = await checkCaps(deps, claims, now);
@@ -40,6 +40,7 @@ export function createImageUsage(deps: ImageUsageDeps): ImageUsage {
           accountId: claims.accountId,
           kind: 'image',
           estimateMicroUsd,
+          ...(model === undefined ? {} : { model }),
           createdAt: now,
         });
         return { ok: true, entry };

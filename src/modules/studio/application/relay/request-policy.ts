@@ -41,9 +41,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** What a picture the model is shown costs a prompt, whatever its bytes: a screenshot of a page is about this many tokens. */
+const TOKENS_PER_PICTURE = 1_500;
+/** A string this long made only of base64 characters, or any data: URL of an image, is a picture and not words (look_at_pages shows the model pictures). */
+const PICTURE_MIN_CHARS = 4_000;
+const BASE64_ONLY = /^[A-Za-z0-9+/=\s]+$/u;
+
+function isPicture(value: string): boolean {
+  return value.startsWith('data:image/') || (value.length >= PICTURE_MIN_CHARS && BASE64_ONLY.test(value));
+}
+
 export function estimatePromptTokens(body: Record<string, unknown>): number {
-  const text = JSON.stringify({ messages: body['messages'], tools: body['tools'] }) ?? '';
-  return Math.ceil(Buffer.byteLength(text, 'utf8') / BYTES_PER_TOKEN);
+  let pictures = 0;
+  // A picture's bytes are not words: counting them at bytes-per-token would refuse a job after its second look.
+  const text =
+    JSON.stringify({ messages: body['messages'], tools: body['tools'] }, (_key, value: unknown) => {
+      if (typeof value === 'string' && isPicture(value)) {
+        pictures += 1;
+        return '';
+      }
+      return value;
+    }) ?? '';
+  return Math.ceil(Buffer.byteLength(text, 'utf8') / BYTES_PER_TOKEN) + pictures * TOKENS_PER_PICTURE;
 }
 
 export function prepareRequest(raw: unknown, config: RelayConfig): PreparedRequest | RelayFailure {
