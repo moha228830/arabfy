@@ -3,8 +3,7 @@
 // the merchant's list shows every item twice. But only what no person has touched: a draft somebody edited,
 // published or put into their own collection is theirs now, and so is anything a cart, an order or a stock
 // level names. When the facts say anything else, the draft stays.
-import { AppError } from '../../../kernel/errors.ts';
-import type { Actor } from '../../../kernel/actor.ts';
+import { requireOwnJob, type Actor } from '../../../kernel/actor.ts';
 import { asActor, type CatalogContext } from './context.ts';
 import type { DraftCollectionFacts, DraftProductFacts } from './ports.ts';
 
@@ -33,7 +32,7 @@ export async function dropJobDrafts(ctx: CatalogContext, actor: Actor | undefine
     actor,
     'write_products',
     async (tx, _who, by) => {
-      if (by.kind !== 'ai_job' || by.id !== jobId) throw new AppError('forbidden', 'actor.not_own_draft');
+      requireOwnJob(by, jobId);
       const products = await tx.jobProductFacts(jobId);
       const collections = await tx.jobCollectionFacts(jobId);
       const dropProducts = products.filter(productIsUntouched).map((p) => p.id);
