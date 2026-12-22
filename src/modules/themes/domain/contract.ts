@@ -72,6 +72,12 @@ export const SETTING_TYPES = [
 ] as const;
 
 /**
+ * Setting types whose value is words a visitor reads. Such a value is one string for both languages, or
+ * `{ ar?, en? }` with one string per language (§11.4.1); the page shows the value of its own language.
+ */
+export const LOCALIZED_SETTING_TYPES = ['text', 'textarea', 'richtext'] as const satisfies readonly (typeof SETTING_TYPES)[number][];
+
+/**
  * Block types the engine keeps for itself (§15.1). `@app` is the place an app fills later: a section schema may
  * list it, a template may place it, and in this version the engine renders it as nothing. A theme declares it with
  * no settings of its own, and no other type may begin with `@`.

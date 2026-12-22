@@ -1,7 +1,7 @@
 // Page composition (spec §11.1, docs/spec/theme-liquid.md): the template's
 // sections in order, each in its wrapper, then the layout around them.
 import { Context } from 'liquidjs';
-import { APP_BLOCK_TYPE, LIMITS } from '../../domain/contract.ts';
+import { APP_BLOCK_TYPE, LIMITS, type Locale } from '../../domain/contract.ts';
 import { RenderAbort, liquidAbort } from './errors.ts';
 import type { ThemeEngine } from './engine.ts';
 import { registerEnv, type RenderEnv } from './env.ts';
@@ -15,7 +15,7 @@ interface SectionSpec {
   readonly file: string;
 }
 
-function blockObjects(spec: SectionSpec, schema: ReturnType<ThemeEngine['section']>['schema']): Obj[] {
+function blockObjects(spec: SectionSpec, schema: ReturnType<ThemeEngine['section']>['schema'], locale: Locale): Obj[] {
   const { instance } = spec;
   const order = instance.block_order ?? Object.keys(instance.blocks);
   return order.flatMap((blockId) => {
@@ -26,7 +26,7 @@ function blockObjects(spec: SectionSpec, schema: ReturnType<ThemeEngine['section
     // Hidden by the merchant in the theme editor.
     if (block.disabled === true) return [];
     const defs = schema.blocks.find((b) => b.type === block.type)?.settings ?? [];
-    return [{ id: blockId, type: block.type, settings: resolveSettings(defs, block.settings, spec.file) }];
+    return [{ id: blockId, type: block.type, settings: resolveSettings(defs, block.settings, spec.file, locale) }];
   });
 }
 
@@ -37,8 +37,8 @@ async function renderSection(engine: ThemeEngine, env: RenderEnv, ctx: Context, 
   const section = {
     id: spec.id,
     type: spec.instance.type,
-    settings: resolveSettings(parsed.schema.settings, spec.instance.settings, parsed.file),
-    blocks: blockObjects(spec, parsed.schema),
+    settings: resolveSettings(parsed.schema.settings, spec.instance.settings, parsed.file, env.request.locale),
+    blocks: blockObjects(spec, parsed.schema, env.request.locale),
   };
   env.depth += 1;
   ctx.push({ section });
@@ -67,7 +67,7 @@ export async function composePage(engine: ThemeEngine, env: RenderEnv): Promise<
   const ctx = new Context({}, { ...engine.liquid.options, locale: request.locale }, { globals }, { liquid: engine.liquid });
   env.sectionRenderer = {
     renderStatic: (staticCtx, name) =>
-      renderSection(engine, env, staticCtx, { id: name, instance: engine.staticSection(name), file: `sections/${name}.liquid` }),
+      renderSection(engine, env, staticCtx, { id: name, instance: engine.staticSection(name, request.locale), file: `sections/${name}.liquid` }),
   };
 
   let content = '';

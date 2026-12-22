@@ -11,8 +11,8 @@ import type { Obj } from './theme-files.ts';
 /** What the page needs from the theme, so tags and filters need not import the engine. */
 export interface ThemeAccess {
   readonly themeVersionId: string;
-  /** Global theme settings (`settings.*`). */
-  settings(): Obj;
+  /** Global theme settings (`settings.*`), their per-language text taken for `locale`. */
+  settings(locale: Locale): Obj;
   /** The locale file as a nested object. */
   translations(locale: Locale): unknown;
   /** True when a template reads `collections` as a whole list (not only by handle). */

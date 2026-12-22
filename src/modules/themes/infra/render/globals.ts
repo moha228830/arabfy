@@ -69,7 +69,7 @@ export function buildGlobals(env: RenderEnv): Obj {
       all_products_collection_url: '/collections/all',
     },
     template: { name: request.template },
-    settings: env.theme.settings(),
+    settings: env.theme.settings(request.locale),
   };
   Object.assign(globals, plain);
 

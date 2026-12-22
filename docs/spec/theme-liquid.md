@@ -21,6 +21,7 @@
 - **قيم الإعدادات:** تؤخذ من JSON القالب. والإعداد غير المذكور يأخذ `default` من مخطط القسم.
 - `{% schema %} … {% endschema %}` في آخر القسم: JSON فيه `name` و`settings` (لكل إعداد `type` و`id` و`label` و`default` اختياري) و`blocks` اختياري. لا يُعرض شيء منه.
   - أنواع الإعدادات: `text` و`textarea` و`richtext` و`number` و`range` و`checkbox` و`select` و`color` و`image_picker` و`url` و`product` و`collection` و`content_type`.
+  - قيمة الأنواع `text` و`textarea` و`richtext` (في `default` وفي قوالب JSON و`settings_data.json`) نص واحد للغتين، أو `{ "ar": "...", "en": "..." }`؛ يقرأ القالب `section.settings.x` فيجد قيمة لغة الصفحة، وفارغًا إن لم تُكتب لها قيمة (فيعمل `| default:`). انظر المواصفة 11.4.1.
 - `{% section 'name' %}`: يعرض قسمًا ثابتًا في `layout` (مثل الرأس والتذييل)، وإعداداته من `config/settings_data.json` تحت `sections.<name>`.
 - `{% render 'snippet', var: value %}`: من `snippets/` فقط، بنطاق معزول. عمق التضمين حتى 10.
 - `{% style %} … {% endstyle %}`: يخرج `<style>` (الأنماط المضمَّنة مسموحة).

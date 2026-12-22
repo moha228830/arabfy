@@ -399,6 +399,17 @@
   tests:
     - test/studio/sample-products.test.ts
 
+- id: EDT-15
+  milestone: m15
+  text: "نص يكتبه التاجر في إعداد (بلغة واحدة أو بلغتين) يُحفظ من المحرّر في متصفح حقيقي بلا رفض من بوابة اللغة، وتعرض كل صفحة قيمة لغتها، وما فُرغ يعرض السطر المترجم للثيم، ويبقى النص الثابت الخطأ اللغة مرفوضًا"
+  tests:
+    - test/e2e/bilingual-settings.browser.test.ts
+    - test/themes/bilingual-settings.test.ts
+    - test/themes/gate-bilingual-settings.test.ts
+    - test/themes/editor/edit.test.ts
+    - test/panel/localized-text.test.ts
+    - test/studio/engine-knowledge.test.ts
+
 - id: THM-1
   milestone: m1
   text: "الثيم الأساسي يجتاز البوابة كاملة"
