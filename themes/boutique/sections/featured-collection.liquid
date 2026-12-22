@@ -23,11 +23,11 @@
 
 {% schema %}
 {
-  "name": "Featured collection",
+  "name": { "ar": "تصنيف مميّز", "en": "Featured collection" },
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading (empty uses the collection title)" },
-    { "type": "collection", "id": "collection", "label": "Collection", "default": "all" },
-    { "type": "range", "id": "count", "label": "Products to show", "min": 2, "max": 12, "step": 1, "default": 4 }
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يستعمل اسم التصنيف)", "en": "Heading (empty uses the collection title)" } },
+    { "type": "collection", "id": "collection", "label": { "ar": "التصنيف", "en": "Collection" }, "default": "all" },
+    { "type": "range", "id": "count", "label": { "ar": "عدد المنتجات المعروضة", "en": "Products to show" }, "min": 2, "max": 12, "step": 1, "default": 4 }
   ]
 }
 {% endschema %}

@@ -2,6 +2,7 @@
 // the right shape, setting types are the contract's, ids are unique, and every
 // setting a template reads (`section.settings.x`, `block.settings.x`,
 // `settings.x`) or a template file sets is defined.
+import { schemaWords } from '../../domain/schema-words.ts';
 import { APP_BLOCK_TYPE, SETTING_TYPES } from '../../domain/contract.ts';
 import { z } from 'zod';
 import type { GateProblem } from '../../domain/gate-types.ts';
@@ -22,7 +23,7 @@ const settingDef = z.looseObject({
 type SettingDef = z.infer<typeof settingDef>;
 
 const sectionSchema = z.looseObject({
-  name: z.string().min(1),
+  name: schemaWords,
   settings: z.array(settingDef).default([]),
   blocks: z.array(z.looseObject({ type: z.string().min(1), settings: z.array(settingDef).default([]) })).default([]),
 });
