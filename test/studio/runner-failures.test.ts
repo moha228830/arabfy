@@ -6,7 +6,9 @@ import { merchantMessage } from '../../src/modules/studio/application/runner/fai
 import { triesLeft } from '../../src/modules/studio/application/runner/engine-pass.ts';
 import { createFakeBuildEngine, type FakeStep } from '../../src/modules/studio/infra/engine/fake/fake-engine.ts';
 import { rawJob, revokedAt } from './jobs-kit.ts';
-import { createRunnerKit, type RunnerKit } from './runner-kit.ts';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BASE_THEME_DIR, createRunnerKit, type RunnerKit } from './runner-kit.ts';
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -67,6 +69,36 @@ describe('the other ways an engine fails', () => {
     const { job } = await kit.claimed(storeId);
     expect(await kit.runner(engine).run({ storeId, jobId: job.id })).toEqual({ outcome: 'failed', failureReason: 'budget_exhausted' });
     expect((await rawJob(kit.h, storeId, job.id)).failure_reason).toBe('budget_exhausted');
+  });
+
+  it('a cap reached after the work is done keeps the work: the theme is still checked, and a first build that passes is published', async () => {
+    const storeId = await kit.store('budget-after-work');
+    const hero = await readFile(join(BASE_THEME_DIR, 'sections/hero.liquid'), 'utf8');
+    const engine = createFakeBuildEngine([
+      { do: 'write', path: 'sections/hero.liquid', content: `${hero}\n<!-- clothes -->\n` },
+      { do: 'fail', cause: 'provider', retryable: false, message: 'cost_cap: job_cap_reached (402)' },
+    ]);
+    const { job } = await kit.claimed(storeId);
+    const result = await kit.runner(engine).run({ storeId, jobId: job.id });
+    expect(result.outcome).toBe('succeeded');
+    if (result.outcome !== 'succeeded') return;
+    expect(result.published).toBe(true);
+    expect(engine.runs).toHaveLength(1);
+    expect((await rawJob(kit.h, storeId, job.id)).state).toBe('succeeded');
+  });
+
+  it('a cap reached after work the gate refuses ends as the budget, with no repair it cannot pay for, and publishes nothing', async () => {
+    const storeId = await kit.store('budget-bad-work');
+    const engine = createFakeBuildEngine([
+      { do: 'write', path: 'sections/hero.liquid', content: '{% if %}' },
+      { do: 'fail', cause: 'provider', retryable: false, message: 'cost_cap: job_cap_reached (402)' },
+    ]);
+    const { job } = await kit.claimed(storeId);
+    expect(await kit.runner(engine).run({ storeId, jobId: job.id })).toEqual({ outcome: 'failed', failureReason: 'budget_exhausted' });
+    expect(engine.runs).toHaveLength(1);
+    const row = await rawJob(kit.h, storeId, job.id);
+    expect([row.state, row.failure_reason]).toEqual(['failed', 'budget_exhausted']);
+    expect(await kit.versions.publishedId(storeId)).toBeUndefined();
   });
 
   it('a broken engine is engine_error, with its own words kept out of the merchant\'s feed', async () => {

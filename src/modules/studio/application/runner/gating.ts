@@ -27,8 +27,15 @@ function stoppedBy(recorded: Recorded): GateStep {
   return { next: 'end', result: { outcome: 'stopped', why: recorded.reason === 'not_gating' ? 'cancelled' : 'lease_lost' } };
 }
 
+/**
+ * How the engine's stretch ended. `budget`: the cost cap stopped it, so what it already wrote is still judged and
+ * kept when it passes, but a refusal cannot be repaired (there is nothing left to pay a repair with) and ends the job
+ * as the budget's, as does a stretch that changed nothing.
+ */
+export type GateEnding = 'finished' | 'budget';
+
 /** The first stretch of a job that changed nothing is a failure; a repair that changed nothing is judged by the checkers like any other. */
-export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<GateStep> {
+export async function gateWorkshop(ctx: RunContext, from: LeasedState, ending: GateEnding = 'finished'): Promise<GateStep> {
   const { deps, storeId, jobId } = ctx;
   const pulled = await pullTheme(ctx.workshop, deps.config.themeRoot, deps.config.pull);
   alive(ctx);
@@ -40,6 +47,7 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
   alive(ctx);
   const dataChanged = inspected !== undefined && inspected.drafts > 0;
   if (from === 'running' && !themeChanged && !dataChanged) {
+    if (ending === 'budget') return { next: 'end', result: await failRun(ctx, 'running', 'budget_exhausted', 'the cost cap was reached before the job changed anything') };
     return { next: 'end', result: await failRun(ctx, 'running', 'nothing_changed', 'the job made no theme change and no draft') };
   }
 
@@ -103,6 +111,7 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
     return { next: 'end', result: { outcome: 'succeeded', versionId: saved.versionId, published: await publishFirst(ctx, saved.versionId) } };
   }
 
+  if (ending === 'budget') return { next: 'end', result: await failRun(ctx, 'gating', 'budget_exhausted', 'the cost cap was reached and the checks refused what was made; no repair is left to pay for') };
   const repair = await move(ctx, { from: 'gating', to: 'repairing', reason: 'gate_failed_repairable' });
   if (repair.ok) {
     const parts = [...(saved !== undefined && saved.status !== 'passed' ? [problemsText(saved.result)] : []), ...(dataProblems.length > 0 ? [dataProblemsText(dataProblems)] : [])];

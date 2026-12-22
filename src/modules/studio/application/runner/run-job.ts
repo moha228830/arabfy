@@ -55,7 +55,14 @@ async function drive(ctx: RunContext, start: LeasedState): Promise<RunResult> {
     alive(ctx);
     if (outcome.kind === 'failed') {
       if (outcome.cause === 'cancelled') throw new Stopped('cancelled');
-      return failRun(ctx, state, failureReasonOf(outcome), `${outcome.cause}: ${outcome.message}`);
+      const reason = failureReasonOf(outcome);
+      if (reason !== 'budget_exhausted') return failRun(ctx, state, reason, `${outcome.cause}: ${outcome.message}`);
+      // The cap stops the engine, not the work it already did: what is in the workshop is judged like a finished stretch,
+      // and kept when the checks pass. Only a refusal, with nothing left to pay a repair, ends the job as the budget's.
+      ctx.deps.log(`runner.cap_reached job=${ctx.jobId} judging what was made`);
+      const salvaged = await gateWorkshop(ctx, state, 'budget');
+      if (salvaged.next === 'end') return salvaged.result;
+      throw new Error('the gate asked for a repair after the cost cap, which it never does');
     }
     if (outcome.kind === 'question') {
       if (state !== 'running') return failRun(ctx, state, 'engine_error', 'the engine asked a question while repairing');
