@@ -2,8 +2,7 @@
 // but only those no person has touched. A draft somebody edited or published stays, an entry another kept entry
 // refers to stays, and a type stays while anything of anyone else's is in it or a theme version reads it. When the
 // facts say anything else, the draft stays.
-import { AppError } from '../../../kernel/errors.ts';
-import type { Actor } from '../../../kernel/actor.ts';
+import { requireOwnJob, type Actor } from '../../../kernel/actor.ts';
 import { versionsUsingType } from '../domain/theme-usage.ts';
 import { guard, inStoreAs, type ContentContext } from './context.ts';
 import type { DraftEntryFacts, DraftPageFacts } from './ports.ts';
@@ -23,7 +22,7 @@ export const pageIsUntouched = (p: DraftPageFacts): boolean => p.status === 'dra
  */
 export async function dropJobDrafts(ctx: ContentContext, actor: Actor | undefined, jobId: string): Promise<DropReport> {
   const who = guard(actor, 'write_content', { ai: true });
-  if (who.kind !== 'ai_job' || who.id !== jobId) throw new AppError('forbidden', 'actor.not_own_draft');
+  requireOwnJob(who, jobId);
   return inStoreAs(ctx, who, async (tx) => {
     const facts = await tx.jobDraftFacts(jobId);
     const dropEntries = facts.entries.filter(entryIsUntouched).map((e) => e.id);

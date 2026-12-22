@@ -131,3 +131,8 @@ export function requireOwnDraft(actor: Actor, row: { readonly status?: string; r
 export function markerOf(actor: Actor): string | undefined {
   return actor.kind === 'ai_job' ? actor.id : undefined;
 }
+
+/** What only a job may ask of its own rows (a clean-up of its drafts): the actor is that very job, not a person and not another job. */
+export function requireOwnJob(actor: Actor, jobId: string): void {
+  if (actor.kind !== 'ai_job' || actor.id !== jobId) throw new AppError('forbidden', 'actor.not_own_draft');
+}
