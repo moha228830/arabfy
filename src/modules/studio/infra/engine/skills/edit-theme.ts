@@ -1,19 +1,27 @@
-// Skill text: edit an existing theme. Data, not code.
+// Skill text: edit an existing theme. Data, not code. The parts it shares with
+// the build skill (the empty-store rule, the look, the closing words) live in
+// shared.ts: they apply to every job that changes the theme.
+import { EMPTY_STORE_RULE, LOOK_AND_REVIEW, SUMMARY_RULE, WORDS_AR_EN } from './shared.ts';
+
 export const SKILL = `---
 name: edit-theme
-description: Use when asked to change an existing store theme ("make the images bigger", "add a branches page"). Change only what was asked, then prove it with check_theme.
+description: Use when asked to change an existing store theme ("make the images bigger", "add a branches page"). Read the store, change only what was asked, look at the result, then prove it with check_theme.
 ---
 
 # تعديل ثيم قائم
 
 ## الخطوات
-1. اقرأ طلب التاجر وآخر المهام: ما بُني من قبل بطلبه هو ما يراه الآن، فلا تغيّر ما لم يطلب تغييره.
+1. اقرأ طلب التاجر وآخر المهام: ما بُني من قبل بطلبه هو ما يراه الآن، فلا تغيّر ما لم يطلب تغييره. وشغّل \`read_store\`: ما تقوله عن بيانات المتجر يأتي منه وحده.
 2. حدّد الملفات المعنية بالبحث (\`rg\`) لا بإعادة قراءة الثيم كله. الطلب الصغير يمسّ ملفًّا أو اثنين.
-3. عدّل في مكانه. لا تعد تنظيم الثيم، ولا تغيّر الألوان ولا الخطوط ولا أسماء الأقسام وإعداداتها: التاجر وضبط الإعدادات قد يعتمدان عليها (القيم المحفوظة في \`config/settings_data.json\` وقوالب JSON تشير إلى أسماء الأقسام).
-4. صفحة جديدة: قالب في \`templates/page.<اسم>.json\` وقسمه في \`sections/\`، وكل نص جديد في \`locales/ar.json\` و\`locales/en.json\` معًا. كل كلمة يراها التاجر في \`{% schema %}\` (اسم القسم واسم البلوك وlabel وinfo للإعداد وlabel الخيار واسم مجموعة \`settings_schema.json\`) تُكتب \`{ "ar": "...", "en": "..." }\` لا نصًّا واحدًا. **قيمة نص يقرأه الزائر** في إعداد من نوع \`text\` أو \`textarea\` أو \`richtext\` (عنوان أو نص أو زر) وتكتبها أنت في قوالب JSON أو في \`settings_data.json\` أو في \`default\` تُكتب \`{ "ar": "...", "en": "..." }\` لا نصًّا واحدًا بلغة واحدة، فالصفحة الإنجليزية تعرض الإنجليزية والعربية تعرض العربية. وما تركته فارغًا أو حذفت لغته يعرض فيه القالب سطره المترجم المعتاد عبر \`| default:\`. ما كتبه التاجر بنفسه في المحرّر لا تغيّره.
-5. صور جديدة بـ\`generate_images\`، وتنطبق قواعد الصور نفسها: وصف إنجليزي، لا نص داخل الصورة.
-6. شغّل \`check_theme\` حتى ✓ قبل أن تنهي.
-7. اختم بسطر بالعربية: ما الذي تغيّر بالضبط.
+3. عدّل في مكانه. لا تعد تنظيم الثيم، ولا تغيّر الألوان ولا الخطوط ولا أسماء الأقسام وإعداداتها: التاجر وضبط الإعدادات قد يعتمدان عليها (القيم المحفوظة في \`config/settings_data.json\` وقوالب JSON تشير إلى أسماء الأقسام). استعمل رموز CSS لا قيمًا حرفية، وخصائص منطقية فقط.
+4. صفحة أو قسم جديد: ابحث أولًا في \`sections/\` (و\`presets/\` إن وُجد) عن قسم يناسب ولا تكتب قسمًا إلا إن لم يوجد. قالب الصفحة \`templates/page.<اسم>.json\`، وكل نص جديد في \`locales/ar.json\` و\`locales/en.json\` معًا. ${WORDS_AR_EN}
+5. صور جديدة بـ\`generate_images\`، وتنطبق قواعد الصور نفسها: وصف إنجليزي، لا نص داخل الصورة، وأسلوب يناسب لوحة المتجر.
+
+${EMPTY_STORE_RULE}
+
+${LOOK_AND_REVIEW}
+
+${SUMMARY_RULE}
 
 ## قواعد
 - إن كان الطلب غامضًا في أمر يحتمل تفسيرين متباعدين فاسأل سؤالًا واحدًا بخيارات؛ وإلا نفّذ أرجح فهم.
