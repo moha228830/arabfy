@@ -3,6 +3,7 @@
 // have them judged. The engine is the scripted one and calls the door itself,
 // over HTTP, with the job's own token (the one the runner gave it).
 import { createJobDataCheck } from '../../../src/modules/studio/application/data/job-data-check.ts';
+import { createJobDraftCleaner } from '../../../src/modules/studio/application/data/job-draft-cleaner.ts';
 import type { BuildEngine } from '../../../src/modules/studio/domain/engine.ts';
 import type { StudioRunner } from '../../../src/modules/studio/infra/runner/create-runner.ts';
 import { createRunnerKit, type KitOptions, type RunnerKit } from '../runner-kit.ts';
@@ -21,10 +22,12 @@ export async function createDataRun(options: KitOptions & { readonly extract?: E
   const kit = await createRunnerKit(options);
   const door = await startDataDoor(kit.h.td, kit.h.clock, options.extract === undefined ? {} : { runner: options.extract });
   const data = createJobDataCheck({ catalog: door.catalog, content: door.content });
+  // As the program wires it: a job that fails takes its untouched drafts with it.
+  const cleaner = createJobDraftCleaner({ jobs: kit.jobs, catalog: door.catalog, content: door.content });
   return {
     kit,
     door,
-    runner: (engine) => kit.runner(engine, { data }),
+    runner: (engine) => kit.runner(engine, { data, cleaner }),
     async close() {
       await door.close();
       await kit.close();

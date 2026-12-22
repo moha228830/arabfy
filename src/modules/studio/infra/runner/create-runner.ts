@@ -16,6 +16,7 @@ import {
   runJob,
   type JobAddress,
   type JobDataCheck,
+  type JobDraftCleaner,
   type RunnerConfig,
   type RunnerDeps,
   type RunResult,
@@ -46,6 +47,8 @@ export interface StudioRunnerConfig {
   readonly facts?: StoreFactsSource;
   /** What judges the drafts a job made; without it a job's product is its theme alone. */
   readonly data?: JobDataCheck;
+  /** What takes away a failed job's untouched drafts; without it they stay. */
+  readonly cleaner?: JobDraftCleaner;
   readonly owner?: string;
   readonly concurrency?: number;
   readonly themeRoot?: string;
@@ -96,6 +99,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     tokens: createPostgresTokenIssuer({ db: config.db, ...(config.clock === undefined ? {} : { clock: config.clock }) }),
     ...(config.facts === undefined ? {} : { facts: config.facts }),
     ...(config.data === undefined ? {} : { data: config.data }),
+    ...(config.cleaner === undefined ? {} : { cleaner: config.cleaner }),
     active: createActiveRuns(),
     config: runnerConfig,
     abortRelay: config.abortRelay ?? abortJob,

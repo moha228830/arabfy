@@ -20,7 +20,7 @@ import { failureReasonOf } from './failure.ts';
 import { gateWorkshop } from './gating.ts';
 import { keepLease, Stopped } from './lease.ts';
 import type { RunnerConfig, RunnerDeps } from './ports.ts';
-import { alive, createEventSink, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
+import { alive, createEventSink, dropDraftsOfEnded, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
 import { fillWorkshop, loadSeed } from './seed.ts';
 
 export interface JobAddress {
@@ -99,7 +99,9 @@ async function endAfterError(deps: RunnerDeps, address: JobAddress, signal: Abor
     if (now === undefined || now.leaseOwner !== deps.config.owner) return { outcome: 'stopped', why: 'lease_lost' };
     if (now.state !== 'running' && now.state !== 'repairing' && now.state !== 'gating') return { outcome: 'stopped', why: 'lease_lost' };
     const moved = await deps.jobs.transition({ ...address, from: now.state, to: 'failed', reason: 'fatal', owner: deps.config.owner, failureReason: 'engine_error' });
-    return moved.ok ? { outcome: 'failed', failureReason: 'engine_error' } : { outcome: 'stopped', why: 'lease_lost' };
+    if (!moved.ok) return { outcome: 'stopped', why: 'lease_lost' };
+    await dropDraftsOfEnded(deps, address);
+    return { outcome: 'failed', failureReason: 'engine_error' };
   } catch (error) {
     deps.log(`runner.fail_unrecorded job=${address.jobId} ${error instanceof Error ? error.message : String(error)}`);
     return { outcome: 'stopped', why: 'lease_lost' };

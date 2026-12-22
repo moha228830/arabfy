@@ -39,6 +39,22 @@ export interface JobDataCheck {
   inspect(job: { readonly storeId: string; readonly jobId: string }): Promise<DataReport>;
 }
 
+/** What a clean-up of a job's drafts did, in counts (never a title or an id). */
+export interface DraftsDropped {
+  readonly removed: number;
+  readonly kept: number;
+  /** The same two counts, by kind of draft. */
+  readonly byKind: Readonly<Record<'products' | 'collections' | 'types' | 'entries' | 'pages', { readonly removed: number; readonly kept: number }>>;
+}
+
+/**
+ * Takes away the drafts a job made that no person has touched (spec 12.2), once the job has ended without keeping
+ * its work. It acts only on a job that has ended `failed` or `cancelled`: asked about any other, it does nothing.
+ */
+export interface JobDraftCleaner {
+  dropUntouched(job: { readonly storeId: string; readonly jobId: string }): Promise<DraftsDropped | undefined>;
+}
+
 export interface RunnerConfig {
   /** Names this worker as a lease holder. */
   readonly owner: string;
@@ -72,6 +88,8 @@ export interface RunnerDeps {
   readonly facts?: StoreFactsSource;
   /** Absent: a job's product is its theme alone, as before data tools existed. */
   readonly data?: JobDataCheck;
+  /** Absent: a job that fails leaves its data drafts where they are. */
+  readonly cleaner?: JobDraftCleaner;
   readonly active: ActiveRuns;
   readonly config: RunnerConfig;
   /** Aborts the job's requests in flight at the relay (a stop). */

@@ -35,7 +35,7 @@ import { createPostgresBalance } from './modules/studio/infra/usage/postgres-bal
 import { createPostgresUsageStatement } from './modules/studio/infra/usage/postgres-usage-statement.ts';
 import { createDockerApi } from './modules/studio/infra/workshop/docker-api.ts';
 import { createDockerWorkshopProvider } from './modules/studio/infra/workshop/provider.ts';
-import type { JobDataCheck } from './modules/studio/application/runner/index.ts';
+import type { JobDataCheck, JobDraftCleaner } from './modules/studio/application/runner/index.ts';
 import type { StudioUploads } from './studio-uploads.ts';
 import { listVersions, renewPreviewToken } from './studio-sql.ts';
 import { theme as contract } from './studio-contract.ts';
@@ -73,6 +73,8 @@ export interface StudioRuntimeInput {
   readonly uploads?: Pick<StudioUploads, 'attachments' | 'tierChoices'>;
   /** What judges the drafts a job made (createJobDataCheck); without it a job's product is its theme alone. */
   readonly data?: JobDataCheck;
+  /** Builds what takes away a failed job's untouched drafts (createJobDraftCleaner), from the jobs service the runtime made; without it a failed job leaves them. */
+  readonly cleanerFor?: (jobs: Jobs) => JobDraftCleaner;
   readonly log?: (line: string) => void;
 }
 
@@ -182,6 +184,7 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     modelId: config.openrouterModel,
     ports: input.ports,
     ...(input.data === undefined ? {} : { data: input.data }),
+    ...(input.cleanerFor === undefined ? {} : { cleaner: input.cleanerFor(jobs) }),
     ...seams.runner,
     ...(input.log === undefined ? {} : { log: input.log }),
   });

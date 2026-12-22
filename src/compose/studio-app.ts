@@ -17,6 +17,7 @@ import { createPostgresOperations, createPostgresRequests } from '../modules/com
 import type { ContentService } from '../modules/content/index.ts';
 import type { MediaService } from '../modules/media/index.ts';
 import { createJobDataCheck } from '../modules/studio/application/data/job-data-check.ts';
+import { createJobDraftCleaner } from '../modules/studio/application/data/job-draft-cleaner.ts';
 import type { ExtractRunner } from '../modules/studio/application/extract/index.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import { createToolAuditLog } from '../modules/studio/infra/tools/audit-log.ts';
@@ -86,6 +87,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     workshopProvider: workshops.provider,
     uploads,
     data: createJobDataCheck({ catalog: input.catalog, content: input.content }),
+    cleanerFor: (jobs) => createJobDraftCleaner({ jobs, catalog: input.catalog, content: input.content }),
     ...(input.options?.seams === undefined ? {} : { seams: input.options.seams }),
     log: (line) => logLine('studio', { line }),
   });
