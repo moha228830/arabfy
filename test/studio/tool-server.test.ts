@@ -149,6 +149,51 @@ describe('the MCP handshake', () => {
   });
 });
 
+describe('look_at_pages', () => {
+  const content = z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional(), data: z.string().optional(), mimeType: z.string().optional() })), isError: z.boolean() });
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
+
+  it('sends the contract files like check_theme and hands the model each picture as MCP image content after a line saying what it shows', async () => {
+    await put('layout/theme.liquid', '<html>{{ content_for_layout }}</html>');
+    await put('assets/theme.css', 'body{}');
+    await put('notes.txt', 'x');
+    door.handler = () => ({
+      status: 200,
+      json: { ok: true, looksLeft: 2, shots: [{ label: 'home page, desktop (1440 px wide)', contentType: 'image/jpeg', dataBase64: JPEG.toString('base64') }, { label: 'home page, phone (390 px wide)', contentType: 'image/jpeg', dataBase64: JPEG.toString('base64') }] },
+    });
+    start();
+
+    const answer = content.parse((await client.request('tools/call', { name: 'look_at_pages', arguments: {} })).result);
+
+    expect(answer.isError).toBe(false);
+    expect(door.seen).toHaveLength(1);
+    expect(door.seen[0]?.tool).toBe('look_at_pages');
+    expect(door.seen[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(asCheckRequest(door.seen[0]?.body).files.map((file) => file.path).toSorted()).toEqual(['assets/theme.css', 'layout/theme.liquid']);
+    expect(answer.content.map((block) => block.type)).toEqual(['text', 'text', 'image', 'text', 'image']);
+    expect(answer.content[0]?.text).toContain('2');
+    expect(answer.content[1]?.text).toBe('home page, desktop (1440 px wide)');
+    expect(answer.content[2]).toEqual({ type: 'image', data: JPEG.toString('base64'), mimeType: 'image/jpeg' });
+  });
+
+  it('gives a refusal, or the reason a theme does not draw, as text and an error, with no image', async () => {
+    await put('layout/theme.liquid', 'x');
+    door.handler = () => ({ status: 200, json: { ok: false, looksLeft: 0, message: 'This job has used its 3 looks.' } });
+    start();
+    const answer = content.parse((await client.request('tools/call', { name: 'look_at_pages', arguments: {} })).result);
+    expect(answer.isError).toBe(true);
+    expect(answer.content).toEqual([{ type: 'text', text: 'This job has used its 3 looks.' }]);
+  });
+
+  it('says so, as an error, when the door is unavailable', async () => {
+    door.handler = () => ({ status: 503, json: { error: { code: 'look.unavailable', message: 'look.unavailable' } } });
+    start();
+    const answer = content.parse((await client.request('tools/call', { name: 'look_at_pages', arguments: {} })).result);
+    expect(answer.isError).toBe(true);
+    expect(answer.content[0]?.text).toContain('503');
+  });
+});
+
 describe('check_theme', () => {
   it('sends the contract files and only those, text as utf8 and binaries as base64, with the job token', async () => {
     await put('layout/theme.liquid', '<html>{{ content_for_layout }}</html>');

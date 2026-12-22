@@ -7,6 +7,7 @@ import { portOf } from './net.ts';
 import type {
   CheckThemeResponse,
   GenerateImagesResponse,
+  LookAtPagesResponse,
   ProductImagesResponse,
   ReadStoreResponse,
   ToolErrorResponse,
@@ -20,7 +21,7 @@ export interface DoorSeen {
 
 export type DoorReply = {
   readonly status: number;
-  readonly json: CheckThemeResponse | GenerateImagesResponse | ProductImagesResponse | ReadStoreResponse | ToolErrorResponse;
+  readonly json: CheckThemeResponse | GenerateImagesResponse | LookAtPagesResponse | ProductImagesResponse | ReadStoreResponse | ToolErrorResponse;
 };
 
 export type DoorHandler = (tool: string, body: unknown) => DoorReply;

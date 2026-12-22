@@ -4,7 +4,7 @@
 // fake provider and a scripted store, and the provider key lives only inside the
 // provider adapter.
 import type { CatalogService } from '../../../catalog/index.ts';
-import type { GateInput, GateResult } from '../../../themes/index.ts';
+import type { GateInput, GateResult, ThemeBinaries, ThemeSource } from '../../../themes/index.ts';
 import type { JobTokenClaims } from '../../domain/usage.ts';
 import type { ProviderErrorKind } from '../../domain/usage.ts';
 import type { ImageShape } from '../../domain/tools.ts';
@@ -86,6 +86,41 @@ export interface StoreReader {
 /** Runs the theme gate over a theme. The composition root binds `runGate` to its renderer. */
 export type GateRunner = (input: GateInput) => Promise<GateResult>;
 
+/** One screenshot of one page at one width: which, and a small JPEG. */
+export interface PageShot {
+  readonly label: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface LookRequest {
+  readonly storeId: string;
+  /** The workshop's theme, as the gate reads it. */
+  readonly files: ThemeSource;
+  readonly binaryContents: ThemeBinaries | undefined;
+  readonly signal: AbortSignal;
+}
+
+export type LookOutcome =
+  | { readonly kind: 'shots'; readonly shots: readonly PageShot[] }
+  /** The theme does not draw: the Liquid's own words, for the model to fix. */
+  | { readonly kind: 'render_error'; readonly message: string }
+  /** The browser could not run: the server's trouble, not the theme's. */
+  | { readonly kind: 'unavailable'; readonly reason: string };
+
+/**
+ * Draws the theme on the store's real data (the job's drafts included), in the gate's browser, and photographs the home
+ * page and one product page at a desktop and a phone width. The composition root builds it from the themes module's
+ * renderer and browser; it saves nothing.
+ */
+export interface PageLooker {
+  look(request: LookRequest): Promise<LookOutcome>;
+}
+
+/** What the job has looked at so far, from the usage ledger (a failed attempt is not a look). */
+export interface LookLedger {
+  state(storeId: string, jobId: string): Promise<{ readonly count: number; /** The theme the last look saw: see themeFingerprint. */ readonly lastFingerprint: string | undefined }>;
+}
+
 export interface ToolsConfig {
   /** Most images one job may ask for in all its calls. */
   readonly maxImagesPerJob: number;
@@ -95,6 +130,8 @@ export interface ToolsConfig {
   readonly maxImageBytes: number;
   /** One provider call may not take longer than this. */
   readonly imageTimeoutMs: number;
+  /** One look (a render and four photographs) may not take longer than this. Default 60 s. */
+  readonly lookTimeoutMs?: number;
 }
 
 /** One line in the audit trail: who, which tool, what came of it. Never a secret, never file contents. */

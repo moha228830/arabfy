@@ -37,12 +37,14 @@ import {
   parseUpsertPages,
   parseUpsertProducts,
 } from './tools-data-schemas.ts';
-import { parseCheckTheme, parseGenerateImages, parseReadStore, type ParsedBody } from './tools-schemas.ts';
+import { parseCheckTheme, parseGenerateImages, parseLookAtPages, parseReadStore, type ParsedBody } from './tools-schemas.ts';
 
 export interface ToolBodyLimits {
   readonly checkTheme: number;
   readonly generateImages: number;
   readonly readStore: number;
+  /** The workshop's files, as check_theme sends them. */
+  readonly lookAtPages: number;
   /** The data tools: product, collection, content and page bodies, and the upload request. */
   readonly data: number;
 }
@@ -52,6 +54,7 @@ const DEFAULT_LIMITS: ToolBodyLimits = {
   checkTheme: 42 * 1024 * 1024,
   generateImages: 64 * 1024,
   readStore: 1024,
+  lookAtPages: 42 * 1024 * 1024,
   data: 2 * 1024 * 1024,
 };
 
@@ -123,6 +126,7 @@ export function toolsRoutes(deps: ToolsRoutesDeps): FastifyPluginAsync {
     upsert_pages: limits.data,
     read_upload: limits.data,
     product_images: limits.generateImages,
+    look_at_pages: limits.lookAtPages,
   };
 
   return (app: FastifyInstance) => {
@@ -261,6 +265,7 @@ export function toolsRoutes(deps: ToolsRoutesDeps): FastifyPluginAsync {
       asked: input.images.length,
       made: out.results.filter((one) => one.ok).length,
     }));
+    register('look_at_pages', parseLookAtPages, (claims, input) => door.lookAtPages(claims, input), (_in, out) => ({ shots: out.ok ? out.shots.length : 0, refused: out.ok ? 0 : 1 }));
     register('read_upload', parseReadUpload, (claims, input) => door.readUpload(claims, input), (_in, out) => ({ files: out.files.length }));
     return Promise.resolve();
   };

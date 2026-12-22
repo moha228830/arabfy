@@ -21,6 +21,7 @@ export const TOOL_NAMES = [
   'upsert_pages',
   'read_upload',
   'product_images',
+  'look_at_pages',
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -28,6 +29,9 @@ export type ToolName = (typeof TOOL_NAMES)[number];
 export function toolPath(name: ToolName): string {
   return `/${name}`;
 }
+
+/** Most looks (look_at_pages) one job may take: a look is a browser run, and three is a look, a fix and a last look (spec 11.8). */
+export const MAX_LOOKS_PER_JOB = 3;
 
 /** Most images in one `generate_images` call. */
 export const MAX_IMAGES_PER_CALL = 8;
@@ -80,6 +84,26 @@ export type GeneratedImage =
 export interface GenerateImagesResponse {
   readonly results: readonly GeneratedImage[];
 }
+
+export interface LookAtPagesRequest {
+  /** The workshop's theme files, as check_theme sends them. */
+  readonly files: readonly ToolFile[];
+}
+
+/** One screenshot: a few words saying which page at which width, and the picture (a small JPEG). */
+export interface LookShot {
+  readonly label: string;
+  readonly contentType: 'image/jpeg';
+  readonly dataBase64: string;
+}
+
+/**
+ * A look is advice for the model, never a verdict: a refusal or a theme that does not draw comes back as text it can act
+ * on (`ok: false`), not as a failure of the door.
+ */
+export type LookAtPagesResponse =
+  | { readonly ok: true; readonly shots: readonly LookShot[]; /** Looks the job may still take. */ readonly looksLeft: number }
+  | { readonly ok: false; readonly message: string; readonly looksLeft: number };
 
 /** Takes no input; the token says whose store. */
 export type ReadStoreRequest = Record<string, never>;

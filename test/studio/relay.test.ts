@@ -75,6 +75,36 @@ describe('BLD-10: the relay enforces, it does not trust', () => {
     expect(h.provider.requests).toHaveLength(0);
   });
 
+  it('DSN-8: counts a picture the model was shown as a picture, not as its bytes (three looks of four pictures fit in the context)', async () => {
+    const { token } = await h.newJob();
+    h.provider.setScript({ status: 200 });
+    const picture = Buffer.from(new Uint8Array(60_000).fill(7)).toString('base64');
+    const look = {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'home page, desktop' },
+        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${picture}` } },
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: picture } },
+      ],
+    };
+    const messages = [{ role: 'user', content: 'build the store' }, ...Array.from({ length: 6 }, () => look)];
+    const res = await h.post(token, { messages });
+    expect(res.status).toBe(200);
+    expect(h.provider.requests).toHaveLength(1);
+    // The pictures are still sent to the provider as they came.
+    expect(JSON.stringify(h.provider.requests[0]?.body)).toContain(picture);
+  });
+
+  it('DSN-8: still refuses a prompt of plain text above the limit, and many pictures above it too', async () => {
+    const { token } = await h.newJob();
+    h.provider.setScript({ status: 200 });
+    const picture = Buffer.from(new Uint8Array(1000).fill(7)).toString('base64');
+    const many = Array.from({ length: 80 }, () => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${picture}` } }));
+    const res = await h.post(token, { messages: [{ role: 'user', content: many }] });
+    expect(res.status).toBe(413);
+    expect(h.provider.requests).toHaveLength(0);
+  });
+
   it('answers a body that is not JSON with a typed 400', async () => {
     const { token } = await h.newJob();
     const res = await h.app.inject({

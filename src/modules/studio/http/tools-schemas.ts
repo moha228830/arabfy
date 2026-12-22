@@ -4,7 +4,7 @@
 // value that was wrong.
 import { z } from 'zod';
 import { IMAGE_SHAPES, MAX_IMAGES_PER_CALL } from '../application/tools/index.ts';
-import type { CheckThemeRequest, GenerateImagesRequest } from '../application/tools/index.ts';
+import type { CheckThemeRequest, GenerateImagesRequest, LookAtPagesRequest } from '../application/tools/index.ts';
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.avif'];
 /** Far more files than a theme may have: the use case judges the real limit; this only bounds the parse. */
@@ -66,4 +66,10 @@ export function parseGenerateImages(body: unknown): ParsedBody<GenerateImagesReq
 export function parseReadStore(body: unknown): ParsedBody<Record<string, never>> {
   const parsed = readStoreSchema.safeParse(body ?? {});
   return parsed.success ? { ok: true, value: {} } : { ok: false, message: refusal(parsed.error) };
+}
+
+/** The same body as check_theme: the workshop's files. */
+export function parseLookAtPages(body: unknown): ParsedBody<LookAtPagesRequest> {
+  const parsed = checkThemeSchema.safeParse(body);
+  return parsed.success ? { ok: true, value: parsed.data } : { ok: false, message: refusal(parsed.error) };
 }
