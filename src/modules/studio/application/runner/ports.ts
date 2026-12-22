@@ -7,6 +7,7 @@ import type { WorkshopProvider } from '../../domain/workshop.ts';
 import type { Jobs } from '../jobs/service.ts';
 import type { JobRecord } from '../jobs/ports.ts';
 import type { PullPolicy } from '../pull/pull-theme.ts';
+import type { LookLedger } from '../tools/ports.ts';
 import type { ActiveRuns } from './active-runs.ts';
 
 /** Mints the key this run's workshop shows the relay and the tool door. Never wider than what the job was asked with. */
@@ -90,6 +91,8 @@ export interface RunnerDeps {
   readonly data?: JobDataCheck;
   /** Absent: a job that fails leaves its data drafts where they are. */
   readonly cleaner?: JobDraftCleaner;
+  /** Absent: no design review (a test of something else). Present: a job that changed the theme is sent back once to look at it (spec 11.8). */
+  readonly looks?: LookLedger;
   readonly active: ActiveRuns;
   readonly config: RunnerConfig;
   /** Aborts the job's requests in flight at the relay (a stop). */

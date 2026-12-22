@@ -2,7 +2,7 @@
 // 12.4): a failure the engine calls retryable is run again while attempts
 // remain; a stop is never retried. Progress the engine reports becomes events.
 import { JOB_LIMITS } from '../../domain/job.ts';
-import type { EngineOutcome } from '../../domain/engine.ts';
+import type { EngineMode, EngineOutcome } from '../../domain/engine.ts';
 import { contextPackFor } from './context.ts';
 import type { RunContext } from './run-state.ts';
 
@@ -27,7 +27,7 @@ export function triesLeft(attempt: number): number {
   return Math.max(1, JOB_LIMITS.maxAttempts - attempt);
 }
 
-export async function engineRun(ctx: RunContext, mode: 'build' | 'edit' | 'repair' | 'import', instructions: string): Promise<EngineOutcome> {
+export async function engineRun(ctx: RunContext, mode: EngineMode, instructions: string): Promise<EngineOutcome> {
   const { deps } = ctx;
   const tries = triesLeft(ctx.job.attempt);
   let outcome: EngineOutcome | undefined;

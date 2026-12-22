@@ -12,12 +12,13 @@
 //
 // The workshop is always killed, and the lease is kept by a heartbeat for as
 // long as the run holds it.
-import type { EngineDoors } from '../../domain/engine.ts';
+import type { EngineDoors, EngineMode } from '../../domain/engine.ts';
 import type { Workshop } from '../../domain/workshop.ts';
 import type { JobRecord } from '../jobs/ports.ts';
+import { needsReview, reviewPass } from './design-review.ts';
 import { engineRun } from './engine-pass.ts';
 import { failureReasonOf } from './failure.ts';
-import { gateWorkshop } from './gating.ts';
+import { gateWorkshop, type GateEnding } from './gating.ts';
 import { keepLease, Stopped } from './lease.ts';
 import type { RunnerConfig, RunnerDeps } from './ports.ts';
 import { alive, createEventSink, dropDraftsOfEnded, failRun, move, type LeasedState, type RunContext, type RunResult } from './run-state.ts';
@@ -44,12 +45,20 @@ function questionText(question: { readonly text: string; readonly options: reado
   return question.options.length === 0 ? question.text : `${question.text}\n${question.options.map((o) => `- ${o}`).join('\n')}`;
 }
 
+/** What the engine says it did is kept with the job, for the next job's context pack. It is not a verdict. */
+async function keepSummary(ctx: RunContext, summary: string): Promise<void> {
+  await ctx.deps.jobs.setSummary({ storeId: ctx.storeId, jobId: ctx.jobId, owner: ctx.owner, summary }).catch((error: unknown) => {
+    ctx.deps.log(`runner.summary_failed job=${ctx.jobId} ${error instanceof Error ? error.message : String(error)}`);
+  });
+}
+
 /** The engine's loop: work, gate, and on a refusal work again with the gate's problems. */
 async function drive(ctx: RunContext, start: LeasedState): Promise<RunResult> {
   const { job } = ctx;
   let state = start;
-  let mode: 'build' | 'edit' | 'repair' | 'import' = job.kind;
+  let mode: EngineMode = job.kind;
   let instructions = job.request;
+  let reviewed = false;
   for (;;) {
     const outcome = await engineRun(ctx, mode, instructions);
     alive(ctx);
@@ -71,11 +80,16 @@ async function drive(ctx: RunContext, start: LeasedState): Promise<RunResult> {
       if (!asked.ok) throw new Stopped('lease_lost');
       return { outcome: 'asked' };
     }
-    // What the engine says it did is kept with the job, for the next job's context pack. It is not a verdict.
-    await ctx.deps.jobs.setSummary({ storeId: ctx.storeId, jobId: ctx.jobId, owner: ctx.owner, summary: outcome.summary }).catch((error: unknown) => {
-      ctx.deps.log(`runner.summary_failed job=${ctx.jobId} ${error instanceof Error ? error.message : String(error)}`);
-    });
-    const step = await gateWorkshop(ctx, state);
+    await keepSummary(ctx, outcome.summary);
+    // A build or edit that changed the theme and has not looked at it is sent back once, then goes to the gate whatever came of it (spec 11.8).
+    let ending: GateEnding = 'finished';
+    if (!reviewed && state === 'running' && (await needsReview(ctx))) {
+      reviewed = true;
+      const review = await reviewPass(ctx);
+      ending = review.ending;
+      if (review.summary !== undefined) await keepSummary(ctx, review.summary);
+    }
+    const step = await gateWorkshop(ctx, state, ending);
     if (step.next === 'end') return step.result;
     state = 'repairing';
     mode = 'repair';

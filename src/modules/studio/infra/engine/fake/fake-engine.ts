@@ -18,6 +18,8 @@ export type FakeStep =
   | { readonly do: 'tool'; readonly name: string }
   /** Calls the tool door with the job's token, as the workshop's tool client would, and records the answer in `calls`. */
   | { readonly do: 'call'; readonly tool: string; readonly body: unknown }
+  /** Takes a look, as the model's `look_at_pages` would: reports the tool, and hands the run to `options.look` (what the door does) to record what it saw. */
+  | { readonly do: 'look' }
   /** Waits, ending early on the signal. */
   | { readonly do: 'wait'; readonly ms: number }
   /** Asks the merchant: the run ends here with the question. */
@@ -35,6 +37,8 @@ export interface FakeCall {
 }
 
 export interface FakeEngineOptions {
+  /** What the tool door does for a `look` step: record that the theme in this workshop was seen. Without it a look is only an event. */
+  readonly look?: (input: EngineRunInput) => Promise<void>;
   /** Where the tool door is, when the run's own address (inside the workshop network) is not reachable from here. */
   readonly toolsUrl?: string;
 }
@@ -104,6 +108,10 @@ async function play(input: EngineRunInput, steps: readonly FakeStep[], options: 
         break;
       case 'call':
         calls.push(await callDoor(input, step.tool, step.body, options.toolsUrl));
+        break;
+      case 'look':
+        input.onEvent({ kind: 'tool', name: 'mcp__arabfy__look_at_pages' });
+        await options.look?.(input);
         break;
       case 'wait':
         await sleep(step.ms, input.signal);

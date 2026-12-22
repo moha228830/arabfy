@@ -4,6 +4,14 @@
 import type { EngineRunInput } from '../../domain/engine.ts';
 import { skillForMode } from './skills.ts';
 
+const HEADINGS: Readonly<Record<EngineRunInput['mode'], string>> = {
+  build: 'طلب التاجر',
+  edit: 'طلب التاجر',
+  import: 'طلب التاجر',
+  repair: 'مشكلات البوابة التي تصلحها',
+  review: 'طلب المراجعة قبل التسليم',
+};
+
 export function composePrompt(input: EngineRunInput): string {
   const { context } = input;
   const parts: string[] = [`المهمة: ${input.mode}. اتبع المهارة \`${skillForMode(input.mode)}\`.`];
@@ -16,6 +24,6 @@ export function composePrompt(input: EngineRunInput): string {
     const answers = context.answers.map((one) => `- سؤال: ${one.question}\n  جواب التاجر: ${one.answer}`).join('\n');
     parts.push(`## الأسئلة التي أُجيب عنها في هذه المهمة\n${answers}`);
   }
-  parts.push(`## ${input.mode === 'repair' ? 'مشكلات البوابة التي تصلحها' : 'طلب التاجر'}\n${input.instructions}`);
+  parts.push(`## ${HEADINGS[input.mode]}\n${input.instructions}`);
   return parts.join('\n\n');
 }

@@ -9,6 +9,7 @@ import type { Clock } from '../../../../kernel/clock.ts';
 import type { Database } from '../../../../kernel/db/index.ts';
 import { abortJob } from '../../application/relay/index.ts';
 import type { Jobs } from '../../application/jobs/service.ts';
+import type { LookLedger } from '../../application/tools/index.ts';
 import {
   cancelJob,
   createActiveRuns,
@@ -49,6 +50,8 @@ export interface StudioRunnerConfig {
   readonly data?: JobDataCheck;
   /** What takes away a failed job's untouched drafts; without it they stay. */
   readonly cleaner?: JobDraftCleaner;
+  /** What the jobs have looked at (look_at_pages); with it, a job that changed the theme is sent back once to look at it. */
+  readonly looks?: LookLedger;
   readonly owner?: string;
   readonly concurrency?: number;
   readonly themeRoot?: string;
@@ -100,6 +103,7 @@ export function createStudioRunner(config: StudioRunnerConfig): StudioRunner {
     ...(config.facts === undefined ? {} : { facts: config.facts }),
     ...(config.data === undefined ? {} : { data: config.data }),
     ...(config.cleaner === undefined ? {} : { cleaner: config.cleaner }),
+    ...(config.looks === undefined ? {} : { looks: config.looks }),
     active: createActiveRuns(),
     config: runnerConfig,
     abortRelay: config.abortRelay ?? abortJob,
