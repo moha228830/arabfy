@@ -26,6 +26,9 @@
 
 .cz-detail-head { display: flex; align-items: center; gap: var(--s3); margin-block-end: var(--s3); }
 .cz-detail-head h2 { font-size: var(--t-h2); margin: 0; }
+.cz-localized { display: flex; flex-direction: column; gap: var(--s2); }
+.cz-localized .field { margin: 0; }
+.cz-localized-label { font-weight: 500; }
 .cz-group { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: var(--s3); margin: 0 0 var(--s3); min-inline-size: 0; }
 .cz-group > legend { padding-inline: var(--s2); font-weight: 700; }
 .cz-blocks h3 { font-size: var(--t-ui); margin-block: var(--s3) var(--s2); }

@@ -243,7 +243,7 @@ describe('the history, in Arabic', () => {
   it('cannot restore the open version, a version that failed, or anything with unsaved changes', async () => {
     await open();
     await page.getByRole('button', { name: 'عدّل البطل' }).first().click();
-    await page.getByLabel('Heading').fill('changed');
+    await page.getByRole('group', { name: 'Heading' }).getByLabel('العربية').fill('changed');
     await page.getByRole('button', { name: /رجوع/u }).click();
     await page.getByRole('button', { name: 'سجلّ النسخ' }).click();
     for (const id of [DRAFT, FAILED, OLD_STAFF]) expect(await history().locator(`[data-version="${id}"] button`).isDisabled(), id).toBe(true);

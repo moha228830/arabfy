@@ -6,6 +6,7 @@ import type { Setting, Staged } from '../api/theme-editor-schemas.ts';
 import { CheckField, SelectField, TextField } from '../ui/fields.tsx';
 import { usePanel } from '../ui/context.tsx';
 import type { Lang } from '../lib/i18n.ts';
+import { LocalizedField } from './customize-localized.tsx';
 
 const MAX_IMAGE = 2 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -105,12 +106,13 @@ export function SettingField(props: FieldProps): ReactElement {
   switch (setting.type) {
     case 'text':
     case 'richtext':
+      return <LocalizedField label={label} hint={hint} error={error} value={current} onChange={onChange} disabled={env.disabled} multiline={false} />;
+    case 'textarea':
+      return <LocalizedField label={label} hint={hint} error={error} value={current} onChange={onChange} disabled={env.disabled} multiline />;
     case 'product':
     case 'collection':
     case 'content_type':
       return <TextField label={label} hint={hint} error={error} value={text(current)} onChange={onChange} disabled={env.disabled} maxLength={5000} />;
-    case 'textarea':
-      return <TextField label={label} hint={hint} error={error} value={text(current)} onChange={onChange} disabled={env.disabled} maxLength={5000} multiline />;
     case 'url':
       return <TextField label={label} hint={hint} error={error} value={text(current)} onChange={onChange} disabled={env.disabled} dir="ltr" maxLength={2000} placeholder="https://" />;
     case 'number':
