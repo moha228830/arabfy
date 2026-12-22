@@ -92,6 +92,11 @@ export async function recordCheck(ctx: JobsContext, input: RecordCheckInput): Pr
   });
 }
 
+/** The version the job itself last saved and the gate passed: where a recovered run goes on from. */
+export function lastPassedVersion(ctx: JobsContext, input: JobAddress): Promise<string | undefined> {
+  return ctx.store.inTransaction(input.storeId, (tx) => tx.lastPassedVersion(input.jobId));
+}
+
 /** Notes what the job produced, which decides the checkers it must pass. Flags only ever go up. */
 export function markProduced(
   ctx: JobsContext,

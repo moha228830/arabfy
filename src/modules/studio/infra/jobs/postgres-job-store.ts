@@ -124,6 +124,14 @@ function jobTransaction(tx: Tx, storeId: string): JobTransaction {
       return (r.numAffectedRows ?? 0n) === 1n;
     },
 
+    async lastPassedVersion(jobId) {
+      const r = await sql<{ theme_version_id: string }>`
+        SELECT theme_version_id FROM job_checks
+        WHERE store_id = ${storeId} AND job_id = ${jobId} AND checker = 'theme_gate' AND passed AND theme_version_id IS NOT NULL
+        ORDER BY round DESC, created_at DESC LIMIT 1`.execute(tx);
+      return r.rows[0]?.theme_version_id;
+    },
+
     markProduced: (jobId, themeChanged, dataChanged) =>
       returning(sql<JobRow>`
         UPDATE build_jobs SET theme_changed = theme_changed OR ${themeChanged}, data_changed = data_changed OR ${dataChanged}

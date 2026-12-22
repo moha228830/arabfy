@@ -8,6 +8,8 @@ import type {
   DefineContentTypeResponse,
   GenerateImagesRequest,
   GenerateImagesResponse,
+  ProductImagesRequest,
+  ProductImagesResponse,
   ReadStoreResponse,
   ReadUploadRequest,
   ReadUploadResponse,
@@ -31,8 +33,9 @@ import { createDefineContentType, createUpsertEntries, createUpsertPages } from 
 import { createUpsertCollections, createUpsertProducts } from './data-products.ts';
 import type { UploadReader } from './uploads.ts';
 import { createGenerateImages } from './generate-images.ts';
+import { createProductImages } from './product-images.ts';
 import { createKeyedMutex, type KeyedMutex } from './keyed-mutex.ts';
-import type { GateRunner, ImageCounter, ImageProvider, StoreReader, ToolsConfig } from './ports.ts';
+import type { GateRunner, ImageCounter, ImageProvider, PictureStore, StoreReader, ToolsConfig } from './ports.ts';
 import { createReadStore } from './read-store.ts';
 
 export { MAX_IMAGES_PER_CALL, IMAGE_SHAPES, TOOL_NAMES, toolPath } from '../../domain/tools.ts';
@@ -47,6 +50,10 @@ export type {
   UpsertProductsRequest,
   GenerateImageSpec,
   GenerateImagesRequest,
+  ProductImageResult,
+  ProductImageSpec,
+  ProductImagesRequest,
+  ProductImagesResponse,
   GenerateImagesResponse,
   GeneratedImage,
   ImageShape,
@@ -69,6 +76,7 @@ export type {
   ImageCounter,
   ImageFormat,
   ImageProvider,
+  PictureStore,
   ProviderImage,
   ProviderImageRequest,
   StoreReader,
@@ -89,6 +97,8 @@ export const TOOL_SCOPES: Readonly<Record<ToolName, JobScope>> = {
   upsert_entries: 'content',
   upsert_pages: 'content',
   read_upload: 'theme',
+  // A picture for a product is data written to the catalog (the generation behind it is paid for by the same ledger).
+  product_images: 'catalog',
 };
 
 /** What the data tools need: the same use cases a merchant's screens run, and the merchant's files. */
@@ -96,6 +106,8 @@ export interface ToolData {
   readonly catalog: CatalogService;
   readonly content: ContentService;
   readonly uploads: UploadReader;
+  /** Where a picture made for a product is kept (the store's media library). */
+  readonly pictures: PictureStore;
 }
 
 export interface ToolDoorDeps {
@@ -120,6 +132,7 @@ export interface ToolDoor {
   upsertEntries(claims: JobTokenClaims, request: UpsertEntriesRequest): Promise<UpsertEntriesResponse>;
   upsertPages(claims: JobTokenClaims, request: UpsertPagesRequest): Promise<UpsertPagesResponse>;
   readUpload(claims: JobTokenClaims, request: ReadUploadRequest): Promise<ReadUploadResponse>;
+  productImages(claims: JobTokenClaims, request: ProductImagesRequest): Promise<ProductImagesResponse>;
 }
 
 function unavailable(): never {
@@ -147,6 +160,7 @@ export function createToolDoor(deps: ToolDoorDeps): ToolDoor {
     upsertEntries,
     upsertPages,
     readUpload: data === undefined ? unavailable : (claims, request) => data.uploads.read(claims, request),
+    productImages: data === undefined ? unavailable : createProductImages({ catalog: data.catalog, pictures: data.pictures, generate: generateImages }),
   };
 }
 

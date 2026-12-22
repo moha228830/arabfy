@@ -42,6 +42,34 @@ function problemOf(product: ProductView): string | undefined {
   }
 }
 
+/** A draft product a job made, and how many pictures it has: what that job may put a picture on. */
+export interface JobDraftProduct {
+  readonly id: string;
+  readonly pictures: number;
+}
+
+/**
+ * The products this job made that are still drafts. An AI job reads its own list and no other job's: a person's
+ * product, or another job's, is not in it.
+ */
+export async function jobDraftProducts(ctx: CatalogContext, actor: Actor | undefined, jobId: string): Promise<readonly JobDraftProduct[]> {
+  return asActor(
+    ctx,
+    actor,
+    'read_products',
+    async (tx, _who, by) => {
+      if (by.kind === 'ai_job' && by.id !== jobId) throw new AppError('forbidden', 'actor.not_own_draft');
+      const out: JobDraftProduct[] = [];
+      for (const id of await tx.jobProductIds(jobId)) {
+        const product = await productOf(tx, id);
+        if (product.status === 'draft') out.push({ id, pictures: product.images.length });
+      }
+      return out;
+    },
+    { ai: true },
+  );
+}
+
 export async function reviewJobDrafts(ctx: CatalogContext, actor: Actor | undefined, jobId: string): Promise<DraftReport> {
   return asActor(
     ctx,

@@ -6,7 +6,8 @@ import type { CostCaps } from '../modules/studio/domain/usage.ts';
 
 export const RELAY_LIMITS = { maxOutputTokens: 8192, maxContextTokens: 100_000, estimateMicroUsd: 10_000n };
 export const TOOLS_LIMITS: ToolsConfig = {
-  maxImagesPerJob: 6,
+  // The theme's own pictures and a picture for each of the suggested products (up to 8): the cost caps still bound the spend.
+  maxImagesPerJob: 16,
   imageEstimateMicroUsd: 3000n,
   maxImageBytes: 2 * 1024 * 1024,
   imageTimeoutMs: 60_000,

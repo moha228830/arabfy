@@ -297,6 +297,39 @@ describe('generate_images', () => {
   });
 });
 
+describe('product_images', () => {
+  const PRODUCT = '0192f0a0-0000-7000-8000-0000000000b1';
+
+  it('forwards the pictures asked for with the job token and tells what the door attached, writing nothing to the theme', async () => {
+    door.handler = () => ({ status: 200, json: { results: [{ productId: PRODUCT, ok: true, mediaId: 'm1', pictures: 1 }] } });
+    start();
+    const asked = { images: [{ productId: PRODUCT, prompt: 'a mug', shape: 'square', altEn: 'A mug' }] };
+    const result = await client.call('product_images', asked);
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain(PRODUCT);
+    expect(door.seen[0]).toMatchObject({ tool: 'product_images', authorization: `Bearer ${TOKEN}`, body: asked });
+    await expect(stat(path.join(dir, 'assets'))).rejects.toThrow();
+  });
+
+  it('is an error when the door refuses, with the door\'s own code so the model sees why', async () => {
+    door.handler = () => ({ status: 403, json: { error: { code: 'actor.not_own_draft', message: 'actor.not_own_draft {"item":1}' } } });
+    start();
+    const result = await client.call('product_images', { images: [{ productId: PRODUCT, prompt: 'a mug' }] });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('actor.not_own_draft');
+  });
+
+  it('asks for its pictures in the schema the door reads: a product id and an English prompt, at most 8', async () => {
+    start();
+    const full = z.object({ tools: z.array(z.object({ name: z.string(), description: z.string(), inputSchema: z.looseObject({ type: z.string() }) })) });
+    const one = full.parse((await client.request('tools/list')).result).tools.find((tool) => tool.name === 'product_images');
+    const schema = JSON.stringify(one);
+    expect(schema).toContain('productId');
+    expect(schema).toContain('"maxItems":8');
+    expect(one?.description).toContain('product');
+  });
+});
+
 describe('read_store', () => {
   it('returns the door\'s summary as text', async () => {
     door.handler = () => ({ status: 200, json: { summary: 'المتجر: عطر الشرق\nالمنتجات: 12' } });

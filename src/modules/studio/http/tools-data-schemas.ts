@@ -3,8 +3,10 @@
 // (`status`, `delete`, `sql`) is a refusal, so the tools can only be asked for what
 // they do. The sizes here only bound the parse; the use cases judge the real limits.
 import { z } from 'zod';
+import { IMAGE_SHAPES, MAX_IMAGES_PER_CALL } from '../application/tools/index.ts';
 import type {
   DefineContentTypeRequest,
+  ProductImagesRequest,
   ReadUploadRequest,
   UpsertCollectionsRequest,
   UpsertEntriesRequest,
@@ -89,6 +91,16 @@ const pageSchema = z.strictObject({
 
 export const upsertPagesSchema = z.strictObject({ pages: z.array(pageSchema).min(1).max(20) });
 
+const productImageSchema = z.strictObject({
+  productId: ID,
+  prompt: z.string().trim().min(1).max(4096),
+  shape: z.enum(IMAGE_SHAPES).optional(),
+  altAr: SHORT.optional(),
+  altEn: SHORT.optional(),
+});
+
+export const productImagesSchema = z.strictObject({ images: z.array(productImageSchema).min(1).max(MAX_IMAGES_PER_CALL) });
+
 export const readUploadSchema = z.strictObject({ id: SHORT.optional() });
 
 function refusal(error: z.ZodError): string {
@@ -108,4 +120,5 @@ export const parseUpsertCollections = parser<UpsertCollectionsRequest>(upsertCol
 export const parseDefineContentType = parser<DefineContentTypeRequest>(defineContentTypeSchema);
 export const parseUpsertEntries = parser<UpsertEntriesRequest>(upsertEntriesSchema);
 export const parseUpsertPages = parser<UpsertPagesRequest>(upsertPagesSchema);
+export const parseProductImages = parser<ProductImagesRequest>(productImagesSchema);
 export const parseReadUpload = parser<ReadUploadRequest>(readUploadSchema, {});

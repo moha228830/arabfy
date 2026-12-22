@@ -13,7 +13,7 @@ import type {
   StockView,
 } from '../domain/model.ts';
 import { bulkUpdate, type BulkAction, type BulkResult } from './bulk.ts';
-import { reviewJobDrafts, type DraftReport } from './drafts.ts';
+import { jobDraftProducts, reviewJobDrafts, type DraftReport, type JobDraftProduct } from './drafts.ts';
 import { importProducts, type ImportInput, type ImportReport } from './import.ts';
 import { createCollection, listCollections, setCollectionProducts, updateCollection, type CollectionInput } from './collections.ts';
 import { contextOf, type CatalogDeps } from './context.ts';
@@ -79,6 +79,8 @@ export interface CatalogService {
   importProducts(actor: Actor | undefined, input: ImportInput): Promise<ImportReport>;
   /** What an AI job made, judged as publishing would judge it (the studio's data check). */
   reviewJobDrafts(actor: Actor | undefined, jobId: string): Promise<DraftReport>;
+  /** The draft products a job made, with their picture counts: what the job may decorate. */
+  jobDraftProducts(actor: Actor | undefined, jobId: string): Promise<readonly JobDraftProduct[]>;
 }
 
 export function createCatalogService(deps: CatalogDeps): CatalogService {
@@ -113,5 +115,6 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     bulkUpdate: (actor, input) => bulkUpdate(ctx, actor, input),
     importProducts: (actor, input) => importProducts(ctx, actor, input),
     reviewJobDrafts: (actor, jobId) => reviewJobDrafts(ctx, actor, jobId),
+    jobDraftProducts: (actor, jobId) => jobDraftProducts(ctx, actor, jobId),
   };
 }

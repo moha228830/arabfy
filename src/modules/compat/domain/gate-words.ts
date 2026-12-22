@@ -18,6 +18,11 @@ const REJECTED_FINAL = {
   en: 'The design did not pass the platform\'s check after the repair attempts, so your store stays on its published version.',
 } as const;
 
+const DRAFT_MOVED = {
+  ar: 'تغيّرت مسودة التصميم أثناء البناء، فلم نكتب فوقها. أعد الطلب ليبني على آخر تعديل.',
+  en: 'The design draft changed while the build ran, so nothing was overwritten. Send the request again so it builds on the latest edit.',
+} as const;
+
 export interface Reason {
   readonly ar: string;
   readonly en: string;
@@ -41,6 +46,7 @@ export function gateFailed(checker: string, reasons: string, language: Language)
 
 export const fixingNow = (language: Language): string => FIXING[language];
 export const rejectedFinal = (language: Language): string => REJECTED_FINAL[language];
+export const draftMoved = (language: Language): string => DRAFT_MOVED[language];
 
 export function gatePassed(published: boolean, language: Language): string {
   return `${GATE_PASSED[language]} ${(published ? PUBLISHED : NOT_PUBLISHED)[language]}`;

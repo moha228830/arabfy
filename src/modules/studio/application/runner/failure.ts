@@ -13,6 +13,7 @@ export const MERCHANT_MESSAGES: Readonly<Record<FailureReason, string>> = {
   recoveries_exhausted: 'تعذّر إكمال البناء بعد عدة محاولات. جرّب مرة أخرى.',
   engine_error: 'تعذّر إكمال البناء. جرّب مرة أخرى.',
   busy: 'الخدمة مشغولة الآن. جرّب بعد قليل.',
+  draft_moved: 'تغيّرت مسودة التصميم أثناء البناء، فلم نكتب فوقها. أعد الطلب ليبني على آخر تعديل.',
 };
 
 export function merchantMessage(reason: FailureReason): string {

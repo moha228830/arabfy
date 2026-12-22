@@ -28,6 +28,7 @@ import { createStudioUploads } from '../studio-uploads.ts';
 import { withRollbackRecorded } from './funnel-hooks.ts';
 import { fairUseOf } from './fair-use.ts';
 import { logLine } from './log.ts';
+import { createMediaPictures } from '../modules/studio/infra/tools/media-pictures.ts';
 import { studioServers } from './studio.ts';
 import { composeWorkshops } from './workshops.ts';
 
@@ -95,7 +96,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   });
   const toolAudit = createToolAuditLog(createPostgresAudit({ db, clock: systemClock }), { onError: (error) => logLine('tool.audit_failed', { name: error instanceof Error ? error.name : 'unknown' }) });
   const servers = studioServers(studio, db, input.renderer, {
-    data: { catalog: input.catalog, content: input.content, uploads: uploads.reader },
+    data: { catalog: input.catalog, content: input.content, uploads: uploads.reader, pictures: createMediaPictures(input.media) },
     audit: toolAudit.audit,
     gatewayHost: config.workshop.provider === 'e2b' ? new URL(config.workshop.publicBaseUrl).hostname : undefined,
   });

@@ -40,6 +40,19 @@ describe('a build on a store with no products', () => {
     expect(facts.length).toBeLessThan(9_000);
   });
 
+  it('is told to give each suggested product a picture through product_images, from the ids upsert_products returned', () => {
+    expect(build).toContain('product_images');
+    expect(build).toContain('productId');
+    expect(build).toMatch(/حد صور المهمة/);
+    expect(build).toMatch(/بالإنجليزية/);
+  });
+
+  it('says in the facts that it only decorates the AI\'s own drafts', () => {
+    const facts = renderThemeFacts({ themeRoot: THEME_ROOT, contract: THEME_CONTRACT_VIEW });
+    expect(facts).toContain('mcp__arabfy__product_images');
+    expect(facts).toMatch(/لا يقبل منتجًا غير منتجاتك/);
+  });
+
   it('leaves an edit alone: only a build suggests products', () => {
     expect(skill('edit-theme')).not.toContain('totalProducts');
   });

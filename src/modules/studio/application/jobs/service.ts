@@ -15,6 +15,7 @@ import {
   events,
   getJob,
   heartbeat,
+  lastPassedVersion,
   markProduced,
   recentSucceeded,
   recordCheck,
@@ -51,6 +52,8 @@ export interface Jobs {
   ask(input: JobAddress & { readonly owner: string; readonly text: string }): Promise<TransitionResult>;
   answer(input: JobAddress & { readonly text: string }): Promise<TransitionResult>;
   recordCheck(input: RecordCheckInput): Promise<RecordCheckResult>;
+  /** The newest version this job saved that passed the gate; where a recovered run continues from. */
+  lastPassedVersion(input: JobAddress): Promise<string | undefined>;
   markProduced(input: JobAddress & { readonly themeChanged?: boolean; readonly dataChanged?: boolean }): Promise<JobRecord | undefined>;
   countModelRequest(input: JobAddress): Promise<CountModelRequestResult>;
   /** Keeps what the engine said it did; false when it said nothing or the job ended. */
@@ -77,6 +80,7 @@ export function createJobs(deps: JobsDeps): Jobs {
     ask: (input) => ask(ctx, input),
     answer: (input) => answer(ctx, input),
     recordCheck: (input) => recordCheck(ctx, input),
+    lastPassedVersion: (input) => lastPassedVersion(ctx, input),
     markProduced: (input) => markProduced(ctx, input),
     countModelRequest: (input) => countModelRequest(ctx, input),
     setSummary: (input) => setSummary(ctx, input),

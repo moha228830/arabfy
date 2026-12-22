@@ -3,7 +3,9 @@
 // audit trail goes. Every one is a port, so the use cases run in tests with a
 // fake provider and a scripted store, and the provider key lives only inside the
 // provider adapter.
+import type { CatalogService } from '../../../catalog/index.ts';
 import type { GateInput, GateResult } from '../../../themes/index.ts';
+import type { JobTokenClaims } from '../../domain/usage.ts';
 import type { ProviderErrorKind } from '../../domain/usage.ts';
 import type { ImageShape } from '../../domain/tools.ts';
 
@@ -51,6 +53,14 @@ export interface ImageProvider {
 /** How many images a job has asked for, whatever became of them. */
 export interface ImageCounter {
   countForJob(storeId: string, jobId: string): Promise<number>;
+}
+
+/** What product_images asks of the catalog: the job's own drafts, and attaching a picture to one. */
+export type CatalogTools = Pick<CatalogService, 'jobDraftProducts' | 'attachImage'>;
+
+/** Keeps a generated picture in the store's media library, as the job; answers the library's id for it. Rejects when it cannot. */
+export interface PictureStore {
+  save(claims: JobTokenClaims, picture: { readonly bytes: Uint8Array; readonly contentType: string }): Promise<string>;
 }
 
 /** A store as the model reads it: a few names, never the whole catalogue. */

@@ -100,6 +100,7 @@ export const FAILURE_REASONS = [
   'recoveries_exhausted',
   'engine_error',
   'busy', // queued too long
+  'draft_moved', // the store's working draft moved while the build ran, so nothing was written over it
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 

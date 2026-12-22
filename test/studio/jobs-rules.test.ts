@@ -141,6 +141,14 @@ describe('failure reasons and the final states', () => {
     expect(await raw('failed', 'fatal', 'nothing_changed')).toBe('ok');
   });
 
+  it('draft_moved is a failure reason the database accepts (0042)', async () => {
+    const storeId = await addStore(h);
+    const { job } = await startJob(h, storeId);
+    await toState(h, storeId, job.id, 'running');
+    const result = await outcome(h, storeId, `UPDATE build_jobs SET state = 'failed', last_reason = 'fatal', state_since = $3, failure_reason = 'draft_moved' WHERE store_id = $1 AND id = $2`, [storeId, job.id, after(MINUTE)]);
+    expect(result).toBe('ok');
+  });
+
   it('a finished job is frozen: no column changes, nothing deletes it', async () => {
     const storeId = await addStore(h);
     const { job } = await startJob(h, storeId);

@@ -142,6 +142,8 @@ export interface JobTransaction {
   passingCheckers(jobId: string, round: number, themeVersionId: string | undefined): Promise<readonly Checker[]>;
   /** False when this checker already has a result for the round. */
   insertCheck(check: NewCheck): Promise<boolean>;
+  /** The newest theme version this job saved that the gate passed, or undefined when it has none (or retention removed it). */
+  lastPassedVersion(jobId: string): Promise<string | undefined>;
   markProduced(jobId: string, themeChanged: boolean, dataChanged: boolean): Promise<JobRecord | undefined>;
   /** Writes what the engine said it did; false when the job is not active any more. */
   setSummary(jobId: string, summary: string, owner: string): Promise<boolean>;

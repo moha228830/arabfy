@@ -10,7 +10,7 @@ import { createPostgresJobStore } from '../../src/modules/studio/infra/jobs/post
 import type { GateTheme } from '../../src/modules/themes/application/gate/types.ts';
 import type { ThemeSource } from '../../src/modules/themes/domain/render-types.ts';
 import { BASE_THEME_DIR, createRunnerKit, OWNER, type RunnerKit } from './runner-kit.ts';
-import { startJob } from './jobs-kit.ts';
+import { rawJob, startJob } from './jobs-kit.ts';
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 });
 
@@ -115,12 +115,16 @@ describe('a head that moves while the build runs', () => {
     };
     try {
       const result = await kit.runner(engine).run({ storeId, jobId: job.id });
-      expect(result).toEqual({ outcome: 'failed', failureReason: 'engine_error' });
+      expect(result).toEqual({ outcome: 'failed', failureReason: 'draft_moved' });
     } finally {
       kit.gateHook = undefined;
     }
     expect(theirs).toBeDefined();
     expect((await kit.drafts.head(storeId))?.versionId).toBe(theirs);
     expect(kit.logs.some((line) => line.includes('draft_moved'))).toBe(true);
+    // Its own reason, in the row and in the merchant's feed, not the generic engine error.
+    expect((await rawJob(kit.h, storeId, job.id)).failure_reason).toBe('draft_moved');
+    const steps = (await kit.jobs.events({ storeId, jobId: job.id })).filter((e) => e.kind === 'step');
+    expect(JSON.stringify(steps)).toContain('تغيّرت مسودة التصميم أثناء البناء');
   });
 });

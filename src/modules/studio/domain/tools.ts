@@ -20,6 +20,7 @@ export const TOOL_NAMES = [
   'upsert_entries',
   'upsert_pages',
   'read_upload',
+  'product_images',
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -199,6 +200,30 @@ export interface UpsertPagesRequest {
 
 export interface UpsertPagesResponse {
   readonly pages: readonly { readonly handle: string; readonly status: 'draft' }[];
+}
+
+/** A picture for one draft product this job made. */
+export interface ProductImageSpec {
+  /** Must be a draft product this job made; a person's product, or another job's, is refused. */
+  readonly productId: string;
+  /** English; the generator does not read Arabic. */
+  readonly prompt: string;
+  readonly shape?: ImageShape | undefined;
+  readonly altAr?: string | undefined;
+  readonly altEn?: string | undefined;
+}
+
+export interface ProductImagesRequest {
+  readonly images: readonly ProductImageSpec[];
+}
+
+/** One answer per picture asked for, in the order asked. */
+export type ProductImageResult =
+  | { readonly productId: string; readonly ok: true; readonly mediaId: string; /** How many pictures the product has now. */ readonly pictures: number }
+  | { readonly productId: string; readonly ok: false; readonly detail: string };
+
+export interface ProductImagesResponse {
+  readonly results: readonly ProductImageResult[];
 }
 
 export interface ReadUploadRequest {

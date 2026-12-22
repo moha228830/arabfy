@@ -147,6 +147,27 @@ describe('the verdict of the gate', () => {
   });
 });
 
+const failedMoved = async (request: string): Promise<string[]> => {
+  const id = await started(request);
+  w.studio.move(id, 'failed');
+  const job = w.studio.jobs[0];
+  if (job === undefined) throw new Error('no job');
+  w.studio.jobs[0] = { ...job, failureReason: 'draft_moved' };
+  return objectsOf((await w.call('GET', `${base()}/state`)).body, 'messages').map((message) => String(message['text']));
+};
+
+describe('a build whose working draft moved meanwhile', () => {
+  it('is told in Arabic as the draft having changed, with what to do next, not as a generic failure', async () => {
+    const texts = await failedMoved('غيّر الألوان');
+    expect(texts.at(-1)).toBe('تغيّرت مسودة التصميم أثناء البناء، فلم نكتب فوقها. أعد الطلب ليبني على آخر تعديل.');
+  });
+
+  it('is told in English for a request written in English', async () => {
+    const texts = await failedMoved('change the colours');
+    expect(texts.at(-1)).toBe('The design draft changed while the build ran, so nothing was overwritten. Send the request again so it builds on the latest edit.');
+  });
+});
+
 describe('no engine internals in /state', () => {
   it('holds no command, path or tool id however the events were written', async () => {
     const id = await started('متجر ملابس');
