@@ -30,6 +30,7 @@ import {
 } from '../application/tools/index.ts';
 import {
   parseDefineContentType,
+  parseProductImages,
   parseReadUpload,
   parseUpsertCollections,
   parseUpsertEntries,
@@ -121,6 +122,7 @@ export function toolsRoutes(deps: ToolsRoutesDeps): FastifyPluginAsync {
     upsert_entries: limits.data,
     upsert_pages: limits.data,
     read_upload: limits.data,
+    product_images: limits.generateImages,
   };
 
   return (app: FastifyInstance) => {
@@ -255,6 +257,10 @@ export function toolsRoutes(deps: ToolsRoutesDeps): FastifyPluginAsync {
     register('define_content_type', parseDefineContentType, (claims, input) => door.defineContentType(claims, input), (input) => ({ fields: input.fields.length }));
     register('upsert_entries', parseUpsertEntries, (claims, input) => door.upsertEntries(claims, input), (input, out) => ({ asked: input.entries.length, made: out.entries.length }));
     register('upsert_pages', parseUpsertPages, (claims, input) => door.upsertPages(claims, input), (input, out) => ({ asked: input.pages.length, made: out.pages.length }));
+    register('product_images', parseProductImages, (claims, input) => door.productImages(claims, input), (input, out) => ({
+      asked: input.images.length,
+      made: out.results.filter((one) => one.ok).length,
+    }));
     register('read_upload', parseReadUpload, (claims, input) => door.readUpload(claims, input), (_in, out) => ({ files: out.files.length }));
     return Promise.resolve();
   };

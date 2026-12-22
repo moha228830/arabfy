@@ -1,4 +1,4 @@
-// The theme a run starts from (spec 12.3, 11.4.1): the job's own base version (the head when it was queued), else
+// The theme a run starts from (spec 12.3, 11.4.1): the job's own last passed version (after a recovery), else the job's base version (the head when it was queued), else
 // the head of the store's working draft now, else the platform's base theme. The truth is in the
 // database; the workshop only receives a copy.
 import { posix } from 'node:path';
@@ -16,6 +16,13 @@ export interface Seed {
 }
 
 export async function loadSeed(deps: RunnerDeps, job: JobRecord): Promise<Seed> {
+  // A job that already saved a passing version of its own (it was recovered after that) goes on from it: the draft is
+  // its own work, and the version it was queued on is behind it.
+  const own = await deps.jobs.lastPassedVersion({ storeId: job.storeId, jobId: job.id });
+  if (own !== undefined) {
+    const seed = await seedOf(deps, job.storeId, own);
+    if (seed !== undefined) return seed;
+  }
   if (job.baseThemeVersionId !== undefined) {
     const seed = await seedOf(deps, job.storeId, job.baseThemeVersionId);
     if (seed !== undefined) return seed;

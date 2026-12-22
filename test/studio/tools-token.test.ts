@@ -20,6 +20,7 @@ const BODY: Record<string, unknown> = {
   upsert_entries: { type: 'menu', entries: [{ values: {} }] },
   upsert_pages: { pages: [{ handle: 'about', titleEn: 'x' }] },
   read_upload: {},
+  product_images: { images: [{ productId: '00000000-0000-4000-8000-000000000001', prompt: 'a lamp' }] },
 };
 
 let h: ToolsHarness;

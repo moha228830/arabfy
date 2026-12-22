@@ -71,7 +71,7 @@ export async function gateWorkshop(ctx: RunContext, from: LeasedState): Promise<
         { source: 'ai', actorKind: 'ai_job', actorId: jobId, summary: clipSummary(ctx.job.request.split('\n\n')[0]) },
       );
       alive(ctx);
-      if (!attempt.ok) return { next: 'end', result: await failRun(ctx, 'gating', 'engine_error', `the working draft moved while the build ran (draft_moved); the build's version ${attempt.orphanId ?? '-'} is in the history`) };
+      if (!attempt.ok) return { next: 'end', result: await failRun(ctx, 'gating', 'draft_moved', `the working draft moved while the build ran (draft_moved); the build's version ${attempt.orphanId ?? '-'} is in the history`) };
       saved = { versionId: attempt.versionId, status: attempt.status, result: attempt.result };
       if (saved.status === 'passed') ctx.saveBase.current = saved.versionId;
     } catch (error) {

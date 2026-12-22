@@ -97,6 +97,7 @@ async function build(td: TestDatabase, clock: Clock, options: { readonly runner?
       catalog,
       content,
       uploads: createUploadReader({ source, extract: { limits: DEFAULT_EXTRACT_LIMITS, runner: options.runner ?? READS_ITS_OWN_TEXT } }),
+      pictures: { save: () => Promise.reject(new Error('no pictures are kept here')) },
     },
   });
   const audit: ToolAuditEntry[] = [];

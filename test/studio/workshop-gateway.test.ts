@@ -51,6 +51,7 @@ function stubDoor(): ToolDoor {
     upsertEntries: never,
     upsertPages: never,
     readUpload: never,
+    productImages: never,
   };
 }
 

@@ -36,6 +36,7 @@ const door: ToolDoor = {
   upsertEntries: never,
   upsertPages: never,
   readUpload: never,
+  productImages: never,
 };
 
 beforeAll(async () => {

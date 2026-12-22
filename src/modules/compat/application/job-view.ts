@@ -159,13 +159,20 @@ export function messagesOf({ job, events }: JobWithEvents, versionLabel: string 
     if (versionLabel !== undefined) out.push({ role: 'assistant', kind: 'version', text: versionLabel, createdAt: ended });
   }
   if ((job.state === 'failed' || job.state === 'timed_out') && job.failureReason !== undefined) {
-    out.push({ role: 'assistant', text: job.failureReason === 'design_rejected' && language === 'en' ? gate.rejectedFinal(language) : merchantMessage(job.failureReason), createdAt: ended });
+    out.push({ role: 'assistant', text: failureText(job.failureReason, language), createdAt: ended });
   } else if (job.state === 'timed_out') {
     out.push({ role: 'assistant', text: words.JOB_TIMED_OUT, createdAt: ended });
   } else if (job.state === 'cancelled') {
     out.push({ role: 'assistant', text: words.JOB_STOPPED, createdAt: ended });
   }
   return out;
+}
+
+/** What a failed build says, in the page's language where the platform has the sentence in both. */
+function failureText(reason: NonNullable<JobRecord['failureReason']>, language: Language): string {
+  if (reason === 'design_rejected' && language === 'en') return gate.rejectedFinal(language);
+  if (reason === 'draft_moved') return gate.draftMoved(language);
+  return merchantMessage(reason);
 }
 
 /** The language a job is told in: the page language the merchant asked in, kept with the job; for an older job, the one its request was written in. */

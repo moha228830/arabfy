@@ -103,12 +103,18 @@ ALTER TABLE build_jobs
 -- working draft, so nothing the merchant has not published yet disappears; versions a build job made are `ai`.
 -- A store at a time, because the tables' row level security names the store the transaction is for.
 -- ---------------------------------------------------------------------------
+-- The version guard above refuses to change `source`, which is right for every writer but this one-time fill of what the
+-- column could not know before it existed: the guard is off for the length of the backfill, in this transaction.
+ALTER TABLE theme_versions DISABLE TRIGGER guard_update;
+
 DO $$
 DECLARE
   made record;
   waiting uuid;
 BEGIN
-  FOR made IN SELECT DISTINCT v.store_id FROM public.theme_versions v LOOP
+  -- The stores come from `stores`, which row level security does not cover: theme_versions shows this role no row until
+  -- a store is named, so listing the stores from it found none and the backfill silently did nothing.
+  FOR made IN SELECT s.id AS store_id FROM public.stores s LOOP
     PERFORM set_config('app.store_id', made.store_id::text, true);
     UPDATE public.theme_versions v SET source = 'ai', actor_kind = 'ai_job'
       WHERE v.store_id = made.store_id AND EXISTS (
@@ -126,3 +132,5 @@ BEGIN
   PERFORM set_config('app.store_id', '', true);
 END
 $$;
+
+ALTER TABLE theme_versions ENABLE TRIGGER guard_update;
