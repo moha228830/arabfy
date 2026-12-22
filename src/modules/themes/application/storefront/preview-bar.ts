@@ -51,7 +51,7 @@ const SHADOW_CSS = `
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; box-sizing: border-box; width: 100%; padding: 8px 16px;
   background: #1f2937; color: #fff; font: 600 14px/1.5 system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; text-align: center; border-bottom: 2px solid #f59e0b; }
 .bar .text { display: block; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: inherit; font: inherit; }
-.bar .actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.bar .actions { display: flex; flex: 0 0 auto; gap: 8px; color: inherit; font: inherit; }
 .bar a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 36px; min-width: 64px; padding: 4px 16px;
   border: 1px solid #fff; border-radius: 6px; color: #fff; background: transparent; font: inherit; text-decoration: none; cursor: pointer; }
 .bar a.publish { background: #f59e0b; border-color: #f59e0b; color: #111827; }
