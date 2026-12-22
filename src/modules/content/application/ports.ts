@@ -109,6 +109,8 @@ export interface ContentTransaction {
   updatePage(id: string, change: PageChange): Promise<void>;
   /** The pages an AI job made, oldest first. */
   jobPages(jobId: string): Promise<readonly PageRecord[]>;
+  /** Pages an AI job made that are still drafts, oldest first, at most `limit`: what the merchant is asked to approve. */
+  aiDraftPages(limit: number): Promise<readonly PageRecord[]>;
   updateType(id: string, change: { readonly nameAr: string; readonly nameEn: string; readonly fields: readonly FieldDef[] }): Promise<void>;
   /** Removes the type and every entry of it. */
   deleteType(id: string): Promise<void>;

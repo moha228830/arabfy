@@ -54,13 +54,20 @@ export interface ApplyStarterInput {
   readonly choices: StarterChoices;
   /** Who started it, for the audit and the theme version's author. */
   readonly actor: { readonly kind: 'account'; readonly id: string };
+  /**
+   * The merchant saw the warning and agreed: on a store that has a live theme the starter becomes a working draft that
+   * replaces the design (the data stays) and the live store changes only when he publishes. Without it that store is refused.
+   */
+  readonly confirmReplace?: boolean;
 }
 
 export type ApplyStarterResult =
   /** `published`: the store had no live theme, so its first one went live; otherwise the theme is the working draft only (spec 11.4.1) and the live one is untouched. */
   | { readonly ok: true; readonly themeVersionId: string; readonly published: boolean }
   /** `unknown_starter`; `gate_failed` (a bug in a shipped theme, logged); `draft_moved` (someone changed the working draft while the theme was being checked: nothing was overwritten). */
-  | { readonly ok: false; readonly reason: 'unknown_starter' | 'gate_failed' | 'draft_moved' };
+  | { readonly ok: false; readonly reason: 'unknown_starter' | 'gate_failed' | 'draft_moved' }
+  /** The store has a live theme and the caller did not say the merchant confirmed the replacement: nothing was checked or saved. */
+  | { readonly ok: false; readonly reason: 'confirm_required' };
 
 export interface Starters {
   list(): readonly StarterSummary[];

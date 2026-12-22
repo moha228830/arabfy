@@ -68,6 +68,13 @@ describe('THM-22: the render role and tables', () => {
         'pub_content_pages',
         'pub_content_types',
         'pub_stores_profile',
+        'prev_catalog_collection_products',
+        'prev_catalog_collections',
+        'prev_catalog_product_images',
+        'prev_catalog_products',
+        'prev_catalog_variants',
+        'prev_content_entries',
+        'prev_content_pages',
       ]),
     );
   });
@@ -141,6 +148,14 @@ describe('THM-22: no row of another store through the views', () => {
     'pub_content_pages',
     'pub_content_types',
     'pub_stores_profile',
+    // What a preview address also reads (migration 0040): still one store's rows, and nothing without a store set.
+    'prev_catalog_collection_products',
+    'prev_catalog_collections',
+    'prev_catalog_product_images',
+    'prev_catalog_products',
+    'prev_catalog_variants',
+    'prev_content_entries',
+    'prev_content_pages',
   ];
 
   it('with no store set, every view is empty', async () => {

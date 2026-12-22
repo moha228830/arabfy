@@ -30,12 +30,12 @@
 | الكائن | الحقول |
 | --- | --- |
 | `shop` | `name` و`currency` و`locale` و`locales` و`email` و`phone` و`whatsapp` |
-| `product` | `id` و`handle` و`title` و`description` و`url` و`images` و`featured_image` و`options` و`variants` و`selected_or_first_available_variant` و`available` و`price` و`price_min` و`price_max` و`compare_at_price` و`fields.<x>` |
+| `product` | `id` و`handle` و`title` و`description` و`url` و`images` و`featured_image` و`options` و`variants` و`selected_or_first_available_variant` و`available` و`price` و`price_min` و`price_max` و`compare_at_price` و`suggested` و`fields.<x>` |
 | المتغير | `id` و`title` و`options` و`price` و`compare_at_price` و`sku` و`available` |
-| `collection` | `id` و`handle` و`title` و`description` و`url` و`image` و`products` و`products_count` و`fields.<x>` |
+| `collection` | `id` و`handle` و`title` و`description` و`url` و`image` و`products` و`products_count` و`suggested` و`fields.<x>` |
 | `collections` | `collections['handle']` أو `collections.handle` لتصنيف واحد، و`{% for c in collections %}` للكل (مرقَّمة) |
 | `content` | `content.<type>` قائمة إدخالات مرقَّمة، ولكل إدخال `id` وحقوله باسمها |
-| `page` | `handle` و`title` و`content` و`paragraphs` (قائمة الفقرات: كتل يفصل بينها سطر فارغ) و`url` |
+| `page` | `handle` و`title` و`content` و`paragraphs` (قائمة الفقرات: كتل يفصل بينها سطر فارغ) و`url` و`suggested` |
 | `cart` | `item_count` و`items` و`total_price` و`currency` (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
 | `search` | `terms` و`results` و`results_count` (مرقَّمة) |
 | `settings` | قيم `config/settings_data.json` تحت `current` |
@@ -44,6 +44,7 @@
 | `template` | `name` (مثل `product`) |
 
 - **المال:** قيمة المال في Liquid رقم صحيح بأصغر وحدة للعملة (مثل `price` = 12500). العرض بفلتر `money` (يعطي `125.00 ر.ق` أو `QAR 125.00` حسب اللغة) أو بفلتر `money_without_currency`. لا حساب للمال في الثيم.
+- **`suggested` (مقترح، م15):** في عنوان المعاينة فقط، يعرض المحرّك مسودات الذكاء التي لم يعتمدها التاجر (منتجات وتصنيفات وصفحات) مع البيانات المنشورة، و`suggested` فيها `true`. وفي عنوان المتجر `suggested` دائمًا `false` ولا توجد هذه المسودات أصلًا. **الثيم الذي يقرأ `.suggested` في أي قالب** يرسم شارته بنفسه (مثل `{% if product.suggested %}<span class="badge">{{ 'common.suggested' | t }}</span>{% endif %}`) ويبقى العنوان كما هو. **والثيم الذي لا يقرؤه** يضيف المحرّك أمام العنوان «مقترح · » أو "Suggested · " فتظهر العلامة في أي ثيم. مسودات التاجر نفسه لا تظهر في المعاينة.
 - **الصورة:** `src` و`alt` و`width` و`height`. تُعرض بـ `{{ image | image_url: width: 600 | img_tag: image.alt }}`.
 
 ## الترقيم
@@ -119,3 +120,4 @@
     - في هذه النسخة لا يعرض المحرّك شيئًا لهذه الكتلة. لا تظهر في `section.blocks`، فلا يعدّها `size` ولا تمرّ بحلقة `for`، ولا يحتاج الثيم إلى معالجة خاصة لها.
     - النوع `@app` بلا إعدادات من الثيم، لأن التطبيق هو الذي يأتي بها لاحقًا. كل نوع آخر يبدأ بـ `@` مرفوض في البوابة (ب4)، وكذلك `@app` إن حمل إعدادات.
     - تمرّ بها البوابة بلا خطأ، فمخطط قسم فيه `@app` وقالب يضع كتلة منه يجتازان ب3 وب4 وب6.
+18. **شريط المعاينة (م15، EDT-11):** يضعه المحرّك لا الثيم، بعد وسم `<body>` مباشرة في كل صفحة معاينة، وعلى عنوان المعاينة فقط. فلا يرسمه الثيم ولا يتركه، ولا تصل إليه أنماطه (shadow DOM) ولا يحتاج سكربتًا. زرّاه رابطان إلى لوحة المتجر على المنصة: `<المنصة>/panel/#/stores/<المتجر>/customize?confirm=publish` و`...?confirm=discard`، وهناك جلسة التاجر وفحوص الطلب وعرض ما تغيّر قبل التأكيد، لأن عنوان المعاينة موقع آخر لا يحمل جلسته. وكذلك: السلة تعمل على المعاينة، وزر إتمام الطلب يرفضه الخادم بصفحة «هذه معاينة» ولا ينشئ طلبًا ولا يحجز مخزونًا ولا يستهلك كوبونًا.

@@ -95,7 +95,7 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
     case 'staff':
       return <StaffScreen />;
     case 'customize':
-      return <CustomizeScreen />;
+      return <CustomizeScreen confirm={route.confirm} />;
     case 'invite':
     case 'stores':
     case 'notFound':

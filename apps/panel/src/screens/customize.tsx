@@ -3,7 +3,8 @@
 // picked, the store's working draft is shown live. A save is a new version through the gate that becomes the
 // working draft; nothing reaches shoppers until the merchant publishes. The screen is read-only while a build
 // runs, and a draft that moved under him is never overwritten.
-import { useCallback, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import type { CustomizeConfirm } from '../lib/router.ts';
 import { ApiError } from '../api/http.ts';
 import type { EditorState, SectionType } from '../api/theme-editor-schemas.ts';
 import { messageOf } from '../ui/errors.ts';
@@ -12,22 +13,12 @@ import { Empty, ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
 import { scopeOf, useCustomizer, type Selection } from '../ui/use-customizer.ts';
 import { SectionForm, ThemeForm, type FormProps } from './customize-form.tsx';
+import { Banner } from './customize-banner.tsx';
+import { HistoryDrawer } from './customize-history.tsx';
 import { SectionList, pageName } from './customize-list.tsx';
+import { ReviewDialog } from './customize-review.tsx';
 import { PreviewPane } from './customize-preview.tsx';
 import { say } from './customize-fields.tsx';
-
-function Banner({ title, body, children }: { readonly title: string; readonly body: string; readonly children?: ReactElement }): ReactElement {
-  return (
-    <div className="notice warn cz-banner" role="status">
-      <div>
-        <strong>{title}</strong>
-        <div>{body}</div>
-      </div>
-      <div className="spacer" />
-      {children}
-    </div>
-  );
-}
 
 function Detail({ selection, loaded, form, back }: { readonly selection: Selection; readonly loaded: EditorState; readonly form: FormProps; readonly back: () => void }): ReactElement {
   const { tr, lang } = usePanel();
@@ -56,12 +47,16 @@ function Detail({ selection, loaded, form, back }: { readonly selection: Selecti
   );
 }
 
-function Editor({ loaded, reload }: { readonly loaded: EditorState; readonly reload: () => void }): ReactElement {
+function Editor({ loaded, reload, pending, consume }: { readonly loaded: EditorState; readonly reload: () => void; readonly pending: CustomizeConfirm | undefined; readonly consume: () => void }): ReactElement {
   const { tr, lang } = usePanel();
   const c = useCustomizer(loaded, reload);
   const [template, setTemplate] = useState(() => loaded.view.pages.find((p) => p.template === 'index')?.template ?? loaded.view.pages[0]?.template ?? 'index');
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
+  const [history, setHistory] = useState(false);
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  const store = useStore();
+  const mayWrite = store.scopes.includes('write_themes');
   const onOrigin = useCallback((next: string | undefined) => setOrigin(next), []);
   const busy = c.saving.busy || c.publishing.busy;
   const disabled = !c.canSave || busy;
@@ -73,6 +68,20 @@ function Editor({ loaded, reload }: { readonly loaded: EditorState; readonly rel
   };
   const savedAsDraft = c.base.kind === 'working';
 
+  // The preview bar sends the merchant here to publish or discard: the question opens, the action waits for his answer, and
+  // the address is cleaned so a reload does not ask again.
+  useEffect(() => {
+    if (pending === undefined) return;
+    consume();
+    window.history.replaceState(null, '', `#/stores/${encodeURIComponent(store.id)}/customize`);
+    if (!mayWrite || !loaded.canSave) setRefusal(tr('customize.confirm.noRight'));
+    else if (loaded.locked) setRefusal(tr('customize.confirm.locked'));
+    else if (!savedAsDraft) setRefusal(tr('customize.confirm.noDraft'));
+    else if (pending === 'publish') c.review();
+    else void c.discard();
+    // Runs once, for the word the screen was opened with.
+  }, []);
+
   return (
     <div className="cz" data-tab={tab}>
       {c.moved ? (
@@ -83,6 +92,11 @@ function Editor({ loaded, reload }: { readonly loaded: EditorState; readonly rel
         </Banner>
       ) : null}
       {c.locked ? <Banner title={tr('customize.locked.title')} body={tr('customize.locked.body')} /> : c.canSave ? null : <Banner title={tr('customize.readonly.title')} body={tr('customize.readonly.body')} />}
+      {refusal === undefined ? null : (
+        <p className="notice warn" role="alert" data-refused="confirm">
+          {refusal}
+        </p>
+      )}
       <p className="hint cz-state" data-base={c.base.kind}>
         {tr(savedAsDraft ? 'customize.state.working' : 'customize.state.published')}
       </p>
@@ -98,9 +112,12 @@ function Editor({ loaded, reload }: { readonly loaded: EditorState; readonly rel
         <button type="button" className="primary" disabled={!c.canSave || !c.dirty || busy} onClick={() => void c.save()}>
           {c.saving.busy ? tr('customize.saving') : tr('customize.save')}
         </button>
+        <button type="button" className="bordered" disabled={busy} onClick={() => setHistory(true)}>
+          {tr('customize.history')}
+        </button>
         {savedAsDraft && c.canSave ? (
           <>
-            <button type="button" className="bordered" disabled={c.dirty || busy} title={c.dirty ? tr('customize.publish.needSave') : undefined} onClick={() => void c.publish()}>
+            <button type="button" className="bordered" disabled={c.dirty || busy} title={c.dirty ? tr('customize.publish.needSave') : undefined} onClick={c.review}>
               {tr('customize.publish')}
             </button>
             <button type="button" disabled={busy} onClick={() => void c.discard()}>
@@ -138,6 +155,8 @@ function Editor({ loaded, reload }: { readonly loaded: EditorState; readonly rel
         </aside>
         <PreviewPane versionId={c.base.versionId} template={template} onOrigin={onOrigin} />
       </div>
+      {history ? <HistoryDrawer base={c.base.versionId} locked={c.locked} canSave={loaded.canSave} dirty={c.dirty} onClose={() => setHistory(false)} onRestored={() => { setHistory(false); reload(); }} /> : null}
+      {c.reviewing ? <ReviewDialog versionId={c.base.versionId} busy={c.publishing.busy} onPublish={(approval) => void c.publish(approval)} onCancel={c.cancelReview} /> : null}
       {c.confirmDialog}
     </div>
   );
@@ -163,7 +182,9 @@ function Verdict({ verdict }: { readonly verdict: NonNullable<ReturnType<typeof 
   );
 }
 
-export function CustomizeScreen(): ReactElement {
+export function CustomizeScreen({ confirm }: { readonly confirm?: CustomizeConfirm | undefined }): ReactElement {
+  // The word the screen was opened with is answered once, whichever version the editor remounts on.
+  const waiting = useRef(confirm);
   const { api, tr } = usePanel();
   const store = useStore();
   const loader = useLoad(() => api.themeEditor.get(store.id), `customize:${store.id}`);
@@ -178,7 +199,7 @@ export function CustomizeScreen(): ReactElement {
           </a>
         </Empty>
       ) : (
-        <Loaded loader={loader}>{(data) => <Editor key={data.base.versionId + String(data.locked)} loaded={data} reload={loader.reload} />}</Loaded>
+        <Loaded loader={loader}>{(data) => <Editor key={data.base.versionId + String(data.locked)} loaded={data} reload={loader.reload} pending={waiting.current} consume={() => { waiting.current = undefined; }} />}</Loaded>
       )}
     </>
   );

@@ -47,6 +47,8 @@ export function createStarters(deps: StartersDeps): Starters {
       if (shipped === undefined) return { ok: false, reason: 'unknown_starter' };
       // The head the merchant sees now: the new theme goes on top of it, so nothing waiting there is overwritten silently.
       const head = await deps.drafts.head(input.storeId);
+      // A live store's design is replaced by a draft only after the merchant was told so (spec 11.4.1): before the gate spends a minute.
+      if (head?.publishedId !== undefined && input.confirmReplace !== true) return { ok: false, reason: 'confirm_required' };
       const saved = await deps.drafts.saveOnto(input.storeId, head?.versionId, withSettings(shipped, settingsFor(input.choices)), {
         source: 'starter',
         actorKind: 'owner',

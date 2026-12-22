@@ -77,8 +77,6 @@ export const CUSTOMIZE = {
   'customize.undo': { ar: 'تراجع عن التعديلات', en: 'Undo changes' },
   'customize.undone': { ar: 'عاد كل شيء إلى آخر نسخة محفوظة', en: 'Everything is back to the last saved version' },
   'customize.publish': { ar: 'انشر', en: 'Publish' },
-  'customize.publish.ask': { ar: 'سيرى الزبائن المسودة بدل النسخة المنشورة الآن. هل تنشرها؟', en: 'Shoppers will see the draft instead of the published version. Publish it?' },
-  'customize.publish.yes': { ar: 'نعم، انشر', en: 'Yes, publish' },
   'customize.publish.needSave': { ar: 'احفظ تعديلاتك أولًا ثم انشر.', en: 'Save your changes first, then publish.' },
   'customize.published': { ar: 'نُشرت المسودة', en: 'The draft is now live' },
   'customize.discard': { ar: 'تجاهل المسودة', en: 'Discard draft' },

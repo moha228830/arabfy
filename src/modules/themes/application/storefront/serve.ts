@@ -19,6 +19,7 @@ import { pageCacheKey } from './page-cache.ts';
 import { matchRoute } from './routes.ts';
 import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
 import { bridgeTag } from './preview-bridge.ts';
+import { previewBarHtml, withPreviewBar } from './preview-bar.ts';
 import type { PageRequest, PageResponse, StorefrontDeps } from './types.ts';
 
 
@@ -167,7 +168,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   const facts = await deps.head.load(
     target.storeId,
     route.subject === undefined || route.handle === undefined ? undefined : { kind: route.subject, handle: route.handle },
-    { publishedVersion: target.previewVersionId === undefined },
+    { publishedVersion: target.previewVersionId === undefined, suggestions: target.preview },
   );
   const late = shed();
   if (late !== undefined) return late;
@@ -217,7 +218,8 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
     path: route.path,
     query: route.query,
     handle: chosen.handle,
-    data: { kind: 'store', storeId: target.storeId, mediaOrigin: mediaOrigin(deps.urls) },
+    // Only a preview address reads what the AI suggested (spec 11.4.1); the flag is the host's, never the request's.
+    data: { kind: 'store', storeId: target.storeId, mediaOrigin: mediaOrigin(deps.urls), ...(target.preview ? { suggestions: true } : {}) },
     head: chosen.head,
     ...(cart === undefined ? {} : { cart }),
     ...(policy === undefined || chosen.template === '404' || route.policy === undefined ? {} : { policyPage: { title: policy.title, body: policy.body, url: route.path } }),
@@ -243,7 +245,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   const page: PageResponse = {
     kind: 'page',
     status,
-    html: target.preview ? withBridge(carried, versionId) : carried,
+    html: target.preview ? withBridge(withPreviewBar(carried, previewBarHtml({ urls: deps.urls, storeId: target.storeId, locale })), versionId) : carried,
     cache: target.preview ? 'none' : personal ? 'private' : 'revalidate',
     preview: target.preview,
     noindex: chosen.noindex,

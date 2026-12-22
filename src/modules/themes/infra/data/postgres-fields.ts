@@ -5,13 +5,14 @@
 //   { "t": "date" | "url", "v": "..." }    { "t": "image", "src", "alt_ar", "alt_en", "width", "height" }
 //   { "t": "product" | "collection" | "entry", "id": "<uuid>" }
 //   { "t": "list", "items": [ <any of the above but a list> ] }
-// A reference is resolved against the published views only: to a draft, an
-// archived item or another store's it reads as nothing. A value that is not
+// A reference is resolved against the views the render reads (published only, or with the AI's suggestions in a preview):
+// to any other draft, an archived item or another store's it reads as nothing. A value that is not
 // well formed is left out, never an error: a bad row must not break a page.
 import type { Locale } from '../../domain/contract.ts';
 import type { FieldValue, ImageView } from '../../domain/storefront-data.ts';
 import { pickText } from './locale-text.ts';
 import type { RenderSession } from './render-session.ts';
+import { PUBLISHED_VIEWS, type DataViews } from './views.ts';
 
 type Fields = Readonly<Record<string, FieldValue>>;
 
@@ -73,11 +74,11 @@ async function lookup(session: RenderSession, ids: Set<string>, query: string): 
   return new Map(r.rows.map((row) => [row.id, row.handle]));
 }
 
-async function resolveRefs(session: RenderSession, ids: RefIds): Promise<Resolved> {
+async function resolveRefs(session: RenderSession, ids: RefIds, views: DataViews): Promise<Resolved> {
   const [product, collection, entry] = await Promise.all([
-    lookup(session, ids.product, 'SELECT id, handle FROM pub_catalog_products WHERE id = ANY($1::uuid[])'),
-    lookup(session, ids.collection, 'SELECT id, handle FROM pub_catalog_collections WHERE id = ANY($1::uuid[])'),
-    lookup(session, ids.entry, 'SELECT id, type_handle AS handle FROM pub_content_entries WHERE id = ANY($1::uuid[])'),
+    lookup(session, ids.product, `SELECT id, handle FROM ${views.products} WHERE id = ANY($1::uuid[])`),
+    lookup(session, ids.collection, `SELECT id, handle FROM ${views.collections} WHERE id = ANY($1::uuid[])`),
+    lookup(session, ids.entry, `SELECT id, type_handle AS handle FROM ${views.entries} WHERE id = ANY($1::uuid[])`),
   ]);
   return { product, collection, entry };
 }
@@ -160,11 +161,11 @@ export interface FieldDecoder {
 }
 
 /** `currency` is asked for only when some value is money. */
-export function createFieldDecoder(session: RenderSession, locale: Locale, currency: () => Promise<string>): FieldDecoder {
+export function createFieldDecoder(session: RenderSession, locale: Locale, currency: () => Promise<string>, views: DataViews = PUBLISHED_VIEWS): FieldDecoder {
   return {
     async decode(raws) {
       const [refs, code] = await Promise.all([
-        resolveRefs(session, collectRefs(raws)),
+        resolveRefs(session, collectRefs(raws), views),
         usesMoney(raws) ? currency() : Promise.resolve(''),
       ]);
       return raws.map((raw) => decodeFields(raw, locale, code, refs));

@@ -18,6 +18,7 @@ const CONTENT_DOUBLE: ContentApi = {
   createType: () => Promise.resolve(TYPE),
   updateType: () => Promise.resolve(TYPE),
   deleteType: () => Promise.resolve(),
+  listAiDraftPages: () => Promise.resolve([]),
   describeForm: () => Promise.resolve({ handle: 'double', name: { ar: '', en: 'double' }, fields: [] }),
   listEntries: () => Promise.resolve({ items: [ENTRY], page: 1, pageSize: 50, total: 1 }),
   getEntry: () => Promise.resolve(ENTRY),

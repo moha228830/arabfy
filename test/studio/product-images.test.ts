@@ -182,7 +182,7 @@ describe('when something goes wrong in the middle', () => {
     expect(results.map((r) => r.ok)).toEqual([false, true]);
     expect(await imagesOf(s.mine[0] ?? '')).toEqual([]);
     expect(await imagesOf(s.mine[1] ?? '')).toHaveLength(1);
-    expect((await h.ledger(s.storeId)).map((row) => row.cost).toSorted()).toEqual(['0', '3000']);
+    expect((await h.ledger(s.storeId)).map((row) => row.cost).toSorted((x, y) => Number(x) - Number(y))).toEqual(['0', '3000']);
   });
 
   it('a picture that was paid for but could not be kept says so, and nothing is attached', async () => {

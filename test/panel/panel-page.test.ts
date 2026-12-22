@@ -28,7 +28,7 @@ async function dist(files: Readonly<Record<string, string>> = {}): Promise<strin
   return root;
 }
 
-async function serve(root: string, options: { mediaOrigin?: string } = {}) {
+async function serve(root: string, options: { mediaOrigin?: string; previewFrameSource?: string } = {}) {
   const fx = await createFixture({ bare: true, extra: [panelPage({ distRoot: root, ...options })] });
   return { fx, get: (url: string, headers: Record<string, string> = {}) => fx.server.app.inject({ method: 'GET', url, headers }) };
 }
@@ -96,6 +96,31 @@ describe('the policy', () => {
     expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:', 'http://media.stores.localhost:3000']);
     expect(policy.get('script-src')).toEqual(["'self'"]);
     await fx.server.close();
+  });
+
+  it('lets the customizer frame the store preview host and nothing else, written once for frames and thumbnails', async () => {
+    const source = 'https://*.stores.example';
+    const { fx, get } = await serve(await dist(), { mediaOrigin: 'https://media.stores.example', previewFrameSource: source });
+    const policy = directives(String((await get('/panel/')).headers['content-security-policy']));
+    expect(policy.get('frame-src')).toEqual([source]);
+    expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:', 'https://media.stores.example', source]);
+    expect(policy.get('default-src')).toEqual(["'none'"]);
+    expect(policy.get('script-src')).toEqual(["'self'"]);
+    expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
+    await fx.server.close();
+  });
+
+  it('names no frame-src at all when no preview host is given, so the page frames nothing', async () => {
+    const { fx, get } = await serve(await dist());
+    expect(String((await get('/panel/')).headers['content-security-policy'])).not.toContain('frame-src');
+    await fx.server.close();
+  });
+
+  it('refuses a preview source that is wider than one stores domain, since it is written into a header', async () => {
+    const root = await dist();
+    for (const bad of ['*', 'https://*', 'https://*.com', '*.stores.example', 'https://stores.example', 'https://*.stores.example/path', 'https://*.a.test; script-src *', 'https://*.a.test https://evil.test']) {
+      await expect(createFixture({ bare: true, extra: [panelPage({ distRoot: root, previewFrameSource: bad })] }), bad).rejects.toThrow(/preview/u);
+    }
   });
 
   it('refuses a media origin that is not an origin, since it is written into a header', async () => {

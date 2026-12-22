@@ -5,6 +5,7 @@ import { pickText, safeText } from './locale-text.ts';
 import { clampPage, emptyPage, paginated } from './page-request.ts';
 import type { FieldDecoder } from './postgres-fields.ts';
 import type { RenderSession } from './render-session.ts';
+import { PUBLISHED_VIEWS, type DataViews } from './views.ts';
 
 const HANDLE_MAX = 200;
 
@@ -21,6 +22,7 @@ interface PageRow {
   readonly body_ar: string;
   readonly body_en: string;
   readonly template: string;
+  readonly suggested: boolean;
 }
 
 export interface Content {
@@ -28,20 +30,20 @@ export interface Content {
   page(handle: string): Promise<PageView | undefined>;
 }
 
-export function createContent(session: RenderSession, locale: Locale, fields: FieldDecoder): Content {
+export function createContent(session: RenderSession, locale: Locale, fields: FieldDecoder, views: DataViews = PUBLISHED_VIEWS): Content {
   return {
     async contentEntries(type, request) {
       const safe = safeText(type, HANDLE_MAX);
       if (safe === undefined || safe === '') return emptyPage(request);
       const clamped = clampPage(request);
       const counted = await session.query<{ n: number }>(
-        'SELECT count(*)::int AS n FROM pub_content_entries WHERE type_handle = $1',
+        `SELECT count(*)::int AS n FROM ${views.entries} WHERE type_handle = $1`,
         [safe],
       );
       const total = counted.rows[0]?.n ?? 0;
       if (total === 0) return paginated(clamped, [], 0);
       const r = await session.query<EntryRow>(
-        `SELECT id, type_handle, field_values FROM pub_content_entries WHERE type_handle = $1
+        `SELECT id, type_handle, field_values FROM ${views.entries} WHERE type_handle = $1
           ORDER BY position, created_at, id LIMIT $2 OFFSET $3`,
         [safe, clamped.pageSize, clamped.offset],
       );
@@ -54,7 +56,7 @@ export function createContent(session: RenderSession, locale: Locale, fields: Fi
       const safe = safeText(handle, HANDLE_MAX);
       if (safe === undefined || safe === '') return undefined;
       const r = await session.query<PageRow>(
-        'SELECT handle, title_ar, title_en, body_ar, body_en, template FROM pub_content_pages WHERE handle = $1',
+        `SELECT handle, title_ar, title_en, body_ar, body_en, template, ${views.suggested('p')} FROM ${views.pages} p WHERE handle = $1`,
         [safe],
       );
       const row = r.rows[0];
@@ -64,6 +66,7 @@ export function createContent(session: RenderSession, locale: Locale, fields: Fi
         title: pickText(locale, row.title_ar, row.title_en),
         body: pickText(locale, row.body_ar, row.body_en),
         template: row.template,
+        suggested: row.suggested,
       };
     },
   };

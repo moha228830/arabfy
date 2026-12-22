@@ -13,6 +13,11 @@ export type DataSourceRef =
       readonly storeId: string;
       /** Where the store's uploaded pictures are served (the logo of its profile is printed with it); absent in a render that has no host (the gate). */
       readonly mediaOrigin?: string;
+      /**
+       * Also read what the AI suggested and the merchant has not approved (spec 11.4.1), each marked `suggested`.
+       * Set only for a preview address, by the storefront use case from the host's token; a store address never sets it.
+       */
+      readonly suggestions?: boolean;
     };
 
 /** One line of the shopper's cart as the theme reads it. Money is minor units (a whole number), like every price a theme sees. */

@@ -225,9 +225,9 @@ const onlyKeys = (object: Record<string, unknown>, allowed: readonly string[]): 
 
 describe('THM-8: each object has the fields of the contract and no others', () => {
   // docs/spec/theme-liquid.md, the table of objects: a field outside it is one the contract does not promise, and may be one it must not.
-  const PRODUCT = ['available', 'compare_at_price', 'description', 'featured_image', 'fields', 'handle', 'id', 'images', 'options', 'price', 'price_max', 'price_min', 'selected_or_first_available_variant', 'title', 'url', 'variants'];
+  const PRODUCT = ['available', 'compare_at_price', 'description', 'featured_image', 'fields', 'handle', 'id', 'images', 'options', 'price', 'price_max', 'price_min', 'selected_or_first_available_variant', 'suggested', 'title', 'url', 'variants'];
   const VARIANT = ['available', 'compare_at_price', 'id', 'options', 'price', 'sku', 'title'];
-  const COLLECTION = ['description', 'fields', 'handle', 'id', 'image', 'products', 'products_count', 'title', 'url'];
+  const COLLECTION = ['description', 'fields', 'handle', 'id', 'image', 'products', 'products_count', 'suggested', 'title', 'url'];
   const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'logo', 'name', 'phone', 'whatsapp', 'whatsapp_digits'];
   const IMAGE = ['alt', 'height', 'src', 'width'];
 
@@ -257,7 +257,7 @@ describe('THM-8: each object has the fields of the contract and no others', () =
 
   it('a page', async () => {
     const objects = jsonObjects((await h.get(storeHost('objects-shop'), '/pages/about')).body);
-    onlyKeys(withKeys(objects, 'handle', 'title', 'url', 'content', 'paragraphs'), ['content', 'handle', 'paragraphs', 'title', 'url']);
+    onlyKeys(withKeys(objects, 'handle', 'title', 'url', 'content', 'paragraphs'), ['content', 'handle', 'paragraphs', 'suggested', 'title', 'url']);
   });
 });
 
@@ -298,7 +298,9 @@ describe('THM-8: what the data source hands the renderer', () => {
         const product = await opened.data.product('shown');
         expect(product?.variants.map((v) => v.available)).toEqual([true, false, true]);
         for (const variant of product?.variants ?? []) expect(Object.keys(variant).toSorted()).toEqual(['available', 'compareAtPrice', 'id', 'options', 'price', 'sku', 'title']);
-        expect(Object.keys(product ?? {}).toSorted()).toEqual(['available', 'description', 'fields', 'handle', 'id', 'images', 'options', 'priceMax', 'priceMin', 'title', 'variants']);
+        expect(Object.keys(product ?? {}).toSorted()).toEqual(['available', 'description', 'fields', 'handle', 'id', 'images', 'options', 'priceMax', 'priceMin', 'suggested', 'title', 'variants']);
+        // A store address's data is never a suggestion (spec 11.4.1): the flag exists, and it is false.
+        expect(product?.suggested).toBe(false);
         expect(await opened.data.product('draft-one')).toBeUndefined();
         expect(await opened.data.collection('hidden-shelf')).toBeUndefined();
         expect(await opened.data.page('secret-page')).toBeUndefined();

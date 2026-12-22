@@ -146,6 +146,13 @@ function transaction(tx: Tx, storeId: string): ContentTransaction {
       return r.rows.map(toPageRecord);
     },
 
+    async aiDraftPages(limit) {
+      const r = await sql<PageRow>`
+        SELECT id, handle, status, title_ar, title_en, body_ar, body_en, template, created_at, updated_at, created_by_job
+        FROM content_pages WHERE created_by_job IS NOT NULL AND status = 'draft' ORDER BY created_at, id LIMIT ${limit}`.execute(tx);
+      return r.rows.map(toPageRecord);
+    },
+
     async deleteEntry(id) {
       await sql`DELETE FROM content_entries WHERE id = ${id}`.execute(tx);
     },

@@ -46,9 +46,9 @@ function lazyRecord(keys: readonly string[], load: () => Promise<Obj | undefined
 
 const PRODUCT_KEYS = [
   'id', 'handle', 'title', 'description', 'url', 'images', 'featured_image', 'options', 'variants',
-  'selected_or_first_available_variant', 'available', 'price', 'price_min', 'price_max', 'compare_at_price', 'fields',
+  'selected_or_first_available_variant', 'available', 'price', 'price_min', 'price_max', 'compare_at_price', 'suggested', 'fields',
 ] as const;
-const COLLECTION_KEYS = ['id', 'handle', 'title', 'description', 'url', 'image', 'products', 'products_count', 'fields'] as const;
+const COLLECTION_KEYS = ['id', 'handle', 'title', 'description', 'url', 'image', 'products', 'products_count', 'suggested', 'fields'] as const;
 
 function fieldObject(env: RenderEnv, fields: Readonly<Record<string, FieldValue>>): Obj {
   const out: Obj = {};
@@ -81,7 +81,8 @@ export function productObject(env: RenderEnv, view: ProductView): Obj {
   return {
     id: view.id,
     handle: view.handle,
-    title: view.title,
+    title: env.titleOf(view.title, view.suggested),
+    suggested: view.suggested === true,
     description: view.description,
     url: `/products/${encodeURIComponent(view.handle)}`,
     images: view.images.map(imageObject),
@@ -102,7 +103,8 @@ export function collectionObject(env: RenderEnv, view: CollectionView): Obj {
   const object: Obj = {
     id: view.id,
     handle: view.handle,
-    title: view.title,
+    title: env.titleOf(view.title, view.suggested),
+    suggested: view.suggested === true,
     description: view.description,
     url: `/collections/${encodeURIComponent(view.handle)}`,
     image: view.image === undefined ? undefined : imageObject(view.image),
@@ -133,8 +135,8 @@ export function paragraphsOf(body: string): string[] {
   return body.split(/(?:\r?\n[ \t]*){2,}/u).map((block) => block.trim()).filter((block) => block !== '');
 }
 
-export function pageObject(view: PageView): Obj {
-  return { handle: view.handle, title: view.title, content: view.body, paragraphs: paragraphsOf(view.body), url: `/pages/${encodeURIComponent(view.handle)}` };
+export function pageObject(env: RenderEnv, view: PageView): Obj {
+  return { handle: view.handle, title: env.titleOf(view.title, view.suggested), suggested: view.suggested === true, content: view.body, paragraphs: paragraphsOf(view.body), url: `/pages/${encodeURIComponent(view.handle)}` };
 }
 
 export function loadProduct(env: RenderEnv, handle: string): Promise<Obj | undefined> {
@@ -155,7 +157,7 @@ export function loadCollection(env: RenderEnv, handle: string): Promise<Obj | un
 export function loadPage(env: RenderEnv, handle: string): Promise<Obj | undefined> {
   return env.objects.get(`page:${handle}`, async () => {
     const view = await env.data.page(handle);
-    return view === undefined ? undefined : pageObject(view);
+    return view === undefined ? undefined : pageObject(env, view);
   });
 }
 

@@ -45,6 +45,8 @@ export interface ParsedSection {
 
 const NAME = /^[\p{L}\p{N}_.-]+$/u;
 /** A bare `collections` (a loop, an assign, a paginate), not `collections['x']` or `collections.x`. */
+/** A template that reads the `suggested` flag of a product, collection or page draws its own «مقترح» badge (docs/spec/theme-liquid.md). */
+const READS_SUGGESTED = /(?:\.|\[\s*['"])suggested\b/u;
 const BARE_COLLECTIONS = /(?:\bin|\bpaginate|[=:,(])\s*collections(?![\w.[-])/u;
 
 const isAllowed = (list: readonly string[], name: string): boolean => list.includes(name);
@@ -87,6 +89,7 @@ export class ThemeEngine implements ThemeAccess {
   readonly themeVersionId: string;
   readonly liquid: Liquid;
   readonly usesBareCollections: boolean;
+  readonly readsSuggested: boolean;
   private readonly files: ThemeSource;
   private readonly layoutCache: { templates: Template[] | undefined } = { templates: undefined };
   private readonly sectionCache = new Map<string, ParsedSection>();
@@ -99,6 +102,7 @@ export class ThemeEngine implements ThemeAccess {
     this.files = files;
     this.liquid = createLiquid(files, limits);
     this.usesBareCollections = Object.entries(files).some(([path, text]) => path.endsWith('.liquid') && BARE_COLLECTIONS.test(text));
+    this.readsSuggested = Object.entries(files).some(([path, text]) => path.endsWith('.liquid') && READS_SUGGESTED.test(text));
   }
 
   private read(path: string): string | undefined {

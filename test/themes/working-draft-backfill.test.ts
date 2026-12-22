@@ -82,6 +82,22 @@ interface Seeded {
 const seeded: Record<string, Seeded | Record<string, string>> = {};
 const stores: Record<string, string> = {};
 
+/** A key the test itself set: missing means the setup broke, so it throws instead of asserting a type. */
+function need<T>(record: Readonly<Record<string, T>>, key: string): T {
+  const value = record[key];
+  if (value === undefined) throw new Error(`the setup did not make ${key}`);
+  return value;
+}
+const ids = (key: string): Record<string, string> => {
+  const value = need(seeded, key);
+  const out: Record<string, string> = {};
+  for (const [label, id] of Object.entries(value)) {
+    if (typeof id !== 'string') throw new Error(`seeded ${key}.${label} is not an id`);
+    out[label] = id;
+  }
+  return out;
+};
+
 beforeAll(async () => {
   scratch = join(tmpdir(), `arabfy-mig-${randomBytes(4).toString('hex')}`);
   const maintenance = await adminClient('postgres');
@@ -163,38 +179,38 @@ describe('0039 on stores that existed under 0038', () => {
   });
 
   it('makes the newest passed version after the published one the working draft, and ignores a failed one', async () => {
-    const s = seeded['A'] as Record<string, string>;
-    expect(await working(stores['A'] as string)).toBe(s['a5']);
+    const s = ids('A');
+    expect(await working(need(stores, 'A'))).toBe(s['a5']);
   });
 
   it('marks the versions a build job made as ai, and every other version as the editor\'s default', async () => {
-    const s = seeded['A'] as Record<string, string>;
-    expect(await provenance(stores['A'] as string)).toEqual({
-      [s['a1'] as string]: 'ai/ai_job',
-      [s['a2'] as string]: 'ai/ai_job',
-      [s['a3'] as string]: 'ai/ai_job',
-      [s['a4'] as string]: 'editor/system',
-      [s['a5'] as string]: 'editor/system',
+    const s = ids('A');
+    expect(await provenance(need(stores, 'A'))).toEqual({
+      [need(s, 'a1')]: 'ai/ai_job',
+      [need(s, 'a2')]: 'ai/ai_job',
+      [need(s, 'a3')]: 'ai/ai_job',
+      [need(s, 'a4')]: 'editor/system',
+      [need(s, 'a5')]: 'editor/system',
     });
   });
 
   it('leaves a store whose published version is the newest without a working draft', async () => {
-    expect(await working(stores['B'] as string)).toBeNull();
+    expect(await working(need(stores, 'B'))).toBeNull();
   });
 
   it('does not make a passed version older than the published one the working draft', async () => {
-    expect(await working(stores['C'] as string)).toBeNull();
+    expect(await working(need(stores, 'C'))).toBeNull();
   });
 
   it('makes the newest passed version of a never published store the working draft, creating its state row', async () => {
-    const s = seeded['D'] as Record<string, string>;
-    expect(await working(stores['D'] as string)).toBe(s['d3']);
-    expect((await provenance(stores['D'] as string))[s['d3'] as string]).toBe('ai/ai_job');
-    expect((await provenance(stores['D'] as string))[s['d1'] as string]).toBe('editor/system');
+    const s = ids('D');
+    expect(await working(need(stores, 'D'))).toBe(s['d3']);
+    expect((await provenance(need(stores, 'D')))[need(s, 'd3')]).toBe('ai/ai_job');
+    expect((await provenance(need(stores, 'D')))[need(s, 'd1')]).toBe('editor/system');
   });
 
   it('leaves a store with no version, or only a failed one, with no working draft', async () => {
-    expect(await working(stores['E'] as string)).toBeNull();
-    expect(await working(stores['F'] as string)).toBeUndefined();
+    expect(await working(need(stores, 'E'))).toBeNull();
+    expect(await working(need(stores, 'F'))).toBeUndefined();
   });
 });

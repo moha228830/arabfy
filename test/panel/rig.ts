@@ -25,7 +25,7 @@ import { CATALOG_MESSAGES } from '../../src/modules/catalog/http/messages.ts';
 import { createPostgresCatalog } from '../../src/modules/catalog/infra/postgres-catalog.ts';
 import { createCatalogService } from '../../src/modules/catalog/index.ts';
 import { mediaImagesOf } from '../catalog/kit.ts';
-import { compatRoutes, merchantPage } from '../../src/modules/compat/http/routes.ts';
+import { compatRoutes, merchantPage, previewFrameSource } from '../../src/modules/compat/http/routes.ts';
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
 import { composePanelHome } from '../../src/compose/panel-home.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
@@ -86,6 +86,8 @@ export interface PanelRig {
   readonly origin: string;
   /** Where uploaded pictures are served, as the panel's policy names it. */
   readonly mediaOrigin: string;
+  /** A preview host of the stores domain that answers with a real page, the way the engine's preview host does. */
+  readonly previewOrigin: string;
   /** The store's public form door, for putting a message in front of the merchant. */
   readonly forms: FormIntake;
   close(): Promise<void>;
@@ -131,7 +133,11 @@ export async function startPanelRig(): Promise<PanelRig> {
   const base: UrlConfig = { scheme: 'http', platformDomain: 'arabfy.localhost', storesDomain: 'stores.localhost' };
   const mediaApp = Fastify({ logger: false });
   installMediaHost(mediaApp, { media, urls: base, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
-  mediaApp.get('/', (_request, reply) => reply.code(404).send('not found'));
+  // The stores host also stands in for a preview host (<token>--<store>.<stores domain>): a page of its own, so the
+  // customizer's frame has something real to load and a refusal by the panel's policy shows up as a console error.
+  mediaApp.get('/', (request, reply) =>
+    request.hostname.includes('--') ? reply.type('text/html; charset=utf-8').send('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>preview</title></head><body><h1>preview host</h1></body></html>') : reply.code(404).send('not found'),
+  );
   await mediaApp.listen({ host: '127.0.0.1', port: 0 });
   const mediaAddress = mediaApp.server.address();
   if (mediaAddress === null || typeof mediaAddress === 'string') throw new Error('the media host did not get a port');
@@ -167,7 +173,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
-  await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls) }));
+  await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();
   await server.app.listen({ host: '127.0.0.1', port: 0 });
   const address = server.app.server.address();
@@ -175,6 +181,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   return {
     origin: `http://127.0.0.1:${String(address.port)}`,
     mediaOrigin: mediaOrigin(urls),
+    previewOrigin: `${urls.scheme}://aaaaaaaaaaaaaaaaaaaa--shop.${urls.storesDomain}:${String(urls.port)}`,
     forms: content,
     async close() {
       await server.close();

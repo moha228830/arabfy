@@ -83,14 +83,23 @@ export { loadStoredTheme } from './application/stored-theme.ts';
 
 // The theme editor (spec 13.4, 11.4.1). The working draft's save, publish and discard plug in through `ThemeEditorDraftPort`.
 export { createThemeEditor } from './application/theme-editor/service.ts';
-export type { EditorState, SavedDraft, StagedUpload, ThemeEditor, ThemeEditorDeps } from './application/theme-editor/service.ts';
+export type { ChangesView, EditorState, History, HistoryItem, PublishInput, Published, SavedDraft, StagedUpload, ThemeEditor, ThemeEditorDeps } from './application/theme-editor/service.ts';
 export type {
   DraftPublishResult,
   DraftSaveInput,
   DraftSaveResult,
+  DraftRestoreResult,
   EditorBuildActivity,
+  EditorFacts,
   EditorHead,
+  EditorHistoryEntry,
+  EditorSuggested,
+  EditorSuggestions,
+  EditorVersion,
   EditorPreviewAddress,
+  ApprovedSuggestions,
+  SuggestedPage,
+  SuggestedProduct,
   ThemeEditorDraftPort,
   ThemeEditorHeads,
   ThemeEditorPreviews,

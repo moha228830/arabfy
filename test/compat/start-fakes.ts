@@ -59,7 +59,7 @@ export interface StartFakes {
   readonly uploads: Map<string, NewUpload>;
   readonly operations: Map<string, string>;
   /** Makes the next `applyStarter` answer a refusal, or throw. */
-  failStarter(how: 'gate_failed' | 'throw'): void;
+  failStarter(how: 'gate_failed' | 'confirm_required' | 'throw'): void;
   /** Makes the next media upload throw. */
   failMedia(error: Error): void;
   /** Makes the next `claim` find that another request already recorded this operation as `storeId`. */
@@ -77,7 +77,7 @@ export function createStartFakes(
   const requestRows: ServiceRequestRow[] = [];
   const uploads = new Map<string, NewUpload>();
   const operations = new Map<string, string>();
-  let starterFailure: 'gate_failed' | 'throw' | undefined;
+  let starterFailure: 'gate_failed' | 'confirm_required' | 'throw' | undefined;
   let mediaFailure: Error | undefined;
   let race: string | undefined;
 
@@ -88,7 +88,7 @@ export function createStartFakes(
       const failure = starterFailure;
       starterFailure = undefined;
       if (failure === 'throw') return Promise.reject(new Error('renderer down'));
-      if (failure === 'gate_failed') return Promise.resolve({ ok: false, reason: 'gate_failed' });
+      if (failure === 'gate_failed' || failure === 'confirm_required') return Promise.resolve({ ok: false, reason: failure });
       if (!themes.some((theme) => theme.id === input.starterId)) return Promise.resolve({ ok: false, reason: 'unknown_starter' });
       return Promise.resolve({ ok: true, themeVersionId: randomUUID(), published: true });
     },

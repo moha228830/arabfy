@@ -33,6 +33,8 @@ export interface StartForm {
   readonly whatsapp: string;
   readonly hours?: { readonly ar: string; readonly en?: string };
   readonly logo?: Logo;
+  /** The merchant said yes to replacing a live design with a draft of the theme; only a literal `true` counts. */
+  readonly confirmReplace: boolean;
 }
 
 function bad(message: string): Refusal {
@@ -139,6 +141,7 @@ export function parseStartForm(body: Body, fonts: { readonly ar: readonly string
     defaultLanguage: oneOf(body['defaultLanguage'], ['ar', 'en'] as const, 'ar', 'اللغة'),
     currency,
     whatsapp,
+    confirmReplace: body['confirmReplace'] === true,
     ...(hours === undefined ? {} : { hours }),
     ...(logo === undefined ? {} : { logo }),
   };

@@ -1,4 +1,4 @@
-// Shop, products and collections from the pub_catalog_* and pub_stores_* views
+// Shop, products and collections from the pub_catalog_* and pub_stores_* views (prev_catalog_* in a preview: DataViews)
 // (spec 11.3). The views already hold published data only and no stock count,
 // and row level security limits them to the session's store, so nothing here
 // filters by store or status; it shapes rows into what a theme may read.
@@ -19,6 +19,7 @@ import { clampPage, emptyPage, paginated, type ClampedPage } from './page-reques
 import type { FieldDecoder } from './postgres-fields.ts';
 import type { Profile, ProfileRow } from './postgres-profile.ts';
 import type { RenderSession } from './render-session.ts';
+import { PUBLISHED_VIEWS, type DataViews } from './views.ts';
 
 const HANDLE_MAX = 200;
 const QUERY_MAX = 200;
@@ -34,6 +35,7 @@ interface ProductRow {
   readonly option_names_en: string[];
   readonly fields: unknown;
   readonly in_stock: boolean;
+  readonly suggested: boolean;
 }
 
 interface VariantRow {
@@ -73,6 +75,7 @@ interface CollectionRow {
   readonly image_height: number | null;
   readonly fields: unknown;
   readonly product_count: number;
+  readonly suggested: boolean;
 }
 
 interface IdRow {
@@ -113,7 +116,11 @@ function logoOf(row: ProfileRow, storeId: string, name: string, mediaOrigin: str
   return { src: `${mediaOrigin}${mediaPath(storeId, { id: row.logo_media_id, contentType: row.logo_content_type })}`, alt: name, width: 0, height: 0 };
 }
 
-export function createCatalog(session: RenderSession, locale: Locale, fields: FieldDecoder, profile: Profile, storeId: string, mediaOrigin?: string): Catalog {
+export function createCatalog(session: RenderSession, locale: Locale, fields: FieldDecoder, profile: Profile, storeId: string, mediaOrigin?: string, views: DataViews = PUBLISHED_VIEWS): Catalog {
+  // The columns of a product and of a collection, with the views' own `suggested` (a constant false on a store address).
+  const productColumns = `${PRODUCT_COLUMNS}, ${views.suggested('p')}`;
+  const collectionColumns = `${COLLECTION_COLUMNS}, ${views.suggested('c')}`;
+
   async function toProducts(rows: readonly ProductRow[]): Promise<ProductView[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
@@ -121,12 +128,12 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       session.query<VariantRow>(
         `SELECT id, product_id, title_ar, title_en, option_values_ar, option_values_en, price_amount,
                 compare_at_amount, sku, in_stock, currency
-           FROM pub_catalog_variants WHERE product_id = ANY($1::uuid[]) ORDER BY position, id`,
+           FROM ${views.variants} WHERE product_id = ANY($1::uuid[]) ORDER BY position, id`,
         [ids],
       ),
       session.query<ImageRow>(
         `SELECT product_id, src, alt_ar, alt_en, width, height
-           FROM pub_catalog_product_images WHERE product_id = ANY($1::uuid[]) ORDER BY position, id`,
+           FROM ${views.images} WHERE product_id = ANY($1::uuid[]) ORDER BY position, id`,
         [ids],
       ),
       fields.decode(rows.map((r) => r.fields)),
@@ -151,6 +158,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
         variants,
         available: row.in_stock,
         ...priceRange(variants),
+        suggested: row.suggested,
         fields: decoded[index] ?? {},
       };
     });
@@ -173,6 +181,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
               height: row.image_height,
             },
       productCount: row.product_count,
+      suggested: row.suggested,
       fields: decoded[index] ?? {},
     }));
   }
@@ -201,7 +210,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
     const clamped = clampPage(request);
     const { ids, total } = await pageOfIds(clamped, listSql, values);
     if (ids.length === 0) return paginated(clamped, [], total);
-    const r = await session.query<ProductRow>(`SELECT ${PRODUCT_COLUMNS} FROM pub_catalog_products p WHERE p.id = ANY($1::uuid[])`, [ids]);
+    const r = await session.query<ProductRow>(`SELECT ${productColumns} FROM ${views.products} p WHERE p.id = ANY($1::uuid[])`, [ids]);
     const byId = new Map(r.rows.map((row) => [row.id, row]));
     return paginated(clamped, await toProducts(ids.flatMap((id) => byId.get(id) ?? [])), total);
   }
@@ -227,7 +236,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
     async product(handle) {
       const safe = safeText(handle, HANDLE_MAX);
       if (safe === undefined || safe === '') return undefined;
-      const r = await session.query<ProductRow>(`SELECT ${PRODUCT_COLUMNS} FROM pub_catalog_products p WHERE p.handle = $1`, [safe]);
+      const r = await session.query<ProductRow>(`SELECT ${productColumns} FROM ${views.products} p WHERE p.handle = $1`, [safe]);
       return (await toProducts(r.rows))[0];
     },
 
@@ -235,7 +244,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       return productPage(
         request,
         (limit, offset) =>
-          `SELECT p.id, count(*) OVER ()::int AS total FROM pub_catalog_products p
+          `SELECT p.id, count(*) OVER ()::int AS total FROM ${views.products} p
             ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit} OFFSET ${offset}`,
         [],
       );
@@ -246,9 +255,9 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       // characters: strpos, not LIKE. An empty query matches nothing, not everything.
       const text = query.replaceAll('\u0000', '').slice(0, QUERY_MAX);
       const match = `strpos(p.search_text, q.n) > 0 OR EXISTS (
-        SELECT 1 FROM pub_catalog_variants v
+        SELECT 1 FROM ${views.variants} v
          WHERE v.product_id = p.id AND v.sku IS NOT NULL AND strpos(catalog_search_normalize(v.sku), q.n) > 0)`;
-      const from = `FROM pub_catalog_products p CROSS JOIN (SELECT catalog_search_normalize($1::text) AS n) q
+      const from = `FROM ${views.products} p CROSS JOIN (SELECT catalog_search_normalize($1::text) AS n) q
         WHERE q.n <> '' AND (${match})`;
       return productPage(
         request,
@@ -264,7 +273,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       const safe = safeText(handle, HANDLE_MAX);
       if (safe === undefined || safe === '') return undefined;
       const r = await session.query<CollectionRow>(
-        `SELECT ${COLLECTION_COLUMNS} FROM pub_catalog_collections c WHERE c.handle = $1`,
+        `SELECT ${collectionColumns} FROM ${views.collections} c WHERE c.handle = $1`,
         [safe],
       );
       return (await toCollections(r.rows))[0];
@@ -275,13 +284,13 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       const { ids, total } = await pageOfIds(
         clamped,
         (limit, offset) =>
-          `SELECT c.id, count(*) OVER ()::int AS total FROM pub_catalog_collections c
+          `SELECT c.id, count(*) OVER ()::int AS total FROM ${views.collections} c
             ORDER BY c.position, c.created_at, c.id LIMIT ${limit} OFFSET ${offset}`,
         [],
       );
       if (ids.length === 0) return paginated(clamped, [], total);
       const r = await session.query<CollectionRow>(
-        `SELECT ${COLLECTION_COLUMNS} FROM pub_catalog_collections c WHERE c.id = ANY($1::uuid[])`,
+        `SELECT ${collectionColumns} FROM ${views.collections} c WHERE c.id = ANY($1::uuid[])`,
         [ids],
       );
       const byId = new Map(r.rows.map((row) => [row.id, row]));
@@ -296,7 +305,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       return productPage(
         request,
         (limit, offset) =>
-          `SELECT cp.product_id AS id, count(*) OVER ()::int AS total FROM pub_catalog_collection_products cp
+          `SELECT cp.product_id AS id, count(*) OVER ()::int AS total FROM ${views.collectionProducts} cp
             WHERE cp.collection_handle = $1
             ORDER BY cp.position, cp.product_created_at DESC, cp.product_id DESC LIMIT ${limit} OFFSET ${offset}`,
         [safe],

@@ -11,6 +11,7 @@ import { createContent } from './postgres-content.ts';
 import { createFieldDecoder } from './postgres-fields.ts';
 import { createProfile } from './postgres-profile.ts';
 import { openRenderSession, type RenderSessionOptions } from './render-session.ts';
+import { viewsFor } from './views.ts';
 
 /** Opens the store's data for one render, connecting with `config` (tests point it at their own database). */
 export async function openPostgresStorefrontWith(
@@ -19,12 +20,14 @@ export async function openPostgresStorefrontWith(
   locale: Locale,
   options: RenderSessionOptions = {},
   mediaOrigin?: string,
+  suggestions = false,
 ): Promise<OpenedStorefront> {
+  const views = viewsFor(suggestions);
   const session = await openRenderSession(config, storeId, options);
   const profile = createProfile(session);
-  const fields = createFieldDecoder(session, locale, () => profile.currency());
-  const catalog = createCatalog(session, locale, fields, profile, storeId, mediaOrigin);
-  const content = createContent(session, locale, fields);
+  const fields = createFieldDecoder(session, locale, () => profile.currency(), views);
+  const catalog = createCatalog(session, locale, fields, profile, storeId, mediaOrigin, views);
+  const content = createContent(session, locale, fields, views);
 
   const data: StorefrontData = {
     shop: () => catalog.shop(),
@@ -41,6 +44,6 @@ export async function openPostgresStorefrontWith(
 }
 
 /** The renderer's entry (see open.ts): connects as the PG* environment says, over the thread's kept connection (spec 11.6). */
-export function openPostgresStorefront(storeId: string, locale: Locale, mediaOrigin?: string): Promise<OpenedStorefront> {
-  return openPostgresStorefrontWith({}, storeId, locale, { persistent: true }, mediaOrigin);
+export function openPostgresStorefront(storeId: string, locale: Locale, mediaOrigin?: string, suggestions = false): Promise<OpenedStorefront> {
+  return openPostgresStorefrontWith({}, storeId, locale, { persistent: true }, mediaOrigin, suggestions);
 }
