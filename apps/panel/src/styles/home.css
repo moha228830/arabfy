@@ -18,8 +18,10 @@ a.stat:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
 @media (max-width: 64rem) {
   .nav { display: none; }
   main { padding-block-end: calc(var(--s7) + 3.6rem); }
-  .mobile-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 15; background: var(--panel); border-block-start: 1px solid var(--rule); box-shadow: var(--float); padding-block-end: env(safe-area-inset-bottom); }
-  .mobile-nav a, .mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-block-size: 3.4rem; padding: .35rem .2rem; border-radius: 0; font-size: var(--t-micro); font-weight: 600; color: var(--ink-soft); text-decoration: none; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+  .mobile-nav { display: flex; position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 15; background: var(--panel); border-block-start: 1px solid var(--rule); box-shadow: var(--float); padding-block-end: env(safe-area-inset-bottom); }
+  .mobile-nav a, .mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; flex: 1 1 auto; min-inline-size: 2.75rem; min-block-size: 3.4rem; padding: .35rem .15rem; border-radius: 0; font-size: var(--t-micro); font-weight: 600; color: var(--ink-soft); text-decoration: none; text-align: center; white-space: nowrap; line-height: 1.2; }
+  /* R7-4: a label is never broken inside a word. The five entries share the bar by the width of their words (a grid of five equal columns left «Notifications» 56 px at 320 px and broke it into «Notification» and «s»); if a word is still wider than its share the bar cuts it with an ellipsis, whole words only, and its full text is its accessible name. */
+  .mobile-nav a > span:first-child, .mobile-nav button > span:first-child { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
   .mobile-nav [aria-current="page"], .mobile-nav [aria-expanded="true"] { color: var(--accent-ink); background: var(--accent-wash); }
   .mobile-nav .count { margin-inline-start: 0; min-inline-size: 1.2rem; padding-inline: .3rem; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: var(--t-micro); font-weight: 700; }
   .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 16; background: color-mix(in srgb, var(--night) 45%, transparent); border: 0; border-radius: 0; }
