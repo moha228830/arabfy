@@ -374,12 +374,14 @@
   text: "طلب من عنوان المعاينة لا ينشئ طلبًا ولا يحجز مخزونًا ولا يستهلك كوبونًا"
   tests:
     - test/checkout/preview-checkout.test.ts
+    - test/checkout-pages/preview-refusal.test.ts
 
 - id: EDT-11
   milestone: m15
-  text: "شريط المعاينة يظهر على المعاينة فقط، ويعمل منه النشر والتجاهل في متصفح حقيقي"
+  text: "شريط المعاينة يظهر على المعاينة فقط، ويعمل منه النشر والتجاهل في متصفح حقيقي. وصفحة رفض الطلب من المعاينة تحمله أيضًا، بتنسيق مستقل عن الثيم، بلغة الزائر واتجاهها"
   tests:
     - test/themes/preview-bar.browser.test.ts
+    - test/checkout-pages/preview-refusal.browser.test.ts
 
 - id: EDT-12
   milestone: m15
@@ -557,6 +559,20 @@
   text: "فحص يفشل على بيانات المتجر ويفشل مثله على النسخة المنشورة يُسجَّل تحذيرًا ولا يمنع، وفشل جديد يمنع"
   tests:
     - test/themes/gate-regression.test.ts
+
+- id: THM-25
+  milestone: m1
+  text: "كل شارة وزر في الثيمات الجاهزة الثلاثة، بألوانها وبأفتح ألوان لوحات البدء، يبلغ تباينها 4.5 إلى 1 في صفحات عيّنة البوابة على 390 و1440"
+  tests:
+    - test/themes/badge-contrast.browser.test.ts
+
+- id: THM-26
+  milestone: m1
+  text: "البوابة تحت الحمل: عدد تشغيلات المتصفح معًا في العملية محدود بمفتاح تُحجز دوره قبل أن يبدأ زمنها، وخسارة فحص ب7 للوقت وحده تُعاد مرة واحدة بوقت أطول ثم تُحتسب، وعرض صفحات العيّنة في مجمع خاص بالبوابة بحدّ وقت أطول من حدّ الزائر مع بقاء القتل الخارجي لقالب لا ينتهي"
+  tests:
+    - test/themes/gate-semaphore.test.ts
+    - test/themes/gate-browser-load.browser.test.ts
+    - test/themes/gate-render-pool.test.ts
 
 - id: BLD-1
   milestone: m2
@@ -777,6 +793,12 @@
   tests:
     - test/e2e/failed-build.browser.test.ts
     - test/compat/failed-build.test.ts
+
+- id: UI-13
+  milestone: m6
+  text: "شريط الجوال السفلي في لوحة المتجر لا يكسر كلمة وسط تسميته على 320 و360 و390 و430 بالعربية والإنجليزية، ولكل زر فيه 44 بكسل على الأقل"
+  tests:
+    - test/panel/mobile-nav.browser.test.ts
 
 - id: NTF-1
   milestone: m7
