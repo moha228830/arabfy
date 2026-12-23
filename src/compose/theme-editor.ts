@@ -10,7 +10,7 @@ import type { RoutePlugin } from '../kernel/http/routes.ts';
 import type { UrlConfig } from '../kernel/http/urls.ts';
 import { createPreviewTokens } from '../modules/themes/application/preview-token.ts';
 import { createEditorFacts, createEditorSuggestions } from './theme-editor-extras.ts';
-import { createThemeEditor, createUploadStage, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
+import { createThemeEditor, createUploadStage, type PresetLibrary, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
 import { themeEditorRoutes } from '../modules/themes/http/theme-editor-routes.ts';
 import { createPostgresBuildJobActivity } from '../modules/themes/infra/postgres-build-job-activity.ts';
 import { createPostgresEditorHeads } from '../modules/themes/infra/postgres-editor-heads.ts';
@@ -23,6 +23,8 @@ export interface ThemeEditorComposition {
   readonly clock: Clock;
   readonly draft?: ThemeEditorDraftPort;
   readonly heads?: ThemeEditorHeads;
+  /** The presets of the base theme, for «apply a preset» on a store that already has a design. */
+  readonly presets?: PresetLibrary;
   /** The data modules the approval window reads the AI's drafts from, and the way to name a member. */
   readonly catalog: CatalogService;
   readonly content: ContentService;
@@ -38,6 +40,7 @@ export function composeThemeEditor(input: ThemeEditorComposition): readonly Rout
     jobs: createPostgresBuildJobActivity(db),
     stage: createUploadStage({ clock }),
     ...(draft === undefined ? {} : { draft }),
+    ...(input.presets === undefined ? {} : { presets: input.presets }),
     suggestions: createEditorSuggestions({ catalog: input.catalog, content: input.content }),
     facts: createEditorFacts({ db, emailsOf: input.emailsOf }),
   });

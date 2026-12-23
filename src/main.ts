@@ -71,7 +71,9 @@ import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
 import { createGateRenderPool, createRenderPool } from './modules/themes/infra/render/index.ts';
-import { createLiveSnapshots, STARTER_THEMES } from './modules/themes/index.ts';
+import { createLiveSnapshots } from './modules/themes/index.ts';
+import { loadPresets } from './modules/themes/infra/presets/folder-presets.ts';
+import { THEMES_DIR } from './modules/themes/infra/starters/folder-catalog.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/fonts/platform-fonts.ts';
 
 export type { PlatformServices } from './compose/platform.ts';
@@ -144,11 +146,13 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
   const live = createLiveSnapshots();
+  // The presets are read and checked once, here: a broken one stops the start, never a render.
+  const presets = await loadPresets({ themesDir: THEMES_DIR });
   // The studio exists only when its keys are given: the worker, the ready themes' start, the attached files, the relay and the tool door.
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live });
+      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
@@ -165,12 +169,12 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
     merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls), "'self'"], platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }) }),
-    starterPreviews({ dir: PREVIEWS_ROOT, ids: STARTER_THEMES.map((theme) => theme.id) }),
+    starterPreviews({ dir: PREVIEWS_ROOT, ids: presets.list().map((preset) => preset.id) }),
     // The store panel (spec 13.4), built by `pnpm build:panel` before the server starts.
     panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls), previewFrameSource: previewFrameSource(config.urls) }),
     ...(options.extraPlugins?.(services) ?? []),

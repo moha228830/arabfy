@@ -25,6 +25,8 @@ export async function readThemeDirectory(root: string, extra: { readonly extraTe
   const symlinks: string[] = [];
   async function walk(directory: string, prefix: string): Promise<void> {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
+      // `presets/` at the root is the platform's data about a ready theme (PRESET_DIR), never a part of a theme.
+      if (prefix === '' && entry.name === 'presets') continue;
       const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
       const full = join(directory, entry.name);
       const info = await lstat(full);

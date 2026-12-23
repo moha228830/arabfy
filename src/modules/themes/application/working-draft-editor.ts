@@ -46,7 +46,7 @@ export function createEditorDraft(deps: EditorDraftDeps): ThemeEditorHeads & The
         binaries: describeBinaries(binaryContents),
         binaryContents,
       };
-      const saved = await deps.drafts.saveOnto(input.storeId, input.base, theme, { source: 'editor', actorKind: actor.kind, actorId: actor.id }, { versionId });
+      const saved = await deps.drafts.saveOnto(input.storeId, input.base, theme, { source: input.provenance?.source ?? 'editor', actorKind: actor.kind, actorId: actor.id, ...(input.provenance === undefined ? {} : { summary: input.provenance.summary }) }, { versionId });
       return saved.ok ? { ok: true, versionId: saved.versionId, status: saved.status, problems: saved.problems } : { ok: false, reason: 'draft_moved' };
     },
 

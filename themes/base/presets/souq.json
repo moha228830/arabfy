@@ -1,0 +1,105 @@
+{
+  "id": "souq",
+  "name": {
+    "ar": "سوق",
+    "en": "Souq"
+  },
+  "description": {
+    "ar": "الاتجاه الحديث لأي متجر: خلفية دافئة وأخضر عميق وزوايا ناعمة.",
+    "en": "The modern look for any shop: a warm background, deep green and soft corners."
+  },
+  "category": "general",
+  "settings": {
+    "color_background": "#f4f3ef",
+    "color_surface": "#ffffff",
+    "color_text": "#101412",
+    "color_muted": "#5b625e",
+    "color_primary": "#0c5a49",
+    "color_on_primary": "#ffffff",
+    "color_accent": "#c43d1a",
+    "color_border": "#e2e1da",
+    "font_body": "sans",
+    "font_heading": "sans",
+    "font_ar": "Readex Pro",
+    "font_en": "Readex Pro",
+    "font_heading_family": "auto",
+    "radius": "24",
+    "card_ratio": "4-5",
+    "elevation": "1",
+    "header_layout": "start"
+  },
+  "home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "settings": {
+          "layout": "overlay"
+        }
+      },
+      {
+        "id": "categories",
+        "type": "category-tiles",
+        "settings": {
+          "layout": "bento",
+          "count": 5,
+          "heading": {
+            "ar": "تسوّق حسب التصنيف",
+            "en": "Shop by category"
+          }
+        }
+      },
+      {
+        "id": "latest",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 8,
+          "layout": "grid",
+          "heading": {
+            "ar": "منتجاتنا",
+            "en": "Our products"
+          }
+        }
+      },
+      {
+        "id": "about",
+        "type": "image-with-text",
+        "settings": {
+          "image_position": "start",
+          "heading": {
+            "ar": "من نحن",
+            "en": "About us"
+          },
+          "text": {
+            "ar": "نسعد بخدمتكم ونحرص أن يصلكم طلبكم كما تحبون.",
+            "en": "We are happy to serve you and want your order to reach you just as you like it."
+          },
+          "button_label": {
+            "ar": "تصفّح التصنيفات",
+            "en": "Browse collections"
+          }
+        }
+      },
+      {
+        "id": "branches",
+        "type": "content-list",
+        "settings": {
+          "content_type": "branches"
+        }
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "settings": {
+          "content_type": "faq"
+        }
+      },
+      {
+        "id": "contact",
+        "type": "contact-form",
+        "settings": {}
+      }
+    ]
+  }
+}

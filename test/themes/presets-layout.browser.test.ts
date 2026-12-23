@@ -1,9 +1,11 @@
-// DSN-7 draft (spec 11.8): the base theme's default look never scrolls sideways and never shows a broken picture, at 320,
-// 390, 768 and 1440 px, in Arabic and English, on the home, product, collection and cart pages. Covers the default look
-// only; the presets of section 5 join this file when they exist.
+// DSN-4 (spec 11.8): the base theme's default look and each of the six presets never scroll sideways, never put anything
+// off the screen, never show a broken picture and never shift after the load, at 320, 390, 768 and 1440 px, in Arabic and
+// English, on the home, product, collection and cart pages.
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCollection, seedProduct } from './db-seed.ts';
+import { presetThemes } from './presets-kit.ts';
+import { Layout, READ_LAYOUT, RESET_SHIFT, SHIFT_OBSERVER } from './presets-page-scripts.ts';
 import { baseThemeFiles, startHarness, type Harness } from './storefront-kit.ts';
 
 const WIDTHS = [320, 390, 768, 1440] as const;
@@ -11,13 +13,31 @@ const MEDIA = ['oud', 'rose', 'amber', 'musk', 'sandal', 'citrus', 'ocean', 'box
 let h: Harness;
 let browser: Browser;
 let origin = '';
+const LOOKS: string[] = ['default'];
+const SHIFT_LIMIT = 0.02;
 
 beforeAll(async () => {
   h = await startHarness({ cart: true, sampleMedia: true });
   await h.app.listen({ port: 0, host: '127.0.0.1' });
   const bound = h.app.server.address();
   const port = typeof bound === 'object' && bound !== null ? bound.port : 0;
-  const shop = await h.seedLiveStore('layout-shop', { files: await baseThemeFiles(), nameAr: 'متجر العطور والأزياء الراقية', nameEn: 'Maison of Fine Fragrance and Fashion' });
+  const names = { nameAr: 'متجر العطور والأزياء الراقية', nameEn: 'Maison of Fine Fragrance and Fashion' };
+  const looks: [string, Awaited<ReturnType<typeof baseThemeFiles>>][] = [['default', await baseThemeFiles()]];
+  for (const { preset, input } of await presetThemes()) looks.push([preset.id, input.files]);
+  for (const [look, files] of looks) {
+    if (look !== 'default') LOOKS.push(look);
+    await seedLook(look, files, names);
+  }
+  origin = `stores.localhost:${String(port)}`;
+  browser = await chromium.launch();
+}, 300_000);
+afterAll(async () => {
+  await browser?.close();
+  await h?.close();
+});
+
+async function seedLook(look: string, files: Awaited<ReturnType<typeof baseThemeFiles>>, names: { nameAr: string; nameEn: string }): Promise<void> {
+  const shop = await h.seedLiveStore(`layout-${look}`, { files, ...names });
   const productIds: string[] = [];
   for (const [index, media] of MEDIA.entries()) {
     const seeded = await seedProduct(h.td, shop.id, {
@@ -32,42 +52,42 @@ beforeAll(async () => {
   }
   await seedCollection(h.td, shop.id, { handle: 'perfumes', titleAr: 'العطور', titleEn: 'Perfumes', image: '/sample-media/rose.png', productIds: productIds.slice(0, 5) });
   await seedCollection(h.td, shop.id, { handle: 'gifts', titleAr: 'الهدايا', titleEn: 'Gifts', image: '/sample-media/gift.png', productIds: productIds.slice(3) });
-  origin = `http://layout-shop.stores.localhost:${String(port)}`;
-  browser = await chromium.launch();
-}, 120_000);
-afterAll(async () => {
-  await browser?.close();
-  await h?.close();
-});
+}
 
 const PAGES = { home: '/', product: '/products/item-0', collection: '/collections/perfumes', 'all products': '/collections/all', cart: '/cart' } as const;
 
-describe.each(Object.entries(PAGES))('the default look, %s page', (name, path) => {
-  it.each(['ar', 'en'] as const)('fits the window at 320, 390, 768 and 1440 with no broken picture (%s)', async (language) => {
-    for (const width of WIDTHS) {
-      const context = await browser.newContext({ viewport: { width, height: 844 }, locale: language, reducedMotion: 'reduce' });
-      const page = await context.newPage();
-      await page.goto(`${origin}${path}?lang=${language}`);
-      await page.evaluate(() => document.fonts.ready);
-      // Lazy pictures load as they come near: walk the page once.
-      await page.evaluate(async () => {
-        for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
-          window.scrollTo(0, y);
-          await new Promise((resolve) => setTimeout(resolve, 40));
-        }
-        window.scrollTo(0, 0);
-      });
-      const seen = await page.evaluate(() => ({
-        scroll: document.documentElement.scrollWidth,
-        window: window.innerWidth,
-        broken: [...document.images].filter((image) => image.complete && image.naturalWidth === 0).map((image) => image.getAttribute('src')),
-        heading: document.querySelector('h1, h2') !== null,
-      }));
-      await context.close();
-      const where = `${name}/${language}/${String(width)}`;
-      expect(seen.scroll, `${where}: scrollWidth`).toBeLessThanOrEqual(seen.window);
-      expect(seen.broken, `${where}: broken pictures`).toEqual([]);
-      expect(seen.heading, `${where}: has a heading`).toBe(true);
+describe.each(Object.entries(PAGES))('layout, %s page', (name, path) => {
+  it.each(['ar', 'en'] as const)('fits the window in every look at 320, 390, 768 and 1440: no sideways scroll, nothing off the screen, no broken picture, no shift (%s)', async (language) => {
+    for (const look of LOOKS) {
+      for (const width of WIDTHS) {
+        const context = await browser.newContext({ viewport: { width, height: 844 }, locale: language, reducedMotion: 'reduce' });
+        const page = await context.newPage();
+        await page.addInitScript(SHIFT_OBSERVER);
+        await page.goto(`http://layout-${look}.${origin}${path}?lang=${language}`);
+        await page.evaluate(() => document.fonts.ready);
+        // «After load»: the platform's fonts swap in once (font-display: swap), a shift of up to 0.04 on the first paint that
+        // the default look has as well, and the hero's top padding follows the header height that theme.js publishes a moment after the first paint (reported). From here on, once the fonts and pictures are in, nothing may move.
+        await page.evaluate(() => new Promise<void>((resolve) => (document.readyState === 'complete' ? resolve() : window.addEventListener('load', () => resolve()))));
+        await page.waitForTimeout(600);
+        await page.evaluate(RESET_SHIFT);
+        // Lazy pictures load as they come near: walk the page once.
+        await page.evaluate(async () => {
+          for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
+            window.scrollTo(0, y);
+            await new Promise((resolve) => setTimeout(resolve, 40));
+          }
+          window.scrollTo(0, 0);
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        });
+        const seen = Layout.parse(await page.evaluate(READ_LAYOUT));
+        await context.close();
+        const where = `${look}/${name}/${language}/${String(width)}`;
+        expect(seen.scroll, `${where}: scrollWidth`).toBeLessThanOrEqual(seen.window);
+        expect(seen.off, `${where}: off the screen`).toEqual([]);
+        expect(seen.broken, `${where}: broken pictures`).toEqual([]);
+        expect(seen.heading, `${where}: has a heading`).toBe(true);
+        expect(seen.shift, `${where}: layout shift (moved: ${seen.who.join(', ')})`).toBeLessThanOrEqual(SHIFT_LIMIT);
+      }
     }
-  }, 120_000);
+  }, 600_000);
 });

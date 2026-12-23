@@ -15,6 +15,8 @@ const EDITOR_DOUBLE: ThemeEditor = {
   discard: () => Promise.resolve(),
   history: () => Promise.resolve({ timeZone: 'UTC', items: [] }),
   restore: () => Promise.resolve({ versionId: ID, status: 'passed', problems: [] }),
+  presets: () => [],
+  applyPreset: () => Promise.resolve({ versionId: ID, status: 'passed', problems: [] }),
   changes: () => Promise.resolve({ versionId: null, summary: { changed: false, sections: { added: [], removed: [], reordered: [], hidden: [], shown: [] }, settings: { count: 0, names: [] }, images: { added: [], changed: [], removed: [] } }, suggested: { products: [], pages: [] } }),
 };
 
