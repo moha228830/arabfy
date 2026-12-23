@@ -3,7 +3,7 @@
 // the account that signed in is the login of the store's panel, so the e-mail
 // and the password the page still sends are not looked at, kept or echoed.
 import { asciiDigits, normalizePhoneFor } from '../../../kernel/phone.ts';
-import { paletteOf, COUNTRY_CURRENCY, type Palette } from '../domain/palettes.ts';
+import { paletteOf, COUNTRY_CURRENCY, THEME_OWN, type Palette } from '../domain/palettes.ts';
 import * as words from '../domain/start-messages.ts';
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { Refusal } from './refusal.ts';
@@ -26,8 +26,10 @@ export interface Logo {
 export interface StartForm {
   readonly operationId: string;
   readonly storeName: { readonly ar: string; readonly en?: string };
-  readonly palette: Palette;
-  readonly fonts: { readonly ar: string; readonly en: string };
+  /** Absent: the merchant kept the theme's own colours. */
+  readonly palette?: Palette;
+  /** A language's font; absent when the merchant kept the theme's own. */
+  readonly fonts: { readonly ar?: string; readonly en?: string };
   readonly defaultLanguage: 'ar' | 'en';
   readonly currency: CurrencyCode;
   readonly whatsapp: string;
@@ -117,12 +119,15 @@ export function parseStartForm(body: Body, fonts: { readonly ar: readonly string
   const ar = text(names['ar'], 'اسم المتجر', NAME_MAX, true);
   const en = text(names['en'], 'الاسم بالإنجليزية', NAME_MAX, false);
   if (ar === undefined) throw bad(words.required('اسم المتجر'));
-  const palette = paletteOf(body['palette']);
-  if (palette === undefined) throw bad(words.invalid('الألوان'));
+  const palette = body['palette'] === THEME_OWN ? undefined : paletteOf(body['palette']);
+  if (palette === undefined && body['palette'] !== THEME_OWN) throw bad(words.invalid('الألوان'));
   const chosen = recordOf(body['fonts']);
   const [firstAr] = fonts.ar;
   const [firstEn] = fonts.en;
   if (firstAr === undefined || firstEn === undefined) throw new Refusal(503, words.START_UNAVAILABLE);
+  const font = (value: unknown, allowed: readonly string[], fallback: string, field: string): string | undefined => (value === THEME_OWN ? undefined : oneOf(value, allowed, fallback, field));
+  const fontAr = font(chosen['ar'], fonts.ar, firstAr, 'الخط العربي');
+  const fontEn = font(chosen['en'], fonts.en, firstEn, 'الخط الإنجليزي');
   httpsLink(body['snoonuUrl']);
   const countryCode = oneOf(body['country'], Object.keys(COUNTRY_CURRENCY), 'QA', 'الدولة');
   const currency = COUNTRY_CURRENCY[countryCode];
@@ -136,8 +141,8 @@ export function parseStartForm(body: Body, fonts: { readonly ar: readonly string
   return {
     operationId: given,
     storeName: { ar, ...(en === undefined ? {} : { en }) },
-    palette,
-    fonts: { ar: oneOf(chosen['ar'], fonts.ar, firstAr, 'الخط العربي'), en: oneOf(chosen['en'], fonts.en, firstEn, 'الخط الإنجليزي') },
+    ...(palette === undefined ? {} : { palette }),
+    fonts: { ...(fontAr === undefined ? {} : { ar: fontAr }), ...(fontEn === undefined ? {} : { en: fontEn }) },
     defaultLanguage: oneOf(body['defaultLanguage'], ['ar', 'en'] as const, 'ar', 'اللغة'),
     currency,
     whatsapp,

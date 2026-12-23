@@ -224,9 +224,10 @@ describe('DSN-7: what a new store is offered', () => {
     expect(Object.keys(files).toSorted()).toEqual(Object.keys(shipped).toSorted());
     expect(Object.keys(files).filter((path) => files[path] !== shipped[path]).toSorted()).toEqual([...PRESET_FILES].toSorted());
     const settings = currentSettings(files);
-    // The preset owns the look; the form keeps what belongs to the shop.
-    expect(settings['color_primary']).toBe(presets.get('flora')?.settings['color_primary']);
-    expect(settings['font_ar']).toBe('Cairo');
+    // The form's own choices are applied on the preset, not dropped: the merchant's fonts, and his colours (fitted to the page; DSN-14).
+    expect(settings['color_primary']).not.toBe(presets.get('flora')?.settings['color_primary']);
+    expect(settings['font_ar']).toBe(CHOICES.fonts.ar);
+    expect(settings['font_en']).toBe(CHOICES.fonts.en);
     expect(settings['whatsapp_number']).toBe('+97455512345');
     const history = await drafts.history(fresh.id);
     expect(history[0]?.provenance).toMatchObject({ source: 'starter', summary: 'preset:flora' });

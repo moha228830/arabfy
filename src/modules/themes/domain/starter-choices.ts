@@ -36,11 +36,11 @@ function textProblem(label: string, value: string | undefined, max: number, requ
 /** What is wrong with the choices, in English, for the log; empty when they are fine. */
 export function checkChoices(choices: StarterChoices): string[] {
   const out: string[] = [];
-  for (const [label, value] of [['palette.primary', choices.palette.primary], ['palette.secondary', choices.palette.secondary]] as const) {
-    if (!HEX.test(value)) out.push(`${label} is not a lower-case #rrggbb colour`);
+  for (const [label, value] of [['palette.primary', choices.palette?.primary], ['palette.secondary', choices.palette?.secondary]] as const) {
+    if (value !== undefined && !HEX.test(value)) out.push(`${label} is not a lower-case #rrggbb colour`);
   }
-  if (!(STARTER_FONTS.ar as readonly string[]).includes(choices.fonts.ar)) out.push('fonts.ar is not on the platform list');
-  if (!(STARTER_FONTS.en as readonly string[]).includes(choices.fonts.en)) out.push('fonts.en is not on the platform list');
+  if (choices.fonts.ar !== undefined && !(STARTER_FONTS.ar as readonly string[]).includes(choices.fonts.ar)) out.push('fonts.ar is not on the platform list');
+  if (choices.fonts.en !== undefined && !(STARTER_FONTS.en as readonly string[]).includes(choices.fonts.en)) out.push('fonts.en is not on the platform list');
   if (choices.defaultLanguage !== 'ar' && choices.defaultLanguage !== 'en') out.push('defaultLanguage is not ar or en');
   out.push(...textProblem('storeName.ar', choices.storeName.ar, NAME_MAX, true));
   out.push(...textProblem('storeName.en', choices.storeName.en, NAME_MAX, false));
@@ -61,16 +61,17 @@ export function checkChoices(choices: StarterChoices): string[] {
  * has run `checkChoices`.
  */
 export function settingsFor(choices: StarterChoices): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {
-    color_primary: choices.palette.primary,
-    color_on_primary: onColour(choices.palette.primary),
-    color_accent: choices.palette.secondary,
-    font_ar: choices.fonts.ar,
-    font_en: choices.fonts.en,
-  };
+  const out: Record<string, string> = {};
+  if (choices.palette !== undefined) {
+    out['color_primary'] = choices.palette.primary;
+    out['color_on_primary'] = onColour(choices.palette.primary);
+    out['color_accent'] = choices.palette.secondary;
+  }
   const set = (id: string, value: string | undefined): void => {
     if (value !== undefined && value.trim() !== '') out[id] = value.trim();
   };
+  set('font_ar', choices.fonts.ar);
+  set('font_en', choices.fonts.en);
   set('hours_ar', choices.hours?.ar);
   set('hours_en', choices.hours?.en);
   set('whatsapp_number', choices.whatsapp);

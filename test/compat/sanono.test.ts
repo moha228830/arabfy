@@ -126,6 +126,14 @@ describe('POST /api/sanono/:id/start', () => {
     expect(profile).toContainEqual(expect.objectContaining({ logoMediaId: rig.start.applied[0]?.choices.logoMediaId }));
   });
 
+  it('takes «theme» for the colours and for a font as the theme’s own: nothing is chosen for it (DSN-14)', async () => {
+    rig.start.applied.length = 0;
+    const reply = await rig.request('POST', startUrl(), { body: form({ palette: 'theme', fonts: { ar: 'theme', en: 'Inter' } }) });
+    expect(reply.status).toBe(200);
+    expect(rig.start.applied[0]?.choices.palette).toBeUndefined();
+    expect(rig.start.applied[0]?.choices.fonts).toEqual({ en: 'Inter' });
+  });
+
   it('reads a palette by its id, by {a, b} and by {brand, accent}', async () => {
     for (const palette of ['teal-coral', { a: '#0F5E63', b: '#FF7F66' }, { brand: '#0f5e63', accent: '#ff7f66' }]) {
       rig.start.applied.length = 0;

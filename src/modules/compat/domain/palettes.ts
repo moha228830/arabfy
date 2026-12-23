@@ -35,6 +35,9 @@ function pairOf(value: object, first: string, second: string): Palette | undefin
   return primary === undefined || secondary === undefined ? undefined : { primary, secondary };
 }
 
+/** What the page sends when the merchant kept the theme's own colours (or its own font). */
+export const THEME_OWN = 'theme';
+
 /** The palette the page sent: a known id, or two colours (`{brand, accent}` as the page sends them, `{a, b}` as the list writes them, or `{primary, secondary}`). */
 export function paletteOf(raw: unknown): Palette | undefined {
   if (typeof raw === 'string') return Object.hasOwn(PALETTES, raw) ? PALETTES[raw] : undefined;

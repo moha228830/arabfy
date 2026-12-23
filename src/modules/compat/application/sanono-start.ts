@@ -75,7 +75,7 @@ async function build(ctx: StartContext, principal: Principal, themeId: string, f
       confirmReplace: form.confirmReplace,
       choices: {
         storeName: form.storeName,
-        palette: form.palette,
+        ...(form.palette === undefined ? {} : { palette: form.palette }),
         fonts: form.fonts,
         defaultLanguage: form.defaultLanguage,
         whatsapp: form.whatsapp,

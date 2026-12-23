@@ -24,6 +24,8 @@ export interface CatalogTheme {
   readonly priceUnits: 0;
   /** The page draws the card's picture from `/example-previews/<id>/<version>/shot-<ar|en>.webp` when this is true (http/preview-routes.ts serves it). */
   readonly hasPreview: boolean;
+  /** The theme's own colours and fonts: the start form opens on them, and sends `theme` for each one the merchant keeps. */
+  readonly look?: { readonly brand: string; readonly accent: string; readonly fontAr: string; readonly fontEn: string };
 }
 
 export interface CatalogSection {
@@ -67,6 +69,7 @@ function cardOf(theme: StarterTheme): CatalogTheme {
     version: 1,
     priceUnits: theme.priceUnits,
     hasPreview: theme.previewPath !== undefined,
+    ...(theme.look === undefined ? {} : { look: theme.look }),
   };
 }
 

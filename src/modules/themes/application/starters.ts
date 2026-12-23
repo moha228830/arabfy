@@ -7,7 +7,8 @@ import { AppError } from '../../../kernel/errors.ts';
 import { STARTER_THEMES } from '../domain/starter-catalog.ts';
 import { checkChoices, settingsFor } from '../domain/starter-choices.ts';
 import type { ApplyStarterInput, ApplyStarterResult, Starters } from '../domain/starters.ts';
-import { presetCard, type PresetLibrary } from '../domain/presets.ts';
+import { lookSettings, presetCard } from '../domain/preset-look.ts';
+import type { PresetLibrary } from '../domain/presets.ts';
 import type { GateTheme } from './gate/types.ts';
 import { presetHistoryLine, withPreset } from './presets.ts';
 import type { WorkingDraft } from './working-draft.ts';
@@ -42,12 +43,6 @@ function withSettings(theme: GateTheme, settings: Readonly<Record<string, string
   return { ...theme, files: { ...theme.files, [SETTINGS_FILE]: `${JSON.stringify(next, null, 2)}\n` } };
 }
 
-/**
- * A preset owns the look, so the merchant's colours and fonts from the form are not written over it: the form
- * keeps what belongs to the shop itself (hours, WhatsApp number). The editor changes the look afterwards.
- */
-const LOOK_KEYS: ReadonlySet<string> = new Set(['color_primary', 'color_on_primary', 'color_accent', 'font_ar', 'font_en']);
-
 export function createStarters(deps: StartersDeps): Starters {
   const log = deps.log ?? ((): void => undefined);
   const { presets } = deps;
@@ -61,7 +56,10 @@ export function createStarters(deps: StartersDeps): Starters {
       const loaded = await deps.catalog.load(preset === undefined ? input.starterId : 'base');
       if (loaded === undefined) return { ok: false, reason: 'unknown_starter' };
       const shipped = preset === undefined ? loaded : { ...loaded, files: withPreset(loaded.files, preset) };
-      const settings = Object.fromEntries(Object.entries(settingsFor(input.choices)).filter(([id]) => preset === undefined || !LOOK_KEYS.has(id)));
+      // On a preset the merchant's colours and fonts go through `lookSettings`, which keeps them readable on that preset's page;
+      // what the merchant left alone stays the preset's own. The rest of the form (hours, WhatsApp) is the shop's, on any theme.
+      const { palette, fonts, ...shop } = input.choices;
+      const settings = preset === undefined ? settingsFor(input.choices) : { ...settingsFor({ ...shop, fonts: {} }), ...lookSettings(preset, { ...(palette === undefined ? {} : { palette }), fonts }) };
       // The head the merchant sees now: the new theme goes on top of it, so nothing waiting there is overwritten silently.
       const head = await deps.drafts.head(input.storeId);
       // A live store's design is replaced by a draft only after the merchant was told so (spec 11.4.1): before the gate spends a minute.
