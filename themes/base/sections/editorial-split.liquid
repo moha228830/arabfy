@@ -1,0 +1,38 @@
+{%- if section.settings.image != blank or section.settings.heading != blank or section.settings.text != blank -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="block ed ed--{{ section.settings.image_position | default: 'start' }}"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container ed__grid">
+      <div class="ed__media" data-reveal>
+        {% render 'frame', image: section.settings.image, ratio: '3 / 4', width: 1000, focal: section.settings.focal, alt: section.settings.heading, class: 'ed__main' %}
+        {% render 'frame', image: section.settings.image_2, ratio: '1 / 1', width: 700, focal: section.settings.focal, alt: '', class: 'ed__inset' %}
+      </div>
+      <div class="ed__body" data-reveal>
+        {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+        {%- if section.settings.heading != blank -%}<h2 id="head-{{ section.id }}" class="ed__title">{{ section.settings.heading }}</h2>{%- endif -%}
+        {%- if section.settings.text != blank -%}<p class="ed__text pre">{{ section.settings.text }}</p>{%- endif -%}
+        {%- if section.settings.button_label != blank -%}
+          <a class="button button--text" href="{{ section.settings.button_link | default: routes.collections_url }}"><span>{{ section.settings.button_label }}</span>{% render 'icon', name: 'arrow' %}</a>
+        {%- endif -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "مقال مصوّر", "en": "Editorial split" },
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": { "ar": "الصورة الكبيرة", "en": "Large image" } },
+    { "type": "image_picker", "id": "image_2", "label": { "ar": "الصورة الصغيرة", "en": "Small image" } },
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "النص", "en": "Text" } },
+    { "type": "text", "id": "button_label", "label": { "ar": "نص الرابط (الفارغ يخفيه)", "en": "Link label (empty hides it)" } },
+    { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح التصنيفات)", "en": "Link address (empty opens the collections)" } },
+    { "type": "select", "id": "image_position", "label": { "ar": "موضع الصور", "en": "Image position" }, "options": [
+      { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "start" },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ],
+  "presets": [{ "name": { "ar": "مقال مصوّر", "en": "Editorial split" } }]
+}
+{% endschema %}

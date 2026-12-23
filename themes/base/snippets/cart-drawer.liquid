@@ -22,6 +22,27 @@
             </li>
           {%- endfor -%}
         </ul>
+        {%- capture in_cart -%}{%- for item in cart.items -%}|{{ item.product_handle }}|{%- endfor -%}{%- endcapture -%}
+        {%- assign picked = 0 -%}
+        {%- capture also_rows -%}
+          {%- for suggestion in collections['all'].products -%}
+            {%- assign key = '|' | append: suggestion.handle | append: '|' -%}
+            {%- assign dup = false -%}{%- if in_cart contains key -%}{%- assign dup = true -%}{%- endif -%}
+            {%- if picked < 3 and suggestion.available and dup == false -%}
+              {%- assign picked = picked | plus: 1 -%}
+              <li class="also__item">
+                <a class="also__image" href="{{ suggestion.url }}" tabindex="-1" aria-hidden="true">{%- if suggestion.featured_image -%}{{ suggestion.featured_image | image_url: width: 160 | img_tag: '' }}{%- else -%}{% render 'placeholder' %}{%- endif -%}</a>
+                <div class="also__info"><a class="also__name" href="{{ suggestion.url }}">{{ suggestion.title }}</a>{% render 'price', price: suggestion.price_min, compare: false, from: false %}</div>
+              </li>
+            {%- endif -%}
+          {%- endfor -%}
+        {%- endcapture -%}
+        {%- if picked > 0 -%}
+          <section class="also" aria-labelledby="also-title">
+            <h3 class="also__title" id="also-title">{{ 'cart.also_like' | t }}</h3>
+            <ul class="also__list" role="list">{{ also_rows }}</ul>
+          </section>
+        {%- endif -%}
       </div>
       <div class="drawer__foot">
         <p class="drawer__subtotal"><span>{{ 'cart.subtotal' | t }}</span> <strong>{{ cart.total_price | money }}</strong></p>

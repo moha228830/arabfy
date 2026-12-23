@@ -7,20 +7,31 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { seedProduct } from './db-seed.ts';
 import { baseThemeFiles, startHarness, type Harness } from './storefront-kit.ts';
 
 /** The theme under test: themes/base, or the folder DSN_THEME_DIR names. */
 async function themeFiles(): Promise<Record<string, string>> {
   const dir = process.env['DSN_THEME_DIR'];
-  if (dir === undefined || dir === '') return { ...(await baseThemeFiles()) };
-  const files: Record<string, string> = {};
+  const files: Record<string, string> = dir === undefined || dir === '' ? { ...(await baseThemeFiles()) } : {};
+  if (dir === undefined || dir === '') return withRail(files);
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !/\.(liquid|json|css|js)$/u.test(entry.name)) continue;
     const path = join(entry.parentPath, entry.name);
     files[relative(dir, path).split(sep).join('/')] = await readFile(path, 'utf8');
   }
-  return files;
+  return withRail(files);
+}
+
+/** The home page of the shop under test lists its products as a scroll rail (the arrows of the rail are tested on it). */
+function withRail(files: Record<string, string>): Record<string, string> {
+  const index = files['templates/index.json'];
+  if (index === undefined) return files;
+  const parsed = z.object({ sections: z.record(z.string(), z.looseObject({ settings: z.record(z.string(), z.unknown()).optional() })) }).parse(JSON.parse(index));
+  const latest = parsed.sections['latest'];
+  if (latest !== undefined) latest.settings = { ...latest.settings, layout: 'rail', count: 12 };
+  return { ...files, 'templates/index.json': JSON.stringify(parsed) };
 }
 
 let h: Harness;
@@ -49,6 +60,9 @@ beforeAll(async () => {
     ],
     images: [{ src: '/sample-media/oud.png' }, { src: '/sample-media/box.png' }],
   });
+  for (const [index, name] of ['Amber', 'Rose', 'Musk', 'Sandal', 'Citrus', 'Ocean', 'Box'].entries()) {
+    await seedProduct(h.td, shop.id, { handle: name.toLowerCase(), titleEn: name, titleAr: name, descriptionAr: 'وصف.', variants: [{ titleAr: 'افتراضي', titleEn: 'Default', price: 800 + index * 50, available: 3 }], images: [{ src: `/sample-media/${name.toLowerCase()}.png` }] });
+  }
   origin = `http://inter-shop.stores.localhost:${String(port)}`;
   browser = await chromium.launch();
 }, 120_000);
@@ -227,6 +241,92 @@ describe('without JavaScript', () => {
     await page.locator('[data-add-button]').click();
     await page.waitForSelector('.cart__name');
     expect((await page.locator('.cart__name').textContent())?.trim()).toBe('Oud');
+    await context.close();
+  });
+});
+
+describe('the scroll rail on the home page', () => {
+  it('shows previous and next arrows that scroll the rail, and reaches them from the keyboard', async () => {
+    const { page, context } = await open('/');
+    const next = page.locator('.scroller__btn--next').first();
+    const prev = page.locator('.scroller__btn--prev').first();
+    await next.waitFor({ state: 'visible' });
+    expect(await prev.isDisabled()).toBe(true);
+    const offset = (): Promise<number> => page.evaluate(() => Math.abs(document.querySelector('[data-track]')?.scrollLeft ?? 0));
+    await next.focus();
+    expect(await page.evaluate(() => document.activeElement?.classList.contains('scroller__btn--next'))).toBe(true);
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 40 && (await offset()) <= 200; i += 1) await page.waitForTimeout(100);
+    expect(await offset()).toBeGreaterThan(200);
+    expect(await prev.isDisabled()).toBe(false);
+    await context.close();
+  });
+
+  it('hides the arrows when the rail cannot scroll, and without JavaScript', async () => {
+    const { page, context } = await open('/');
+    await page.locator('.scroller__btn--next').first().waitFor({ state: 'visible' });
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-track] > li').forEach((item, index) => { if (index > 1) item.remove(); });
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(await page.locator('.scroller__btn--next').first().isVisible()).toBe(false);
+    await context.close();
+    const plain = await open('/', { js: false });
+    expect(await plain.page.locator('.scroller__btn--next').first().isVisible()).toBe(false);
+    await plain.context.close();
+  });
+});
+
+describe('quick add on a product with variants', () => {
+  it('opens a small chooser in the card, adds the chosen variant and opens the cart', async () => {
+    const { page, context } = await open('/');
+    const card = page.locator('.card', { has: page.locator('a[href*="/products/oud"]') }).first();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await card.hover();
+    await card.locator('[data-choose-open]').click();
+    const chooser = card.locator('[data-choose]');
+    expect(await chooser.isVisible()).toBe(true);
+    expect(await chooser.locator('input[type="radio"]').count()).toBe(3);
+    expect(await chooser.locator('input[type="radio"]').nth(2).isDisabled()).toBe(true);
+    await chooser.locator('label').nth(1).click();
+    await chooser.locator('button[type="submit"]').click();
+    await page.waitForSelector('#cart-drawer.is-open');
+    expect((await page.locator('#cart-drawer .line__name').textContent())?.trim()).toBe('Oud');
+    expect(await page.locator('#cart-drawer .line__meta').first().textContent()).toContain('50 ml');
+    await context.close();
+  });
+
+  it('closes the chooser with Escape, and without JavaScript the plus is a link to the product page', async () => {
+    const { page, context } = await open('/');
+    const card = page.locator('.card', { has: page.locator('a[href*="/products/oud"]') }).first();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await card.hover();
+    await card.locator('[data-choose-open]').click();
+    await page.keyboard.press('Escape');
+    expect(await card.locator('[data-choose]').isVisible()).toBe(false);
+    await context.close();
+    const plain = await open('/', { js: false });
+    const link = plain.page.locator('.card [data-choose-open]').first();
+    expect(await link.getAttribute('href')).toMatch(/\/products\/oud(\?|$)/u);
+    expect(await plain.page.locator('[data-choose]').first().isVisible()).toBe(false);
+    await plain.context.close();
+  });
+});
+
+describe('the cart drawer suggestions', () => {
+  it('offers up to three products that are not in the cart, and nothing while the cart is empty', async () => {
+    const empty = await open('/');
+    expect(await empty.page.locator('#cart-drawer .also').count()).toBe(0);
+    await empty.context.close();
+    const { page, context } = await open(`/products/${HANDLE}`);
+    await page.locator('[data-add-button]').click();
+    await page.waitForSelector('#cart-drawer.is-open');
+    const names = await page.locator('#cart-drawer .also__name').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.length).toBeLessThanOrEqual(3);
+    expect(names.map((name) => name.trim())).not.toContain('Oud');
     await context.close();
   });
 });

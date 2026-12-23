@@ -4,11 +4,15 @@
   <section class="block" aria-labelledby="head-{{ section.id }}">
     <div class="container">
       {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: heading, link: selected.url %}
-      <ul class="{% if section.settings.layout == 'rail' %}rail{% else %}grid{% endif %}" role="list">
+      {%- assign is_rail = false -%}{%- if section.settings.layout == 'rail' -%}{%- assign is_rail = true -%}{%- endif -%}
+      <div{% if is_rail %} class="scroller" data-scroller{% endif %}>
+      <ul class="{% if is_rail %}rail{% else %}grid{% endif %}" role="list"{% if is_rail %} data-track{% endif %}>
         {%- for product in selected.products limit: section.settings.count -%}
           <li>{% render 'product-card', product: product, collection: selected, index: forloop.index0 %}</li>
         {%- endfor -%}
       </ul>
+      {%- if is_rail -%}{% render 'scroller-nav' %}{%- endif -%}
+      </div>
     </div>
   </section>
 {%- endif -%}

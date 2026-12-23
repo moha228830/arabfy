@@ -1,0 +1,39 @@
+{%- assign shown = 0 -%}
+{%- for block in section.blocks -%}{%- if block.settings.image != blank or block.settings.name != blank -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}{%- endfor -%}
+{%- if shown > 0 -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% else %} aria-label="{{ 'logo_list.sr' | t }}"{% endif %}>
+    <div class="container">
+      {%- if section.settings.heading != blank -%}<h2 id="head-{{ section.id }}" class="logos__title" data-reveal>{{ section.settings.heading }}</h2>{%- endif -%}
+      <ul class="logos" role="list" data-reveal>
+        {%- for block in section.blocks -%}
+          {%- if block.settings.image != blank or block.settings.name != blank -%}
+            <li class="logos__item">
+              {%- if block.settings.link != blank -%}<a class="logos__link" href="{{ block.settings.link }}">{%- endif -%}
+              {%- if block.settings.image != blank -%}{{ block.settings.image | image_url: width: 400 | img_tag: block.settings.name, class: 'logos__img' }}{%- else -%}<span class="logos__name">{{ block.settings.name }}</span>{%- endif -%}
+              {%- if block.settings.link != blank -%}</a>{%- endif -%}
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "شعارات", "en": "Logo list" },
+  "settings": [
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان (مثل «ظهرنا في»)", "en": "Heading (such as “As seen in”)" } }
+  ],
+  "blocks": [
+    { "type": "logo", "name": { "ar": "شعار", "en": "Logo" }, "settings": [
+      { "type": "image_picker", "id": "image", "label": { "ar": "صورة الشعار", "en": "Logo image" } },
+      { "type": "text", "id": "name", "label": { "ar": "الاسم (يظهر إن لم توجد صورة)", "en": "Name (shown when there is no image)" } },
+      { "type": "url", "id": "link", "label": { "ar": "الرابط (اختياري)", "en": "Link (optional)" } }
+    ] }
+  ],
+  "max_blocks": 8,
+  "presets": [{ "name": { "ar": "شعارات", "en": "Logo list" } }]
+}
+{% endschema %}

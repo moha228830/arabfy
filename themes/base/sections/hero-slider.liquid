@@ -1,0 +1,54 @@
+{%- assign shown = 0 -%}
+{%- for block in section.blocks -%}{%- if block.settings.image != blank or block.settings.heading != blank -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}{%- endfor -%}
+{%- if shown > 0 -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="slider" aria-roledescription="carousel" aria-label="{{ section.settings.label | default: shop.name }}" data-scroller data-focal="{{ section.settings.focal }}" data-autoplay="{{ section.settings.autoplay | default: 0 }}">
+    <ul class="slider__track" role="list" data-track>
+      {%- for block in section.blocks -%}
+        {%- if block.settings.image != blank or block.settings.heading != blank -%}
+          <li class="slide" aria-roledescription="slide" aria-label="{{ forloop.index }} / {{ shown }}">
+            <div class="slide__media">{%- if block.settings.image != blank -%}{{ block.settings.image | image_url: width: 1920 | img_tag: '', class: 'slide__img' }}{%- endif -%}</div>
+            <div class="slide__scrim"></div>
+            <div class="slide__inner">
+              <div class="slide__content">
+                {%- if block.settings.eyebrow != blank -%}<p class="eyebrow">{{ block.settings.eyebrow }}</p>{%- endif -%}
+                {%- if block.settings.heading != blank -%}<h2 class="slide__title">{{ block.settings.heading }}</h2>{%- endif -%}
+                {%- if block.settings.text != blank -%}<p class="slide__text">{{ block.settings.text }}</p>{%- endif -%}
+                {%- if block.settings.button_label != blank -%}
+                  <a class="button button--primary" href="{{ block.settings.button_link | default: routes.all_products_collection_url }}"><span>{{ block.settings.button_label }}</span>{% render 'icon', name: 'arrow' %}</a>
+                {%- endif -%}
+              </div>
+            </div>
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+    {% render 'scroller-nav' %}
+    <div class="slider__dots" data-dots hidden>
+      {%- for n in (1..shown) -%}<button class="slider__dot" type="button" data-dot="{{ forloop.index0 }}" aria-label="{{ 'general.go_to_slide' | t: n: n }}"></button>{%- endfor -%}
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "واجهة بشرائح", "en": "Hero slider" },
+  "settings": [
+    { "type": "text", "id": "label", "label": { "ar": "وصف الشرائح للقارئ الصوتي (الفارغ يستعمل اسم المتجر)", "en": "Slides description for screen readers (empty uses the store name)" } },
+    { "type": "range", "id": "autoplay", "label": { "ar": "التقليب التلقائي بالثواني (0 يوقفه)", "en": "Autoplay in seconds (0 turns it off)" }, "min": 0, "max": 10, "step": 1, "default": 0 },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ],
+  "blocks": [
+    { "type": "slide", "name": { "ar": "شريحة", "en": "Slide" }, "settings": [
+      { "type": "image_picker", "id": "image", "label": { "ar": "الصورة", "en": "Image" } },
+      { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+      { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+      { "type": "textarea", "id": "text", "label": { "ar": "النص", "en": "Text" } },
+      { "type": "text", "id": "button_label", "label": { "ar": "نص الزر (الفارغ يخفيه)", "en": "Button label (empty hides it)" } },
+      { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح كل المنتجات)", "en": "Button link (empty opens all products)" } }
+    ] }
+  ],
+  "max_blocks": 4,
+  "presets": [{ "name": { "ar": "واجهة بشرائح", "en": "Hero slider" } }]
+}
+{% endschema %}

@@ -19,7 +19,10 @@
     "cart_open": "Cart, open",
     "back_to_top": "Back to top",
     "view_all": "View all",
-    "shop_now": "Shop now"
+    "shop_now": "Shop now",
+    "previous": "Previous",
+    "next": "Next",
+    "go_to_slide": "Go to slide {{ n }}"
   },
   "hero": {
     "heading": "Welcome to {{ name }}",
@@ -52,7 +55,12 @@
     "returns": "Return policy",
     "related": "You may also like",
     "sticky_add": "Add to cart",
-    "available": "In stock"
+    "available": "In stock",
+    "choose_options": "Choose an option",
+    "add_selected": "Add",
+    "view_details": "View details",
+    "close_options": "Close options",
+    "suggested_title": "You may also like"
   },
   "collection": {
     "products_count": "products",
@@ -82,7 +90,8 @@
     "remove": "Remove",
     "items_count": "{{ count }} in your cart",
     "added": "Added to your cart",
-    "line_total": "Line total"
+    "line_total": "Line total",
+    "also_like": "You may also like"
   },
   "search": {
     "title": "Search",
@@ -148,5 +157,36 @@
   },
   "marquee": {
     "sr": "Announcements"
+  },
+  "lookbook": {
+    "shop_look": "Shop the look",
+    "spot": "View {{ title }}"
+  },
+  "countdown": {
+    "days": "days",
+    "hours": "hours",
+    "minutes": "minutes",
+    "seconds": "seconds",
+    "label": "Time left"
+  },
+  "newsletter": {
+    "email": "Your email",
+    "submit": "Subscribe",
+    "sent": "You are subscribed. Thank you!"
+  },
+  "map_hours": {
+    "hours": "Opening hours",
+    "branches": "Our branches",
+    "directions": "Directions",
+    "phone": "Phone"
+  },
+  "testimonials": {
+    "rating": "Rated {{ n }} out of 5"
+  },
+  "logo_list": {
+    "sr": "Partners and publications that featured us"
+  },
+  "instagram": {
+    "open": "Open picture"
   }
 }

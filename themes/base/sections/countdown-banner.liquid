@@ -1,0 +1,45 @@
+{%- assign end_s = section.settings.ends | append: '' | date: '%s' | plus: 0 -%}
+{%- assign now_s = 'now' | date: '%s' | plus: 0 -%}
+{%- assign left = end_s | minus: now_s -%}
+{%- if section.settings.ends != blank and left > 0 and section.settings.heading != blank -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  {%- assign d = left | divided_by: 86400 -%}
+  {%- assign h = left | modulo: 86400 | divided_by: 3600 -%}
+  {%- assign m = left | modulo: 3600 | divided_by: 60 -%}
+  {%- assign s = left | modulo: 60 -%}
+  <section class="block" aria-labelledby="head-{{ section.id }}" data-countdown="{{ end_s }}">
+    <div class="container">
+      <div class="band cd" data-reveal>
+        <div class="cd__copy">
+          {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+          <h2 id="head-{{ section.id }}" class="section-head__title">{{ section.settings.heading }}</h2>
+          {%- if section.settings.text != blank -%}<p class="band__text">{{ section.settings.text }}</p>{%- endif -%}
+          {%- if section.settings.button_label != blank -%}
+            <a class="button button--primary" href="{{ section.settings.button_link | default: routes.all_products_collection_url }}"><span>{{ section.settings.button_label }}</span>{% render 'icon', name: 'arrow' %}</a>
+          {%- endif -%}
+        </div>
+        <dl class="cd__clock" aria-label="{{ 'countdown.label' | t }}">
+          <div class="cd__cell"><dt>{{ 'countdown.days' | t }}</dt><dd data-cd="d"><bdi>{{ d }}</bdi></dd></div>
+          <div class="cd__cell"><dt>{{ 'countdown.hours' | t }}</dt><dd data-cd="h"><bdi>{{ h }}</bdi></dd></div>
+          <div class="cd__cell"><dt>{{ 'countdown.minutes' | t }}</dt><dd data-cd="m"><bdi>{{ m }}</bdi></dd></div>
+          <div class="cd__cell"><dt>{{ 'countdown.seconds' | t }}</dt><dd data-cd="s"><bdi>{{ s }}</bdi></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "عرض بعدّ تنازلي", "en": "Countdown banner" },
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "النص", "en": "Text" } },
+    { "type": "text", "id": "ends", "label": { "ar": "وقت الانتهاء بالتوقيت العالمي UTC (مثل 2027-01-31 20:00). بعده يختفي القسم", "en": "End time in UTC (such as 2027-01-31 20:00). The section disappears after it" } },
+    { "type": "text", "id": "button_label", "label": { "ar": "نص الزر (الفارغ يخفيه)", "en": "Button label (empty hides it)" } },
+    { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح كل المنتجات)", "en": "Button link (empty opens all products)" } }
+  ],
+  "presets": [{ "name": { "ar": "عرض بعدّ تنازلي", "en": "Countdown banner" } }]
+}
+{% endschema %}
