@@ -148,7 +148,7 @@ export class ThemeEngine implements ThemeAccess {
   private values(locale: Locale): { settings: Obj; statics: Obj } {
     const cached = this.themeValues.get(locale);
     if (cached !== undefined) return cached;
-    const values = themeSettings(this.read('config/settings_data.json'), this.read('config/settings_schema.json'), locale);
+    const values = themeSettings(this.read('config/settings_data.json'), this.read('config/settings_schema.json'), locale, this.themeVersionId);
     this.themeValues.set(locale, values);
     return values;
   }

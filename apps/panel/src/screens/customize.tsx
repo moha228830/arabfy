@@ -64,7 +64,7 @@ function Editor({ loaded, reload, pending, consume }: { readonly loaded: EditorS
     state: c.state,
     edit: c.edit,
     problems: c.fieldProblems,
-    env: { assetOrigin: origin, upload: c.upload, localPicture: c.localPicture, disabled },
+    env: { assetOrigin: origin, assetVersion: c.base.versionId, upload: c.upload, localPicture: c.localPicture, disabled },
   };
   const savedAsDraft = c.base.kind === 'working';
 

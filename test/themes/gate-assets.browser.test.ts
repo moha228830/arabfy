@@ -33,6 +33,20 @@ describe('binary theme assets in the browser', () => {
     expect(result.passed).toBe(true);
   }, 170_000);
 
+  // The way a build's generated picture reaches the home page: named in the hero's image setting with no version.
+  it("draws a picture an image setting names as the theme's own file, and refuses the name of a file never made", async () => {
+    const base = await baseTheme();
+    const index = (name: string): string => (base.files['templates/index.json'] ?? '').replace('"settings": { "layout": "overlay" }', `"settings": { "layout": "overlay", "image": { "src": "/assets/${name}", "alt": "", "width": 40, "height": 40 } }`);
+    expect(index('pic.png')).toContain('/assets/pic.png');
+    const made = edit(base, { set: { 'templates/index.json': index('pic.png') }, binaries: { 'assets/pic.png': { bytes: bytes.byteLength, sniff: sniffBinary(bytes) } } });
+    const result = await runGate(made, createGateDeps({ renderer, browser: createPlaywrightChecks(), readBinary }));
+    expect(failed(result)).toEqual([]);
+    expect(result.passed).toBe(true);
+
+    const never = await runGate(edit(base, { set: { 'templates/index.json': index('absent.png') } }), createGateDeps({ renderer, browser: createPlaywrightChecks(), readBinary }));
+    expect(codesOf(never, 'b4')).toContain('b4.image_missing');
+  }, 340_000);
+
   it('fails b7 when the gate cannot read the file it was told about', async () => {
     const result = await runGate(theme, createGateDeps({ renderer, browser: createPlaywrightChecks() }));
     expect(failed(result)).toEqual(['b7']);

@@ -14,6 +14,8 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 export interface FieldEnv {
   /** The preview host a stored picture is shown from (`/assets/<version>/<name>` lives there), if one is open. */
   readonly assetOrigin: string | undefined;
+  /** The version being edited: a picture of the theme's own (`/assets/<name>`, no version) is this version's file. */
+  readonly assetVersion: string;
   readonly upload: (file: File) => Promise<Staged | undefined>;
   readonly localPicture: (path: string) => string | undefined;
   readonly disabled: boolean;
@@ -33,6 +35,14 @@ interface ImageValue {
   readonly height?: number;
 }
 
+const OWN_ASSET = /^\/assets\/([A-Za-z0-9][A-Za-z0-9._-]{0,120})$/u;
+
+/** Where a stored picture is read from: the theme's own file, named without a version, is under the edited version. */
+export function storedPath(src: string, version: string): string {
+  const name = OWN_ASSET.exec(src)?.[1];
+  return name === undefined ? src : `/assets/${encodeURIComponent(version)}/${name}`;
+}
+
 function imageOf(value: unknown): ImageValue | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined;
 }
@@ -41,7 +51,7 @@ function ImageField({ setting, value, onChange, env, error }: FieldProps): React
   const { tr, lang } = usePanel();
   const input = useId();
   const image = imageOf(value);
-  const shown = image?.asset !== undefined ? env.localPicture(image.asset) : image?.src === undefined || env.assetOrigin === undefined ? undefined : `${env.assetOrigin}${image.src}`;
+  const shown = image?.asset !== undefined ? env.localPicture(image.asset) : image?.src === undefined || env.assetOrigin === undefined ? undefined : `${env.assetOrigin}${storedPath(image.src, env.assetVersion)}`;
   const label = say(setting.label, lang);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 

@@ -119,6 +119,28 @@ describe('b1 and b4 edge cases', () => {
     expect(found.filter((c) => c === 'b4.setting_invalid')).toHaveLength(2);
   });
 
+  // Two paid builds were lost to this: the model set a hero image to a file it never made, check_theme said nothing,
+  // and the browser check could only say that an address did not load.
+  it("names an image setting whose own picture is not among the theme's files, in a section and in a block", () => {
+    const index = JSON.stringify({
+      sections: {
+        hero: { type: 'hero', settings: { image: { src: '/assets/hero.jpg', alt: '' } } },
+        tiles: { type: 'pictured', settings: {}, blocks: { one: { type: 'tile', settings: { picture: { src: '/assets/tile.jpg' } } } }, block_order: ['one'] },
+      },
+      order: ['hero', 'tiles'],
+    });
+    const pictured = 'x{% schema %}{"name":{"ar":"ص","en":"P"},"settings":[],"blocks":[{"type":"tile","name":{"ar":"ب","en":"T"},"settings":[{"type":"image_picker","id":"picture","label":{"ar":"ص","en":"P"}}]}]}{% endschema %}';
+    const theme = edit(base, { set: { 'templates/index.json': index, 'sections/pictured.liquid': pictured } });
+    const missing = checks.b4(theme).filter((p) => p.code === 'b4.image_missing');
+    expect(missing.map((p) => p.message.en.includes('assets/hero.jpg') || p.message.en.includes('assets/tile.jpg'))).toEqual([true, true]);
+    expect(missing[0]?.message.en).toContain('generate_images');
+    const made = edit(theme, { binaries: { 'assets/hero.jpg': { bytes: 10, sniff: 'jpeg' }, 'assets/tile.jpg': { bytes: 10, sniff: 'jpeg' } } });
+    expect(codes(checks.b4(made))).not.toContain('b4.image_missing');
+    // A picture another version holds, or the media library's, is not this check's to judge.
+    const elsewhere = edit(base, { set: { 'templates/index.json': index.replace('/assets/hero.jpg', '/assets/0000/hero.jpg').replace('/assets/tile.jpg', '/media/tile.jpg') , 'sections/pictured.liquid': pictured } });
+    expect(codes(checks.b4(elsewhere))).not.toContain('b4.image_missing');
+  });
+
   it('a broken file is reported by b2 only: b3, b4 and b9 skip what cannot be read', () => {
     const theme = prependTo(base, 'sections/hero.liquid', '{% if open %}<script>1</script>');
     expect(codes(checks.b2(theme))).toEqual(['b2.liquid_syntax']);
