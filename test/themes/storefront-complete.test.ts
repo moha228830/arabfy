@@ -114,9 +114,9 @@ describe.each(NAMES)('%s: the contact form (item 14)', (name) => {
 describe.each(NAMES)('%s: a product without a picture and an empty search (item 21)', (name) => {
   it('draws the same placeholder on the card and on the product page', async () => {
     const list = await render(name, 'en', { store: 'nopics', template: 'collection', handle: 'all', path: '/collections/all' });
-    expect(list).toMatch(/<div class="card__media">\s*<svg class="placeholder"/u);
+    expect(list).toMatch(/<div class="card__media">\s*(<a [^>]*>\s*)?<svg class="placeholder"/u);
     const page = await render(name, 'en', { store: 'nopics', template: 'product', handle: 'product-1', path: '/products/product-1' });
-    expect(page).toMatch(/<div class="product__image">\s*<svg class="placeholder"/u);
+    expect(page).toMatch(/<div class="(product__image|gallery__slide)"[^>]*>\s*<svg class="placeholder"/u);
   });
 
   it('draws no placeholder where there is a picture', async () => {

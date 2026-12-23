@@ -10,7 +10,7 @@ export function startCartHarness(options: HarnessOptions = {}): Promise<Harness>
 
 /** The number the header's cart badge shows (the base theme prints `cart.item_count` there). */
 export function badgeOf(response: LightMyRequestResponse): number {
-  const match = /<span class="header__count">(\d+)<\/span>/u.exec(response.body);
+  const match = /<span class="header__count"[^>]*>(\d+)<\/span>/u.exec(response.body);
   if (match === null) throw new Error(`no cart badge in a ${response.statusCode} page`);
   return Number(match[1]);
 }

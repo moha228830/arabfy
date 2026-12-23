@@ -78,6 +78,8 @@ async function look(url: string, width: number, locale: string): Promise<{ seen:
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, 400));
+  // A theme may scroll smoothly: wait for the page to arrive (it stays put if it is too short to scroll).
+  for (let tries = 0; tries < 30 && (await page.evaluate(() => window.scrollY)) < 400 && (await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)); tries += 1) await page.waitForTimeout(50);
   const seen = await page.evaluate((tag): Seen => {
     const host = document.querySelector(tag);
     const root = host?.shadowRoot ?? null;

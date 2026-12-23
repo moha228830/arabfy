@@ -4,8 +4,8 @@
 {%- endcomment -%}
 {%- if compare and compare > price -%}
   <span class="price price--sale">
-    <s class="price__compare"><span class="visually-hidden">{{ 'product.regular_price' | t }}</span> {{ compare | money }}</s>
     <span class="price__now"><span class="visually-hidden">{{ 'product.sale_price' | t }}</span> {{ price | money }}</span>
+    <s class="price__compare"><span class="visually-hidden">{{ 'product.regular_price' | t }}</span> {{ compare | money }}</s>
   </span>
 {%- else -%}
   <span class="price"><span class="price__now">{% if from %}{{ 'product.from' | t }} {% endif %}{{ price | money }}</span></span>

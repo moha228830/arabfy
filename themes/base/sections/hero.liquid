@@ -2,24 +2,70 @@
 {%- assign heading_default = 'hero.heading' | t: name: brand -%}
 {%- assign text_default = 'hero.text' | t -%}
 {%- assign button_default = 'hero.button' | t -%}
-<section class="hero" aria-labelledby="hero-{{ section.id }}">
+{%- assign layout = section.settings.layout | default: 'overlay' -%}
+{%- assign image = section.settings.image -%}
+{%- assign image_2 = section.settings.image_2 -%}
+{%- assign heading = section.settings.heading | default: heading_default -%}
+<section class="hero hero--{{ layout }}{% if image == blank %} hero--no-image{% endif %}" aria-labelledby="hero-{{ section.id }}" data-hero>
+  {%- if layout == 'overlay' -%}
+    <div class="hero__media" data-parallax>
+      {%- if image != blank -%}
+        <img class="hero__img" src="{{ image | image_url: width: 1920 }}" alt="" width="{{ image.width }}" height="{{ image.height }}" fetchpriority="high" decoding="async">
+      {%- endif -%}
+    </div>
+    <div class="hero__scrim"></div>
+  {%- endif -%}
   <div class="container hero__inner">
-    <h1 id="hero-{{ section.id }}" class="hero__title">{{ section.settings.heading | default: heading_default }}</h1>
-    <p class="hero__text">{{ section.settings.text | default: shop.description | default: text_default }}</p>
-    <a class="button" href="{{ section.settings.button_link | default: routes.all_products_collection_url }}">
-      {{ section.settings.button_label | default: button_default }}
-    </a>
+    <div class="hero__content">
+      {%- if section.settings.eyebrow != blank -%}<p class="eyebrow hero__eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+      <h1 id="hero-{{ section.id }}" class="hero__title">{{ heading }}</h1>
+      <p class="hero__text">{{ section.settings.text | default: shop.description | default: text_default }}</p>
+      <div class="hero__actions">
+        <a class="button button--primary" data-magnetic href="{{ section.settings.button_link | default: routes.all_products_collection_url }}">
+          <span>{{ section.settings.button_label | default: button_default }}</span>{% render 'icon', name: 'arrow' %}
+        </a>
+        {%- if section.settings.button2_label != blank -%}
+          <a class="button button--secondary button--on-media" href="{{ section.settings.button2_link | default: routes.collections_url }}">{{ section.settings.button2_label }}</a>
+        {%- endif -%}
+      </div>
+    </div>
+    {%- if layout == 'split' or layout == 'duo' -%}
+      <div class="hero__gallery">
+        <div class="hero__card hero__card--main" data-parallax>
+          {%- if image != blank -%}<img class="hero__img" src="{{ image | image_url: width: 1100 }}" alt="" width="{{ image.width }}" height="{{ image.height }}" fetchpriority="high" decoding="async">{%- endif -%}
+        </div>
+        {%- if layout == 'duo' -%}
+          <div class="hero__card hero__card--side" data-parallax>
+            {%- if image_2 != blank -%}<img class="hero__img" src="{{ image_2 | image_url: width: 800 }}" alt="" width="{{ image_2.width }}" height="{{ image_2.height }}" decoding="async">{%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
   </div>
+  {%- if layout == 'overlay' -%}
+    <a class="hero__cue" href="#hero-end-{{ section.id }}" aria-label="{{ 'hero.scroll' | t }}">{% render 'icon', name: 'chevron' %}</a>
+  {%- endif -%}
 </section>
+<div id="hero-end-{{ section.id }}" class="hero__end"></div>
 
 {% schema %}
 {
   "name": { "ar": "الواجهة الرئيسية", "en": "Hero" },
   "settings": [
+    { "type": "select", "id": "layout", "label": { "ar": "التخطيط", "en": "Layout" }, "options": [
+      { "value": "overlay", "label": { "ar": "نص فوق صورة بعرض كامل", "en": "Text over a full-width image" } },
+      { "value": "split", "label": { "ar": "نص وصورة متجاوران", "en": "Text and image side by side" } },
+      { "value": "duo", "label": { "ar": "نص وصورتان", "en": "Text and two images" } } ], "default": "overlay" },
+    { "type": "image_picker", "id": "image", "label": { "ar": "الصورة", "en": "Image" } },
+    { "type": "image_picker", "id": "image_2", "label": { "ar": "الصورة الثانية (لتخطيط الصورتين)", "en": "Second image (two-image layout)" } },
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
     { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يرحّب بالزائر باسم المتجر)", "en": "Heading (empty welcomes shoppers to the store by name)" } },
     { "type": "textarea", "id": "text", "label": { "ar": "النص (الفارغ يستعمل وصف المتجر ثم سطرًا محايدًا)", "en": "Text (empty uses the store description, then a neutral line)" } },
     { "type": "text", "id": "button_label", "label": { "ar": "نص الزر (الفارغ يستعمل النص الافتراضي)", "en": "Button label (empty uses the translated default)" } },
-    { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح كل المنتجات)", "en": "Button link (empty opens all products)" } }
-  ]
+    { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح كل المنتجات)", "en": "Button link (empty opens all products)" } },
+    { "type": "text", "id": "button2_label", "label": { "ar": "نص الزر الثاني (الفارغ يخفيه)", "en": "Second button label (empty hides it)" } },
+    { "type": "url", "id": "button2_link", "label": { "ar": "رابط الزر الثاني (الفارغ يفتح التصنيفات)", "en": "Second button link (empty opens the collections)" } }
+  ],
+  "presets": [{ "name": { "ar": "الواجهة الرئيسية", "en": "Hero" } }]
 }
 {% endschema %}

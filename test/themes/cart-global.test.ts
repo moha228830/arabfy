@@ -32,7 +32,9 @@ describe('the cart global', () => {
     expect(page.body).toMatch(/name="updates\[\]" value="3"/u);
     // 25.00 each, 75.00 for the line and for the total.
     expect(text(page.body)).toContain('25.00');
-    expect(text(page.body).match(/75\.00/gu)).toHaveLength(2);
+    // Counted in the page's main part: the sliding cart in the layout carries the same lines.
+    const main = /<main[\s\S]*<\/main>/u.exec(page.body)?.[0] ?? '';
+    expect(text(main).match(/75\.00/gu)).toHaveLength(2);
     expect(page.body).not.toContain('disabled>');
   });
 

@@ -29,7 +29,7 @@ describe.each(IDS)('the %s theme product page', (id) => {
       expect(gone.statusCode).toBe(200);
       expect(gone.body, `${id}/${lang}: the sold-out notice`).toContain('class="notice"');
       expect(gone.body, `${id}/${lang}: the quantity field of a sold-out product`).not.toContain('name="quantity"');
-      expect(gone.body, `${id}/${lang}: the sold-out button is still there, disabled`).toMatch(/<button class="button button--block" type="submit" disabled>/u);
+      expect(gone.body, `${id}/${lang}: the sold-out button is still there, disabled`).toMatch(/<button class="button[^"]*button--block[^"]*" type="submit"[^>]*\bdisabled>/u);
       const here = await h.get(storeHost(shop.subdomain), `/products/here?lang=${lang}`);
       expect(here.body, `${id}/${lang}: the quantity field of a product that can be bought`).toContain('name="quantity"');
     }

@@ -6,49 +6,62 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{ content_for_header }}
-    {%- comment -%} Fonts come from the platform's own list, served at /_fonts/ (spec 11.5): the page's language font first, then the other one. {%- endcomment -%}
-    {%- assign picks = settings.font_ar | append: ',' | append: settings.font_en -%}
-    {%- if request.locale != 'ar' -%}{%- assign picks = settings.font_en | append: ',' | append: settings.font_ar -%}{%- endif -%}
-    {%- assign picks = picks | split: ',' -%}
-    {%- assign font_stack = '' -%}
+    {%- comment -%} Fonts come from the platform's own list, served at /_fonts/ (spec 11.5): the body font of the page's language, the other language's, and the heading font. Each is linked once. {%- endcomment -%}
+    {%- assign body_pick = settings.font_en -%}
+    {%- assign other_pick = settings.font_ar -%}
+    {%- if request.locale == 'ar' -%}{%- assign body_pick = settings.font_ar -%}{%- assign other_pick = settings.font_en -%}{%- endif -%}
+    {%- assign heading_pick = settings.font_heading_family -%}
+    {%- if heading_pick == 'auto' or heading_pick == blank -%}{%- assign heading_pick = body_pick -%}{%- endif -%}
+    {%- assign picks = heading_pick | append: ',' | append: body_pick | append: ',' | append: other_pick | split: ',' -%}
+    {%- assign linked = '|' -%}
     {%- for pick in picks -%}
-      {%- if pick == 'system' or pick == blank -%}{%- continue -%}{%- endif -%}
-      {%- if forloop.last and pick == picks[0] -%}{%- continue -%}{%- endif -%}
+      {%- assign marked = '|' | append: pick | append: '|' -%}
+      {%- if pick == 'system' or pick == blank or linked contains marked -%}{%- continue -%}{%- endif -%}
       <link rel="stylesheet" href="/_fonts/{{ pick | downcase | replace: ' ', '-' | url_encode }}.css">
-      {%- assign font_stack = font_stack | append: pick | append: ', ' -%}
+      {%- assign linked = linked | append: pick | append: '|' -%}
     {%- endfor -%}
+    {%- assign body_names = '' -%}
+    {%- if body_pick != 'system' and body_pick != blank -%}{%- assign body_names = body_pick | append: ', ' -%}{%- endif -%}
+    {%- if other_pick != 'system' and other_pick != blank and other_pick != body_pick -%}{%- assign body_names = body_names | append: other_pick | append: ', ' -%}{%- endif -%}
+    {%- assign heading_names = '' -%}
+    {%- if heading_pick != 'system' and heading_pick != blank and heading_pick != body_pick -%}{%- assign heading_names = heading_pick | append: ', ' -%}{%- endif -%}
     {{ 'theme.css' | asset_url | stylesheet_tag }}
     {% style %}
       :root {
-        --color-background: {{ settings.color_background }};
-        --color-surface: {{ settings.color_surface }};
-        --color-text: {{ settings.color_text }};
-        --color-muted: {{ settings.color_muted }};
-        --color-primary: {{ settings.color_primary }};
-        --color-on-primary: {{ settings.color_on_primary }};
-        --color-accent: {{ settings.color_accent }};
-        --color-border: {{ settings.color_border }};
+        --c-bg: {{ settings.color_background }};
+        --c-surface: {{ settings.color_surface }};
+        --c-text: {{ settings.color_text }};
+        --c-muted: {{ settings.color_muted }};
+        --c-primary: {{ settings.color_primary }};
+        --c-on-primary: {{ settings.color_on_primary }};
+        --c-accent: {{ settings.color_accent }};
+        --c-border: {{ settings.color_border }};
+        --r-n: {{ settings.radius | default: 24 }};
+        --elev: {{ settings.elevation | default: 1 }};
+        --card-ratio: {{ settings.card_ratio | default: '4-5' | replace: '-', ' / ' }};
         --logo-height: {{ settings.logo_height }}px;
         {% if settings.font_body == 'serif' -%}
-          --font-body: {{ font_stack }}Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
+          --font-body: {{ body_names }}Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
         {%- else -%}
-          --font-body: {{ font_stack }}system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+          --font-body: {{ body_names }}system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
         {%- endif %}
         {% if settings.font_heading == 'serif' -%}
-          --font-heading: {{ font_stack }}Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
+          --font-heading: {{ heading_names }}{{ body_names }}Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
         {%- else -%}
-          --font-heading: {{ font_stack }}system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+          --font-heading: {{ heading_names }}{{ body_names }}system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
         {%- endif %}
       }
     {% endstyle %}
   </head>
-  <body class="template-{{ template.name | replace: '.', '-' }}">
+  <body class="template-{{ template.name | replace: '.', '-' }}" data-header-layout="{{ settings.header_layout | default: 'start' }}" data-radius="{{ settings.radius | default: 24 }}">
     <a class="skip-link" href="#main">{{ 'general.skip_to_content' | t }}</a>
     {% section 'header' %}
     <main id="main" tabindex="-1">
       {{ content_for_layout }}
     </main>
     {% section 'footer' %}
+    {% render 'cart-drawer' %}
+    <div class="overlay" data-overlay></div>
     {{ 'theme.js' | asset_url | script_tag }}
   </body>
 </html>

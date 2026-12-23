@@ -1,61 +1,132 @@
 {%- assign current = product.selected_or_first_available_variant -%}
-<article class="container product">
-  <div class="product__gallery">
-    {%- for image in product.images -%}
-      <div class="product__image">{{ image | image_url: width: 900 | img_tag: image.alt }}</div>
-    {%- else -%}
-      <div class="product__image">{% render 'placeholder' %}</div>
-    {%- endfor -%}
+{%- assign shown_percent = 0 -%}
+{%- if current.compare_at_price and current.compare_at_price > current.price -%}
+  {%- assign shown_percent = current.compare_at_price | minus: current.price | times: 100 | divided_by: current.compare_at_price -%}
+{%- endif -%}
+<article class="container product" data-product>
+  <div class="product__gallery" data-gallery>
+    <div class="gallery__track" data-gallery-track tabindex="0" role="region" aria-label="{{ 'product.gallery' | t }}">
+      {%- for image in product.images -%}
+        <div class="gallery__slide" id="slide-{{ section.id }}-{{ forloop.index }}" data-slide>{{ image | image_url: width: 1100 | img_tag: image.alt }}</div>
+      {%- else -%}
+        <div class="gallery__slide" data-slide>{% render 'placeholder' %}</div>
+      {%- endfor -%}
+    </div>
+    {%- if product.images.size > 1 -%}
+      <ul class="gallery__thumbs" role="list">
+        {%- for image in product.images -%}
+          <li><a class="gallery__thumb{% if forloop.first %} is-active{% endif %}" href="#slide-{{ section.id }}-{{ forloop.index }}" data-thumb aria-label="{{ 'product.image_n' | t: n: forloop.index, total: product.images.size }}">{{ image | image_url: width: 200 | img_tag: '' }}</a></li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
   </div>
   <div class="product__info">
     <h1 class="product__title">{{ product.title }}</h1>
     <p class="product__price" data-product-price>
-      <s class="price__compare" data-price-compare{% unless current.compare_at_price %} hidden{% endunless %}>{% if current.compare_at_price %}{{ current.compare_at_price | money }}{% endif %}</s>
       <span class="price__now" data-price-now>{{ current.price | money }}</span>
+      <s class="price__compare" data-price-compare{% unless shown_percent > 0 %} hidden{% endunless %}>{% if shown_percent > 0 %}{{ current.compare_at_price | money }}{% endif %}</s>
+      <span class="badge badge--sale" data-price-badge{% unless shown_percent > 0 %} hidden{% endunless %}>{% if shown_percent > 0 %}{{ 'product.sale_percent' | t: percent: shown_percent }}{% endif %}</span>
     </p>
     {%- unless product.available -%}
       <p class="notice" role="status">{{ 'product.sold_out' | t }}</p>
     {%- endunless -%}
     {% form 'cart_add', product %}
       {%- if product.variants.size > 1 -%}
-        <div class="field">
-          <label for="variant-{{ section.id }}">{{ product.options | join: ' / ' }}</label>
-          <select id="variant-{{ section.id }}" name="id" data-variant-select>
-            {%- for variant in product.variants -%}
-              <option value="{{ variant.id }}"
+        <fieldset class="chips" data-variants>
+          <legend class="field__label">{% if product.options.size > 0 %}{{ product.options | join: ' / ' }}{% else %}{{ 'product.option' | t }}{% endif %}</legend>
+          {%- for variant in product.variants -%}
+            {%- assign variant_percent = 0 -%}
+            {%- if variant.compare_at_price and variant.compare_at_price > variant.price -%}
+              {%- assign variant_percent = variant.compare_at_price | minus: variant.price | times: 100 | divided_by: variant.compare_at_price -%}
+            {%- endif -%}
+            <label class="chip">
+              <input type="radio" name="id" value="{{ variant.id }}"
                 data-price="{{ variant.price | money }}"
-                data-compare="{% if variant.compare_at_price %}{{ variant.compare_at_price | money }}{% endif %}"
-                {%- if variant.id == current.id %} selected{% endif -%}
+                data-compare="{% if variant_percent > 0 %}{{ variant.compare_at_price | money }}{% endif %}"
+                data-percent="{% if variant_percent > 0 %}{{ 'product.sale_percent' | t: percent: variant_percent }}{% endif %}"
+                {%- if variant.id == current.id %} checked{% endif -%}
                 {%- unless variant.available %} disabled{% endunless -%}>
-                {{ variant.title }}{% unless variant.available %} ({{ 'product.sold_out' | t }}){% endunless %}
-              </option>
-            {%- endfor -%}
-          </select>
-        </div>
+              <span>{{ variant.title }}</span>
+            </label>
+          {%- endfor -%}
+        </fieldset>
       {%- else -%}
         <input type="hidden" name="id" value="{{ current.id }}">
       {%- endif -%}
-      {%- if product.available -%}
-        <div class="field">
-          <label for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
-          <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
-        </div>
-      {%- endif -%}
-      <button class="button button--block" type="submit"{% unless current.available %} disabled{% endunless %}>
-        {%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
-      </button>
+      <div class="product__buy">
+        {%- if product.available -%}
+          <div class="field field--qty">
+            <label class="visually-hidden" for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
+            <div class="qty" data-qty>
+              <button class="qty__btn" type="button" data-qty-step="-1" aria-label="{{ 'product.decrease' | t }}">{% render 'icon', name: 'minus' %}</button>
+              <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
+              <button class="qty__btn" type="button" data-qty-step="1" aria-label="{{ 'product.increase' | t }}">{% render 'icon', name: 'plus' %}</button>
+            </div>
+          </div>
+        {%- endif -%}
+        <button class="button button--primary button--block product__add" type="submit" data-magnetic data-add-button{% unless current.available %} disabled{% endunless %}>
+          <span>{%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}</span>
+        </button>
+      </div>
     {% endform %}
     {%- assign whatsapp_text = 'whatsapp.product_text' | t: title: product.title -%}
     {% render 'whatsapp-order', text: whatsapp_text %}
     {%- if product.description != blank -%}
-      <div class="rte product__description">{{ product.description }}</div>
+      <div class="product__section">
+        <h2 class="product__subtitle">{{ 'product.description' | t }}</h2>
+        <div class="rte product__description">{{ product.description }}</div>
+      </div>
     {%- endif -%}
+    <div class="product__details">
+      <details class="faq__item">
+        <summary>{{ 'product.delivery' | t }}{% render 'icon', name: 'chevron' %}</summary>
+        <p><a class="link" href="/pages/shipping">{{ 'footer.shipping' | t }}</a></p>
+      </details>
+      <details class="faq__item">
+        <summary>{{ 'product.returns' | t }}{% render 'icon', name: 'chevron' %}</summary>
+        <p><a class="link" href="/policies/return">{{ 'footer.returns' | t }}</a></p>
+      </details>
+    </div>
   </div>
 </article>
+
+{%- if section.settings.show_related -%}
+  {%- assign others = 0 -%}
+  {%- assign pool = collections['all'] -%}
+  {%- if pool.products.size > 1 -%}
+    <section class="block related" aria-labelledby="related-{{ section.id }}">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <h2 id="related-{{ section.id }}" class="section-head__title">{{ 'product.related' | t }}</h2>
+        </div>
+        <ul class="rail" role="list">
+          {%- for other in pool.products limit: 7 -%}
+            {%- if other.handle != product.handle and others < 6 -%}
+              {%- assign others = others | plus: 1 -%}
+              <li>{% render 'product-card', product: other, collection: false, index: others %}</li>
+            {%- endif -%}
+          {%- endfor -%}
+        </ul>
+      </div>
+    </section>
+  {%- endif -%}
+{%- endif -%}
+
+{%- if product.available -%}
+  <div class="sticky-bar" data-sticky-bar>
+    <div class="sticky-bar__info">
+      <p class="sticky-bar__title">{{ product.title }}</p>
+      <p class="sticky-bar__price" data-price-now>{{ current.price | money }}</p>
+    </div>
+    <button class="button button--primary" type="button" data-sticky-add><span>{{ 'product.sticky_add' | t }}</span></button>
+  </div>
+{%- endif -%}
 
 {% schema %}
 {
   "name": { "ar": "المنتج", "en": "Product" },
-  "settings": []
+  "settings": [
+    { "type": "checkbox", "id": "show_related", "label": { "ar": "عرض «قد يعجبك أيضًا»", "en": "Show «You may also like»" }, "default": true }
+  ]
 }
 {% endschema %}

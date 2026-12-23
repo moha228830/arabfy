@@ -2,22 +2,30 @@
 {%- assign hours = settings.hours_en -%}{%- if request.locale == 'ar' -%}{%- assign hours = settings.hours_ar -%}{%- endif -%}
 <footer class="footer">
   <div class="container footer__grid">
-    <div>
+    <div class="footer__about">
       <p class="footer__brand">{{ brand }}</p>
-      {%- if section.settings.tagline != blank -%}<p class="muted">{{ section.settings.tagline }}</p>{%- endif -%}
+      {%- if section.settings.tagline != blank -%}<p class="footer__tagline">{{ section.settings.tagline }}</p>{%- elsif shop.description != blank -%}<p class="footer__tagline">{{ shop.description | truncate: 140 }}</p>{%- endif -%}
     </div>
-    <nav aria-label="{{ 'general.footer_menu' | t }}">
+    <nav class="footer__col" aria-label="{{ 'general.footer_menu' | t }}">
+      <h2 class="footer__heading">{{ 'footer.shop' | t }}</h2>
+      <ul class="footer__list" role="list">
+        <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
+        <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
+        <li><a href="{{ routes.search_url }}">{{ 'general.search' | t }}</a></li>
+        <li><a href="{{ routes.cart_url }}">{{ 'general.cart' | t }}</a></li>
+      </ul>
+    </nav>
+    <nav class="footer__col" aria-label="{{ 'footer.help' | t }}">
+      <h2 class="footer__heading">{{ 'footer.help' | t }}</h2>
       <ul class="footer__list" role="list">
         <li><a href="{{ section.settings.about_url }}">{{ 'footer.about' | t }}</a></li>
         <li><a href="{{ section.settings.shipping_url }}">{{ 'footer.shipping' | t }}</a></li>
         <li><a href="/pages/contact">{{ 'footer.contact_us' | t }}</a></li>
-        <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
-        <li><a href="{{ routes.search_url }}">{{ 'general.search' | t }}</a></li>
         <li><a href="/policies/return">{{ 'footer.returns' | t }}</a></li>
         <li><a href="/policies/privacy">{{ 'footer.privacy' | t }}</a></li>
       </ul>
     </nav>
-    <div>
+    <div class="footer__col">
       <h2 class="footer__heading">{{ 'footer.contact' | t }}</h2>
       <ul class="footer__list" role="list">
         {%- if shop.email != blank -%}
@@ -37,14 +45,16 @@
       </ul>
     </div>
   </div>
-  <p class="container footer__legal muted">{{ brand }} &middot; {{ 'footer.rights' | t }}</p>
+  <div class="container footer__legal">
+    <p>{{ brand }} &middot; {{ 'footer.rights' | t }}</p>
+  </div>
 </footer>
 
 {% schema %}
 {
   "name": { "ar": "التذييل", "en": "Footer" },
   "settings": [
-    { "type": "text", "id": "tagline", "label": { "ar": "الشعار النصي (الفارغ لا يعرض شيئًا)", "en": "Tagline (empty shows none)" } },
+    { "type": "text", "id": "tagline", "label": { "ar": "الشعار النصي (الفارغ يستعمل وصف المتجر)", "en": "Tagline (empty uses the store description)" } },
     { "type": "url", "id": "about_url", "label": { "ar": "رابط صفحة «من نحن»", "en": "About page link" }, "default": "/pages/about" },
     { "type": "url", "id": "shipping_url", "label": { "ar": "رابط صفحة الشحن", "en": "Shipping page link" }, "default": "/pages/shipping" }
   ]

@@ -1,46 +1,91 @@
 {%- assign brand = settings.brand_name_en -%}{%- if request.locale == 'ar' -%}{%- assign brand = settings.brand_name_ar -%}{%- endif -%}{%- assign brand = brand | default: shop.name -%}
-<header class="header">
-  <div class="container header__inner">
-    <a class="header__brand" href="{{ routes.root_url }}">
-      {%- assign logo = settings.logo | default: shop.logo -%}
-      {%- if logo != blank -%}
-        {{ logo | image_url: width: 240 | img_tag: brand }}
-      {%- else -%}
-        <span class="header__name">{{ brand }}</span>
+{%- assign logo = settings.logo | default: shop.logo -%}
+{%- if section.settings.announcement != blank -%}
+  <div class="announce">
+    <div class="container announce__inner">
+      <p class="announce__text">{{ section.settings.announcement }}</p>
+      {%- if section.settings.announcement_link != blank and section.settings.announcement_label != blank -%}
+        <a class="announce__link" href="{{ section.settings.announcement_link }}">{{ section.settings.announcement_label }}</a>
       {%- endif -%}
-    </a>
-    <nav class="header__nav" aria-label="{{ 'general.main_menu' | t }}">
-      <ul class="nav-list" role="list">
-        <li><a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a></li>
-        <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
-        <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
-      </ul>
-    </nav>
-    <form class="header__search" action="{{ routes.search_url }}" method="get" role="search" aria-label="{{ 'general.search' | t }}">
-      <label class="visually-hidden" for="header-search">{{ 'search.label' | t }}</label>
-      <input id="header-search" type="search" name="q" autocomplete="off" placeholder="{{ 'search.label' | t }}">
-      <button class="icon-button" type="submit" aria-label="{{ 'search.submit' | t }}">{% render 'icon', name: 'search' %}</button>
-    </form>
-    {%- if shop.locales.size > 1 -%}
-      <nav class="lang-switch" aria-label="{{ 'general.language' | t }}">
-        {%- for code in shop.locales -%}
-          {%- if code != request.locale -%}
-            <a href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}" lang="{{ code }}">{% if code == 'ar' %}العربية{% else %}English{% endif %}</a>
-          {%- endif -%}
-        {%- endfor -%}
+    </div>
+  </div>
+{%- endif -%}
+<header class="header" data-header>
+  <div class="container header__wrap">
+    <div class="header__bar">
+      <button class="icon-button header__menu" type="button" data-drawer-open="menu-drawer" aria-label="{{ 'general.menu_open' | t }}" aria-controls="menu-drawer" aria-expanded="false">{% render 'icon', name: 'menu' %}</button>
+      <a class="header__brand" href="{{ routes.root_url }}">
+        {%- if logo != blank -%}
+          {{ logo | image_url: width: 240 | img_tag: brand, class: 'header__logo' }}
+        {%- else -%}
+          <span class="header__name">{{ brand }}</span>
+        {%- endif -%}
+      </a>
+      <nav class="header__nav" aria-label="{{ 'general.main_menu' | t }}">
+        <ul class="nav-list" role="list">
+          <li><a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a></li>
+          <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
+          <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
+        </ul>
       </nav>
-    {%- endif -%}
-    <a class="header__cart" href="{{ routes.cart_url }}">
-      {% render 'icon', name: 'cart' %}
-      <span class="visually-hidden">{{ 'general.cart' | t }}</span>
-      <span class="header__count">{{ cart.item_count | default: 0 }}</span>
-    </a>
+      <div class="header__tools">
+                <form class="header__search" action="{{ routes.search_url }}" method="get" role="search" aria-label="{{ 'general.search' | t }}" data-search-panel>
+          <label class="visually-hidden" for="header-search">{{ 'search.label' | t }}</label>
+          <input id="header-search" type="search" name="q" autocomplete="off" placeholder="{{ 'search.label' | t }}">
+          <button class="icon-button" type="submit" aria-label="{{ 'search.submit' | t }}">{% render 'icon', name: 'search' %}</button>
+        </form>
+        <a class="icon-button header__search-toggle" href="{{ routes.search_url }}" data-search-toggle aria-label="{{ 'general.search_open' | t }}" aria-expanded="false">{% render 'icon', name: 'search' %}</a>
+        {%- if shop.locales.size > 1 -%}
+          <nav class="lang-switch" aria-label="{{ 'general.language' | t }}">
+            {%- for code in shop.locales -%}
+              {%- if code != request.locale -%}
+                <a href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}" lang="{{ code }}">{% if code == 'ar' %}العربية{% else %}English{% endif %}</a>
+              {%- endif -%}
+            {%- endfor -%}
+          </nav>
+        {%- endif -%}
+        <a class="icon-button header__cart" href="{{ routes.cart_url }}" data-cart-toggle>
+          {% render 'icon', name: 'cart' %}
+          <span class="visually-hidden">{{ 'general.cart' | t }}</span>
+          <span class="header__count" data-cart-count{% if cart.item_count < 1 %} hidden{% endif %}>{{ cart.item_count | default: 0 }}</span>
+        </a>
+      </div>
+    </div>
   </div>
 </header>
+
+<aside class="drawer drawer--menu" id="menu-drawer" data-drawer role="dialog" aria-modal="true" aria-label="{{ 'general.main_menu' | t }}">
+  <div class="drawer__head">
+    <span class="drawer__title">{{ brand }}</span>
+    <button class="icon-button" type="button" data-drawer-close aria-label="{{ 'general.menu_close' | t }}">{% render 'icon', name: 'close' %}</button>
+  </div>
+  <nav class="drawer__body drawer__nav" aria-label="{{ 'general.main_menu' | t }}">
+    <ul class="drawer__links" role="list">
+      <li><a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a></li>
+      <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
+      <li><a href="{{ routes.collections_url }}">{{ 'general.collections' | t }}</a></li>
+      <li><a href="{{ routes.search_url }}">{{ 'general.search' | t }}</a></li>
+      <li><a href="/pages/contact">{{ 'footer.contact_us' | t }}</a></li>
+    </ul>
+    {%- if shop.locales.size > 1 -%}
+      <p class="drawer__lang">
+        {%- for code in shop.locales -%}
+          {%- if code != request.locale -%}
+            <a class="button button--secondary" href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}" lang="{{ code }}">{% if code == 'ar' %}العربية{% else %}English{% endif %}</a>
+          {%- endif -%}
+        {%- endfor -%}
+      </p>
+    {%- endif -%}
+  </nav>
+</aside>
 
 {% schema %}
 {
   "name": { "ar": "الترويسة", "en": "Header" },
-  "settings": []
+  "settings": [
+    { "type": "text", "id": "announcement", "label": { "ar": "شريط الإعلان (الفارغ يخفيه)", "en": "Announcement bar (empty hides it)" } },
+    { "type": "text", "id": "announcement_label", "label": { "ar": "نص رابط الإعلان", "en": "Announcement link label" } },
+    { "type": "url", "id": "announcement_link", "label": { "ar": "رابط الإعلان", "en": "Announcement link" } }
+  ]
 }
 {% endschema %}

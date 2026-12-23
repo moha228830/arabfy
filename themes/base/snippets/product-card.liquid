@@ -1,21 +1,41 @@
-{%- comment -%} Usage: {% render 'product-card', product: product, collection: collection %} (collection is optional) {%- endcomment -%}
+{%- comment -%} Usage: {% render 'product-card', product: product, collection: collection, index: forloop.index0 %} (collection and index are optional) {%- endcomment -%}
 {%- assign card_url = product.url -%}
 {%- if collection -%}{%- assign card_url = product.url | within: collection -%}{%- endif -%}
-<article class="card">
-  <a class="card__link" href="{{ card_url }}">
-    <div class="card__media">
+{%- assign sale_percent = 0 -%}
+{%- if product.compare_at_price and product.compare_at_price > product.price -%}
+  {%- assign sale_percent = product.compare_at_price | minus: product.price | times: 100 | divided_by: product.compare_at_price -%}
+{%- endif -%}
+<article class="card" data-reveal style="--i: {{ index | default: 0 }}">
+  <div class="card__media">
+    <a class="card__image-link" href="{{ card_url }}" tabindex="-1" aria-hidden="true">
       {%- if product.featured_image -%}
-        {{ product.featured_image | image_url: width: 480 | img_tag: product.featured_image.alt }}
+        {{ product.featured_image | image_url: width: 640 | img_tag: '', class: 'card__img' }}
+        {%- if product.images.size > 1 -%}{{ product.images[1] | image_url: width: 640 | img_tag: '', class: 'card__img card__img--alt' }}{%- endif -%}
       {%- else -%}
         {% render 'placeholder' %}
       {%- endif -%}
-      {%- unless product.available -%}<span class="badge">{{ 'product.sold_out' | t }}</span>{%- endunless -%}
-    </div>
-    <p class="card__title">{{ product.title }}</p>
+    </a>
+    <span class="card__badges">
+      {%- unless product.available -%}<span class="badge">{{ 'product.sold_out' | t }}</span>
+      {%- elsif sale_percent > 0 -%}<span class="badge badge--sale">{{ 'product.sale_percent' | t: percent: sale_percent }}</span>{%- endunless -%}
+    </span>
+    {%- if product.available -%}
+      {%- if product.variants.size == 1 -%}
+        {% form 'cart_add', product %}
+          <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+          <button class="card__quick" type="submit" aria-label="{{ 'product.quick_add' | t }}: {{ product.title }}">{% render 'icon', name: 'plus' %}</button>
+        {% endform %}
+      {%- else -%}
+        <a class="card__quick" href="{{ card_url }}" aria-label="{{ 'product.view_options' | t }}: {{ product.title }}">{% render 'icon', name: 'arrow' %}</a>
+      {%- endif -%}
+    {%- endif -%}
+  </div>
+  <div class="card__body">
+    <p class="card__title"><a href="{{ card_url }}">{{ product.title }}</a></p>
     {%- if product.price_min != product.price_max -%}
       {% render 'price', price: product.price_min, compare: false, from: true %}
     {%- else -%}
       {% render 'price', price: product.price, compare: product.compare_at_price, from: false %}
     {%- endif -%}
-  </a>
+  </div>
 </article>

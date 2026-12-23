@@ -1,72 +1,111 @@
 [
   {
-    "name": { "ar": "الألوان", "en": "Colors" },
+    "name": {
+      "ar": "الألوان",
+      "en": "Colors"
+    },
     "settings": [
       {
         "type": "color",
         "id": "color_background",
-        "label": { "ar": "الخلفية", "en": "Background" },
+        "label": {
+          "ar": "الخلفية",
+          "en": "Background"
+        },
         "default": "#ffffff"
       },
       {
         "type": "color",
         "id": "color_surface",
-        "label": { "ar": "لون الأسطح", "en": "Surface" },
+        "label": {
+          "ar": "لون الأسطح",
+          "en": "Surface"
+        },
         "default": "#f6f2ec"
       },
       {
         "type": "color",
         "id": "color_text",
-        "label": { "ar": "النص", "en": "Text" },
+        "label": {
+          "ar": "النص",
+          "en": "Text"
+        },
         "default": "#1b1b1b"
       },
       {
         "type": "color",
         "id": "color_muted",
-        "label": { "ar": "النص الخافت", "en": "Muted text" },
+        "label": {
+          "ar": "النص الخافت",
+          "en": "Muted text"
+        },
         "default": "#5c5650"
       },
       {
         "type": "color",
         "id": "color_primary",
-        "label": { "ar": "اللون الأساسي", "en": "Primary" },
+        "label": {
+          "ar": "اللون الأساسي",
+          "en": "Primary"
+        },
         "default": "#5b2a3c"
       },
       {
         "type": "color",
         "id": "color_on_primary",
-        "label": { "ar": "النص فوق اللون الأساسي", "en": "Text on primary" },
+        "label": {
+          "ar": "النص فوق اللون الأساسي",
+          "en": "Text on primary"
+        },
         "default": "#ffffff"
       },
       {
         "type": "color",
         "id": "color_accent",
-        "label": { "ar": "سعر التخفيض", "en": "Sale price" },
+        "label": {
+          "ar": "سعر التخفيض",
+          "en": "Sale price"
+        },
         "default": "#a1281b"
       },
       {
         "type": "color",
         "id": "color_border",
-        "label": { "ar": "الحدود", "en": "Borders" },
+        "label": {
+          "ar": "الحدود",
+          "en": "Borders"
+        },
         "default": "#d9d2c7"
       }
     ]
   },
   {
-    "name": { "ar": "الخطوط", "en": "Typography" },
+    "name": {
+      "ar": "الخطوط",
+      "en": "Typography"
+    },
     "settings": [
       {
         "type": "select",
         "id": "font_body",
-        "label": { "ar": "خط النص", "en": "Body font" },
+        "label": {
+          "ar": "شكل الخط الاحتياطي للنص",
+          "en": "Fallback body style"
+        },
         "options": [
           {
             "value": "sans",
-            "label": { "ar": "بلا زوائد", "en": "Sans-serif" }
+            "label": {
+              "ar": "بلا زوائد",
+              "en": "Sans-serif"
+            }
           },
           {
             "value": "serif",
-            "label": { "ar": "بزوائد", "en": "Serif" }
+            "label": {
+              "ar": "بزوائد",
+              "en": "Serif"
+            }
           }
         ],
         "default": "sans"
@@ -74,15 +113,24 @@
       {
         "type": "select",
         "id": "font_heading",
-        "label": { "ar": "خط العناوين", "en": "Heading font" },
+        "label": {
+          "ar": "شكل الخط الاحتياطي للعناوين",
+          "en": "Fallback heading style"
+        },
         "options": [
           {
             "value": "sans",
-            "label": { "ar": "بلا زوائد", "en": "Sans-serif" }
+            "label": {
+              "ar": "بلا زوائد",
+              "en": "Sans-serif"
+            }
           },
           {
             "value": "serif",
-            "label": { "ar": "بزوائد", "en": "Serif" }
+            "label": {
+              "ar": "بزوائد",
+              "en": "Serif"
+            }
           }
         ],
         "default": "serif"
@@ -90,35 +138,87 @@
       {
         "type": "select",
         "id": "font_ar",
-        "label": { "ar": "الخط العربي (من قائمة المنصة)", "en": "Arabic font (platform list)" },
+        "label": {
+          "ar": "خط النص العربي (من خطوط المنصة)",
+          "en": "Arabic body font (platform fonts)"
+        },
         "options": [
           {
             "value": "system",
-            "label": { "ar": "خط الجهاز", "en": "Device default" }
+            "label": {
+              "ar": "خط الجهاز",
+              "en": "Device default"
+            }
           },
           {
             "value": "Tajawal",
-            "label": { "ar": "Tajawal", "en": "Tajawal" }
+            "label": {
+              "ar": "Tajawal",
+              "en": "Tajawal"
+            }
           },
           {
             "value": "Cairo",
-            "label": { "ar": "Cairo", "en": "Cairo" }
+            "label": {
+              "ar": "Cairo",
+              "en": "Cairo"
+            }
           },
           {
             "value": "Almarai",
-            "label": { "ar": "Almarai", "en": "Almarai" }
+            "label": {
+              "ar": "Almarai",
+              "en": "Almarai"
+            }
           },
           {
             "value": "IBM Plex Sans Arabic",
-            "label": { "ar": "IBM Plex Sans Arabic", "en": "IBM Plex Sans Arabic" }
+            "label": {
+              "ar": "IBM Plex Sans Arabic",
+              "en": "IBM Plex Sans Arabic"
+            }
           },
           {
             "value": "Readex Pro",
-            "label": { "ar": "Readex Pro", "en": "Readex Pro" }
+            "label": {
+              "ar": "Readex Pro",
+              "en": "Readex Pro"
+            }
           },
           {
             "value": "El Messiri",
-            "label": { "ar": "El Messiri", "en": "El Messiri" }
+            "label": {
+              "ar": "El Messiri",
+              "en": "El Messiri"
+            }
+          },
+          {
+            "value": "Inter",
+            "label": {
+              "ar": "Inter",
+              "en": "Inter"
+            }
+          },
+          {
+            "value": "Poppins",
+            "label": {
+              "ar": "Poppins",
+              "en": "Poppins"
+            }
+          },
+          {
+            "value": "Montserrat",
+            "label": {
+              "ar": "Montserrat",
+              "en": "Montserrat"
+            }
+          },
+          {
+            "value": "Playfair Display",
+            "label": {
+              "ar": "Playfair Display",
+              "en": "Playfair Display"
+            }
           }
         ],
         "default": "system"
@@ -126,49 +226,338 @@
       {
         "type": "select",
         "id": "font_en",
-        "label": { "ar": "الخط الإنجليزي (من قائمة المنصة)", "en": "English font (platform list)" },
+        "label": {
+          "ar": "خط النص الإنجليزي (من خطوط المنصة)",
+          "en": "English body font (platform fonts)"
+        },
         "options": [
           {
             "value": "system",
-            "label": { "ar": "خط الجهاز", "en": "Device default" }
-          },
-          {
-            "value": "Inter",
-            "label": { "ar": "Inter", "en": "Inter" }
-          },
-          {
-            "value": "Poppins",
-            "label": { "ar": "Poppins", "en": "Poppins" }
-          },
-          {
-            "value": "Montserrat",
-            "label": { "ar": "Montserrat", "en": "Montserrat" }
-          },
-          {
-            "value": "Playfair Display",
-            "label": { "ar": "Playfair Display", "en": "Playfair Display" }
+            "label": {
+              "ar": "خط الجهاز",
+              "en": "Device default"
+            }
           },
           {
             "value": "Tajawal",
-            "label": { "ar": "Tajawal", "en": "Tajawal" }
+            "label": {
+              "ar": "Tajawal",
+              "en": "Tajawal"
+            }
+          },
+          {
+            "value": "Cairo",
+            "label": {
+              "ar": "Cairo",
+              "en": "Cairo"
+            }
+          },
+          {
+            "value": "Almarai",
+            "label": {
+              "ar": "Almarai",
+              "en": "Almarai"
+            }
+          },
+          {
+            "value": "IBM Plex Sans Arabic",
+            "label": {
+              "ar": "IBM Plex Sans Arabic",
+              "en": "IBM Plex Sans Arabic"
+            }
+          },
+          {
+            "value": "Readex Pro",
+            "label": {
+              "ar": "Readex Pro",
+              "en": "Readex Pro"
+            }
+          },
+          {
+            "value": "El Messiri",
+            "label": {
+              "ar": "El Messiri",
+              "en": "El Messiri"
+            }
+          },
+          {
+            "value": "Inter",
+            "label": {
+              "ar": "Inter",
+              "en": "Inter"
+            }
+          },
+          {
+            "value": "Poppins",
+            "label": {
+              "ar": "Poppins",
+              "en": "Poppins"
+            }
+          },
+          {
+            "value": "Montserrat",
+            "label": {
+              "ar": "Montserrat",
+              "en": "Montserrat"
+            }
+          },
+          {
+            "value": "Playfair Display",
+            "label": {
+              "ar": "Playfair Display",
+              "en": "Playfair Display"
+            }
           }
         ],
         "default": "system"
+      },
+      {
+        "type": "select",
+        "id": "font_heading_family",
+        "label": {
+          "ar": "خط العناوين (من خطوط المنصة)",
+          "en": "Heading font (platform fonts)"
+        },
+        "options": [
+          {
+            "value": "auto",
+            "label": {
+              "ar": "مثل خط النص",
+              "en": "Same as body font"
+            }
+          },
+          {
+            "value": "Tajawal",
+            "label": {
+              "ar": "Tajawal",
+              "en": "Tajawal"
+            }
+          },
+          {
+            "value": "Cairo",
+            "label": {
+              "ar": "Cairo",
+              "en": "Cairo"
+            }
+          },
+          {
+            "value": "Almarai",
+            "label": {
+              "ar": "Almarai",
+              "en": "Almarai"
+            }
+          },
+          {
+            "value": "IBM Plex Sans Arabic",
+            "label": {
+              "ar": "IBM Plex Sans Arabic",
+              "en": "IBM Plex Sans Arabic"
+            }
+          },
+          {
+            "value": "Readex Pro",
+            "label": {
+              "ar": "Readex Pro",
+              "en": "Readex Pro"
+            }
+          },
+          {
+            "value": "El Messiri",
+            "label": {
+              "ar": "El Messiri",
+              "en": "El Messiri"
+            }
+          },
+          {
+            "value": "Inter",
+            "label": {
+              "ar": "Inter",
+              "en": "Inter"
+            }
+          },
+          {
+            "value": "Poppins",
+            "label": {
+              "ar": "Poppins",
+              "en": "Poppins"
+            }
+          },
+          {
+            "value": "Montserrat",
+            "label": {
+              "ar": "Montserrat",
+              "en": "Montserrat"
+            }
+          },
+          {
+            "value": "Playfair Display",
+            "label": {
+              "ar": "Playfair Display",
+              "en": "Playfair Display"
+            }
+          }
+        ],
+        "default": "auto"
       }
     ]
   },
   {
-    "name": { "ar": "الشعار", "en": "Logo" },
+    "name": {
+      "ar": "الشكل",
+      "en": "Shape and style"
+    },
+    "settings": [
+      {
+        "type": "select",
+        "id": "radius",
+        "label": {
+          "ar": "استدارة الزوايا",
+          "en": "Corner radius"
+        },
+        "options": [
+          {
+            "value": "0",
+            "label": {
+              "ar": "حادة",
+              "en": "Square"
+            }
+          },
+          {
+            "value": "8",
+            "label": {
+              "ar": "ناعمة",
+              "en": "Soft"
+            }
+          },
+          {
+            "value": "16",
+            "label": {
+              "ar": "مستديرة",
+              "en": "Rounded"
+            }
+          },
+          {
+            "value": "24",
+            "label": {
+              "ar": "مستديرة جدًا",
+              "en": "Very rounded"
+            }
+          }
+        ],
+        "default": "24"
+      },
+      {
+        "type": "select",
+        "id": "card_ratio",
+        "label": {
+          "ar": "نسبة صورة المنتج",
+          "en": "Product image ratio"
+        },
+        "options": [
+          {
+            "value": "1-1",
+            "label": {
+              "ar": "مربعة 1:1",
+              "en": "Square 1:1"
+            }
+          },
+          {
+            "value": "4-5",
+            "label": {
+              "ar": "طولية 4:5",
+              "en": "Portrait 4:5"
+            }
+          },
+          {
+            "value": "3-4",
+            "label": {
+              "ar": "طولية 3:4",
+              "en": "Tall 3:4"
+            }
+          }
+        ],
+        "default": "4-5"
+      },
+      {
+        "type": "select",
+        "id": "elevation",
+        "label": {
+          "ar": "الظلال",
+          "en": "Shadows"
+        },
+        "options": [
+          {
+            "value": "1",
+            "label": {
+              "ar": "ظلال ناعمة",
+              "en": "Soft shadows"
+            }
+          },
+          {
+            "value": "0",
+            "label": {
+              "ar": "بلا ظلال (حدود رفيعة)",
+              "en": "Flat (thin borders)"
+            }
+          }
+        ],
+        "default": "1"
+      },
+      {
+        "type": "select",
+        "id": "header_layout",
+        "label": {
+          "ar": "تخطيط الترويسة",
+          "en": "Header layout"
+        },
+        "options": [
+          {
+            "value": "start",
+            "label": {
+              "ar": "الشعار في البداية",
+              "en": "Logo at the start"
+            }
+          },
+          {
+            "value": "center",
+            "label": {
+              "ar": "الشعار في الوسط",
+              "en": "Logo in the middle"
+            }
+          },
+          {
+            "value": "stacked",
+            "label": {
+              "ar": "القائمة تحت الشعار",
+              "en": "Menu under the logo"
+            }
+          }
+        ],
+        "default": "start"
+      }
+    ]
+  },
+  {
+    "name": {
+      "ar": "الشعار",
+      "en": "Logo"
+    },
     "settings": [
       {
         "type": "image_picker",
         "id": "logo",
-        "label": { "ar": "الشعار", "en": "Logo" }
+        "label": {
+          "ar": "الشعار",
+          "en": "Logo"
+        }
       },
       {
         "type": "range",
         "id": "logo_height",
-        "label": { "ar": "ارتفاع الشعار", "en": "Logo height" },
+        "label": {
+          "ar": "ارتفاع الشعار",
+          "en": "Logo height"
+        },
         "min": 24,
         "max": 72,
         "step": 4,
@@ -178,32 +567,50 @@
     ]
   },
   {
-    "name": { "ar": "بيانات المتجر", "en": "Store details" },
+    "name": {
+      "ar": "بيانات المتجر",
+      "en": "Store details"
+    },
     "settings": [
       {
         "type": "text",
         "id": "brand_name_ar",
-        "label": { "ar": "اسم المتجر بالعربية (الفارغ يستعمل اسم المتجر)", "en": "Store name in Arabic (empty uses the shop name)" }
+        "label": {
+          "ar": "اسم المتجر بالعربية (الفارغ يستعمل اسم المتجر)",
+          "en": "Store name in Arabic (empty uses the shop name)"
+        }
       },
       {
         "type": "text",
         "id": "brand_name_en",
-        "label": { "ar": "اسم المتجر بالإنجليزية (الفارغ يستعمل اسم المتجر)", "en": "Store name in English (empty uses the shop name)" }
+        "label": {
+          "ar": "اسم المتجر بالإنجليزية (الفارغ يستعمل اسم المتجر)",
+          "en": "Store name in English (empty uses the shop name)"
+        }
       },
       {
         "type": "text",
         "id": "hours_ar",
-        "label": { "ar": "ساعات العمل بالعربية", "en": "Opening hours in Arabic" }
+        "label": {
+          "ar": "ساعات العمل بالعربية",
+          "en": "Opening hours in Arabic"
+        }
       },
       {
         "type": "text",
         "id": "hours_en",
-        "label": { "ar": "ساعات العمل بالإنجليزية", "en": "Opening hours in English" }
+        "label": {
+          "ar": "ساعات العمل بالإنجليزية",
+          "en": "Opening hours in English"
+        }
       },
       {
         "type": "text",
         "id": "whatsapp_number",
-        "label": { "ar": "رقم الواتساب بالصيغة الدولية (+974...)", "en": "WhatsApp number, international form (+974...)" }
+        "label": {
+          "ar": "رقم الواتساب بالصيغة الدولية (+974...)",
+          "en": "WhatsApp number, international form (+974...)"
+        }
       }
     ]
   }

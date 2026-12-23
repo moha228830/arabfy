@@ -1,17 +1,29 @@
 {
   "current": {
-    "color_background": "#ffffff",
-    "color_surface": "#f6f2ec",
-    "color_text": "#1b1b1b",
-    "color_muted": "#5c5650",
-    "color_primary": "#5b2a3c",
+    "color_background": "#f4f3ef",
+    "color_surface": "#ffffff",
+    "color_text": "#101412",
+    "color_muted": "#5b625e",
+    "color_primary": "#0c5a49",
     "color_on_primary": "#ffffff",
-    "color_accent": "#a1281b",
-    "color_border": "#d9d2c7",
+    "color_accent": "#e0522e",
+    "color_border": "#e2e1da",
     "font_body": "sans",
-    "font_heading": "serif",
+    "font_heading": "sans",
+    "font_ar": "Readex Pro",
+    "font_en": "Readex Pro",
+    "font_heading_family": "auto",
+    "radius": "24",
+    "card_ratio": "4-5",
+    "elevation": "1",
+    "header_layout": "start",
     "logo": "",
-    "logo_height": 40,
+    "logo_height": 36,
+    "brand_name_ar": "",
+    "brand_name_en": "",
+    "hours_ar": "",
+    "hours_en": "",
+    "whatsapp_number": "",
     "sections": {
       "header": {
         "settings": {}
@@ -22,13 +34,6 @@
           "shipping_url": "/pages/shipping"
         }
       }
-    },
-    "font_ar": "system",
-    "font_en": "system",
-    "brand_name_ar": "",
-    "brand_name_en": "",
-    "hours_ar": "",
-    "hours_en": "",
-    "whatsapp_number": ""
+    }
   }
 }

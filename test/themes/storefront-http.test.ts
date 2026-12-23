@@ -325,7 +325,7 @@ describe('assets', () => {
     expect(css.statusCode).toBe(200);
     expect(css.headers['content-type']).toBe('text/css; charset=utf-8');
     expect(css.headers['cache-control']).toBe('public, max-age=31536000, immutable');
-    expect(css.body).toContain('--color-background');
+    expect(css.body).toContain('--s-4');
     const js = await asset(alpha.versionId, 'theme.js');
     expect(js.statusCode).toBe(200);
     expect(js.headers['content-type']).toBe('text/javascript; charset=utf-8');

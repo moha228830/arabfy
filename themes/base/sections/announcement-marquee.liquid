@@ -1,0 +1,27 @@
+{%- if section.blocks.size > 0 -%}
+  <section class="marquee" aria-label="{{ 'marquee.sr' | t }}" data-marquee>
+    <div class="marquee__track">
+      {%- for copy in (1..2) -%}
+        <ul class="marquee__list" role="list"{% if copy == 2 %} aria-hidden="true"{% endif %}>
+          {%- for block in section.blocks -%}
+            <li class="marquee__item">{{ block.settings.text }}</li>
+          {%- endfor -%}
+        </ul>
+      {%- endfor -%}
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "شريط متحرك", "en": "Marquee strip" },
+  "settings": [],
+  "blocks": [
+    { "type": "item", "name": { "ar": "جملة", "en": "Phrase" }, "settings": [
+      { "type": "text", "id": "text", "label": { "ar": "النص", "en": "Text" } }
+    ] }
+  ],
+  "max_blocks": 8,
+  "presets": [{ "name": { "ar": "شريط متحرك", "en": "Marquee strip" } }]
+}
+{% endschema %}

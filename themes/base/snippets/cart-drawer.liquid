@@ -1,0 +1,41 @@
+{%- comment -%} The sliding cart (a bottom sheet on a phone). Hidden until theme.js opens it; without JavaScript the cart link goes to the cart page. {%- endcomment -%}
+<aside class="drawer drawer--cart" id="cart-drawer" data-drawer data-cart-drawer role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
+  <div class="drawer__panel" data-cart-panel>
+    <div class="drawer__head">
+      <h2 class="drawer__title" id="cart-drawer-title">{{ 'cart.drawer_title' | t }}{% if cart.item_count > 0 %} <span class="drawer__count" data-cart-count>{{ cart.item_count }}</span>{% endif %}</h2>
+      <button class="icon-button" type="button" data-drawer-close aria-label="{{ 'general.close' | t }}">{% render 'icon', name: 'close' %}</button>
+    </div>
+    {%- if cart.item_count > 0 -%}
+      <div class="drawer__body">
+        <ul class="lines" role="list">
+          {%- for item in cart.items -%}
+            <li class="line">
+              <a class="line__image" href="{{ item.url }}" tabindex="-1" aria-hidden="true">
+                {%- if item.image -%}{{ item.image | image_url: width: 200 | img_tag: '' }}{%- else -%}{% render 'placeholder' %}{%- endif -%}
+              </a>
+              <div class="line__info">
+                <a class="line__name" href="{{ item.url }}">{{ item.title }}</a>
+                {%- if item.variant_title != blank -%}<p class="line__meta">{{ item.variant_title }}</p>{%- endif -%}
+                <p class="line__meta"><bdi>{{ item.quantity }}</bdi> &times; {{ item.price | money }}</p>
+              </div>
+              <p class="line__total">{{ item.line_price | money }}</p>
+            </li>
+          {%- endfor -%}
+        </ul>
+      </div>
+      <div class="drawer__foot">
+        <p class="drawer__subtotal"><span>{{ 'cart.subtotal' | t }}</span> <strong>{{ cart.total_price | money }}</strong></p>
+        {% form 'checkout' %}
+          <button class="button button--primary button--block" type="submit">{{ 'cart.checkout' | t }}</button>
+        {% endform %}
+        <a class="button button--text" href="{{ routes.cart_url }}">{{ 'cart.view_cart' | t }}</a>
+      </div>
+    {%- else -%}
+      <div class="drawer__body drawer__empty">
+        <p class="drawer__empty-title">{{ 'cart.empty_title' | t }}</p>
+        <p class="muted">{{ 'cart.empty_text' | t }}</p>
+        <a class="button button--primary" href="{{ routes.all_products_collection_url }}">{{ 'general.continue_shopping' | t }}</a>
+      </div>
+    {%- endif -%}
+  </div>
+</aside>

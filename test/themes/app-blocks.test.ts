@@ -101,7 +101,7 @@ const withApp = async () => {
   const base = await baseTheme();
   const hero = replaceIn(base, 'sections/hero.liquid', '"en": "Hero" },', '"en": "Hero" },\n  "blocks": [{ "type": "@app" }],');
   const looped = replaceIn(hero, 'sections/hero.liquid', '<section', '{% for block in section.blocks %}<aside class="slot">{{ block.id }}</aside>{% endfor %}\n<section');
-  return replaceIn(looped, 'templates/index.json', '"hero": { "type": "hero", "settings": {} },', '"hero": { "type": "hero", "settings": {}, "blocks": { "app-1": { "type": "@app", "settings": {} } }, "block_order": ["app-1"] },');
+  return replaceIn(looped, 'templates/index.json', '"hero": { "type": "hero", "settings": { "layout": "overlay" } },', '"hero": { "type": "hero", "settings": { "layout": "overlay" }, "blocks": { "app-1": { "type": "@app", "settings": {} } }, "block_order": ["app-1"] },');
 };
 
 /** The base theme with `blocks` added to the schema of its hero section. */

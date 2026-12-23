@@ -74,7 +74,7 @@ afterAll(async () => {
 async function secondFiles(): Promise<Record<string, string>> {
   const files = { ...(await markedThemeFiles('second')) };
   const settings = files['config/settings_data.json'] ?? '';
-  files['config/settings_data.json'] = settings.replace('#5b2a3c', '#0a6b3d');
+  files['config/settings_data.json'] = settings.replace('#0c5a49', '#0a6b3d');
   files['assets/theme.css'] = `${files['assets/theme.css'] ?? ''}\n/* second */`;
   return files;
 }
@@ -108,7 +108,7 @@ describe('THM-7: a rollback restores the store as it was', () => {
     // And so is every page, even though the newer theme's pages were just in the cache.
     const pagesAfter = await pagesNow();
     for (const path of PATHS) expect(pagesAfter.get(path), path).toEqual(pagesBefore.get(path));
-    expect(pagesAfter.get('/')?.body).toContain('#5b2a3c');
+    expect(pagesAfter.get('/')?.body).toContain('#0c5a49');
     expect(pagesAfter.get('/')?.body).not.toContain('#0a6b3d');
   });
 

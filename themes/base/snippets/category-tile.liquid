@@ -1,0 +1,17 @@
+{%- comment -%} Usage: {% render 'category-tile', collection: c, image: picked_image, title: 'override', index: 0 %} {%- endcomment -%}
+{%- assign tile_image = image | default: collection.image -%}
+<li class="tile" data-reveal style="--i: {{ index | default: 0 }}">
+  <a class="tile__link" href="{{ collection.url }}">
+    <span class="tile__media" data-parallax>
+      {%- if tile_image != blank -%}
+        {{ tile_image | image_url: width: 900 | img_tag: '', class: 'tile__img' }}
+      {%- endif -%}
+    </span>
+    <span class="tile__scrim"></span>
+    <span class="tile__body">
+      <span class="tile__title">{{ title | default: collection.title }}</span>
+      <span class="tile__meta">{{ 'category_tiles.items' | t: count: collection.products_count }}</span>
+    </span>
+    <span class="tile__go" aria-hidden="true">{% render 'icon', name: 'arrow' %}</span>
+  </a>
+</li>

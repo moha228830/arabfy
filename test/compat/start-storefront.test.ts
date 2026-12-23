@@ -69,7 +69,9 @@ describe.each(['base', 'restaurant', 'boutique'])('a store started from the %s t
     expect(page.body).toContain('+96550123456');
     expect(page.body).toContain('Daily 9am - 10pm');
     expect(page.body).not.toContain('class="grid"');
-    expect(page.body).toContain('No products yet');
+    // The base theme draws nothing for a section with nothing to show; the others say so.
+    if (theme === 'base') expect(page.body).not.toContain('No products yet');
+    else expect(page.body).toContain('No products yet');
     const profile = await rig.td.admin.query<{ currency: string; primary_locale: string; name_ar: string; name_en: string; whatsapp: string }>(
       'SELECT currency, primary_locale, name_ar, name_en, whatsapp FROM store_profile WHERE store_id = $1',
       [storeId],
@@ -83,6 +85,7 @@ describe.each(['base', 'restaurant', 'boutique'])('a store started from the %s t
     expect(page.body).toContain('<html lang="ar"');
     expect(page.body).toContain('متجر الورد');
     expect(page.body).toContain('+97450001234');
-    expect(page.body).toContain('لا توجد منتجات بعد');
+    if (theme === 'base') expect(page.body).not.toContain('لا توجد منتجات بعد');
+    else expect(page.body).toContain('لا توجد منتجات بعد');
   });
 });
