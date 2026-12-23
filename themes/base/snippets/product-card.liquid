@@ -3,7 +3,7 @@
 {%- if collection -%}{%- assign card_url = product.url | within: collection -%}{%- endif -%}
 {%- assign sale_percent = 0 -%}
 {%- if product.compare_at_price and product.compare_at_price > product.price -%}
-  {%- assign sale_percent = product.compare_at_price | minus: product.price | times: 100 | divided_by: product.compare_at_price -%}
+  {%- assign sale_percent = product.compare_at_price | minus: product.price | times: 100 | divided_by: product.compare_at_price | floor -%}
 {%- endif -%}
 <article class="card" data-reveal style="--i: {{ index | default: 0 }}">
   <div class="card__media">

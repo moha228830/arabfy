@@ -3,9 +3,9 @@
 {%- assign left = end_s | minus: now_s -%}
 {%- if section.settings.ends != blank and left > 0 and section.settings.heading != blank -%}
   {{ 'sections.css' | asset_url | stylesheet_tag }}
-  {%- assign d = left | divided_by: 86400 -%}
-  {%- assign h = left | modulo: 86400 | divided_by: 3600 -%}
-  {%- assign m = left | modulo: 3600 | divided_by: 60 -%}
+  {%- assign d = left | divided_by: 86400 | floor -%}
+  {%- assign h = left | modulo: 86400 | divided_by: 3600 | floor -%}
+  {%- assign m = left | modulo: 3600 | divided_by: 60 | floor -%}
   {%- assign s = left | modulo: 60 -%}
   <section class="block" aria-labelledby="head-{{ section.id }}" data-countdown="{{ end_s }}">
     <div class="container">

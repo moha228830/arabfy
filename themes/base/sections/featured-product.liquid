@@ -3,7 +3,7 @@
 {%- if picked -%}
   {{ 'sections.css' | asset_url | stylesheet_tag }}
   {%- assign sale_percent = 0 -%}
-  {%- if picked.compare_at_price and picked.compare_at_price > picked.price -%}{%- assign sale_percent = picked.compare_at_price | minus: picked.price | times: 100 | divided_by: picked.compare_at_price -%}{%- endif -%}
+  {%- if picked.compare_at_price and picked.compare_at_price > picked.price -%}{%- assign sale_percent = picked.compare_at_price | minus: picked.price | times: 100 | divided_by: picked.compare_at_price | floor -%}{%- endif -%}
   <section class="block fp" aria-labelledby="head-{{ section.id }}">
     <div class="container">
       <div class="fp__card" data-reveal>
