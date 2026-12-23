@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { Locale } from '../../domain/contract.ts';
 import { isLocalizedType, textFor } from '../../domain/localized-text.ts';
+import { ownAssetOf } from '../../domain/own-asset.ts';
 import { schemaWords } from '../../domain/schema-words.ts';
 import { liquidAbort } from './errors.ts';
 
@@ -58,21 +59,23 @@ export function readJson<T>(text: string, schema: z.ZodType<T>, file: string): T
 }
 
 /** An image the platform serves: a path on this site, never another host (docs/spec/theme-liquid.md). */
-function imageValue(value: unknown, id: string, file: string): Obj | undefined {
+function imageValue(value: unknown, id: string, file: string, themeVersionId: string): Obj | undefined {
   if (value === '' || value === null || value === undefined) return undefined;
   const parsed = z.object({ src: z.string(), alt: z.string().default(''), width: z.number().default(0), height: z.number().default(0) }).safeParse(value);
   if (!parsed.success || !parsed.data.src.startsWith('/') || parsed.data.src.startsWith('//') || parsed.data.src.includes('\\')) {
     throw liquidAbort(`${file}: image_picker "${id}" must be an object with a src path on this site`, file);
   }
-  return { ...parsed.data };
+  // The theme's own picture, named without a version, is this version's file (docs/spec/theme-liquid.md).
+  const own = ownAssetOf(parsed.data.src);
+  return own === undefined ? { ...parsed.data } : { ...parsed.data, src: `/assets/${encodeURIComponent(themeVersionId)}/${encodeURIComponent(own)}` };
 }
 
-function settingValue(def: SettingDef, value: unknown, file: string, locale: Locale): unknown {
+function settingValue(def: SettingDef, value: unknown, file: string, locale: Locale, themeVersionId: string): unknown {
   const id = def.id ?? '';
   const raw = value === undefined ? def.default : value;
   switch (def.type) {
     case 'image_picker':
-      return imageValue(raw, id, file);
+      return imageValue(raw, id, file, themeVersionId);
     case 'checkbox':
       return raw === true || raw === 'true';
     case 'number':
@@ -87,22 +90,22 @@ function settingValue(def: SettingDef, value: unknown, file: string, locale: Loc
 }
 
 /** Setting values with schema defaults and types applied, for the page's language; unknown keys pass through. */
-export function resolveSettings(defs: readonly SettingDef[], values: Readonly<Obj>, file: string, locale: Locale): Obj {
+export function resolveSettings(defs: readonly SettingDef[], values: Readonly<Obj>, file: string, locale: Locale, themeVersionId: string): Obj {
   const out: Obj = { ...values };
   for (const def of defs) {
     if (def.id === undefined) continue;
-    out[def.id] = settingValue(def, values[def.id], file, locale);
+    out[def.id] = settingValue(def, values[def.id], file, locale, themeVersionId);
   }
   return out;
 }
 
 /** `config/settings_data.json` under `current`, with `settings_schema.json` defaults. */
-export function themeSettings(dataText: string | undefined, schemaText: string | undefined, locale: Locale): { settings: Obj; statics: Obj } {
+export function themeSettings(dataText: string | undefined, schemaText: string | undefined, locale: Locale, themeVersionId: string): { settings: Obj; statics: Obj } {
   const current = dataText === undefined ? {} : readJson(dataText, settingsData, 'config/settings_data.json').current;
   const groups = schemaText === undefined ? [] : readJson(schemaText, schemaGroups, 'config/settings_schema.json');
   const { sections, ...values } = current;
   const defs = groups.flatMap((group) => group.settings);
-  return { settings: resolveSettings(defs, values, 'config/settings_data.json', locale), statics: z.record(z.string(), z.unknown()).catch({}).parse(sections) };
+  return { settings: resolveSettings(defs, values, 'config/settings_data.json', locale, themeVersionId), statics: z.record(z.string(), z.unknown()).catch({}).parse(sections) };
 }
 
 /** `current.sections.<name>`: a static section's own settings and blocks. */

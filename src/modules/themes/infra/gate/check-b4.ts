@@ -4,6 +4,7 @@
 // `settings.x`) or a template file sets is defined.
 import { schemaWords } from '../../domain/schema-words.ts';
 import { APP_BLOCK_TYPE, SETTING_TYPES } from '../../domain/contract.ts';
+import { ownAssetOf } from '../../domain/own-asset.ts';
 import { z } from 'zod';
 import type { GateProblem } from '../../domain/gate-types.ts';
 import type { GateTheme } from '../../application/gate/types.ts';
@@ -113,6 +114,28 @@ function themeSettingIds(model: ThemeModel, out: GateProblem[]): ReadonlySet<str
   return new Set(defs.map((d) => d.id));
 }
 
+/**
+ * An image setting that names the theme's own picture (`/assets/hero.jpg`) names a file the theme has. Said here, where
+ * check_theme reads it, and not left to the browser check, which can only say that some address did not load.
+ */
+function missingPictures(model: ThemeModel, path: string, owner: string, defs: readonly SettingDef[], values: Readonly<Record<string, unknown>>, out: GateProblem[]): void {
+  for (const def of defs) {
+    if (def.type !== 'image_picker') continue;
+    const value = values[def.id];
+    const src = typeof value === 'object' && value !== null && 'src' in value && typeof value.src === 'string' ? value.src : undefined;
+    const name = src === undefined ? undefined : ownAssetOf(src);
+    if (name === undefined) continue;
+    const file = `assets/${name}`;
+    if (Object.hasOwn(model.theme.binaries, file) || Object.hasOwn(model.theme.files, file)) continue;
+    out.push(problem(
+      'b4.image_missing',
+      path,
+      `${owner} sets the image "${def.id}" to ${src ?? ''}, but the theme has no file ${file}. Make the picture first (generate_images with out "${file}"), or leave the setting empty.`,
+      `${owner}: الصورة "${def.id}" قيمتها ${src ?? ''} ولا يوجد في الثيم ملف ${file}. أنشئ الصورة أولًا (generate_images والمخرج "${file}") أو اترك الإعداد فارغًا.`,
+    ));
+  }
+}
+
 function checkTemplateSettings(model: ThemeModel, schemas: ReadonlyMap<string, SectionSchema>, out: GateProblem[]): void {
   const sources: { readonly path: string; readonly sections: readonly (readonly [string, ReadableSection])[] }[] = [];
   for (const [path, file] of model.json) {
@@ -134,6 +157,11 @@ function checkTemplateSettings(model: ThemeModel, schemas: ReadonlyMap<string, S
         if (!defined.has(key)) {
           out.push(problem('b4.setting_undefined', source.path, `section "${id}" sets "${key}", which the schema of "${type}" does not define.`, `القسم "${id}" يضبط "${key}" وهو غير معرَّف في مخطط "${type}".`));
         }
+      }
+      missingPictures(model, source.path, `section "${id}"`, schema.settings, instance.settings, out);
+      for (const [blockId, block] of Object.entries(instance.blocks)) {
+        const defs = schema.blocks.find((b) => b.type === block.type)?.settings ?? [];
+        missingPictures(model, source.path, `block "${blockId}" of section "${id}"`, defs, block.settings, out);
       }
     }
   }
