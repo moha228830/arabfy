@@ -160,7 +160,7 @@ async function merchant(): Promise<{ token: string; email: string }> {
   return { token, email };
 }
 
-async function startedStore(token: string, themeId = 'base'): Promise<string> {
+async function startedStore(token: string, themeId = 'souq'): Promise<string> {
   const answer = await api(token, 'POST', `/api/sanono/${themeId}/start`, {
     operationId: `op-${crypto.randomUUID()}`,
     storeName: { ar: 'متجر الورد', en: 'Rose Shop' },
@@ -202,7 +202,7 @@ describe('the studio in the running program', () => {
       const themes = field(section, 'themes');
       return Array.isArray(themes) ? themes.map((theme: unknown) => str(field(theme, 'id'))) : [];
     });
-    expect(ids).toEqual(expect.arrayContaining(['base', 'restaurant']));
+    expect(ids).toEqual(expect.arrayContaining(['souq', 'atelier', 'maison', 'volt', 'flora', 'mataam']));
   });
 
   it('starts a store from a ready theme, and its first version is published', async () => {

@@ -17,6 +17,7 @@ async function loadTheme(): Promise<ThemeSource> {
   async function walk(dir: string): Promise<void> {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
+      if (entry.isDirectory() && relative(ROOT, path) === 'presets') continue;
       if (entry.isDirectory()) await walk(path);
       else if (/\.(liquid|json)$/u.test(entry.name)) files[relative(ROOT, path).split(sep).join('/')] = await readFile(path, 'utf8');
     }

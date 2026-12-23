@@ -1,0 +1,214 @@
+{
+  "id": "atelier",
+  "name": {
+    "ar": "أتيليه",
+    "en": "Atelier"
+  },
+  "description": {
+    "ar": "أزياء راقية بطابع مجلة: صور طولية وزوايا حادة وشعار في الوسط.",
+    "en": "Fine fashion with a magazine feel: tall pictures, square corners and a centred logo."
+  },
+  "category": "fashion",
+  "settings": {
+    "color_background": "#f5f0e8",
+    "color_surface": "#ebe3d6",
+    "color_text": "#1c1814",
+    "color_muted": "#645b50",
+    "color_primary": "#1c1814",
+    "color_on_primary": "#f5f0e8",
+    "color_accent": "#9a3b26",
+    "color_border": "#d6ccbb",
+    "font_body": "sans",
+    "font_heading": "serif",
+    "font_ar": "IBM Plex Sans Arabic",
+    "font_en": "IBM Plex Sans Arabic",
+    "font_heading_family": "Playfair Display",
+    "radius": "0",
+    "card_ratio": "3-4",
+    "elevation": "0",
+    "header_layout": "center"
+  },
+  "home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "settings": {
+          "layout": "overlay",
+          "eyebrow": {
+            "ar": "مجموعة الشتاء",
+            "en": "Winter collection"
+          },
+          "heading": {
+            "ar": "أناقة هادئة، صُنعت بعناية",
+            "en": "Quiet elegance, made with care"
+          },
+          "text": {
+            "ar": "عباءات وقطع جاهزة بقصّات هادئة وأقمشة منتقاة بعناية.",
+            "en": "Abayas and ready pieces in quiet cuts and carefully chosen fabrics."
+          },
+          "button_label": {
+            "ar": "تسوّق المجموعة",
+            "en": "Shop the collection"
+          },
+          "button2_label": {
+            "ar": "كل التصنيفات",
+            "en": "All collections"
+          }
+        }
+      },
+      {
+        "id": "categories",
+        "type": "category-tiles",
+        "settings": {
+          "layout": "grid",
+          "count": 4,
+          "eyebrow": {
+            "ar": "التصنيفات",
+            "en": "Collections"
+          },
+          "heading": {
+            "ar": "تسوّق حسب التصنيف",
+            "en": "Shop by category"
+          }
+        }
+      },
+      {
+        "id": "latest",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 8,
+          "layout": "grid",
+          "eyebrow": {
+            "ar": "جديدنا",
+            "en": "New in"
+          },
+          "heading": {
+            "ar": "اختيارات هذا الموسم",
+            "en": "This season's picks"
+          }
+        }
+      },
+      {
+        "id": "about",
+        "type": "image-with-text",
+        "settings": {
+          "image_position": "end",
+          "eyebrow": {
+            "ar": "قصتنا",
+            "en": "Our story"
+          },
+          "heading": {
+            "ar": "أناقة تشبهك",
+            "en": "Elegance that is yours"
+          },
+          "text": {
+            "ar": "نختار كل قماش بأنفسنا ونفصّله بدفعات صغيرة ليصلك بإتقان.",
+            "en": "We choose every fabric ourselves and tailor in small batches, so every piece arrives just right."
+          },
+          "button_label": {
+            "ar": "تصفّح التصنيفات",
+            "en": "Browse collections"
+          }
+        }
+      },
+      {
+        "id": "evening",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 6,
+          "layout": "rail",
+          "eyebrow": {
+            "ar": "المساء",
+            "en": "Evening"
+          },
+          "heading": {
+            "ar": "لإطلالات المساء",
+            "en": "For evening looks"
+          }
+        }
+      },
+      {
+        "id": "props",
+        "type": "value-props",
+        "settings": {
+          "heading": {
+            "ar": "لماذا نحن",
+            "en": "Why us"
+          }
+        },
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "prop",
+            "settings": {
+              "icon": "gift",
+              "title": {
+                "ar": "تغليف هدية",
+                "en": "Gift wrapping"
+              },
+              "text": {
+                "ar": "كل طلب يصلك في علبة أنيقة جاهزة للإهداء.",
+                "en": "Every order arrives in an elegant box, ready to give."
+              }
+            }
+          },
+          {
+            "id": "p2",
+            "type": "prop",
+            "settings": {
+              "icon": "leaf",
+              "title": {
+                "ar": "أقمشة طبيعية",
+                "en": "Natural fabrics"
+              },
+              "text": {
+                "ar": "قطن وكتان وحرير منتقى بلا خلطات.",
+                "en": "Cotton, linen and silk chosen with nothing blended in."
+              }
+            }
+          },
+          {
+            "id": "p3",
+            "type": "prop",
+            "settings": {
+              "icon": "truck",
+              "title": {
+                "ar": "توصيل سريع",
+                "en": "Fast delivery"
+              },
+              "text": {
+                "ar": "نوصّل لباب بيتك.",
+                "en": "We deliver to your door."
+              }
+            }
+          },
+          {
+            "id": "p4",
+            "type": "prop",
+            "settings": {
+              "icon": "chat",
+              "title": {
+                "ar": "نرد عليك",
+                "en": "We answer"
+              },
+              "text": {
+                "ar": "اسألنا عن أي مقاس عبر واتساب.",
+                "en": "Ask us about any size on WhatsApp."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "settings": {
+          "content_type": "faq"
+        }
+      }
+    ]
+  }
+}

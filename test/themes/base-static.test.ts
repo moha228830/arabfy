@@ -16,7 +16,8 @@ type Json = z.infer<typeof jsonSchema>;
 function files(): string[] {
   return readdirSync(ROOT, { recursive: true, encoding: 'utf8' })
     .map((p) => p.split('\\').join('/'))
-    .filter((p) => statSync(join(ROOT, p)).isFile())
+    // `presets/` is the platform's data about the theme (PRESET_DIR), not a part of it.
+    .filter((p) => !p.startsWith('presets/') && statSync(join(ROOT, p)).isFile())
     .toSorted();
 }
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');

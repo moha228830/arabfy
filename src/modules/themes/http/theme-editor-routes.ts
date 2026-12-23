@@ -7,6 +7,8 @@
 //   POST    ../publish         write_themes  publish the working draft's head, with the AI's draft products and pages the merchant approved
 //   GET     ../history         read_themes   every version of the store with who made it and how
 //   POST    ../restore         write_themes  a new working draft copied from an old version, on top of `base`; never publishes
+//   GET     ../presets         read_themes   the presets the base theme ships, for the picker
+//   POST    ../preset          write_themes  a preset as a new working draft on top of `base` (two files); never publishes
 //   GET     ../changes         read_themes   what publishing the working draft would change, and the AI's drafts to approve with it
 // A platform admin holds read scopes only, so it can look and never change. Every non-GET call is written to the audit log by the server.
 import { z } from 'zod';
@@ -38,6 +40,7 @@ const VERSION = z.strictObject({ versionId: UUID });
 const HANDLE = z.string().min(1).max(200).regex(/^[^\s/?#%]+$/u);
 const PUBLISH = z.strictObject({ versionId: UUID, approve: z.strictObject({ products: z.array(UUID).max(200), pages: z.array(HANDLE).max(200) }).optional() });
 const RESTORE = z.strictObject({ versionId: UUID, base: UUID });
+const PRESET = z.strictObject({ preset: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/u), base: UUID });
 const NAME_MAX = 255;
 
 function filenameOf(header: string | string[] | undefined): string {
@@ -78,6 +81,8 @@ export function themeEditorRoutes({ editor }: ThemeEditorRoutesDeps): RoutePlugi
     routes.post(`${BASE}/publish`, WRITE, ({ actor, request }) => editor.publish(actor, parseInput(PUBLISH, request.body)));
     routes.get(`${BASE}/history`, READ, ({ actor }) => editor.history(actor));
     routes.post(`${BASE}/restore`, WRITE, ({ actor, request }) => editor.restore(actor, parseInput(RESTORE, request.body)));
+    routes.get(`${BASE}/presets`, READ, ({ actor }) => ({ presets: editor.presets(actor) }));
+    routes.post(`${BASE}/preset`, WRITE, ({ actor, request }) => editor.applyPreset(actor, parseInput(PRESET, request.body)));
     routes.get(`${BASE}/changes`, READ, ({ actor }) => editor.changes(actor));
   };
 }

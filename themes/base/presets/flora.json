@@ -1,0 +1,235 @@
+{
+  "id": "flora",
+  "name": {
+    "ar": "فلورا",
+    "en": "Flora"
+  },
+  "description": {
+    "ar": "وردي ترابي وأخضر هادئ للورد والهدايا والمناسبات.",
+    "en": "A dusty pink with calm green, for flowers, gifts and occasions."
+  },
+  "category": "flowers",
+  "settings": {
+    "color_background": "#fbf3f0",
+    "color_surface": "#f5e3e0",
+    "color_text": "#2a1d1f",
+    "color_muted": "#6b5557",
+    "color_primary": "#3f6b4f",
+    "color_on_primary": "#ffffff",
+    "color_accent": "#b0304f",
+    "color_border": "#ecd5d2",
+    "font_body": "sans",
+    "font_heading": "sans",
+    "font_ar": "Cairo",
+    "font_en": "Cairo",
+    "font_heading_family": "auto",
+    "radius": "24",
+    "card_ratio": "4-5",
+    "elevation": "1",
+    "header_layout": "center"
+  },
+  "home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "settings": {
+          "layout": "split",
+          "eyebrow": {
+            "ar": "لكل مناسبة وردة",
+            "en": "A flower for every occasion"
+          },
+          "heading": {
+            "ar": "باقات تصل طازجة",
+            "en": "Bouquets that arrive fresh"
+          },
+          "text": {
+            "ar": "نختار الورد صباح كل يوم ونرتّبه بيد خبيرة، ونوصّله في اليوم نفسه.",
+            "en": "We choose the flowers every morning, arrange them by hand and deliver the same day."
+          },
+          "button_label": {
+            "ar": "اطلب باقتك",
+            "en": "Order your bouquet"
+          }
+        }
+      },
+      {
+        "id": "strip",
+        "type": "announcement-marquee",
+        "settings": {},
+        "blocks": [
+          {
+            "id": "m1",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "توصيل في اليوم نفسه",
+                "en": "Same-day delivery"
+              }
+            }
+          },
+          {
+            "id": "m2",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "بطاقة إهداء مجانية",
+                "en": "Free gift card"
+              }
+            }
+          },
+          {
+            "id": "m3",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "ورد طازج كل صباح",
+                "en": "Fresh flowers every morning"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "type": "category-tiles",
+        "settings": {
+          "layout": "bento",
+          "count": 5,
+          "eyebrow": {
+            "ar": "المناسبات",
+            "en": "Occasions"
+          },
+          "heading": {
+            "ar": "اختر مناسبتك",
+            "en": "Choose your occasion"
+          }
+        }
+      },
+      {
+        "id": "latest",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 8,
+          "layout": "grid",
+          "eyebrow": {
+            "ar": "الباقات",
+            "en": "Bouquets"
+          },
+          "heading": {
+            "ar": "باقاتنا",
+            "en": "Our bouquets"
+          }
+        }
+      },
+      {
+        "id": "about",
+        "type": "image-with-text",
+        "settings": {
+          "image_position": "start",
+          "eyebrow": {
+            "ar": "عنّا",
+            "en": "About us"
+          },
+          "heading": {
+            "ar": "نصنع الفرح بالورد",
+            "en": "We make joy with flowers"
+          },
+          "text": {
+            "ar": "كل باقة تُرتّب لتناسب المناسبة وتصل بتغليف يليق بها.",
+            "en": "Every bouquet is arranged for its occasion and arrives wrapped to match."
+          },
+          "button_label": {
+            "ar": "تصفّح التصنيفات",
+            "en": "Browse collections"
+          }
+        }
+      },
+      {
+        "id": "props",
+        "type": "value-props",
+        "settings": {
+          "heading": {
+            "ar": "لماذا نحن",
+            "en": "Why us"
+          }
+        },
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "prop",
+            "settings": {
+              "icon": "leaf",
+              "title": {
+                "ar": "ورد طازج",
+                "en": "Fresh flowers"
+              },
+              "text": {
+                "ar": "نقطف ونرتّب كل يوم.",
+                "en": "Picked and arranged daily."
+              }
+            }
+          },
+          {
+            "id": "p2",
+            "type": "prop",
+            "settings": {
+              "icon": "gift",
+              "title": {
+                "ar": "تغليف هدية",
+                "en": "Gift wrapping"
+              },
+              "text": {
+                "ar": "مع بطاقة بخط جميل.",
+                "en": "With a beautifully written card."
+              }
+            }
+          },
+          {
+            "id": "p3",
+            "type": "prop",
+            "settings": {
+              "icon": "clock",
+              "title": {
+                "ar": "في الموعد",
+                "en": "On time"
+              },
+              "text": {
+                "ar": "نوصّل في الوقت الذي تختاره.",
+                "en": "We deliver at the time you choose."
+              }
+            }
+          },
+          {
+            "id": "p4",
+            "type": "prop",
+            "settings": {
+              "icon": "heart",
+              "title": {
+                "ar": "بلمسة شخصية",
+                "en": "A personal touch"
+              },
+              "text": {
+                "ar": "اكتب رسالتك ونحن نرافقها.",
+                "en": "Write your message and we deliver it."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "settings": {
+          "content_type": "faq"
+        }
+      },
+      {
+        "id": "contact",
+        "type": "contact-form",
+        "settings": {}
+      }
+    ]
+  }
+}

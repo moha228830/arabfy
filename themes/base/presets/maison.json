@@ -1,0 +1,262 @@
+{
+  "id": "maison",
+  "name": {
+    "ar": "ميزون",
+    "en": "Maison"
+  },
+  "description": {
+    "ar": "داكن فاخر بذهبي هادئ للعطور ومستحضرات التجميل.",
+    "en": "A dark, luxurious look with quiet gold for perfume and beauty."
+  },
+  "category": "beauty",
+  "settings": {
+    "color_background": "#14110f",
+    "color_surface": "#1f1b18",
+    "color_text": "#f1e9dc",
+    "color_muted": "#b5a995",
+    "color_primary": "#c9a35b",
+    "color_on_primary": "#14110f",
+    "color_accent": "#e6b07a",
+    "color_border": "#3a322b",
+    "font_body": "sans",
+    "font_heading": "serif",
+    "font_ar": "Tajawal",
+    "font_en": "Tajawal",
+    "font_heading_family": "El Messiri",
+    "radius": "8",
+    "card_ratio": "4-5",
+    "elevation": "0",
+    "header_layout": "stacked"
+  },
+  "home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "settings": {
+          "layout": "split",
+          "eyebrow": {
+            "ar": "إصدار محدود",
+            "en": "Limited edition"
+          },
+          "heading": {
+            "ar": "عطر يترك أثرًا",
+            "en": "A scent that stays"
+          },
+          "text": {
+            "ar": "تركيبات نادرة من العود والعنبر والورد، تُمزج بدفعات صغيرة.",
+            "en": "Rare blends of oud, amber and rose, made in small batches."
+          },
+          "button_label": {
+            "ar": "اكتشف المجموعة",
+            "en": "Discover the collection"
+          }
+        }
+      },
+      {
+        "id": "strip",
+        "type": "announcement-marquee",
+        "settings": {},
+        "blocks": [
+          {
+            "id": "m1",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "تغليف هدية فاخر",
+                "en": "Luxury gift wrapping"
+              }
+            }
+          },
+          {
+            "id": "m2",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "عينات مجانية مع كل طلب",
+                "en": "Free samples with every order"
+              }
+            }
+          },
+          {
+            "id": "m3",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "توصيل سريع",
+                "en": "Fast delivery"
+              }
+            }
+          },
+          {
+            "id": "m4",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "اطلب عبر واتساب",
+                "en": "Order on WhatsApp"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "featured",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 4,
+          "layout": "grid",
+          "eyebrow": {
+            "ar": "الأكثر طلبًا",
+            "en": "Most wanted"
+          },
+          "heading": {
+            "ar": "اختياراتنا المميزة",
+            "en": "Our signature picks"
+          }
+        }
+      },
+      {
+        "id": "story",
+        "type": "image-with-text",
+        "settings": {
+          "image_position": "end",
+          "eyebrow": {
+            "ar": "حكاية العلامة",
+            "en": "The house story"
+          },
+          "heading": {
+            "ar": "صنعة تأخذ وقتها",
+            "en": "Craft that takes its time"
+          },
+          "text": {
+            "ar": "نختار كل مكوّن من مصدره ونمزجه بيد خبير، فيصلك عطر بهوية لا تتكرر.",
+            "en": "We choose every ingredient at its source and blend it by hand, so you receive a scent with a character of its own."
+          },
+          "button_label": {
+            "ar": "تصفّح التصنيفات",
+            "en": "Browse collections"
+          }
+        }
+      },
+      {
+        "id": "categories",
+        "type": "category-tiles",
+        "settings": {
+          "layout": "grid",
+          "count": 4,
+          "eyebrow": {
+            "ar": "التصنيفات",
+            "en": "Collections"
+          },
+          "heading": {
+            "ar": "اختر عالمك",
+            "en": "Choose your world"
+          }
+        }
+      },
+      {
+        "id": "rail",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 6,
+          "layout": "rail",
+          "eyebrow": {
+            "ar": "وصل حديثًا",
+            "en": "New arrivals"
+          },
+          "heading": {
+            "ar": "جديد الدار",
+            "en": "New from the house"
+          }
+        }
+      },
+      {
+        "id": "props",
+        "type": "value-props",
+        "settings": {
+          "heading": {
+            "ar": "وعدنا",
+            "en": "Our promise"
+          }
+        },
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "prop",
+            "settings": {
+              "icon": "gift",
+              "title": {
+                "ar": "تغليف هدية",
+                "en": "Gift wrapping"
+              },
+              "text": {
+                "ar": "علبة أنيقة وبطاقة بخط اليد.",
+                "en": "An elegant box and a handwritten card."
+              }
+            }
+          },
+          {
+            "id": "p2",
+            "type": "prop",
+            "settings": {
+              "icon": "shield",
+              "title": {
+                "ar": "أصلي مضمون",
+                "en": "Authentic, guaranteed"
+              },
+              "text": {
+                "ar": "كل قطعة بمصدرها الموثوق.",
+                "en": "Every piece from a trusted source."
+              }
+            }
+          },
+          {
+            "id": "p3",
+            "type": "prop",
+            "settings": {
+              "icon": "star",
+              "title": {
+                "ar": "عينات مجانية",
+                "en": "Free samples"
+              },
+              "text": {
+                "ar": "جرّب قبل أن تقرر.",
+                "en": "Try before you decide."
+              }
+            }
+          },
+          {
+            "id": "p4",
+            "type": "prop",
+            "settings": {
+              "icon": "truck",
+              "title": {
+                "ar": "توصيل مبرّد",
+                "en": "Careful delivery"
+              },
+              "text": {
+                "ar": "يصلك العطر بحالته الكاملة.",
+                "en": "Your scent arrives in perfect condition."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "settings": {
+          "content_type": "faq"
+        }
+      },
+      {
+        "id": "contact",
+        "type": "contact-form",
+        "settings": {}
+      }
+    ]
+  }
+}

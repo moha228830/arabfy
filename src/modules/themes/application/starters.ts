@@ -7,7 +7,9 @@ import { AppError } from '../../../kernel/errors.ts';
 import { STARTER_THEMES } from '../domain/starter-catalog.ts';
 import { checkChoices, settingsFor } from '../domain/starter-choices.ts';
 import type { ApplyStarterInput, ApplyStarterResult, Starters } from '../domain/starters.ts';
+import { presetCard, type PresetLibrary } from '../domain/presets.ts';
 import type { GateTheme } from './gate/types.ts';
+import { presetHistoryLine, withPreset } from './presets.ts';
 import type { WorkingDraft } from './working-draft.ts';
 
 const SETTINGS_FILE = 'config/settings_data.json';
@@ -20,6 +22,11 @@ export interface StarterCatalog {
 
 export interface StartersDeps {
   readonly catalog: StarterCatalog;
+  /**
+   * The presets of the base theme. When given, they ARE the ready themes a new store is offered (design system section 5):
+   * `list` shows them and `applyStarter` accepts their ids only. Absent: the folders of `STARTER_THEMES`, as before.
+   */
+  readonly presets?: PresetLibrary;
   /** The working draft: a ready theme is a version on top of its head like any other edit (spec 11.4.1). */
   readonly drafts: Pick<WorkingDraft, 'head' | 'saveOnto' | 'publish'>;
   /** Called with what happened, for the audit log and for a gate failure (a bug in a shipped theme). */
@@ -35,25 +42,35 @@ function withSettings(theme: GateTheme, settings: Readonly<Record<string, string
   return { ...theme, files: { ...theme.files, [SETTINGS_FILE]: `${JSON.stringify(next, null, 2)}\n` } };
 }
 
+/**
+ * A preset owns the look, so the merchant's colours and fonts from the form are not written over it: the form
+ * keeps what belongs to the shop itself (hours, WhatsApp number). The editor changes the look afterwards.
+ */
+const LOOK_KEYS: ReadonlySet<string> = new Set(['color_primary', 'color_on_primary', 'color_accent', 'font_ar', 'font_en']);
+
 export function createStarters(deps: StartersDeps): Starters {
   const log = deps.log ?? ((): void => undefined);
+  const { presets } = deps;
   return {
-    list: () => STARTER_THEMES,
+    list: () => (presets === undefined ? STARTER_THEMES : presets.list().map(presetCard)),
     async applyStarter(input: ApplyStarterInput): Promise<ApplyStarterResult> {
-      if (!STARTER_THEMES.some((s) => s.id === input.starterId)) return { ok: false, reason: 'unknown_starter' };
+      const preset = presets?.get(input.starterId);
+      if (presets === undefined ? !STARTER_THEMES.some((s) => s.id === input.starterId) : preset === undefined) return { ok: false, reason: 'unknown_starter' };
       const problems = checkChoices(input.choices);
       if (problems.length > 0) throw new AppError('invalid', 'starter.invalid_choices', { details: { problems } });
-      const shipped = await deps.catalog.load(input.starterId);
-      if (shipped === undefined) return { ok: false, reason: 'unknown_starter' };
+      const loaded = await deps.catalog.load(preset === undefined ? input.starterId : 'base');
+      if (loaded === undefined) return { ok: false, reason: 'unknown_starter' };
+      const shipped = preset === undefined ? loaded : { ...loaded, files: withPreset(loaded.files, preset) };
+      const settings = Object.fromEntries(Object.entries(settingsFor(input.choices)).filter(([id]) => preset === undefined || !LOOK_KEYS.has(id)));
       // The head the merchant sees now: the new theme goes on top of it, so nothing waiting there is overwritten silently.
       const head = await deps.drafts.head(input.storeId);
       // A live store's design is replaced by a draft only after the merchant was told so (spec 11.4.1): before the gate spends a minute.
       if (head?.publishedId !== undefined && input.confirmReplace !== true) return { ok: false, reason: 'confirm_required' };
-      const saved = await deps.drafts.saveOnto(input.storeId, head?.versionId, withSettings(shipped, settingsFor(input.choices)), {
+      const saved = await deps.drafts.saveOnto(input.storeId, head?.versionId, withSettings(shipped, settings), {
         source: 'starter',
         actorKind: 'owner',
         actorId: input.actor.id,
-        summary: input.starterId,
+        summary: preset === undefined ? input.starterId : presetHistoryLine(preset),
       });
       if (!saved.ok) {
         log('draft_moved', { storeId: input.storeId, starterId: input.starterId });

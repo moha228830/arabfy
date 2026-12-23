@@ -9,7 +9,7 @@
 import type { Actor } from '../../../../kernel/actor.ts';
 import type { GateProblem } from '../../domain/gate-types.ts';
 import type { ThemeEdit } from '../../domain/editor/edit.ts';
-import type { Provenance } from '../../domain/provenance.ts';
+import type { Provenance, VersionSource } from '../../domain/provenance.ts';
 import type { ThemeSource } from '../../domain/render-types.ts';
 import type { ThemeBinaries } from '../../domain/theme-binaries.ts';
 
@@ -60,6 +60,8 @@ export interface DraftSaveInput {
   readonly edit: ThemeEdit;
   /** The pictures the edit refers to, by `assets/<name>`: to be stored with the new version. */
   readonly uploads: ThemeBinaries;
+  /** How the version is recorded in the history; absent: an edit of the editor. A preset names itself here. */
+  readonly provenance?: { readonly source: VersionSource; readonly summary: string };
 }
 
 export type DraftSaveResult =

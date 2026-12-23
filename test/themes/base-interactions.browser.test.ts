@@ -19,6 +19,7 @@ async function themeFiles(): Promise<Record<string, string>> {
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !/\.(liquid|json|css|js)$/u.test(entry.name)) continue;
     const path = join(entry.parentPath, entry.name);
+    if (relative(dir, path).split(sep)[0] === 'presets') continue;
     files[relative(dir, path).split(sep).join('/')] = await readFile(path, 'utf8');
   }
   return withRail(files);

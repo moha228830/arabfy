@@ -2,6 +2,7 @@
 // named settings in `config/settings_data.json`, through this fixed list, and
 // reach nothing else. No choice is ever written into a template, a stylesheet
 // or a script. The settings are shown escaped by the engine.
+import { contrastOfLuminance, luminanceOf } from './colour.ts';
 import { STARTER_FONTS, type HexColour, type StarterChoices } from './starters.ts';
 
 const HEX = /^#[0-9a-f]{6}$/u;
@@ -14,22 +15,9 @@ const HOURS_MAX = 200;
 const LIGHT = '#ffffff';
 const DARK = '#161616';
 
-function luminance(hex: HexColour): number {
-  const channel = (at: number): number => {
-    const v = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
-
-function contrast(a: number, b: number): number {
-  const [hi, lo] = a >= b ? [a, b] : [b, a];
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 export function onColour(background: HexColour): typeof LIGHT | typeof DARK {
-  const l = luminance(background);
-  return contrast(1, l) >= contrast(luminance(DARK), l) ? LIGHT : DARK;
+  const l = luminanceOf(background);
+  return contrastOfLuminance(1, l) >= contrastOfLuminance(luminanceOf(DARK), l) ? LIGHT : DARK;
 }
 
 /** Markup brackets and control characters: never part of a name or of opening hours. */

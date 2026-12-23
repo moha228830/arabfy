@@ -37,6 +37,8 @@ export async function baseThemeFiles(): Promise<ThemeSource> {
   async function walk(dir: string): Promise<void> {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
+      // `presets/` at the root is the platform's data about the base theme, not a part of it.
+      if (entry.isDirectory() && dir === BASE_ROOT && entry.name === 'presets') continue;
       if (entry.isDirectory()) await walk(path);
       else if (/\.(liquid|json|css|js)$/u.test(entry.name)) files[relative(BASE_ROOT, path).split(sep).join('/')] = await readFile(path, 'utf8');
     }

@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import type { BrowserRun } from '../../src/modules/themes/application/gate/types.ts';
-import { STARTER_THEMES } from '../../src/modules/themes/domain/starter-catalog.ts';
+import { withPreset } from '../../src/modules/themes/application/presets.ts';
+import { loadPresets } from '../../src/modules/themes/infra/presets/folder-presets.ts';
 import type { Locale } from '../../src/modules/themes/domain/contract.ts';
 import { GATE_ORIGIN } from '../../src/modules/themes/infra/gate/csp.ts';
 import { serveGate } from '../../src/modules/themes/infra/gate/browser-serve.ts';
@@ -41,8 +42,11 @@ async function main(): Promise<void> {
   await pool.ready();
   const browser = await chromium.launch();
   try {
-    for (const starter of STARTER_THEMES) {
-      const theme = await readThemeDirectory(join(THEMES, starter.id));
+    // The ready themes a new store is offered are the presets of the base theme: each card is the real render of one.
+    const presets = await loadPresets({ themesDir: THEMES });
+    const base = await readThemeDirectory(join(THEMES, 'base'));
+    for (const starter of presets.list()) {
+      const theme = { ...base, files: withPreset(base.files, starter) };
       const versionId = `preview-${starter.id}`;
       for (const locale of ['ar', 'en'] as const satisfies readonly Locale[]) {
         const rendered = await pool.render({ themeVersionId: versionId, files: theme.files, template: 'index', locale, path: '/', query: {}, handle: undefined, data: { kind: 'sample' }, head: `<title>${starter.id}</title>` });

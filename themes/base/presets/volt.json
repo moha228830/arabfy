@@ -1,0 +1,192 @@
+{
+  "id": "volt",
+  "name": {
+    "ar": "فولت",
+    "en": "Volt"
+  },
+  "description": {
+    "ar": "فاتح بارد وأزرق واضح لمتاجر الإلكترونيات والأجهزة.",
+    "en": "A cool light look with a clear blue, for electronics and gadgets."
+  },
+  "category": "electronics",
+  "settings": {
+    "color_background": "#f4f6fb",
+    "color_surface": "#ffffff",
+    "color_text": "#0b1220",
+    "color_muted": "#52607a",
+    "color_primary": "#1f5eff",
+    "color_on_primary": "#ffffff",
+    "color_accent": "#c4271f",
+    "color_border": "#dbe2ef",
+    "font_body": "sans",
+    "font_heading": "sans",
+    "font_ar": "IBM Plex Sans Arabic",
+    "font_en": "Inter",
+    "font_heading_family": "auto",
+    "radius": "16",
+    "card_ratio": "1-1",
+    "elevation": "1",
+    "header_layout": "start"
+  },
+  "home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "settings": {
+          "layout": "duo",
+          "eyebrow": {
+            "ar": "وصل حديثًا",
+            "en": "Just landed"
+          },
+          "heading": {
+            "ar": "تقنية تناسب يومك",
+            "en": "Technology made for your day"
+          },
+          "text": {
+            "ar": "أجهزة وملحقات أصلية بضمان، وشحن سريع لباب بيتك.",
+            "en": "Genuine devices and accessories with a warranty, shipped fast to your door."
+          },
+          "button_label": {
+            "ar": "تسوّق الآن",
+            "en": "Shop now"
+          }
+        }
+      },
+      {
+        "id": "categories",
+        "type": "category-tiles",
+        "settings": {
+          "layout": "grid",
+          "count": 5,
+          "eyebrow": {
+            "ar": "التصنيفات",
+            "en": "Categories"
+          },
+          "heading": {
+            "ar": "ابحث بحسب القسم",
+            "en": "Browse by category"
+          }
+        }
+      },
+      {
+        "id": "latest",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 8,
+          "layout": "grid",
+          "eyebrow": {
+            "ar": "الأحدث",
+            "en": "Latest"
+          },
+          "heading": {
+            "ar": "أحدث المنتجات",
+            "en": "Latest products"
+          }
+        }
+      },
+      {
+        "id": "props",
+        "type": "value-props",
+        "settings": {
+          "heading": {
+            "ar": "اشترِ وأنت مطمئن",
+            "en": "Buy with confidence"
+          }
+        },
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "prop",
+            "settings": {
+              "icon": "shield",
+              "title": {
+                "ar": "ضمان رسمي",
+                "en": "Official warranty"
+              },
+              "text": {
+                "ar": "ضمان على كل جهاز.",
+                "en": "A warranty on every device."
+              }
+            }
+          },
+          {
+            "id": "p2",
+            "type": "prop",
+            "settings": {
+              "icon": "truck",
+              "title": {
+                "ar": "شحن سريع",
+                "en": "Fast shipping"
+              },
+              "text": {
+                "ar": "يصلك خلال أيام قليلة.",
+                "en": "Arrives within a few days."
+              }
+            }
+          },
+          {
+            "id": "p3",
+            "type": "prop",
+            "settings": {
+              "icon": "star",
+              "title": {
+                "ar": "منتجات أصلية",
+                "en": "Genuine products"
+              },
+              "text": {
+                "ar": "من الوكلاء المعتمدين فقط.",
+                "en": "From authorised dealers only."
+              }
+            }
+          },
+          {
+            "id": "p4",
+            "type": "prop",
+            "settings": {
+              "icon": "chat",
+              "title": {
+                "ar": "دعم فني",
+                "en": "Tech support"
+              },
+              "text": {
+                "ar": "اسألنا عبر واتساب.",
+                "en": "Ask us on WhatsApp."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "deals",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 6,
+          "layout": "rail",
+          "eyebrow": {
+            "ar": "عروض",
+            "en": "Deals"
+          },
+          "heading": {
+            "ar": "عروض الأسبوع",
+            "en": "This week's deals"
+          }
+        }
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "settings": {
+          "content_type": "faq"
+        }
+      },
+      {
+        "id": "contact",
+        "type": "contact-form",
+        "settings": {}
+      }
+    ]
+  }
+}

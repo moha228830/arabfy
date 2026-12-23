@@ -10,6 +10,8 @@ import { checkEdit, type ThemeEdit } from '../../domain/editor/edit.ts';
 import { summarizeChanges, type ChangeSummary } from '../../domain/editor/changes.ts';
 import { checkThemeImage } from '../../domain/editor/image.ts';
 import { buildEditorView, type EditorView } from '../../domain/editor/view.ts';
+import { presetCard, presetEdit, type PresetLibrary } from '../../domain/presets.ts';
+import { presetHistoryLine } from '../presets.ts';
 import type { GateProblem } from '../../domain/gate-types.ts';
 import type { VersionActorKind, VersionSource } from '../../domain/provenance.ts';
 import type { ApprovedSuggestions, DraftPublishResult, EditorBuildActivity, EditorFacts, EditorHead, EditorPreviewAddress, EditorSuggested, EditorSuggestions, ThemeEditorDraftPort, ThemeEditorHeads, ThemeEditorPreviews } from './ports.ts';
@@ -92,6 +94,10 @@ export interface ThemeEditor {
   history(actor: Actor): Promise<History>;
   restore(actor: Actor, input: { readonly versionId: string; readonly base: string }): Promise<SavedDraft>;
   changes(actor: Actor): Promise<ChangesView>;
+  /** The presets a store may apply (design system section 5), in the order they are shown. */
+  presets(actor: Actor): readonly ReturnType<typeof presetCard>[];
+  /** The preset's values as a new working draft on top of `base`: two files, through the same save as any edit. Never publishes. */
+  applyPreset(actor: Actor, input: { readonly base: string; readonly preset: string }): Promise<SavedDraft>;
 }
 
 export interface ThemeEditorDeps {
@@ -103,6 +109,8 @@ export interface ThemeEditorDeps {
   readonly draft?: ThemeEditorDraftPort;
   /** The AI's draft products and pages, to approve with the design. Absent: the window shows only the design. */
   readonly suggestions?: EditorSuggestions;
+  /** The presets of the base theme. Absent: the store cannot apply one. */
+  readonly presets?: PresetLibrary;
   /** The store's clock and its members' labels, for the history. Absent: the history is in UTC and names no one. */
   readonly facts?: EditorFacts;
 }
@@ -207,6 +215,28 @@ export function createThemeEditor(deps: ThemeEditorDeps): ThemeEditor {
       if (head.versionId !== input.base) throw new AppError('conflict', 'theme.draft_moved');
       const result = await port.restore(actor, input);
       if (!result.ok) throw result.reason === 'draft_moved' ? new AppError('conflict', 'theme.draft_moved') : new AppError('not_found', 'theme_editor.version_not_found');
+      return { versionId: result.versionId, status: result.status, problems: result.problems };
+    },
+
+    presets(actor) {
+      requireScope(actor, actor.storeId, 'read_themes');
+      return (deps.presets?.list() ?? []).map(presetCard);
+    },
+
+    async applyPreset(actor, input) {
+      const port = await changing(actor);
+      const preset = deps.presets?.get(input.preset);
+      if (preset === undefined) throw new AppError('not_found', 'theme_editor.preset_not_found');
+      const head = await headOf(actor.storeId);
+      // The cheap early refusal; the port compares again under the store's lock, which is the one that counts.
+      if (head.versionId !== input.base) throw new AppError('conflict', 'theme.draft_moved');
+      const edit = presetEdit(preset);
+      // A store whose design lacks a section or a setting the preset uses is told so, never half-written.
+      const problems = checkEdit(head.files, edit, { assets: new Set() });
+      if (problems.length > 0) throw new AppError('invalid', 'theme_editor.edit_invalid', { details: { problems } });
+      const provenance = { source: 'starter', summary: presetHistoryLine(preset) } as const;
+      const result = await port.saveDraft(actor, { storeId: actor.storeId, base: input.base, edit, uploads: {}, provenance });
+      if (!result.ok) throw new AppError('conflict', 'theme.draft_moved');
       return { versionId: result.versionId, status: result.status, problems: result.problems };
     },
 

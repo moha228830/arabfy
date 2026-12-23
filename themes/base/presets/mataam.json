@@ -1,0 +1,267 @@
+{
+  "id": "mataam",
+  "name": {
+    "ar": "مطعم",
+    "en": "Mataam"
+  },
+  "description": {
+    "ar": "كريمي وبنّي دافئ للمطاعم والمقاهي وطلبات التوصيل.",
+    "en": "A warm cream and brown look for restaurants, cafés and delivery."
+  },
+  "category": "restaurant",
+  "settings": {
+    "color_background": "#faf3e6",
+    "color_surface": "#f2e6d0",
+    "color_text": "#2b1c12",
+    "color_muted": "#66513f",
+    "color_primary": "#6a3d22",
+    "color_on_primary": "#fff8ee",
+    "color_accent": "#b3341b",
+    "color_border": "#e5d6bc",
+    "font_body": "sans",
+    "font_heading": "serif",
+    "font_ar": "Almarai",
+    "font_en": "Almarai",
+    "font_heading_family": "El Messiri",
+    "radius": "16",
+    "card_ratio": "1-1",
+    "elevation": "0",
+    "header_layout": "center"
+  },
+  "home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "settings": {
+          "layout": "overlay",
+          "eyebrow": {
+            "ar": "مطبخ مفتوح كل يوم",
+            "en": "Open every day"
+          },
+          "heading": {
+            "ar": "طعم البيت في كل لقمة",
+            "en": "The taste of home in every bite"
+          },
+          "text": {
+            "ar": "أطباق تُطبخ طازجة عند الطلب، وتصلك ساخنة أو تزورنا.",
+            "en": "Dishes cooked fresh to order, delivered hot or enjoyed with us."
+          },
+          "button_label": {
+            "ar": "اطلب الآن",
+            "en": "Order now"
+          },
+          "button2_label": {
+            "ar": "القائمة",
+            "en": "The menu"
+          }
+        }
+      },
+      {
+        "id": "strip",
+        "type": "announcement-marquee",
+        "settings": {},
+        "blocks": [
+          {
+            "id": "m1",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "توصيل ساخن",
+                "en": "Hot delivery"
+              }
+            }
+          },
+          {
+            "id": "m2",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "اطلب عبر واتساب",
+                "en": "Order on WhatsApp"
+              }
+            }
+          },
+          {
+            "id": "m3",
+            "type": "item",
+            "settings": {
+              "text": {
+                "ar": "حجز الطاولات",
+                "en": "Table booking"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "type": "category-tiles",
+        "settings": {
+          "layout": "grid",
+          "count": 4,
+          "eyebrow": {
+            "ar": "القائمة",
+            "en": "The menu"
+          },
+          "heading": {
+            "ar": "أقسام القائمة",
+            "en": "Menu sections"
+          }
+        }
+      },
+      {
+        "id": "dishes",
+        "type": "featured-collection",
+        "settings": {
+          "collection": "all",
+          "count": 8,
+          "layout": "grid",
+          "eyebrow": {
+            "ar": "الأطباق",
+            "en": "Dishes"
+          },
+          "heading": {
+            "ar": "أطباقنا المحبوبة",
+            "en": "Our favourite dishes"
+          }
+        }
+      },
+      {
+        "id": "story",
+        "type": "image-with-text",
+        "settings": {
+          "image_position": "end",
+          "eyebrow": {
+            "ar": "قصتنا",
+            "en": "Our story"
+          },
+          "heading": {
+            "ar": "وصفات تعلّمناها في البيت",
+            "en": "Recipes we learned at home"
+          },
+          "text": {
+            "ar": "نطبخ بمكوّنات طازجة نختارها كل صباح، ونقدّمها كما نحب أن تُقدَّم لضيوفنا.",
+            "en": "We cook with fresh ingredients chosen every morning and serve them the way we would for our own guests."
+          },
+          "button_label": {
+            "ar": "شاهد القائمة",
+            "en": "See the menu"
+          }
+        }
+      },
+      {
+        "id": "props",
+        "type": "value-props",
+        "settings": {
+          "heading": {
+            "ar": "لماذا نحن",
+            "en": "Why us"
+          }
+        },
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "prop",
+            "settings": {
+              "icon": "leaf",
+              "title": {
+                "ar": "مكوّنات طازجة",
+                "en": "Fresh ingredients"
+              },
+              "text": {
+                "ar": "نشتريها كل صباح.",
+                "en": "Bought every morning."
+              }
+            }
+          },
+          {
+            "id": "p2",
+            "type": "prop",
+            "settings": {
+              "icon": "clock",
+              "title": {
+                "ar": "سريع وساخن",
+                "en": "Quick and hot"
+              },
+              "text": {
+                "ar": "يصلك الطلب طازجًا.",
+                "en": "Your order arrives fresh."
+              }
+            }
+          },
+          {
+            "id": "p3",
+            "type": "prop",
+            "settings": {
+              "icon": "truck",
+              "title": {
+                "ar": "توصيل لباب بيتك",
+                "en": "Delivery to your door"
+              },
+              "text": {
+                "ar": "في منطقتك.",
+                "en": "Across your area."
+              }
+            }
+          },
+          {
+            "id": "p4",
+            "type": "prop",
+            "settings": {
+              "icon": "chat",
+              "title": {
+                "ar": "اطلب بسهولة",
+                "en": "Easy ordering"
+              },
+              "text": {
+                "ar": "عبر واتساب أو الموقع.",
+                "en": "On WhatsApp or the site."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "branches",
+        "type": "content-list",
+        "settings": {
+          "content_type": "branches",
+          "eyebrow": {
+            "ar": "زورونا",
+            "en": "Visit us"
+          },
+          "heading": {
+            "ar": "فروعنا وساعات العمل",
+            "en": "Branches and opening hours"
+          }
+        }
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "settings": {
+          "content_type": "faq"
+        }
+      },
+      {
+        "id": "contact",
+        "type": "contact-form",
+        "settings": {
+          "eyebrow": {
+            "ar": "احجز طاولة",
+            "en": "Book a table"
+          },
+          "heading": {
+            "ar": "احجز طاولتك",
+            "en": "Book your table"
+          },
+          "text": {
+            "ar": "اكتب اسمك ورقمك وموعدك وسنؤكد الحجز.",
+            "en": "Send your name, number and time, and we will confirm."
+          }
+        }
+      }
+    ]
+  }
+}

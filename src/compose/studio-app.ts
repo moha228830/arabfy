@@ -21,7 +21,7 @@ import { createJobDraftCleaner } from '../modules/studio/application/data/job-dr
 import type { ExtractRunner } from '../modules/studio/application/extract/index.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import { createToolAuditLog } from '../modules/studio/infra/tools/audit-log.ts';
-import { STARTER_FONTS, createEditorDraft, createStarters, type LiveSnapshots, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
+import { STARTER_FONTS, createEditorDraft, createStarters, type LiveSnapshots, type PresetLibrary, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
 import { createFolderCatalog, THEMES_DIR } from '../modules/themes/infra/starters/folder-catalog.ts';
 import type { RenderPool } from '../modules/themes/infra/render/index.ts';
 import { createStudioRuntime, type StudioSeams } from '../studio-runtime.ts';
@@ -55,6 +55,8 @@ export interface StudioInput {
   readonly funnel: FunnelRecorder;
   /** What a running build shows on the preview address (spec 11.8): the same object the storefront reads. */
   readonly live?: LiveSnapshots;
+  /** The presets of the base theme: the ready themes a new store is offered. */
+  readonly presets: PresetLibrary;
 }
 
 export interface ComposedStudio {
@@ -97,6 +99,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   });
   const starters = createStarters({
     catalog: createFolderCatalog({ dir: THEMES_DIR }),
+    presets: input.presets,
     drafts: runtime.drafts,
     log: (event, details) => logLine(`starter.${event}`, details),
   });
