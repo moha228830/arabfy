@@ -173,7 +173,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
-    merchantPage({ webRoot: WEB_ROOT, frameSources: [previewFrameSource(config.urls), "'self'"], platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }) }),
+    merchantPage({ webRoot: WEB_ROOT, urls: config.urls, frameSources: [previewFrameSource(config.urls), "'self'"], platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }) }),
     starterPreviews({ dir: PREVIEWS_ROOT, ids: presets.list().map((preset) => preset.id) }),
     // The store panel (spec 13.4), built by `pnpm build:panel` before the server starts.
     panelPage({ distRoot: PANEL_ROOT, mediaOrigin: mediaOrigin(config.urls), previewFrameSource: previewFrameSource(config.urls) }),

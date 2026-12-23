@@ -41,6 +41,25 @@ function directive(policy: string, name: string): string[] {
 }
 
 describe('the page', () => {
+  // The owner opened the builder on the admin's address and every store preview read «refused to connect»: a preview
+  // lets itself be framed by the platform's address only.
+  it("is not offered on the admin's host: its root goes to the admin page", async () => {
+    const urls = { platformDomain: 'platform.test', storesDomain: 'stores.test' };
+    const fx = await createFixture({ bare: true, extra: [merchantPage({ webRoot: WEB, urls })] });
+    try {
+      const get = (host: string, url: string) => fx.server.app.inject({ method: 'GET', url, headers: { host } });
+      for (const path of ['/', '/index.html']) {
+        const admin = await get('admin.platform.test', path);
+        expect([admin.statusCode, admin.headers.location]).toEqual([302, '/admin/']);
+      }
+      const platform = await get('platform.test', '/');
+      expect(platform.statusCode).toBe(200);
+      expect(platform.body).toContain('<html');
+    } finally {
+      await fx.server.close();
+    }
+  });
+
   it('is index.html as it is, at / and at /index.html', async () => {
     const { fx, get } = await serve(WEB);
     const file = await readFile(join(WEB, 'index.html'), 'utf8');

@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyReply } from 'fastify';
+import { classifyHost, normalizeHostHeader, type HostConfig } from '../../../kernel/http/hosts.ts';
 import { sendPacked } from '../../../kernel/http/packed-files.ts';
 import type { RoutePlugin } from '../../../kernel/http/routes.ts';
 import { brandedPage, pagePolicy } from '../application/page-policy.ts';
@@ -24,6 +25,12 @@ export interface MerchantPageOptions {
    * font samples from it, which the page's policy (font-src 'self') allows and an outside font host it does not.
    */
   readonly platformFonts?: { read(file: string): Promise<{ readonly body: Buffer; readonly contentType: string } | undefined> };
+  /**
+   * The platform's host names. With them, the admin's host does not offer the builder: a store's preview lets itself
+   * be framed by the platform's own address only, so a builder opened on the admin's address shows every preview as
+   * «refused to connect». The admin's root goes to the admin page instead.
+   */
+  readonly urls?: HostConfig;
 }
 
 interface Served {
@@ -135,7 +142,10 @@ export function merchantPage(options: MerchantPageOptions): RoutePlugin {
     const policy = pagePolicy(html, options.frameSources === undefined ? {} : { frameSources: options.frameSources });
     const pageHeaders = { 'content-security-policy': policy, 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
     for (const path of ['/', '/index.html']) {
-      routes.get(path, { kind: 'public' }, ({ request, reply }) => sendPacked(reply, request, page, pageHeaders));
+      routes.get(path, { kind: 'public' }, ({ request, reply }) => {
+        const onAdmin = options.urls !== undefined && classifyHost(normalizeHostHeader(request.headers.host), options.urls).kind === 'admin';
+        return onAdmin ? reply.code(302).header('location', '/admin/').header('cache-control', 'no-store').send() : sendPacked(reply, request, page, pageHeaders);
+      });
     }
     for (const [from, to] of Object.entries(MOVED)) {
       routes.get(from, { kind: 'public' }, ({ request, reply }) => {
