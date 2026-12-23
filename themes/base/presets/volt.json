@@ -180,10 +180,47 @@
         }
       },
       {
+        "id": "note",
+        "type": "rich-text",
+        "settings": {
+          "align": "start",
+          "eyebrow": {
+            "ar": "لماذا نحن",
+            "en": "Why us"
+          },
+          "heading": {
+            "ar": "أصلي بضمان، أو لا نبيعه",
+            "en": "Genuine with a warranty, or we do not sell it"
+          },
+          "text": {
+            "ar": "كل جهاز يصلك مغلقًا من مصدره، ومعه ضمانه وفاتورته.",
+            "en": "Every device arrives sealed from its source, with its warranty and invoice."
+          },
+          "button_label": {
+            "ar": "كل المنتجات",
+            "en": "All products"
+          }
+        }
+      },
+      {
         "id": "faq",
         "type": "faq",
         "settings": {
           "content_type": "faq"
+        }
+      },
+      {
+        "id": "news",
+        "type": "newsletter",
+        "settings": {
+          "heading": {
+            "ar": "عروض تصلك أولًا",
+            "en": "Offers that reach you first"
+          },
+          "text": {
+            "ar": "التخفيضات والأجهزة الجديدة في بريدك.",
+            "en": "Sales and new devices in your inbox."
+          }
         }
       },
       {

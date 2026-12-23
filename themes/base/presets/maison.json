@@ -123,9 +123,8 @@
       },
       {
         "id": "story",
-        "type": "image-with-text",
+        "type": "brand-story",
         "settings": {
-          "image_position": "end",
           "eyebrow": {
             "ar": "حكاية العلامة",
             "en": "The house story"
@@ -137,10 +136,6 @@
           "text": {
             "ar": "نختار كل مكوّن من مصدره ونمزجه بيد خبير، فيصلك عطر بهوية لا تتكرر.",
             "en": "We choose every ingredient at its source and blend it by hand, so you receive a scent with a character of its own."
-          },
-          "button_label": {
-            "ar": "تصفّح التصنيفات",
-            "en": "Browse collections"
           }
         }
       },
@@ -254,6 +249,20 @@
         "type": "faq",
         "settings": {
           "content_type": "faq"
+        }
+      },
+      {
+        "id": "news",
+        "type": "newsletter",
+        "settings": {
+          "heading": {
+            "ar": "رسائل الدار",
+            "en": "Letters from the house"
+          },
+          "text": {
+            "ar": "إصدارات جديدة وعروض خاصة، مرة في الشهر.",
+            "en": "New releases and private offers, once a month."
+          }
         }
       },
       {

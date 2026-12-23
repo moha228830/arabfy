@@ -271,6 +271,8 @@ body[data-radius="0"]:has(main > .section-hero:first-child .hero--overlay) .head
 .hero--duo .hero__card--side { margin-block-start: var(--s-8); aspect-ratio: 3 / 4; }
 @media (min-width: 56.25rem) {
   .hero--split .hero__inner, .hero--duo .hero__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-8); min-block-size: min(46rem, 80svh); }
+  /* Two pictures side by side are shorter than one: the hero is as tall as they are, with no empty band above and below. */
+  .hero--duo .hero__inner { min-block-size: 0; padding-block: var(--s-7) var(--s-5); }
 }
 
 /* Marquee strip */

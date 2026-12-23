@@ -129,9 +129,8 @@
       },
       {
         "id": "story",
-        "type": "image-with-text",
+        "type": "brand-story",
         "settings": {
-          "image_position": "end",
           "eyebrow": {
             "ar": "قصتنا",
             "en": "Our story"
@@ -143,10 +142,6 @@
           "text": {
             "ar": "نطبخ بمكوّنات طازجة نختارها كل صباح، ونقدّمها كما نحب أن تُقدَّم لضيوفنا.",
             "en": "We cook with fresh ingredients chosen every morning and serve them the way we would for our own guests."
-          },
-          "button_label": {
-            "ar": "شاهد القائمة",
-            "en": "See the menu"
           }
         }
       },
@@ -223,8 +218,8 @@
         ]
       },
       {
-        "id": "branches",
-        "type": "content-list",
+        "id": "visit",
+        "type": "map-hours",
         "settings": {
           "content_type": "branches",
           "eyebrow": {
