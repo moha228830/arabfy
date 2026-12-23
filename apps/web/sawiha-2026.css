@@ -821,6 +821,23 @@ button.avatar:hover{filter:brightness(1.06)}
 .sanono-form-head h2{margin:.2rem 0}.sanono-form-head p{margin:0 0 .4rem;color:var(--ink-soft)}
 .sanono-set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:0;padding:1rem 0 0;border:0;border-top:1px solid var(--rule)}
 .sanono-set legend{padding:0 0 .6rem;font-weight:800}
+.sanono-fold{margin-top:.8rem;border:1px solid var(--rule);border-radius:16px;background:color-mix(in srgb,var(--ink) 2%,transparent)}
+.sanono-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:3.4rem;padding:.7rem 1rem;cursor:pointer;list-style:none;border-radius:16px}
+.sanono-fold>summary::-webkit-details-marker{display:none}
+.sanono-fold>summary:focus-visible{outline:2px solid var(--accent,var(--ink));outline-offset:2px}
+.sanono-fold>summary span{display:flex;flex-direction:column;gap:.15rem;min-width:0}.sanono-fold>summary small{color:var(--ink-soft);font-weight:500;font-size:.82rem}
+.sanono-fold>summary em{flex:none;display:inline-flex;align-items:center;gap:.4rem;font-style:normal;font-size:.78rem;font-weight:700;color:var(--ink-soft)}
+.sanono-fold>summary em::after{content:"";width:.5rem;height:.5rem;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.sanono-fold[open]>summary em::after{transform:rotate(-135deg)}
+.sanono-fold>.sanono-set{border-top:1px solid var(--rule);padding:1rem}
+.sanono-sheet{position:relative}
+.sanono-busy{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;padding:1.5rem;text-align:center;border-radius:inherit;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(3px)}
+.sanono-busy.hidden{display:none}.sanono-busy strong{font-size:1.15rem}.sanono-busy small{max-width:22rem;color:var(--ink-soft)}
+.sanono-waiting{overflow:hidden}
+.sanono-set>.sanono-wide{grid-column:1/-1}
+.sanono-form-head+.sanono-set{border-top:0;padding-top:.3rem}
+.sanono-sheet .sanono-form-foot{position:sticky;bottom:0;z-index:2;padding-bottom:.4rem;background:var(--panel);box-shadow:0 3rem 0 var(--panel)}
+@media(prefers-reduced-motion:reduce){.sanono-fold>summary em::after{transition:none}}
 .sanono-field{display:flex;flex-direction:column;gap:.35rem;min-width:0;font-weight:700;font-size:.9rem}
 .sanono-field input{min-height:2.85rem;font-weight:400}.sanono-field small{color:var(--ink-faint);font-weight:500}
 .sanono-set>.sanono-field:has(.sanono-choices){grid-column:1/-1}

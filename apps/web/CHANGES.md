@@ -46,3 +46,12 @@ The start form drew its font samples from fonts.googleapis.com, which the page p
 
 - `index.html` — a project whose first build failed no longer spins on «يُحمَّل مشروعك…». `stageWaitWords` takes a third argument, the `failure` that `/state` now sends beside `built`: the stage shows a mark (not the ring), «تعذّر بناء موقعك», the reason and a «أعد المحاولة» button that sends the same request again through `send` (`retryRequest`); `setPublishStanding` takes `built` and disables «نشر», with the reason as its title, while nothing was built successfully.
 - `i18n/page-screens-2.js` — the English of the four new sentences (the failed stage, the two pill labels the server now sends short, the publish button's reason).
+
+## The start form opens on the theme's own colours and fonts (M16, design system section 5)
+
+- `index.html` — `sanonoColours` takes the theme's `look` (from its card in `GET /api/sanono`): the first swatch is «ألوان التصميم», chosen to begin with, and `read()` answers `theme` while it stays chosen; the logo's colours are offered and no longer taken by themselves over a designed look. Each font row begins with «خط التصميم», drawn in the theme's own font, and sends `theme`. A theme whose card has no `look` gets the form nobel has. The server applies what the merchant changes and fits each colour to the theme's page so it stays readable (`src/modules/themes/domain/preset-look.ts`).
+- `i18n/page-sanono.js` — the English of «ألوان التصميم» and «خط التصميم».
+- `index.html` — the start form asks for what a store needs and folds the rest (owner, 2026-12-23): «بيانات متجرك» (name, country, WhatsApp) is open; the logo, colours and fonts, and the English name, hours and language, are two folded parts marked «اختياري». The dashboard e-mail and password are no longer asked (the server never read them: the signed-in account is the store's login), nor is the Snoonu link (Arabfy is for every merchant); the sentence after a start says that. While the start is on its way the form shows a ring and «نجهّز متجرك…» over itself and takes no second press; a refusal takes it away and scrolls to the reason.
+- `sawiha-2026.css` — the folded parts of the start form (`.sanono-fold`) and its waiting layer (`.sanono-busy`).
+- `i18n/page-sanono.js` — the English of the start form's new sentences.
+
