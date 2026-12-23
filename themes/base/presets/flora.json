@@ -128,8 +128,31 @@
         }
       },
       {
-        "id": "about",
-        "type": "image-with-text",
+        "id": "occasions",
+        "type": "rich-text",
+        "settings": {
+          "align": "center",
+          "eyebrow": {
+            "ar": "مناسباتك",
+            "en": "Your occasions"
+          },
+          "heading": {
+            "ar": "مولود، تخرّج، أو بلا مناسبة",
+            "en": "A birth, a graduation, or no reason at all"
+          },
+          "text": {
+            "ar": "أخبرنا بالمناسبة ونرتّب لك باقة تليق بها، مع بطاقة بكلماتك.",
+            "en": "Tell us the occasion and we arrange a bouquet to suit it, with a card in your words."
+          },
+          "button_label": {
+            "ar": "اختر باقتك",
+            "en": "Choose your bouquet"
+          }
+        }
+      },
+      {
+        "id": "editorial",
+        "type": "editorial-split",
         "settings": {
           "image_position": "start",
           "eyebrow": {
@@ -227,6 +250,20 @@
         "type": "faq",
         "settings": {
           "content_type": "faq"
+        }
+      },
+      {
+        "id": "news",
+        "type": "newsletter",
+        "settings": {
+          "heading": {
+            "ar": "ورد في بريدك",
+            "en": "Flowers in your inbox"
+          },
+          "text": {
+            "ar": "باقات الموسم وعروض المناسبات.",
+            "en": "Seasonal bouquets and occasion offers."
+          }
         }
       },
       {
