@@ -5676,10 +5676,12 @@ function sanonoLogoColours(image) {
  * The colours row: «من شعارك» once a logo is chosen, the offered pairs, and «لون مخصص» with two pickers; a small
  * storefront under them draws the choice live. `read()` is what the server takes: a pair's id, or `{brand, accent}`.
  */
-function sanonoColours(storeName) {
-  let mode = 'preset';
+function sanonoColours(storeName, look) {
+  // A theme that has a designed look of its own (`look`, from its card) opens on that look, and `read()` says `theme`
+  // while the merchant keeps it; a choice the merchant makes is sent as before and the server fits it to the theme.
+  let mode = look ? 'theme' : 'preset';
   let preset = SANONO_PALETTES[0];
-  let own = { brand: preset.a, accent: preset.b };
+  let own = look ? { brand: look.brand, accent: look.accent } : { brand: preset.a, accent: preset.b };
   let fromLogo;
   let touched = false;
   const box = document.createElement('div');
@@ -5717,6 +5719,11 @@ function sanonoColours(storeName) {
     button.dataset.palette = one.id;
     return button;
   });
+  const themeButton = look ? choice('sanono-swatch-theme', 'ألوان التصميم', () => {
+    mode = 'theme';
+    own = { brand: look.brand, accent: look.accent };
+  }) : undefined;
+  if (themeButton) themeButton.append(...swatch(look.brand, look.accent));
   const logoButton = choice('sanono-swatch-logo hidden', 'من شعارك', () => {
     mode = 'logo';
     own = { ...fromLogo };
@@ -5725,7 +5732,7 @@ function sanonoColours(storeName) {
     mode = 'custom';
   });
   customButton.append(Object.assign(document.createElement('span'), { className: 'sanono-wheel' }));
-  group.append(logoButton, ...presetButtons, customButton);
+  group.append(...(themeButton ? [themeButton] : []), logoButton, ...presetButtons, customButton);
 
   const picker = (name, key) => {
     const wrap = document.createElement('label');
@@ -5774,15 +5781,17 @@ function sanonoColours(storeName) {
   preview.append(bar, body);
 
   const current = () => (mode === 'preset' ? { brand: preset.a, accent: preset.b } : own);
+  const resting = () => mode === 'preset' || mode === 'theme';
   function draw() {
     const { brand, accent } = current();
     for (const button of buttons) {
       const on = button === customButton ? mode === 'custom'
+        : button === themeButton ? mode === 'theme'
         : button === logoButton ? mode === 'logo'
         : mode === 'preset' && button.dataset.palette === preset.id;
       button.setAttribute('aria-checked', String(on));
     }
-    pickerRow.classList.toggle('hidden', mode === 'preset');
+    pickerRow.classList.toggle('hidden', resting());
     for (const one of pickers) {
       one.colour.value = own[one.key];
       if (document.activeElement !== one.code) one.code.value = own[one.key];
@@ -5805,14 +5814,18 @@ function sanonoColours(storeName) {
       fromLogo = image ? sanonoLogoColours(image) : undefined;
       logoButton.replaceChildren(...(fromLogo ? swatch(fromLogo.brand, fromLogo.accent) : []));
       logoButton.classList.toggle('hidden', fromLogo === undefined);
-      if (fromLogo && !touched) {
+      // A designed look stays the choice until the merchant picks the logo's colours himself.
+      if (fromLogo && !touched && !look) {
         mode = 'logo';
         own = { ...fromLogo };
       }
-      if (!fromLogo && mode === 'logo') mode = 'preset';
+      if (!fromLogo && mode === 'logo') {
+        mode = look ? 'theme' : 'preset';
+        if (look) own = { brand: look.brand, accent: look.accent };
+      }
       draw();
     },
-    read: () => (mode === 'preset' ? preset.id : { brand: own.brand, accent: own.accent }),
+    read: () => (mode === 'theme' ? 'theme' : mode === 'preset' ? preset.id : { brand: own.brand, accent: own.accent }),
   };
 }
 
@@ -5861,10 +5874,7 @@ function openSanonoForm(theme) {
       country.append(option);
     }
     const whatsapp = input({ type: 'tel', dir: 'ltr', autocomplete: 'tel', required: true });
-    const snoonu = input({ type: 'url', dir: 'ltr', placeholder: 'https://snoonu.com/…', maxLength: 300 });
     const hours = input({ maxLength: 80 });
-    const email = input({ type: 'email', dir: 'ltr', autocomplete: 'email', required: true, maxLength: 254 });
-    const password = input({ type: 'password', autocomplete: 'new-password', minLength: 10, required: true, maxLength: 128 });
     // The browser's own file control speaks the browser's language; this one is a button in the page's, with the
     // chosen logo shown beside it.
     const logo = input({ type: 'file', accept: 'image/png,image/jpeg,image/webp', className: 'sanono-file' });
@@ -5893,7 +5903,7 @@ function openSanonoForm(theme) {
       };
       reader.readAsDataURL(file);
     };
-    const palette = sanonoColours(() => nameAr.value);
+    const palette = sanonoColours(() => nameAr.value, theme.look);
     nameAr.addEventListener('input', () => palette.redraw());
     const language = sanonoChoices('لغة الموقع الافتراضية', ['ar', 'en'], UI_ENGLISH ? 'en' : 'ar', (button, one) => {
       button.textContent = one === 'ar' ? 'العربية' : 'English';
@@ -5904,11 +5914,15 @@ function openSanonoForm(theme) {
       if (ltr) shown.dir = 'ltr';
       // A sample of the font, not a sentence of the interface: it stays as written in either language.
       shown.setAttribute('translate', 'no');
-      shown.style.fontFamily = `'${family}', sans-serif`;
-      button.append(shown, Object.assign(document.createElement('small'), { textContent: family }));
+      // `theme` is the theme's own font: its sample is drawn in that font, and the server keeps the theme's choice.
+      const own = family === 'theme';
+      shown.style.fontFamily = `'${own ? (ltr ? theme.look.fontEn : theme.look.fontAr) : family}', sans-serif`;
+      const label = Object.assign(document.createElement('small'), { textContent: own ? 'خط التصميم' : family });
+      button.append(shown, label);
     };
-    const fontAr = sanonoChoices('الخط العربي', SANONO_FONTS_AR, SANONO_FONTS_AR[0], fontCard('أهلًا بكم في متجرنا', false));
-    const fontEn = sanonoChoices('الخط الإنجليزي', SANONO_FONTS_EN, SANONO_FONTS_EN[0], fontCard('Welcome to our store', true));
+    const fontsOf = (list) => (theme.look ? ['theme', ...list] : list);
+    const fontAr = sanonoChoices('الخط العربي', fontsOf(SANONO_FONTS_AR), fontsOf(SANONO_FONTS_AR)[0], fontCard('أهلًا بكم في متجرنا', false));
+    const fontEn = sanonoChoices('الخط الإنجليزي', fontsOf(SANONO_FONTS_EN), fontsOf(SANONO_FONTS_EN)[0], fontCard('Welcome to our store', true));
     // The samples are drawn in their own fonts, loaded for this form only, from the platform's own font folder.
     if (!document.getElementById('sanono-fonts')) {
       const families = [...SANONO_FONTS_AR, ...SANONO_FONTS_EN].filter((one, index, all) => all.indexOf(one) === index);
@@ -5922,14 +5936,43 @@ function openSanonoForm(theme) {
     head.className = 'sanono-form-head';
     head.append(
       Object.assign(document.createElement('span'), { className: 'hero-kicker', textContent: sanonoWord(theme.name) }),
-      Object.assign(document.createElement('h2'), { textContent: 'إعدادات موقعك الأولية' }),
-      Object.assign(document.createElement('p'), { textContent: 'تظهر في موقعك فورًا، وتعدّلها لاحقًا من لوحة التحكم.' }),
+      Object.assign(document.createElement('h2'), { textContent: 'ابدأ متجرك' }),
+      Object.assign(document.createElement('p'), { textContent: 'ثلاث خانات تكفي للبدء. كل ما عداها اختياري وتعدّله لاحقًا من لوحة التحكم.' }),
     );
     const section = (title, ...children) => {
       const set = document.createElement('fieldset');
       set.className = 'sanono-set';
       set.append(Object.assign(document.createElement('legend'), { textContent: title }), ...children);
       return set;
+    };
+    // What is not needed to start, folded: its name, a line saying what is inside, and «اختياري».
+    const fold = (title, hint, ...children) => {
+      const box = Object.assign(document.createElement('details'), { className: 'sanono-fold' });
+      const summary = document.createElement('summary');
+      const words = document.createElement('span');
+      words.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('small'), { textContent: hint }));
+      summary.append(words, Object.assign(document.createElement('em'), { textContent: 'اختياري' }));
+      const body = Object.assign(document.createElement('div'), { className: 'sanono-set' });
+      body.append(...children);
+      box.append(summary, body);
+      return box;
+    };
+    // Starting copies the theme and checks it, which can take up to a minute: the form says so over itself and takes no second press.
+    const busy = Object.assign(document.createElement('div'), { className: 'sanono-busy hidden' });
+    busy.setAttribute('role', 'status');
+    busy.append(
+      Object.assign(document.createElement('span'), { className: 'busy-ring' }),
+      Object.assign(document.createElement('strong'), { textContent: 'نجهّز متجرك…' }),
+      Object.assign(document.createElement('small'), { textContent: 'ننسخ التصميم باسمك ونفحصه. قد يستغرق ذلك حتى دقيقة، فلا تغلق الصفحة.' }),
+    );
+    const waiting = (on) => {
+      busy.classList.toggle('hidden', !on);
+      // The layer lies over the sheet's own box, which scrolls: at the top, and held there, it covers all that is seen.
+      if (on) sheet.scrollTop = 0;
+      sheet.classList.toggle('sanono-waiting', on);
+      sheet.setAttribute('aria-busy', String(on));
+      confirm.disabled = on;
+      cancel.disabled = on;
     };
     const error = Object.assign(document.createElement('p'), { className: 'sanono-error' });
     error.setAttribute('role', 'alert');
@@ -5943,10 +5986,10 @@ function openSanonoForm(theme) {
     confirm.onclick = async () => {
       if (short) { closeModal(); void openPointsDialog(); return; }
       error.textContent = '';
-      for (const field of [nameAr, whatsapp, email, password]) {
+      for (const field of [nameAr, whatsapp]) {
         if (!field.reportValidity()) return;
       }
-      confirm.disabled = true;
+      waiting(true);
       try {
         const answer = await api(`/api/sanono/${encodeURIComponent(theme.id)}/start`, {
           method: 'POST',
@@ -5958,20 +6001,21 @@ function openSanonoForm(theme) {
             defaultLanguage: language.read(),
             country: country.value,
             whatsapp: whatsapp.value,
-            ...(snoonu.value.trim() ? { snoonuUrl: snoonu.value.trim() } : {}),
             ...(hours.value.trim() ? { hours: { ar: hours.value.trim() } } : {}),
-            owner: { email: email.value.trim(), password: password.value },
             ...(logoData ? { logo: logoData } : {}),
           },
         });
         closeModal();
         await Promise.all([loadProjects(), loadPoints()]);
         await openProject(answer.project.projectId, answer.project.name);
-        toast('نُسخ الثيم باسمك. رابط لوحة التحكم وإيميلك في «الحسابات»، وكلمة المرور هي التي اخترتها.');
+        toast('متجرك جاهز. تدخل لوحة التحكم بحسابك هذا نفسه.');
       } catch (e) {
-        confirm.disabled = false;
+        waiting(false);
         if (e?.status === 409) await loadSanono().then(renderSanono);
-        if (!offerPoints(e)) error.textContent = e.message;
+        if (!offerPoints(e)) {
+          error.textContent = e.message;
+          error.scrollIntoView({ block: 'nearest' });
+        }
       }
     };
     const foot = document.createElement('div');
@@ -5985,11 +6029,12 @@ function openSanonoForm(theme) {
 
     sheet.append(
       head,
-      section('هوية المتجر', sanonoField('اسم المتجر', nameAr), sanonoField('الاسم بالإنجليزية', nameEn, 'اختياري'), sanonoField('الشعار', logoPick, 'PNG أو JPG أو WebP، حتى ١ ميجا'), palette.box),
-      section('اللغة والخطوط', language.box, fontAr.box, fontEn.box),
-      section('الدولة والتواصل', sanonoField('الدولة', country, 'تحدّد عملة المتجر ومفتاح الهاتف'), sanonoField('واتساب', whatsapp), sanonoField('رابط متجرك على سنونو', snoonu, 'اختياري'), sanonoField('ساعات العمل', hours, 'اختياري')),
-      section('دخول لوحة التحكم', sanonoField('الإيميل', email), sanonoField('كلمة المرور', password, '١٠ أحرف على الأقل')),
-      error, foot,
+      section('بيانات متجرك', Object.assign(sanonoField('اسم المتجر', nameAr), { className: 'sanono-field sanono-wide' }), sanonoField('الدولة', country, 'تحدّد عملة المتجر ومفتاح الهاتف'), sanonoField('واتساب', whatsapp)),
+      fold('الشعار والألوان والخطوط', theme.look ? 'يبدأ متجرك بألوان هذا التصميم وخطوطه. غيّرها هنا إن أردت.' : 'شعارك وألوان متجرك وخطوطه.',
+        sanonoField('الشعار', logoPick, 'PNG أو JPG أو WebP، حتى ١ ميجا'), palette.box, fontAr.box, fontEn.box),
+      fold('تفاصيل إضافية', 'الاسم بالإنجليزية، لغة الموقع وساعات العمل.',
+        sanonoField('الاسم بالإنجليزية', nameEn), sanonoField('ساعات العمل', hours), language.box),
+      error, foot, busy,
     );
     nameAr.focus();
   });
