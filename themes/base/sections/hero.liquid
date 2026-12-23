@@ -25,7 +25,7 @@
           <span>{{ section.settings.button_label | default: button_default }}</span>{% render 'icon', name: 'arrow' %}
         </a>
         {%- if section.settings.button2_label != blank -%}
-          <a class="button button--secondary button--on-media" href="{{ section.settings.button2_link | default: routes.collections_url }}">{{ section.settings.button2_label }}</a>
+          <a class="button button--secondary{% if layout == 'overlay' %} button--on-media{% endif %}" href="{{ section.settings.button2_link | default: routes.collections_url }}">{{ section.settings.button2_label }}</a>
         {%- endif -%}
       </div>
     </div>

@@ -50,6 +50,10 @@
           "button_label": {
             "ar": "تسوّق الآن",
             "en": "Shop now"
+          },
+          "button2_label": {
+            "ar": "كل التصنيفات",
+            "en": "All collections"
           }
         }
       },

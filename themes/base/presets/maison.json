@@ -50,6 +50,10 @@
           "button_label": {
             "ar": "اكتشف المجموعة",
             "en": "Discover the collection"
+          },
+          "button2_label": {
+            "ar": "كل التصنيفات",
+            "en": "All collections"
           }
         }
       },
