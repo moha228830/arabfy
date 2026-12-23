@@ -47,7 +47,7 @@ jobs:
       - name: Install, typecheck, lint, gates and tests
         run: >-
           docker compose run --rm dev sh -c
-          "CI=true pnpm install --frozen-lockfile && pnpm build:panel && pnpm typecheck && pnpm lint && pnpm gates && pnpm test"
+          "CI=true pnpm install --frozen-lockfile && pnpm build:panel && pnpm build:admin && pnpm typecheck && pnpm lint && pnpm gates && pnpm test"
       - name: Leave nothing behind
         if: always()
         run: docker compose down -v
