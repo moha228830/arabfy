@@ -83,15 +83,13 @@ describe('UI-3: a merchant opens a store and a shopper’s order is confirmed', 
   it('starts a store from a ready theme through the page’s form, and lands in its editor', async () => {
     await merchant.click('#home-all-templates');
     await merchant.waitForSelector('#view-sanono:not(.hidden)');
-    const card = merchant.locator('.sanono-card.sanono-live', { has: merchant.getByRole('heading', { name: 'الأساسي' }) });
+    const card = merchant.locator('.sanono-card.sanono-live', { has: merchant.getByRole('heading', { name: 'سوق' }) });
     await card.getByRole('button', { name: 'ابدأ', exact: true }).click();
-    await merchant.getByRole('heading', { name: 'إعدادات موقعك الأولية' }).waitFor();
+    await merchant.getByRole('heading', { name: 'ابدأ متجرك' }).waitFor();
     const sheet = merchant.locator('.sanono-sheet');
     await sheet.getByLabel('اسم المتجر').fill(STORE_NAME);
     await sheet.getByLabel('الدولة').selectOption('SA');
     await sheet.getByLabel('واتساب', { exact: true }).fill('0501234567');
-    await sheet.getByLabel('الإيميل').fill(EMAIL);
-    await sheet.getByLabel('كلمة المرور').fill(PASSWORD);
     await sheet.getByRole('button', { name: 'استخدم مجانًا' }).click();
     await merchant.waitForURL(/#\/p\/[0-9a-f-]{36}/u);
     storeId = /#\/p\/([0-9a-f-]{36})/u.exec(merchant.url())?.[1] ?? '';
@@ -150,8 +148,12 @@ describe('UI-3: a merchant opens a store and a shopper’s order is confirmed', 
   it('lets the shopper open the product and put it in the cart', async () => {
     await shopper.goto(`${storeOrigin}/products/${PRODUCT_HANDLE}`);
     await shopper.getByRole('heading', { name: PRODUCT_TITLE_AR }).waitFor();
-    expect(await shopper.locator('[data-price-now]').innerText()).toContain('45');
+    expect(await shopper.locator('.price__now[data-price-now]').innerText()).toContain('45');
     await shopper.getByRole('button', { name: 'أضف إلى السلة' }).click();
+    // The product stays on screen and the cart opens beside it (design system section 3); the cart page is one press away.
+    await shopper.waitForSelector('#cart-drawer.is-open');
+    expect(await shopper.locator('#cart-drawer .line__name').innerText()).toContain(PRODUCT_TITLE_AR);
+    await shopper.locator('#cart-drawer').getByRole('link', { name: 'عرض السلة' }).click();
     await shopper.waitForURL(/\/cart/u);
     await shopper.getByRole('heading', { name: 'سلتك' }).waitFor();
     expect(await shopper.locator('.cart__items').innerText()).toContain(PRODUCT_TITLE_AR);

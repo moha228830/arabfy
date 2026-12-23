@@ -205,7 +205,7 @@ describe('the checkout host in the same browser', () => {
     problems.length = 0;
     expect(await own.locator('h1').innerText()).toBe('Checkout');
     // The stylesheet came from the host itself and applied: the button is the page's colour, not the browser's.
-    expect(await own.locator('button[value=place]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(91, 42, 60)');
+    expect(await own.locator('button[value=place]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(12, 90, 73)');
     await own.fill('#f-name', 'Saad');
     await own.fill('#f-phone', '0512345679');
     await own.fill('#f-city', 'Riyadh');

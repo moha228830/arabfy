@@ -271,8 +271,9 @@ function templatesOf(theme: string): string[] {
 
 function themeScreens(): Screen[] {
   const out: Screen[] = [];
-  for (const theme of themeFolders()) {
-    for (const template of templatesOf(theme)) {
+  // Every look a new store is offered is the base theme under a preset (design system section 5): its templates, drawn in each.
+  for (const theme of THEMES) {
+    for (const template of templatesOf('base')) {
       const path = TEMPLATE_PATH[template];
       out.push({
         id: `theme:${theme}:${template}`,
@@ -420,11 +421,11 @@ export function coverageProblems(): string[] {
   const nobelSteps = new Set([...html.matchAll(/id="step-([a-z-]+)"/gu)].map((m) => m[1] ?? ''));
   for (const step of nobelSteps) if (!['credentials', 'recover', 'codes'].includes(step)) problems.push(`nobel page sign-in step "${step}" is not swept`);
 
-  for (const theme of themeFolders()) {
-    for (const template of templatesOf(theme)) if (TEMPLATE_PATH[template] === undefined) problems.push(`theme ${theme}: template "${template}" has no address in the sweep`);
-    if (!(THEMES as readonly string[]).includes(theme)) problems.push(`theme "${theme}" has no store in the world`);
-  }
-  const themeTemplates = new Set(themeFolders().flatMap(templatesOf));
+  // The base theme is what every new store is drawn with; `boutique` and `restaurant` stay in the folder for the stores
+  // already live on them and are no longer offered (design system section 5): their own tests draw them.
+  for (const template of templatesOf('base')) if (TEMPLATE_PATH[template] === undefined) problems.push(`template "${template}" has no address in the sweep`);
+  for (const theme of themeFolders()) if (!['base', 'boutique', 'restaurant'].includes(theme)) problems.push(`theme folder "${theme}" is not swept`);
+  const themeTemplates = new Set(templatesOf('base'));
   for (const wanted of ['index', 'product', 'collection', 'cart', 'search', 'page', '404']) if (!themeTemplates.has(wanted)) problems.push(`no theme has the template "${wanted}"`);
   return problems;
 }

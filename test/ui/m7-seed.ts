@@ -45,15 +45,13 @@ export async function seedMerchant(arabfy: Arabfy, browser: Browser, email: stri
 
   await merchant.click('#home-all-templates');
   await merchant.waitForSelector('#view-sanono:not(.hidden)');
-  const card = merchant.locator('.sanono-card.sanono-live', { has: merchant.getByRole('heading', { name: 'الأساسي' }) });
+  const card = merchant.locator('.sanono-card.sanono-live', { has: merchant.getByRole('heading', { name: 'سوق' }) });
   await card.getByRole('button', { name: 'ابدأ', exact: true }).click();
-  await merchant.getByRole('heading', { name: 'إعدادات موقعك الأولية' }).waitFor();
+  await merchant.getByRole('heading', { name: 'ابدأ متجرك' }).waitFor();
   const sheet = merchant.locator('.sanono-sheet');
   await sheet.getByLabel('اسم المتجر').fill('متجر الشموع');
   await sheet.getByLabel('الدولة').selectOption('SA');
   await sheet.getByLabel('واتساب', { exact: true }).fill('0501234567');
-  await sheet.getByLabel('الإيميل').fill(email);
-  await sheet.getByLabel('كلمة المرور').fill(PASSWORD);
   await sheet.getByRole('button', { name: 'استخدم مجانًا' }).click();
   await merchant.waitForURL(/#\/p\/[0-9a-f-]{36}/u);
   const storeId = /#\/p\/([0-9a-f-]{36})/u.exec(merchant.url())?.[1] ?? '';
@@ -93,8 +91,9 @@ export async function seedMerchant(arabfy: Arabfy, browser: Browser, email: stri
     watch(shopper, 'shopper', problems);
     await shopper.goto(`${storeOrigin}/products/${PRODUCT_HANDLE}`);
     await shopper.getByRole('button', { name: 'أضف إلى السلة' }).click();
-    await shopper.waitForURL(/\/cart/u);
-    await shopper.getByRole('button', { name: 'إتمام الطلب' }).click();
+    // The cart opens beside the product; its own button goes to the checkout.
+    await shopper.waitForSelector('#cart-drawer.is-open');
+    await shopper.locator('#cart-drawer').getByRole('button', { name: 'إتمام الطلب' }).click();
     await shopper.waitForURL(/checkout\.stores\.localhost:\d+\/c\//u);
     await shopper.getByLabel('الاسم', { exact: true }).fill(SHOPPER.name);
     await shopper.getByLabel('رقم الجوال').fill(SHOPPER.phone);

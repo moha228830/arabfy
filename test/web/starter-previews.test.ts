@@ -8,12 +8,15 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { catalogOf } from '../../src/modules/compat/application/sanono-catalog.ts';
 import { starterPreviews } from '../../src/modules/compat/http/routes.ts';
-import { STARTER_THEMES } from '../../src/modules/themes/index.ts';
+import { presetCard, STARTER_THEMES } from '../../src/modules/themes/index.ts';
+import { loadPresets } from '../../src/modules/themes/infra/presets/folder-presets.ts';
 import { createFixture } from '../support/http-fixture.ts';
 
 const DIR = fileURLToPath(new URL('../../themes/_previews/', import.meta.url));
 const MAX_BYTES = 120 * 1024;
-const IDS = STARTER_THEMES.map((s) => s.id);
+// The six presets a new store is offered, and the three folders stores from before them still wear.
+const PRESETS = await loadPresets({ themesDir: fileURLToPath(new URL('../../themes/', import.meta.url)) });
+const IDS = [...new Set([...STARTER_THEMES.map((s) => s.id), ...PRESETS.list().map((preset) => preset.id)])];
 
 async function withServer<T>(run: (get: (url: string) => Promise<{ statusCode: number; headers: Record<string, unknown>; rawPayload: Buffer; body: string }>) => Promise<T>): Promise<T> {
   const fx = await createFixture({ bare: true, extra: [starterPreviews({ dir: DIR, ids: IDS })] });
@@ -41,7 +44,7 @@ describe('the pictures', () => {
 describe('the catalogue', () => {
   it('says hasPreview for the themes that have a picture, and for no other', () => {
     const { previewPath: _none, ...first } = STARTER_THEMES[0]!;
-    const cards = catalogOf([...STARTER_THEMES, { ...first, id: 'bare' }]).sections.flatMap((section) => section.themes);
+    const cards = catalogOf([...STARTER_THEMES, ...PRESETS.list().map(presetCard), { ...first, id: 'bare' }]).sections.flatMap((section) => section.themes);
     expect(cards.filter((card) => card.hasPreview).map((card) => card.id).toSorted()).toEqual([...IDS].toSorted());
     expect(cards.find((card) => card.id === 'bare')?.hasPreview).toBe(false);
   });

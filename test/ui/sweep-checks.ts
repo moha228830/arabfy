@@ -146,7 +146,37 @@ export async function layout(page: Page): Promise<string[]> {
     }
 
     // A link that wraps onto two lines is two boxes, not the one box around both: the lines are what can lie over something.
-    const linesOf = (el: Element): DOMRect[] => [...el.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+    // Only the part of a line that is drawn counts: a name cut to two lines still has the boxes of its hidden lines, under
+    // the cut, and they lie over nothing a visitor can see or press.
+    const clipOf = (el: Element): DOMRect | undefined => {
+      for (let node = el.parentElement; node !== null && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return node.getBoundingClientRect();
+      }
+      return undefined;
+    };
+    const linesOf = (el: Element): DOMRect[] => {
+      const clip = clipOf(el);
+      return [...el.getClientRects()]
+        .map((r) => {
+          if (clip === undefined) return r;
+          const left = Math.max(r.left, clip.left);
+          const top = Math.max(r.top, clip.top);
+          return new DOMRect(left, top, Math.min(r.right, clip.right) - left, Math.min(r.bottom, clip.bottom) - top);
+        })
+        .filter((r) => r.width > 1 && r.height > 1);
+    };
+    // A small button laid on a picture's corner on purpose (quick add on a product card): it sits whole inside the link,
+    // it is what a press there reaches, and the link keeps the rest of its picture.
+    const laidOn = (under: Element, over: Element): boolean => {
+      if (getComputedStyle(over).position !== 'absolute') return false;
+      const u = under.getBoundingClientRect();
+      const o = over.getBoundingClientRect();
+      if (o.left < u.left - 1 || o.right > u.right + 1 || o.top < u.top - 1 || o.bottom > u.bottom + 1 || o.width * o.height > (u.width * u.height) / 4) return false;
+      const hit = document.elementFromPoint(o.left + o.width / 2, o.top + o.height / 2);
+      // Off the screen there is nothing to hit: the same card is judged where it is drawn.
+      return hit === null || over.contains(hit);
+    };
     // What floats over the page on purpose (a fixed button or bar) is not laid out with it.
     const fixedRoot = (el: Element): Element | null => {
       for (let node: Element | null = el; node !== null && node !== document.documentElement; node = node.parentElement) if (getComputedStyle(node).position === 'fixed' || getComputedStyle(node).position === 'sticky') return node;
@@ -170,7 +200,8 @@ export async function layout(page: Page): Promise<string[]> {
         // A radio or a box and its own label's text are one control.
         if (a.closest('label') !== null && a.closest('label') === b.closest('label')) continue;
         const fb = fixedRoot(b);
-        if ((fa === null) !== (fb === null) || insideField(a, b) || insideField(b, a)) continue;
+        // Two things in different floating layers (a sheet, and a bar that stays at the sheet's foot) are not laid out together.
+        if (fa !== fb || insideField(a, b) || insideField(b, a) || laidOn(a, b) || laidOn(b, a)) continue;
         for (const ra of linesOf(a)) {
           let reported = false;
           for (const rb of linesOf(b)) {

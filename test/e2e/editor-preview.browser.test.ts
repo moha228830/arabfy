@@ -57,14 +57,12 @@ async function signUpAndStart(): Promise<void> {
   await arabfy.admin.query('UPDATE accounts SET email_confirmed_at = now() WHERE email = $1', [EMAIL]);
   await page.click('#home-all-templates');
   await page.waitForSelector('#view-sanono:not(.hidden)');
-  const card = page.locator('.sanono-card.sanono-live', { has: page.getByRole('heading', { name: 'الأساسي' }) });
+  const card = page.locator('.sanono-card.sanono-live', { has: page.getByRole('heading', { name: 'سوق' }) });
   await card.getByRole('button', { name: 'ابدأ', exact: true }).click();
   const sheet = page.locator('.sanono-sheet');
   await sheet.getByLabel('اسم المتجر').fill(STORE_NAME);
   await sheet.getByLabel('الدولة').selectOption('SA');
   await sheet.getByLabel('واتساب', { exact: true }).fill('0501234567');
-  await sheet.getByLabel('الإيميل').fill(EMAIL);
-  await sheet.getByLabel('كلمة المرور').fill(PASSWORD);
   await sheet.getByRole('button', { name: 'استخدم مجانًا' }).click();
   await page.waitForURL(/#\/p\/[0-9a-f-]{36}/u);
   storeId = /#\/p\/([0-9a-f-]{36})/u.exec(page.url())?.[1] ?? '';

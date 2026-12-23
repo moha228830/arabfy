@@ -14,8 +14,15 @@ import { baseThemeFiles, startHarness, type Harness } from './storefront-kit.ts'
 
 const ASSETS = fileURLToPath(new URL('../../themes/base/assets/', import.meta.url));
 const MEDIA = ['oud', 'rose', 'amber', 'musk', 'sandal', 'citrus'];
-const ATELIER = fileURLToPath(new URL('./fixtures/looks/atelier.settings.json', import.meta.url));
+const ATELIER = fileURLToPath(new URL('../../themes/base/presets/atelier.json', import.meta.url));
 const LOOKS = ['default', 'atelier'] as const;
+
+/** The base theme's settings with the atelier preset's own laid over them, as applying the preset writes them. */
+async function atelierSettings(baseSettings: string): Promise<string> {
+  const shape = z.object({ current: z.record(z.string(), z.unknown()) });
+  const preset = z.object({ settings: z.record(z.string(), z.unknown()) }).parse(JSON.parse(await readFile(ATELIER, 'utf8')));
+  return JSON.stringify({ current: { ...shape.parse(JSON.parse(baseSettings)).current, ...preset.settings } });
+}
 const PAGES = { home: '/', product: '/products/item-0', collection: '/collections/perfumes', cart: '/cart' } as const;
 
 let h: Harness;
@@ -32,7 +39,7 @@ beforeAll(async () => {
   const handles = MEDIA.map((_, index) => `item-${String(index)}`);
   for (const look of LOOKS) {
     const files: Record<string, string> = { ...base, 'templates/index.json': libraryHome(handles) };
-    if (look === 'atelier') files['config/settings_data.json'] = await readFile(ATELIER, 'utf8');
+    if (look === 'atelier') files['config/settings_data.json'] = await atelierSettings(base['config/settings_data.json'] ?? '{}');
     const subdomain = `budget-${look}`;
     const shop = await h.seedLiveStore(subdomain, { files, nameAr: 'متجر الأزياء الراقية', nameEn: 'Fine Fashion House' });
     const ids: string[] = [];
@@ -81,7 +88,7 @@ describe.each(LOOKS)('contrast, the %s look', (look) => {
       const page = await context.newPage();
       await page.goto(`${origins[look] ?? ''}${path}?lang=${language}`);
       await page.evaluate(() => document.fonts.ready);
-      await page.addScriptTag({ content: axeSource });
+      await page.evaluate(axeSource);
       const found = z.array(z.string()).parse(
         await page.evaluate(`axe.run(document, { runOnly: ['color-contrast'] }).then((result) => result.violations.flatMap((violation) => violation.nodes.map((node) => String(node.any[0]?.data?.contrastRatio) + ' ' + node.html.slice(0, 110))))`),
       );

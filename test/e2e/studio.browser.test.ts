@@ -16,11 +16,15 @@ const THEME_CSS = (marker: string): string => `/* ${marker} */\nbody { margin: 0
 
 /** One build with a question, one quick edit, one slow edit the test stops. Told apart by what the merchant asked. */
 const runsOf = new Map<string, number>();
+const edits = new Set<string>();
 const engine = createFakeBuildEngine((input): readonly FakeStep[] => {
   const run = runsOf.get(input.jobId) ?? 0;
   runsOf.set(input.jobId, run + 1);
   if (input.instructions.includes('ببطء')) return [{ do: 'say', text: 'أعمل ببطء' }, { do: 'wait', ms: 60_000 }, { do: 'finish', summary: 'لن يصل' }];
-  if (input.mode === 'edit') return [{ do: 'say', text: 'أعدّل اللون' }, { do: 'write', path: 'assets/theme.css', content: THEME_CSS('e2e-edit') }, { do: 'finish', summary: 'عدّلت اللون' }];
+  // A job is sent back once for the design review (spec 11.8): the second stretch of an edit is still that edit, so it is
+  // known by its job, not by the mode of the stretch.
+  if (input.mode === 'edit') edits.add(input.jobId);
+  if (edits.has(input.jobId)) return [{ do: 'say', text: 'أعدّل اللون' }, { do: 'write', path: 'assets/theme.css', content: THEME_CSS('e2e-edit') }, { do: 'finish', summary: 'عدّلت اللون' }];
   if (run === 0) {
     return [
       { do: 'say', text: 'أبدأ بالتصميم الآن' },
