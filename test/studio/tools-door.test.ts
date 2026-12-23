@@ -38,6 +38,8 @@ async function baseFiles(): Promise<Wire[]> {
   async function walk(dir: string): Promise<void> {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
+      // `presets/` is the platform's data about the theme, never a file of a store's theme.
+      if (entry.isDirectory() && relative(BASE_DIR, full) === 'presets') continue;
       if (entry.isDirectory()) await walk(full);
       else out.push({ path: relative(BASE_DIR, full).split('\\').join('/'), encoding: 'utf8', content: await readFile(full, 'utf8') });
     }

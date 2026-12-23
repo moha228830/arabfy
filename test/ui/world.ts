@@ -16,7 +16,7 @@ import { PASSWORD, seedMerchant, watch, type Seeded } from './m7-seed.ts';
 
 export type Lang = 'ar' | 'en';
 export const LANGS: readonly Lang[] = ['ar', 'en'];
-export const THEMES = ['base', 'restaurant', 'boutique'] as const;
+export const THEMES = ['base', 'mataam', 'atelier'] as const;
 export type ThemeId = (typeof THEMES)[number];
 
 /** The words a merchant typed: the sweep does not hold them to the page's language. */
@@ -173,11 +173,11 @@ export async function buildWorld(): Promise<World> {
     typed.push('متجر الشموع', 'شمعة اللافندر', 'Lavender candle', 'سعد العتيبي', 'الرياض', 'Riyadh', 'شارع الملك فهد، مبنى 12', merchant.email, merchant.subdomain);
 
     // The two other themes, started the way «ابدأ مع سنونو» starts one, on the same account.
-    const subdomains: Record<ThemeId, string> = { base: merchant.subdomain, restaurant: '', boutique: '' };
-    const ids: Record<ThemeId, string> = { base: merchant.storeId, restaurant: '', boutique: '' };
+    const subdomains: Record<ThemeId, string> = { base: merchant.subdomain, mataam: '', atelier: '' };
+    const ids: Record<ThemeId, string> = { base: merchant.storeId, mataam: '', atelier: '' };
     for (const [theme, name] of [
-      ['restaurant', { ar: 'مطعم الريحان للمأكولات الشرقية والمشويات', en: 'Al Rayhan Restaurant' }],
-      ['boutique', { ar: 'بوتيك الأناقة', en: 'Elegance Boutique' }],
+      ['mataam', { ar: 'مطعم الريحان للمأكولات الشرقية والمشويات', en: 'Al Rayhan Restaurant' }],
+      ['atelier', { ar: 'بوتيك الأناقة', en: 'Elegance Boutique' }],
     ] as const) {
       const started = await call(page, 'POST', `/api/sanono/${theme}/start`, {
         operationId: `sweep-${theme}`,
@@ -212,7 +212,7 @@ export async function buildWorld(): Promise<World> {
       );
       return { id, subdomain: subdomains[theme], origin: arabfy.storeOrigin(subdomains[theme]), theme, productHandle: made.handle, productId: made.productId, collectionHandle: made.collectionHandle, pageHandle };
     };
-    const stores: Record<ThemeId, Store> = { base: await makeStore('base'), restaurant: await makeStore('restaurant'), boutique: await makeStore('boutique') };
+    const stores: Record<ThemeId, Store> = { base: await makeStore('base'), mataam: await makeStore('mataam'), atelier: await makeStore('atelier') };
     typed.push('من نحن وقصتنا مع الشموع المعطّرة', 'About us and our story with scented candles');
 
     // Content: the branches the themes list and a type of the merchant's own with an entry.
@@ -289,12 +289,14 @@ export async function buildWorld(): Promise<World> {
       watch(shopper, `shopper-${theme}`, problems);
       await shopper.goto(`${stores[theme].origin}/products/${stores[theme].productHandle}`);
       await shopper.locator('main form button[type="submit"]').first().click();
-      await shopper.waitForURL(/\/cart/u);
+      // The cart opens beside the product (design system section 3): the sweep goes on from the cart page.
+      await shopper.waitForSelector('#cart-drawer.is-open');
+      await shopper.goto(`${stores[theme].origin}/cart`);
       return shopper;
     };
-    const shoppers: Record<ThemeId, Page> = { base: await makeShopper('base'), restaurant: await makeShopper('restaurant'), boutique: await makeShopper('boutique') };
+    const shoppers: Record<ThemeId, Page> = { base: await makeShopper('base'), mataam: await makeShopper('mataam'), atelier: await makeShopper('atelier') };
     const baseShopper = shoppers.base;
-    await baseShopper.locator('form[action="/checkout"] button').click();
+    await baseShopper.locator('main form[action="/checkout"] button').click();
     await baseShopper.waitForURL(/checkout\.stores\.localhost:\d+\/c\//u);
     // The page, not the language the shopper's storefront page named: each sweep opens it in its own language.
     const checkoutUrl = baseShopper.url().split('?')[0] ?? '';

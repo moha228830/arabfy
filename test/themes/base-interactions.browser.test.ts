@@ -29,7 +29,7 @@ async function themeFiles(): Promise<Record<string, string>> {
 function withRail(files: Record<string, string>): Record<string, string> {
   const index = files['templates/index.json'];
   if (index === undefined) return files;
-  const parsed = z.object({ sections: z.record(z.string(), z.looseObject({ settings: z.record(z.string(), z.unknown()).optional() })) }).parse(JSON.parse(index));
+  const parsed = z.looseObject({ sections: z.record(z.string(), z.looseObject({ settings: z.record(z.string(), z.unknown()).optional() })) }).parse(JSON.parse(index));
   const latest = parsed.sections['latest'];
   if (latest !== undefined) latest.settings = { ...latest.settings, layout: 'rail', count: 12 };
   return { ...files, 'templates/index.json': JSON.stringify(parsed) };
