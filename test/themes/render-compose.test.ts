@@ -237,6 +237,10 @@ describe('engine filters', () => {
     expect(html).toContain('<form method="post" action="/cart/add"');
     expect(html).toContain('name="form_type" value="cart_add"');
     expect(html).toContain('</form>');
+    // The form says which product it adds (the gate's b7 reads it); a form of nothing, or of another type, says none.
+    const onProduct = await ok({ 'sections/main.liquid': "{% form 'cart_add', product %}{% endform %}" }, { template: 'product', handle: 'product-3' });
+    expect(onProduct).toContain('<form method="post" action="/cart/add" data-form-type="cart_add" data-product-handle="product-3">');
+    expect(await ok({ 'sections/main.liquid': "{% form 'cart_add' %}{% endform %}{% form 'contact', product %}{% endform %}" })).not.toContain('data-product-handle');
     const bad = await pool.render(renderRequest(themeFiles({ 'sections/main.liquid': "{% form 'nope' %}{% endform %}" })));
     expect(bad.ok).toBe(false);
   });

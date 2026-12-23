@@ -16,9 +16,15 @@ const metrics = z.object({
 });
 export type PageMetrics = z.infer<typeof metrics>;
 
-/** Loads every lazy image, waits for each to settle, then reads the page's shape. */
-export async function readMetrics(page: Page): Promise<PageMetrics> {
-  const raw = await page.evaluate(async () => {
+/** The engine's mark on an add-to-cart form: the handle of the product it adds (render/tags-block.ts). */
+export const FORM_PRODUCT = 'data-product-handle';
+
+/**
+ * Loads every lazy image, waits for each to settle, then reads the page's shape. `handle` is the product the page is
+ * of: an add-to-cart form that names another product (a card of «you may also like») is not the page's own.
+ */
+export async function readMetrics(page: Page, handle: string | undefined): Promise<PageMetrics> {
+  const raw = await page.evaluate(async ({ own, mark }) => {
     const images = Array.from(document.images);
     for (const image of images) image.loading = 'eager';
     await Promise.all(
@@ -40,7 +46,8 @@ export async function readMetrics(page: Page): Promise<PageMetrics> {
     for (const form of Array.from(document.forms)) {
       probe.href = form.getAttribute('action') ?? '';
       if (probe.pathname === '/checkout') posting.checkout += 1;
-      if (probe.pathname === '/cart/add') posting.cart += 1;
+      const named = form.getAttribute(mark);
+      if (probe.pathname === '/cart/add' && (named === null || own === null || named === own)) posting.cart += 1;
     }
     const root = document.documentElement;
     return {
@@ -51,7 +58,7 @@ export async function readMetrics(page: Page): Promise<PageMetrics> {
       checkoutForm: posting.checkout > 0,
       addToCartForms: posting.cart,
     };
-  });
+  }, { own: handle ?? null, mark: FORM_PRODUCT });
   return metrics.parse(raw);
 }
 

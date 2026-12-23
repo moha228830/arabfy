@@ -94,6 +94,8 @@ const FORMS_WITH_DECOY: readonly FormType[] = ['contact', 'newsletter'];
 /** `{% form 'cart_add', product %}`: a post form the engine owns, with its type field. */
 export class FormTag extends Tag {
   private readonly type: FormType;
+  /** What the form is for: the product of `{% form 'cart_add', product %}`. */
+  private readonly subject: ValueToken | undefined;
   private readonly body: Template[];
 
   constructor(token: TagToken, remain: TopLevelToken[], liquid: Liquid, parser: Parser) {
@@ -102,13 +104,23 @@ export class FormTag extends Tag {
     const name = quoted === undefined ? '' : evalQuotedToken(quoted);
     if (!isFormType(name)) throw new Error(`form: unknown form type "${name}" (allowed: ${FORM_TYPES.join(', ')})`);
     this.type = name;
+    this.tokenizer.skipBlank();
+    if (this.tokenizer.peek() === ',') {
+      this.tokenizer.advance();
+      this.subject = this.tokenizer.readValue();
+    }
     this.body = parseBody(token, remain, parser, 'endform');
   }
 
   *render(ctx: Context, emitter: Emitter): Generator<unknown, void, unknown> {
     const type = escapeHtml(this.type);
+    // An add-to-cart form says which product it adds: the gate tells the product page's own form from the forms of
+    // the cards beside it by this, and by nothing a theme's class names could say (b7).
+    const subject: unknown = this.type === 'cart_add' && this.subject !== undefined ? yield evalToken(this.subject, ctx) : undefined;
+    const handle: unknown = typeof subject === 'object' && subject !== null ? Reflect.get(subject, 'handle') : undefined;
+    const product = typeof handle === 'string' && handle !== '' ? ` data-product-handle="${escapeHtml(handle)}"` : '';
     emitter.write(
-      `<form method="post" action="${FORM_ACTIONS[this.type]}" data-form-type="${type}">` +
+      `<form method="post" action="${FORM_ACTIONS[this.type]}" data-form-type="${type}"${product}>` +
         `<input type="hidden" name="form_type" value="${type}">` +
         (FORMS_WITH_DECOY.includes(this.type) ? DECOY_FIELD : ''),
     );
