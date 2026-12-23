@@ -1,5 +1,6 @@
 // Composition (spec §11.1, §11.3) and the engine's own tags and filters
 // (docs/spec/theme-liquid.md).
+import { readdir, readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RenderRequest } from '../../src/modules/themes/domain/render-types.ts';
 import { createRenderPool, type RenderPool } from '../../src/modules/themes/infra/render/index.ts';
@@ -243,6 +244,44 @@ describe('engine filters', () => {
     expect(await ok({ 'sections/main.liquid': "{% form 'cart_add' %}{% endform %}{% form 'contact', product %}{% endform %}" })).not.toContain('data-product-handle');
     const bad = await pool.render(renderRequest(themeFiles({ 'sections/main.liquid': "{% form 'nope' %}{% endform %}" })));
     expect(bad.ok).toBe(false);
+  });
+
+  // A build's generated picture is named before its version exists: left as written it is a 404 in the gate's browser
+  // and a build lost to it.
+  it("an image setting that names the theme's own file is drawn from the version on show", async () => {
+    const request = renderRequest(
+      themeFiles({
+        'templates/index.json': ONE_MAIN({ pic: { src: '/assets/hero.jpg', alt: 'A', width: 800, height: 600 }, kept: { src: '/assets/0000/old.jpg' } }),
+        'sections/main.liquid': section(
+          '[{{ section.settings.pic | image_url: width: 400 }}][{{ section.settings.kept.src }}]',
+          JSON.stringify({ name: 'S', settings: [{ type: 'image_picker', id: 'pic', label: 'P' }, { type: 'image_picker', id: 'kept', label: 'K' }] }),
+        ),
+      }),
+    );
+    const result = await pool.render(request);
+    if (!result.ok) throw new Error(JSON.stringify(result.failure));
+    expect(result.html).toContain(`[/assets/${request.themeVersionId}/hero.jpg?width=400]`);
+    expect(result.html).toContain('[/assets/0000/old.jpg]');
+  });
+
+  // An unrounded percent reached a sale badge («خصم 18.867924528301888%»): here division keeps its fraction (unlike
+  // Shopify's whole-number division, which JavaScript's one number type cannot copy), so what a visitor reads is rounded.
+  it('divided_by keeps the fraction, and a figure a visitor reads is rounded down by the theme', async () => {
+    const html = await ok({ 'sections/main.liquid': '[{{ 5300 | minus: 4300 | times: 100 | divided_by: 5300 | floor }}][{{ 7 | divided_by: 2 }}]' });
+    expect(html).toContain('[18][3.5]');
+  });
+
+  it('no division in a shipped theme reaches the page unrounded', async () => {
+    const root = new URL('../../themes/', import.meta.url);
+    const loose: string[] = [];
+    for (const entry of await readdir(root, { recursive: true })) {
+      if (!entry.endsWith('.liquid')) continue;
+      const text = await readFile(new URL(entry.replaceAll('\\', '/'), root), 'utf8');
+      for (const match of text.matchAll(/divided_by:\s*[^|%}]+(\|\s*(\w+))?/gu)) {
+        if (!['floor', 'round', 'ceil'].includes(match[2] ?? '')) loose.push(`${entry}: ${match[0].trim()}`);
+      }
+    }
+    expect(loose).toEqual([]);
   });
 
   it('render passes a false argument through as a value', async () => {

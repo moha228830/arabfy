@@ -1,7 +1,7 @@
 {%- assign current = product.selected_or_first_available_variant -%}
 {%- assign shown_percent = 0 -%}
 {%- if current.compare_at_price and current.compare_at_price > current.price -%}
-  {%- assign shown_percent = current.compare_at_price | minus: current.price | times: 100 | divided_by: current.compare_at_price -%}
+  {%- assign shown_percent = current.compare_at_price | minus: current.price | times: 100 | divided_by: current.compare_at_price | floor -%}
 {%- endif -%}
 <article class="container product" data-product>
   <div class="product__gallery" data-gallery>
@@ -37,7 +37,7 @@
           {%- for variant in product.variants -%}
             {%- assign variant_percent = 0 -%}
             {%- if variant.compare_at_price and variant.compare_at_price > variant.price -%}
-              {%- assign variant_percent = variant.compare_at_price | minus: variant.price | times: 100 | divided_by: variant.compare_at_price -%}
+              {%- assign variant_percent = variant.compare_at_price | minus: variant.price | times: 100 | divided_by: variant.compare_at_price | floor -%}
             {%- endif -%}
             <label class="chip">
               <input type="radio" name="id" value="{{ variant.id }}"
