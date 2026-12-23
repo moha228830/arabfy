@@ -1,0 +1,43 @@
+{%- if section.settings.image != blank or section.settings.heading != blank or section.settings.text != blank or section.blocks.size > 0 -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="block story"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      {% render 'frame', image: section.settings.image, width: 1800, focal: section.settings.focal, alt: section.settings.heading, class: 'story__frame' %}
+      <div class="story__body" data-reveal>
+        <div class="story__copy">
+          {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+          {%- if section.settings.heading != blank -%}<h2 id="head-{{ section.id }}" class="section-head__title">{{ section.settings.heading }}</h2>{%- endif -%}
+          {%- if section.settings.text != blank -%}<p class="story__text pre">{{ section.settings.text }}</p>{%- endif -%}
+        </div>
+        {%- if section.blocks.size > 0 -%}
+          <dl class="stats">
+            {%- for block in section.blocks -%}
+              <div class="stat"><dt class="stat__label">{{ block.settings.label }}</dt><dd class="stat__num"><bdi>{{ block.settings.number }}</bdi></dd></div>
+            {%- endfor -%}
+          </dl>
+        {%- endif -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "قصة العلامة", "en": "Brand story" },
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": { "ar": "الصورة العريضة", "en": "Wide image" } },
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "القصة", "en": "Story" } },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ],
+  "blocks": [
+    { "type": "stat", "name": { "ar": "رقم", "en": "Figure" }, "settings": [
+      { "type": "text", "id": "number", "label": { "ar": "الرقم (مثل +500)", "en": "Figure (such as 500+)" } },
+      { "type": "text", "id": "label", "label": { "ar": "وصف الرقم", "en": "What it counts" } }
+    ] }
+  ],
+  "max_blocks": 4,
+  "presets": [{ "name": { "ar": "قصة العلامة", "en": "Brand story" } }]
+}
+{% endschema %}

@@ -206,6 +206,144 @@
     $$('[data-reveal]').forEach((node) => reveal.observe(node));
   }
 
+  /* Scrolling tracks (the product rail, the slider, the single-quote strip): arrows that show only while the track can scroll,
+     dots and an optional autoplay for sliders. The track itself scrolls and snaps without any of this. */
+  $$('[data-scroller]').forEach((box) => {
+    const track = $('[data-track]', box) ?? $('.slider__track', box);
+    if (!track) return;
+    const nav = $('[data-scroller-nav]', box);
+    const prev = $('[data-scroll="-1"]', box);
+    const next = $('[data-scroll="1"]', box);
+    const dots = $$('[data-dot]', box);
+    const rtl = () => getComputedStyle(track).direction === 'rtl';
+    const slides = Array.from(track.children);
+    const update = () => {
+      const room = track.scrollWidth - track.clientWidth;
+      const pos = Math.abs(track.scrollLeft);
+      if (nav) nav.hidden = room <= 2;
+      if (prev) prev.disabled = pos <= 2;
+      if (next) next.disabled = pos >= room - 2;
+      const origin = track.getBoundingClientRect().left;
+      let at = 0;
+      let best = Infinity;
+      slides.forEach((slide, index) => {
+        const gap = Math.abs(slide.getBoundingClientRect().left - origin);
+        if (gap < best) { best = gap; at = index; }
+      });
+      dots.forEach((dot, index) => {
+        dot.classList.toggle('is-active', index === at);
+        if (index === at) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+    };
+    const go = (direction) => {
+      const sign = rtl() ? -1 : 1;
+      const room = track.scrollWidth - track.clientWidth;
+      const pos = Math.abs(track.scrollLeft);
+      if (direction > 0 && pos >= room - 2 && box.hasAttribute('data-autoplay')) track.scrollTo({ left: 0, behavior });
+      else track.scrollBy({ left: direction * sign * track.clientWidth * 0.9, behavior });
+    };
+    prev?.addEventListener('click', () => go(-1));
+    next?.addEventListener('click', () => go(1));
+    dots.forEach((dot, index) => dot.addEventListener('click', () => {
+      const slide = slides[index];
+      if (slide) track.scrollTo({ left: track.scrollLeft + slide.getBoundingClientRect().left - track.getBoundingClientRect().left, behavior });
+    }));
+    track.addEventListener('scroll', update, { passive: true });
+    /* A resize makes the browser re-snap a right-to-left track to another slide: put it back on the one that was showing. */
+    let showing = 0;
+    track.addEventListener('scroll', () => { showing = Math.max(0, slides.findIndex((slide) => Math.abs(slide.getBoundingClientRect().left - track.getBoundingClientRect().left) < 2)); }, { passive: true });
+    window.addEventListener('resize', () => {
+      if (dots.length > 0) track.scrollLeft = (rtl() ? -1 : 1) * showing * track.clientWidth;
+      update();
+    });
+    if ('ResizeObserver' in window) new ResizeObserver(update).observe(track);
+    if (dots.length > 0) $('[data-dots]', box)?.removeAttribute('hidden');
+    update();
+    const seconds = Number(box.getAttribute('data-autoplay')) || 0;
+    if (seconds > 0 && !calm && slides.length > 1) {
+      let paused = false;
+      ['pointerenter', 'focusin', 'touchstart'].forEach((name) => box.addEventListener(name, () => { paused = true; }, { passive: true }));
+      ['pointerleave', 'focusout'].forEach((name) => box.addEventListener(name, () => { paused = false; }));
+      window.setInterval(() => { if (!paused && !doc.hidden) go(1); }, seconds * 1000);
+    }
+  });
+
+  /* Quick add on a product with variants: the plus opens a small chooser inside the card, with the first available choice picked. */
+  doc.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const opener = target?.closest('[data-choose-open]');
+    const closer = target?.closest('[data-choose-close]');
+    const card = target?.closest('.card');
+    $$('.card [data-choose]:not([hidden])').forEach((panel) => {
+      if (panel.closest('.card') !== card) closeChooser(panel);
+    });
+    if (opener && card) {
+      event.preventDefault();
+      const panel = $('[data-choose]', card);
+      if (!panel) return;
+      if (panel.hidden) {
+        panel.hidden = false;
+        opener.setAttribute('aria-expanded', 'true');
+        ($('input:checked', panel) ?? $('input:not(:disabled)', panel))?.focus();
+      } else closeChooser(panel);
+    } else if (closer && card) {
+      const panel = $('[data-choose]', card);
+      if (panel) closeChooser(panel);
+    }
+  });
+  const closeChooser = (panel) => {
+    panel.hidden = true;
+    const opener = $('[data-choose-open]', panel.closest('.card') ?? doc);
+    opener?.setAttribute('aria-expanded', 'false');
+    if (opener && panel.contains(doc.activeElement)) opener.focus();
+  };
+  doc.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const open = $$('.card [data-choose]:not([hidden])');
+    open.forEach(closeChooser);
+  });
+
+  doc.addEventListener('submit', (event) => {
+    const panel = event.target instanceof HTMLFormElement ? $('[data-choose]', event.target) : null;
+    if (panel) window.setTimeout(() => closeChooser(panel), 0);
+  });
+
+  /* Featured product: the chosen chip sets the price shown. */
+  $$('[data-vp]').forEach((box) => {
+    const now = $('[data-vp-now]', box);
+    $$('[data-variants] input[type="radio"]', box).forEach((chip) => chip.addEventListener('change', () => {
+      if (now && chip.dataset.price) now.textContent = chip.dataset.price;
+    }));
+  });
+
+  /* Lookbook: on a touch screen the first tap on a dot opens its card, the second goes to the product. */
+  $$('[data-spot]').forEach((spot) => spot.addEventListener('click', (event) => {
+    if (spot.classList.contains('is-open') || !window.matchMedia('(hover: none)').matches) return;
+    event.preventDefault();
+    $$('[data-spot].is-open').forEach((other) => other.classList.remove('is-open'));
+    spot.classList.add('is-open');
+  }));
+  doc.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element) || event.target.closest('[data-spot]')) return;
+    $$('[data-spot].is-open').forEach((spot) => spot.classList.remove('is-open'));
+  });
+
+  /* Countdown: counts to the end time (UTC seconds in the attribute) and hides the banner when it is over. */
+  $$('[data-countdown]').forEach((box) => {
+    const end = Number(box.getAttribute('data-countdown')) * 1000;
+    const cells = { d: $('[data-cd="d"] bdi', box), h: $('[data-cd="h"] bdi', box), m: $('[data-cd="m"] bdi', box), s: $('[data-cd="s"] bdi', box) };
+    const tick = () => {
+      const left = Math.max(0, Math.floor((end - Date.now()) / 1000));
+      if (left === 0) { box.hidden = true; return false; }
+      const parts = { d: Math.floor(left / 86400), h: Math.floor((left % 86400) / 3600), m: Math.floor((left % 3600) / 60), s: left % 60 };
+      Object.entries(cells).forEach(([key, node]) => { if (node) node.textContent = String(parts[key]); });
+      return true;
+    };
+    if (!tick()) return;
+    const timer = window.setInterval(() => { if (!tick()) window.clearInterval(timer); }, 1000);
+  });
+
   /* Buttons that lean toward a fine pointer. */
   if (!calm && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     $$('[data-magnetic]').forEach((button) => {

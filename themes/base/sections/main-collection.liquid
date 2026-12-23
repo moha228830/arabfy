@@ -3,7 +3,7 @@
   <div class="container">
     <header class="page-banner{% if collection.image != blank %} page-banner--image{% endif %}">
       {%- if collection.image != blank -%}
-        <div class="page-banner__media">{{ collection.image | image_url: width: 1600 | img_tag: '' }}</div>
+        <div class="page-banner__media" data-focal="{{ section.settings.focal }}">{{ collection.image | image_url: width: 1600 | img_tag: '' }}</div>
         <div class="page-banner__scrim"></div>
       {%- endif -%}
       <div class="page-banner__body">
@@ -32,6 +32,8 @@
 {% schema %}
 {
   "name": { "ar": "التصنيف", "en": "Collection" },
-  "settings": []
+  "settings": [
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في صورة الغلاف", "en": "Cover image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ]
 }
 {% endschema %}

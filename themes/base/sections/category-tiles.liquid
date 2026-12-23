@@ -12,7 +12,7 @@
           {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: section.settings.heading, link: routes.collections_url %}
           <ul class="tiles tiles--{{ layout }}" data-count="{{ shown }}" role="list">
             {%- for item in collections -%}
-              {% render 'category-tile', collection: item, index: forloop.index0 %}
+              {% render 'category-tile', collection: item, index: forloop.index0, focal: section.settings.focal %}
             {%- endfor -%}
           </ul>
         </div>
@@ -27,7 +27,7 @@
         {%- for block in section.blocks -%}
           {%- assign picked = collections[block.settings.collection] -%}
           {%- if picked -%}
-            {% render 'category-tile', collection: picked, image: block.settings.image, title: block.settings.title, index: forloop.index0 %}
+            {% render 'category-tile', collection: picked, image: block.settings.image, title: block.settings.title, index: forloop.index0, focal: section.settings.focal %}
           {%- endif -%}
         {%- endfor -%}
       </ul>
@@ -44,6 +44,7 @@
     { "type": "select", "id": "layout", "label": { "ar": "التخطيط", "en": "Layout" }, "options": [
       { "value": "bento", "label": { "ar": "فسيفساء غير متساوية", "en": "Bento (uneven tiles)" } },
       { "value": "grid", "label": { "ar": "شبكة متساوية", "en": "Even grid" } } ], "default": "bento" },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" },
     { "type": "range", "id": "count", "label": { "ar": "عدد التصنيفات حين لا تُختار يدويًا", "en": "Collections shown when none are picked by hand" }, "min": 2, "max": 5, "step": 1, "default": 5 }
   ],
   "blocks": [

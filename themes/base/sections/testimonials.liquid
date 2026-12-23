@@ -1,0 +1,53 @@
+{%- assign shown = 0 -%}
+{%- for block in section.blocks -%}{%- if block.settings.text != blank -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}{%- endfor -%}
+{%- if shown > 0 -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  {%- assign single = false -%}{%- if section.settings.layout == 'single' -%}{%- assign single = true -%}{%- endif -%}
+  <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: section.settings.heading %}
+      <div class="quotes{% if single %} quotes--single{% endif %}"{% if single %} data-scroller{% endif %}>
+        <ul class="quotes__list" role="list"{% if single %} data-track{% endif %}>
+          {%- for block in section.blocks -%}
+            {%- if block.settings.text != blank -%}
+              <li class="quote" data-reveal style="--i: {{ forloop.index0 }}">
+                {%- if block.settings.rating > 0 -%}
+                  <p class="quote__stars" role="img" aria-label="{{ 'testimonials.rating' | t: n: block.settings.rating }}">{%- for n in (1..5) -%}<span class="{% if n <= block.settings.rating %}is-on{% endif %}">{% render 'icon', name: 'star' %}</span>{%- endfor -%}</p>
+                {%- endif -%}
+                <blockquote class="quote__text">{{ block.settings.text }}</blockquote>
+                <footer class="quote__by">
+                  {%- if block.settings.image != blank -%}<span class="quote__avatar">{{ block.settings.image | image_url: width: 120 | img_tag: '' }}</span>{%- endif -%}
+                  <span>{%- if block.settings.name != blank -%}<strong class="quote__name">{{ block.settings.name }}</strong>{%- endif -%}{%- if block.settings.role != blank -%}<span class="quote__role muted">{{ block.settings.role }}</span>{%- endif -%}</span>
+                </footer>
+              </li>
+            {%- endif -%}
+          {%- endfor -%}
+        </ul>
+        {%- if single -%}{% render 'scroller-nav' %}{%- endif -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "آراء العملاء", "en": "Testimonials" },
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يخفيه)", "en": "Heading (empty hides it)" } },
+    { "type": "select", "id": "layout", "label": { "ar": "العرض", "en": "Display" }, "options": [
+      { "value": "cards", "label": { "ar": "بطاقات", "en": "Cards" } }, { "value": "single", "label": { "ar": "اقتباس كبير واحد في كل مرة", "en": "One large quote at a time" } } ], "default": "cards" }
+  ],
+  "blocks": [
+    { "type": "quote", "name": { "ar": "رأي", "en": "Quote" }, "settings": [
+      { "type": "textarea", "id": "text", "label": { "ar": "نص الرأي", "en": "Quote" } },
+      { "type": "text", "id": "name", "label": { "ar": "اسم العميل", "en": "Customer name" } },
+      { "type": "text", "id": "role", "label": { "ar": "الوصف (المدينة أو الصفة)", "en": "Detail (city or role)" } },
+      { "type": "image_picker", "id": "image", "label": { "ar": "صورة العميل", "en": "Customer photo" } },
+      { "type": "range", "id": "rating", "label": { "ar": "التقييم (0 يخفي النجوم)", "en": "Rating (0 hides the stars)" }, "min": 0, "max": 5, "step": 1, "default": 5 }
+    ] }
+  ],
+  "max_blocks": 8,
+  "presets": [{ "name": { "ar": "آراء العملاء", "en": "Testimonials" } }]
+}
+{% endschema %}

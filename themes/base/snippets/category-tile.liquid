@@ -1,8 +1,8 @@
-{%- comment -%} Usage: {% render 'category-tile', collection: c, image: picked_image, title: 'override', index: 0 %} {%- endcomment -%}
+{%- comment -%} Usage: {% render 'category-tile', collection: c, image: picked_image, title: 'override', index: 0, focal: 'top' %} {%- endcomment -%}
 {%- assign tile_image = image | default: collection.image -%}
 <li class="tile" data-reveal style="--i: {{ index | default: 0 }}">
   <a class="tile__link" href="{{ collection.url }}">
-    <span class="tile__media" data-parallax>
+    <span class="tile__media" data-parallax data-focal="{{ focal }}">
       {%- if tile_image != blank -%}
         {{ tile_image | image_url: width: 900 | img_tag: '', class: 'tile__img' }}
       {%- endif -%}

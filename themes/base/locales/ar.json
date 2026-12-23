@@ -19,7 +19,10 @@
     "cart_open": "السلة، فتح",
     "back_to_top": "العودة للأعلى",
     "view_all": "عرض الكل",
-    "shop_now": "تسوّق الآن"
+    "shop_now": "تسوّق الآن",
+    "previous": "السابق",
+    "next": "التالي",
+    "go_to_slide": "الانتقال إلى الشريحة {{ n }}"
   },
   "hero": {
     "heading": "مرحبًا بكم في {{ name }}",
@@ -52,7 +55,12 @@
     "returns": "سياسة الإرجاع",
     "related": "قد يعجبك أيضًا",
     "sticky_add": "أضف للسلة",
-    "available": "متوفر"
+    "available": "متوفر",
+    "choose_options": "اختر الخيار",
+    "add_selected": "إضافة",
+    "view_details": "عرض التفاصيل",
+    "close_options": "إغلاق الخيارات",
+    "suggested_title": "قد يعجبك أيضًا"
   },
   "collection": {
     "products_count": "منتج",
@@ -82,7 +90,8 @@
     "remove": "حذف",
     "items_count": "{{ count }} في السلة",
     "added": "أُضيف إلى سلتك",
-    "line_total": "إجمالي السطر"
+    "line_total": "إجمالي السطر",
+    "also_like": "قد يعجبك أيضًا"
   },
   "search": {
     "title": "البحث",
@@ -148,5 +157,36 @@
   },
   "marquee": {
     "sr": "شريط إعلانات"
+  },
+  "lookbook": {
+    "shop_look": "تسوّق الإطلالة",
+    "spot": "عرض {{ title }}"
+  },
+  "countdown": {
+    "days": "يوم",
+    "hours": "ساعة",
+    "minutes": "دقيقة",
+    "seconds": "ثانية",
+    "label": "الوقت المتبقي"
+  },
+  "newsletter": {
+    "email": "بريدك الإلكتروني",
+    "submit": "اشتراك",
+    "sent": "تم اشتراكك. شكرًا لك!"
+  },
+  "map_hours": {
+    "hours": "ساعات العمل",
+    "branches": "فروعنا",
+    "directions": "الاتجاهات",
+    "phone": "الهاتف"
+  },
+  "testimonials": {
+    "rating": "التقييم {{ n }} من 5"
+  },
+  "logo_list": {
+    "sr": "شركاء وجهات ظهرنا فيها"
+  },
+  "instagram": {
+    "open": "فتح الصورة"
   }
 }

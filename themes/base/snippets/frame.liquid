@@ -1,0 +1,4 @@
+{%- comment -%} A picture in a box of fixed ratio, so nothing shifts while it loads. Usage: {% render 'frame', image: img, ratio: '4 / 5', width: 900, focal: 'top', class: 'x', alt: '' %}. A blank ratio leaves it to the stylesheet. Draws nothing without an image. {%- endcomment -%}
+{%- if image != blank -%}
+  <div class="frame{% if class != blank %} {{ class }}{% endif %}"{% if ratio != blank %} style="--ratio: {{ ratio }}"{% endif %} data-focal="{{ focal }}">{{ image | image_url: width: width | img_tag: alt }}</div>
+{%- endif -%}

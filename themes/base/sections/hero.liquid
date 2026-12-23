@@ -8,7 +8,7 @@
 {%- assign heading = section.settings.heading | default: heading_default -%}
 <section class="hero hero--{{ layout }}{% if image == blank %} hero--no-image{% endif %}" aria-labelledby="hero-{{ section.id }}" data-hero>
   {%- if layout == 'overlay' -%}
-    <div class="hero__media" data-parallax>
+    <div class="hero__media" data-parallax data-focal="{{ section.settings.focal }}">
       {%- if image != blank -%}
         <img class="hero__img" src="{{ image | image_url: width: 1920 }}" alt="" width="{{ image.width }}" height="{{ image.height }}" fetchpriority="high" decoding="async">
       {%- endif -%}
@@ -31,11 +31,11 @@
     </div>
     {%- if layout == 'split' or layout == 'duo' -%}
       <div class="hero__gallery">
-        <div class="hero__card hero__card--main" data-parallax>
+        <div class="hero__card hero__card--main" data-parallax data-focal="{{ section.settings.focal }}">
           {%- if image != blank -%}<img class="hero__img" src="{{ image | image_url: width: 1100 }}" alt="" width="{{ image.width }}" height="{{ image.height }}" fetchpriority="high" decoding="async">{%- endif -%}
         </div>
         {%- if layout == 'duo' -%}
-          <div class="hero__card hero__card--side" data-parallax>
+          <div class="hero__card hero__card--side" data-parallax data-focal="{{ section.settings.focal }}">
             {%- if image_2 != blank -%}<img class="hero__img" src="{{ image_2 | image_url: width: 800 }}" alt="" width="{{ image_2.width }}" height="{{ image_2.height }}" decoding="async">{%- endif -%}
           </div>
         {%- endif -%}
@@ -58,6 +58,7 @@
       { "value": "duo", "label": { "ar": "نص وصورتان", "en": "Text and two images" } } ], "default": "overlay" },
     { "type": "image_picker", "id": "image", "label": { "ar": "الصورة", "en": "Image" } },
     { "type": "image_picker", "id": "image_2", "label": { "ar": "الصورة الثانية (لتخطيط الصورتين)", "en": "Second image (two-image layout)" } },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" },
     { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
     { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يرحّب بالزائر باسم المتجر)", "en": "Heading (empty welcomes shoppers to the store by name)" } },
     { "type": "textarea", "id": "text", "label": { "ar": "النص (الفارغ يستعمل وصف المتجر ثم سطرًا محايدًا)", "en": "Text (empty uses the store description, then a neutral line)" } },

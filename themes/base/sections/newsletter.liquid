@@ -1,0 +1,35 @@
+{%- if section.settings.heading != blank or section.settings.text != blank -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      <div class="band news" data-reveal>
+        <div class="news__copy">
+          {%- if section.settings.heading != blank -%}<h2 id="head-{{ section.id }}" class="section-head__title">{{ section.settings.heading }}</h2>{%- endif -%}
+          {%- if section.settings.text != blank -%}<p class="band__text">{{ section.settings.text }}</p>{%- endif -%}
+        </div>
+        {% form 'newsletter' %}
+          {%- if form.posted_successfully -%}
+            <p class="notice" role="status">{% render 'icon', name: 'check' %}<span>{{ 'newsletter.sent' | t }}</span></p>
+          {%- endif -%}
+          <input type="hidden" name="return_to" value="{{ request.path }}">
+          <div class="news__row">
+            <label class="visually-hidden" for="news-email-{{ section.id }}">{{ 'newsletter.email' | t }}</label>
+            <input id="news-email-{{ section.id }}" type="email" name="email" autocomplete="email" maxlength="254" required placeholder="{{ 'newsletter.email' | t }}">
+            <button class="button button--primary" type="submit"><span>{{ 'newsletter.submit' | t }}</span></button>
+          </div>
+        {% endform %}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "الاشتراك في النشرة", "en": "Newsletter" },
+  "settings": [
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "النص تحت العنوان", "en": "Text under the heading" } }
+  ],
+  "presets": [{ "name": { "ar": "الاشتراك في النشرة", "en": "Newsletter" } }]
+}
+{% endschema %}

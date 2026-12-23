@@ -1,0 +1,71 @@
+{%- assign picked = nil -%}
+{%- if section.settings.product != blank -%}{%- assign picked = collections['all'].products | where: 'handle', section.settings.product | first -%}{%- endif -%}
+{%- if picked -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  {%- assign sale_percent = 0 -%}
+  {%- if picked.compare_at_price and picked.compare_at_price > picked.price -%}{%- assign sale_percent = picked.compare_at_price | minus: picked.price | times: 100 | divided_by: picked.compare_at_price -%}{%- endif -%}
+  <section class="block fp" aria-labelledby="head-{{ section.id }}">
+    <div class="container">
+      <div class="fp__card" data-reveal>
+        <div class="fp__media">
+          {%- if picked.featured_image -%}
+            {% render 'frame', image: picked.featured_image, ratio: 'var(--card-ratio)', width: 1100, focal: section.settings.focal, alt: picked.title, class: 'fp__frame' %}
+          {%- else -%}
+            <div class="frame fp__frame" style="--ratio: var(--card-ratio)">{% render 'placeholder' %}</div>
+          {%- endif -%}
+          {%- if sale_percent > 0 -%}<span class="badge badge--sale fp__badge">{{ 'product.sale_percent' | t: percent: sale_percent }}</span>{%- endif -%}
+        </div>
+        <div class="fp__body" data-vp>
+          {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+          <h2 id="head-{{ section.id }}" class="fp__title">{{ section.settings.heading | default: picked.title }}</h2>
+          <p class="fp__price">
+            {%- if picked.price_min != picked.price_max -%}<span class="muted">{{ 'product.from' | t }}</span> {% endif -%}
+            <span data-vp-now>{{ picked.price_min | money }}</span>
+            {%- if picked.compare_at_price and picked.compare_at_price > picked.price and picked.price_min == picked.price_max %} <s class="price__compare">{{ picked.compare_at_price | money }}</s>{%- endif -%}
+          </p>
+          {%- assign blurb = section.settings.text | default: picked.description -%}
+          {%- if blurb != blank -%}<p class="fp__text">{{ blurb | truncate: 220 }}</p>{%- endif -%}
+          {%- if picked.available -%}
+            {% form 'cart_add', picked %}
+              {%- if picked.variants.size > 1 -%}
+                <fieldset class="chips" data-variants>
+                  <legend class="field__label">{% if picked.options.size > 0 %}{{ picked.options | join: ' / ' }}{% else %}{{ 'product.option' | t }}{% endif %}</legend>
+                  {%- assign first_pick = picked.selected_or_first_available_variant -%}
+                  {%- for variant in picked.variants -%}
+                    <label class="chip">
+                      <input type="radio" name="id" value="{{ variant.id }}" data-price="{{ variant.price | money }}"{% if variant.id == first_pick.id %} checked{% endif %}{% unless variant.available %} disabled{% endunless %}>
+                      <span>{{ variant.title }}</span>
+                    </label>
+                  {%- endfor -%}
+                </fieldset>
+              {%- else -%}
+                <input type="hidden" name="id" value="{{ picked.selected_or_first_available_variant.id }}">
+              {%- endif -%}
+              <div class="fp__actions">
+                <button class="button button--primary" type="submit" data-magnetic><span>{{ 'product.add_to_cart' | t }}</span></button>
+                <a class="button button--secondary" href="{{ picked.url }}">{{ 'product.view_details' | t }}</a>
+              </div>
+            {% endform %}
+          {%- else -%}
+            <p class="notice" role="status">{{ 'product.sold_out' | t }}</p>
+            <a class="button button--secondary" href="{{ picked.url }}">{{ 'product.view_details' | t }}</a>
+          {%- endif -%}
+        </div>
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "منتج مميّز", "en": "Featured product" },
+  "settings": [
+    { "type": "product", "id": "product", "label": { "ar": "المنتج", "en": "Product" } },
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يستعمل اسم المنتج)", "en": "Heading (empty uses the product name)" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "النص (الفارغ يستعمل وصف المنتج)", "en": "Text (empty uses the product description)" } },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ],
+  "presets": [{ "name": { "ar": "منتج مميّز", "en": "Featured product" } }]
+}
+{% endschema %}

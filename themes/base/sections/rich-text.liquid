@@ -1,0 +1,29 @@
+{%- if section.settings.heading != blank or section.settings.text != blank -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="block rt rt--{{ section.settings.align | default: 'center' }}"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container container--narrow rt__inner" data-reveal>
+      {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+      {%- if section.settings.heading != blank -%}<h2 id="head-{{ section.id }}" class="rt__title">{{ section.settings.heading }}</h2>{%- endif -%}
+      {%- if section.settings.text != blank -%}<p class="rt__text pre">{{ section.settings.text }}</p>{%- endif -%}
+      {%- if section.settings.button_label != blank -%}
+        <a class="button button--primary" href="{{ section.settings.button_link | default: routes.all_products_collection_url }}"><span>{{ section.settings.button_label }}</span>{% render 'icon', name: 'arrow' %}</a>
+      {%- endif -%}
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "عنوان ونص", "en": "Rich text" },
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "النص", "en": "Text" } },
+    { "type": "text", "id": "button_label", "label": { "ar": "نص الزر (الفارغ يخفيه)", "en": "Button label (empty hides it)" } },
+    { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح كل المنتجات)", "en": "Button link (empty opens all products)" } },
+    { "type": "select", "id": "align", "label": { "ar": "المحاذاة", "en": "Alignment" }, "options": [
+      { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } } ], "default": "center" }
+  ],
+  "presets": [{ "name": { "ar": "عنوان ونص", "en": "Rich text" } }]
+}
+{% endschema %}

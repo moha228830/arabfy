@@ -1,0 +1,5 @@
+{%- comment -%} Previous and next buttons for a scrolling track (theme.js shows them when the track can scroll). Usage: {% render 'scroller-nav' %} inside a [data-scroller] box. {%- endcomment -%}
+<div class="scroller__nav" data-scroller-nav hidden>
+  <button class="scroller__btn scroller__btn--prev" type="button" data-scroll="-1" aria-label="{{ 'general.previous' | t }}">{% render 'icon', name: 'arrow' %}</button>
+  <button class="scroller__btn scroller__btn--next" type="button" data-scroll="1" aria-label="{{ 'general.next' | t }}">{% render 'icon', name: 'arrow' %}</button>
+</div>

@@ -1,0 +1,51 @@
+{%- if section.settings.image != blank -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  {%- assign look_ratio = section.settings.ratio | default: '4 / 5' -%}
+  {%- assign flip = false -%}{%- if request.locale == 'ar' -%}{%- assign flip = true -%}{%- endif -%}
+  <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: section.settings.heading %}
+      <div class="look" data-look data-reveal>
+        {% render 'frame', image: section.settings.image, ratio: look_ratio, width: 1600, focal: section.settings.focal, alt: section.settings.heading, class: 'look__frame' %}
+        {%- for block in section.blocks -%}
+          {%- assign item = collections['all'].products | where: 'handle', block.settings.product | first -%}
+          {%- if item -%}
+            {%- assign px = block.settings.x | default: 50 -%}
+            {%- if flip -%}{%- assign px = 100 | minus: px -%}{%- endif -%}
+            {%- assign py = block.settings.y | default: 50 -%}
+            <a class="spot{% if px > 45 %} spot--end{% endif %}{% if py > 62 %} spot--up{% endif %}" href="{{ item.url }}" style="--x: {{ px }}; --y: {{ py }}" aria-label="{{ 'lookbook.spot' | t: title: item.title }}" data-spot>
+              <span class="spot__pin"></span>
+              <span class="spot__tip">
+                {%- if item.featured_image -%}<span class="spot__thumb">{{ item.featured_image | image_url: width: 160 | img_tag: '' }}</span>{%- endif -%}
+                <span class="spot__info"><span class="spot__name">{{ item.title }}</span>{% render 'price', price: item.price_min, compare: false, from: false %}</span>
+              </span>
+            </a>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "كتالوج الإطلالات", "en": "Lookbook" },
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": { "ar": "الصورة", "en": "Image" } },
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "select", "id": "ratio", "label": { "ar": "نسبة الصورة", "en": "Image ratio" }, "options": [
+      { "value": "4 / 5", "label": { "ar": "طولية 4:5", "en": "Portrait 4:5" } }, { "value": "1 / 1", "label": { "ar": "مربعة", "en": "Square" } }, { "value": "16 / 9", "label": { "ar": "عريضة 16:9", "en": "Wide 16:9" } } ], "default": "4 / 5" },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ],
+  "blocks": [
+    { "type": "spot", "name": { "ar": "نقطة منتج", "en": "Product spot" }, "settings": [
+      { "type": "product", "id": "product", "label": { "ar": "المنتج", "en": "Product" } },
+      { "type": "range", "id": "x", "label": { "ar": "البعد عن الحافة اليسرى للصورة (٪)", "en": "Distance from the picture's left edge (%)" }, "min": 5, "max": 95, "step": 1, "default": 50 },
+      { "type": "range", "id": "y", "label": { "ar": "البعد عن الحافة العليا للصورة (٪)", "en": "Distance from the picture's top edge (%)" }, "min": 5, "max": 95, "step": 1, "default": 50 }
+    ] }
+  ],
+  "max_blocks": 6,
+  "presets": [{ "name": { "ar": "كتالوج الإطلالات", "en": "Lookbook" } }]
+}
+{% endschema %}

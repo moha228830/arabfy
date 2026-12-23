@@ -1,0 +1,41 @@
+{%- assign shown = 0 -%}
+{%- for block in section.blocks -%}{%- if block.settings.image != blank -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}{%- endfor -%}
+{%- if shown > 0 -%}
+  {{ 'sections.css' | asset_url | stylesheet_tag }}
+  <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: section.settings.heading, link: section.settings.link %}
+      <ul class="insta" role="list">
+        {%- for block in section.blocks -%}
+          {%- if block.settings.image != blank -%}
+            <li class="insta__item" data-reveal style="--i: {{ forloop.index0 }}">
+              {%- if block.settings.link != blank -%}<a class="insta__link" href="{{ block.settings.link }}" aria-label="{{ 'instagram.open' | t }}">{%- endif -%}
+              {% render 'frame', image: block.settings.image, ratio: '1 / 1', width: 600, focal: section.settings.focal, alt: '' %}
+              {%- if block.settings.link != blank -%}</a>{%- endif -%}
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "شبكة صور", "en": "Picture grid" },
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان (مثل @اسم_الحساب)", "en": "Small line above the heading (such as @account)" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يخفيه)", "en": "Heading (empty hides it)" } },
+    { "type": "url", "id": "link", "label": { "ar": "رابط الحساب (يظهر مع العنوان)", "en": "Account link (shown with the heading)" } },
+    { "type": "select", "id": "focal", "label": { "ar": "نقطة التركيز في الصورة", "en": "Image focal point" }, "options": [ { "value": "center", "label": { "ar": "الوسط", "en": "Centre" } }, { "value": "top", "label": { "ar": "الأعلى", "en": "Top" } }, { "value": "bottom", "label": { "ar": "الأسفل", "en": "Bottom" } }, { "value": "start", "label": { "ar": "البداية", "en": "Start" } }, { "value": "end", "label": { "ar": "النهاية", "en": "End" } } ], "default": "center" }
+  ],
+  "blocks": [
+    { "type": "photo", "name": { "ar": "صورة", "en": "Picture" }, "settings": [
+      { "type": "image_picker", "id": "image", "label": { "ar": "الصورة", "en": "Image" } },
+      { "type": "url", "id": "link", "label": { "ar": "الرابط (اختياري)", "en": "Link (optional)" } }
+    ] }
+  ],
+  "max_blocks": 12,
+  "presets": [{ "name": { "ar": "شبكة صور", "en": "Picture grid" } }]
+}
+{% endschema %}
