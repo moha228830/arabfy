@@ -7,6 +7,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
 import { createFixedClock, type FixedClock } from '../../src/kernel/clock.ts';
+import { createPlatformFonts, PLATFORM_FONTS_DIR } from '../../src/modules/themes/infra/fonts/platform-fonts.ts';
 import { storefrontCartRoutes } from '../../src/modules/checkout/http/storefront-cart-routes.ts';
 import { createPostgresCheckout } from '../../src/modules/checkout/infra/postgres-checkout.ts';
 import { createCheckoutService, type CheckoutService } from '../../src/modules/checkout/index.ts';
@@ -144,6 +145,8 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     storefrontRoutes({
       storefront,
       urls: URLS,
+      // As in production: a theme that names a platform font reads it from /_fonts/.
+      platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }),
       ...(options.sampleMedia === true ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}),
     }),
   );

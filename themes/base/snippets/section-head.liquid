@@ -1,0 +1,12 @@
+{%- comment -%} Usage: {% render 'section-head', id: section.id, eyebrow: x, heading: y, link: url %}. Draws nothing when there is no heading. {%- endcomment -%}
+{%- if heading != blank -%}
+  <div class="section-head" data-reveal>
+    <div>
+      {%- if eyebrow != blank -%}<p class="eyebrow">{{ eyebrow }}</p>{%- endif -%}
+      <h2 id="head-{{ id }}" class="section-head__title">{{ heading }}</h2>
+    </div>
+    {%- if link != blank -%}
+      <a class="button button--text" href="{{ link }}"><span>{{ 'general.view_all' | t }}</span>{% render 'icon', name: 'arrow' %}</a>
+    {%- endif -%}
+  </div>
+{%- endif -%}

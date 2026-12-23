@@ -1,11 +1,26 @@
 {
   "sections": {
-    "hero": { "type": "hero", "settings": {} },
-    "latest": { "type": "featured-collection", "settings": { "collection": "all", "count": 8 } },
-    "about": { "type": "image-with-text", "settings": { "image_position": "start" } },
+    "hero": { "type": "hero", "settings": { "layout": "overlay" } },
+    "categories": {
+      "type": "category-tiles",
+      "settings": { "layout": "bento", "count": 5, "heading": { "ar": "تسوّق حسب التصنيف", "en": "Shop by category" } }
+    },
+    "latest": {
+      "type": "featured-collection",
+      "settings": { "collection": "all", "count": 8, "layout": "grid", "heading": { "ar": "منتجاتنا", "en": "Our products" } }
+    },
+    "about": {
+      "type": "image-with-text",
+      "settings": {
+        "image_position": "start",
+        "heading": { "ar": "من نحن", "en": "About us" },
+        "text": { "ar": "نسعد بخدمتكم ونحرص أن يصلكم طلبكم كما تحبون.", "en": "We are happy to serve you and want your order to reach you just as you like it." },
+        "button_label": { "ar": "تصفّح التصنيفات", "en": "Browse collections" }
+      }
+    },
     "branches": { "type": "content-list", "settings": { "content_type": "branches" } },
     "faq": { "type": "faq", "settings": { "content_type": "faq" } },
     "contact": { "type": "contact-form", "settings": {} }
   },
-  "order": ["hero", "latest", "about", "branches", "faq", "contact"]
+  "order": ["hero", "categories", "latest", "about", "branches", "faq", "contact"]
 }

@@ -1,26 +1,33 @@
-<section class="container">
-  <header class="page-head">
-    <h1 class="page-head__title">{{ collection.title }}</h1>
-    {%- if collection.description != blank -%}
-      <p class="muted">{{ collection.description }}</p>
-    {%- endif -%}
-    <p class="muted">{{ collection.products_count }} {{ 'collection.products_count' | t }}</p>
-  </header>
-  {%- paginate collection.products by 12 -%}
+{%- paginate collection.products by 12 -%}
+<section class="collection">
+  <div class="container">
+    <header class="page-banner{% if collection.image != blank %} page-banner--image{% endif %}">
+      {%- if collection.image != blank -%}
+        <div class="page-banner__media">{{ collection.image | image_url: width: 1600 | img_tag: '' }}</div>
+        <div class="page-banner__scrim"></div>
+      {%- endif -%}
+      <div class="page-banner__body">
+        <h1 class="page-banner__title">{{ collection.title }}</h1>
+        {%- if collection.description != blank -%}<p class="page-banner__text">{{ collection.description }}</p>{%- endif -%}
+        <p class="chip-note"><bdi>{{ collection.products_count }}</bdi> {{ 'collection.products_count' | t }}</p>
+      </div>
+    </header>
     {%- if collection.products.size > 0 -%}
       <ul class="grid" role="list">
         {%- for product in collection.products -%}
-          <li>{% render 'product-card', product: product, collection: collection %}</li>
+          <li>{% render 'product-card', product: product, collection: collection, index: forloop.index0 %}</li>
         {%- endfor -%}
       </ul>
     {%- else -%}
-      <p class="notice">{{ 'collection.empty' | t }}</p>
+      {%- assign empty_title = 'collection.empty_title' | t -%}{%- assign empty_text = 'collection.empty_text' | t -%}{%- assign empty_label = 'collection.browse_all' | t -%}
+      {% render 'empty-state', icon: 'search', title: empty_title, text: empty_text, label: empty_label, href: routes.all_products_collection_url %}
     {%- endif -%}
     {%- if paginate.pages > 1 -%}
       <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
     {%- endif -%}
-  {%- endpaginate -%}
+  </div>
 </section>
+{%- endpaginate -%}
 
 {% schema %}
 {

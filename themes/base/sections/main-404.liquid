@@ -1,7 +1,11 @@
 <section class="container container--narrow not-found">
-  <h1 class="page-head__title">{{ 'not_found.title' | t }}</h1>
+  <p class="not-found__code" aria-hidden="true">{{ 'not_found.code' | t }}</p>
+  <h1 class="page-banner__title">{{ 'not_found.title' | t }}</h1>
   <p class="muted">{{ 'not_found.text' | t }}</p>
-  <a class="button" href="{{ routes.root_url }}">{{ 'not_found.back_home' | t }}</a>
+  <div class="not-found__actions">
+    <a class="button button--primary" href="{{ routes.root_url }}"><span>{{ 'not_found.back_home' | t }}</span>{% render 'icon', name: 'arrow' %}</a>
+    <a class="button button--secondary" href="{{ routes.all_products_collection_url }}">{{ 'collection.browse_all' | t }}</a>
+  </div>
 </section>
 
 {% schema %}

@@ -1,29 +1,36 @@
-{%- assign heading_default = 'image_text.heading' | t -%}
-{%- assign text_default = 'image_text.text' | t -%}
-{%- assign button_default = 'image_text.button' | t -%}
-<section class="block image-text image-text--{{ section.settings.image_position }}" aria-labelledby="image-text-{{ section.id }}">
-  <div class="container image-text__inner">
-    {%- if section.settings.image != blank -%}
-      <div class="image-text__media">{{ section.settings.image | image_url: width: 800 | img_tag: section.settings.heading }}</div>
-    {%- endif -%}
-    <div class="image-text__body">
-      <h2 id="image-text-{{ section.id }}" class="block__title">{{ section.settings.heading | default: heading_default }}</h2>
-      <p>{{ section.settings.text | default: shop.description | default: text_default }}</p>
-      <a class="button button--ghost" href="{{ section.settings.button_link | default: routes.collections_url }}">
-        {{ section.settings.button_label | default: button_default }}
-      </a>
+{%- assign has_content = false -%}
+{%- if section.settings.image != blank or section.settings.heading != blank or section.settings.text != blank -%}{%- assign has_content = true -%}{%- endif -%}
+{%- if has_content -%}
+  <section class="block image-text image-text--{{ section.settings.image_position }}"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      <div class="image-text__card" data-reveal>
+        <div class="image-text__media" data-parallax>
+          {%- if section.settings.image != blank -%}
+            {{ section.settings.image | image_url: width: 1000 | img_tag: section.settings.heading }}
+          {%- endif -%}
+        </div>
+        <div class="image-text__body">
+          {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+          {%- if section.settings.heading != blank -%}<h2 id="head-{{ section.id }}" class="section-head__title">{{ section.settings.heading }}</h2>{%- endif -%}
+          {%- if section.settings.text != blank -%}<p class="image-text__text">{{ section.settings.text }}</p>{%- endif -%}
+          {%- if section.settings.button_label != blank -%}
+            <a class="button button--secondary" href="{{ section.settings.button_link | default: routes.collections_url }}"><span>{{ section.settings.button_label }}</span>{% render 'icon', name: 'arrow' %}</a>
+          {%- endif -%}
+        </div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
+{%- endif -%}
 
 {% schema %}
 {
   "name": { "ar": "صورة مع نص", "en": "Image with text" },
   "settings": [
     { "type": "image_picker", "id": "image", "label": { "ar": "الصورة", "en": "Image" } },
-    { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يستعمل العنوان الافتراضي)", "en": "Heading (empty uses the translated default)" } },
-    { "type": "textarea", "id": "text", "label": { "ar": "النص (الفارغ يستعمل وصف المتجر ثم سطرًا محايدًا)", "en": "Text (empty uses the store description, then a neutral line)" } },
-    { "type": "text", "id": "button_label", "label": { "ar": "نص الزر (الفارغ يستعمل النص الافتراضي)", "en": "Button label (empty uses the translated default)" } },
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان", "en": "Heading" } },
+    { "type": "textarea", "id": "text", "label": { "ar": "النص", "en": "Text" } },
+    { "type": "text", "id": "button_label", "label": { "ar": "نص الزر (الفارغ يخفيه)", "en": "Button label (empty hides it)" } },
     { "type": "url", "id": "button_link", "label": { "ar": "رابط الزر (الفارغ يفتح التصنيفات)", "en": "Button link (empty opens the collections)" } },
     {
       "type": "select",
@@ -35,6 +42,7 @@
       ],
       "default": "start"
     }
-  ]
+  ],
+  "presets": [{ "name": { "ar": "صورة مع نص", "en": "Image with text" } }]
 }
 {% endschema %}

@@ -1,20 +1,25 @@
 {%- assign heading_default = 'faq.heading' | t -%}
 {%- paginate content[section.settings.content_type] by 12 -%}
 {%- if content[section.settings.content_type].size > 0 -%}
-<section class="block" aria-labelledby="faq-{{ section.id }}">
+<section class="block" aria-labelledby="head-{{ section.id }}">
   <div class="container container--narrow">
-    <h2 id="faq-{{ section.id }}" class="block__title">{{ section.settings.heading | default: heading_default }}</h2>
-      <div class="faq">
-        {%- for entry in content[section.settings.content_type] -%}
-          <details class="faq__item">
-            <summary>{{ entry.question }}</summary>
-            <p>{{ entry.answer }}</p>
-          </details>
-        {%- endfor -%}
+    <div class="section-head section-head--center" data-reveal>
+      <div>
+        {%- if section.settings.eyebrow != blank -%}<p class="eyebrow">{{ section.settings.eyebrow }}</p>{%- endif -%}
+        <h2 id="head-{{ section.id }}" class="section-head__title">{{ section.settings.heading | default: heading_default }}</h2>
       </div>
-      {%- if paginate.pages > 1 -%}
-        <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
-      {%- endif -%}
+    </div>
+    <div class="faq" data-reveal>
+      {%- for entry in content[section.settings.content_type] -%}
+        <details class="faq__item">
+          <summary>{{ entry.question }}{% render 'icon', name: 'chevron' %}</summary>
+          <p>{{ entry.answer }}</p>
+        </details>
+      {%- endfor -%}
+    </div>
+    {%- if paginate.pages > 1 -%}
+      <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
+    {%- endif -%}
   </div>
 </section>
 {%- endif -%}
@@ -24,8 +29,10 @@
 {
   "name": { "ar": "الأسئلة الشائعة", "en": "FAQ" },
   "settings": [
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
     { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يستعمل العنوان الافتراضي)", "en": "Heading (empty uses the translated default)" } },
     { "type": "content_type", "id": "content_type", "label": { "ar": "نوع المحتوى", "en": "Content type" }, "default": "faq" }
-  ]
+  ],
+  "presets": [{ "name": { "ar": "الأسئلة الشائعة", "en": "FAQ" } }]
 }
 {% endschema %}

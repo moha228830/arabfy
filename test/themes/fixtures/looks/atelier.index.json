@@ -1,0 +1,230 @@
+{
+  "sections": {
+    "hero": {
+      "type": "hero",
+      "settings": {
+        "layout": "overlay",
+        "image": {
+          "src": "/sample-media/hero-atelier.jpg",
+          "alt": "",
+          "width": 2400,
+          "height": 1500
+        },
+        "eyebrow": {
+          "ar": "مجموعة الشتاء",
+          "en": "Winter collection"
+        },
+        "heading": {
+          "ar": "أناقة هادئة، صُنعت بعناية",
+          "en": "Quiet elegance, made with care"
+        },
+        "text": {
+          "ar": "عود وعنبر وورد طائفي، منتقاة بعناية ومغلّفة كما تحب.",
+          "en": "Oud, amber and Taif rose, chosen with care and wrapped just as you like."
+        },
+        "button_label": {
+          "ar": "تسوّق المجموعة",
+          "en": "Shop the collection"
+        },
+        "button2_label": {
+          "ar": "كل التصنيفات",
+          "en": "All collections"
+        }
+      }
+    },
+    "categories": {
+      "type": "category-tiles",
+      "settings": {
+        "layout": "grid",
+        "eyebrow": {
+          "ar": "التصنيفات",
+          "en": "Collections"
+        },
+        "heading": {
+          "ar": "تسوّق حسب التصنيف",
+          "en": "Shop by category"
+        }
+      },
+      "blocks": {
+        "t1": {
+          "type": "tile",
+          "settings": {
+            "collection": "perfumes"
+          }
+        },
+        "t2": {
+          "type": "tile",
+          "settings": {
+            "collection": "oud"
+          }
+        },
+        "t3": {
+          "type": "tile",
+          "settings": {
+            "collection": "gifts"
+          }
+        },
+        "t4": {
+          "type": "tile",
+          "settings": {
+            "collection": "bestsellers"
+          }
+        }
+      },
+      "block_order": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ]
+    },
+    "latest": {
+      "type": "featured-collection",
+      "settings": {
+        "collection": "perfumes",
+        "count": 8,
+        "layout": "grid",
+        "eyebrow": {
+          "ar": "العطور",
+          "en": "Perfumes"
+        },
+        "heading": {
+          "ar": "اختيارات هذا الموسم",
+          "en": "This season's picks"
+        }
+      }
+    },
+    "about": {
+      "type": "image-with-text",
+      "settings": {
+        "image": {
+          "src": "/sample-media/lifestyle.jpg",
+          "alt": "",
+          "width": 1800,
+          "height": 1500
+        },
+        "image_position": "end",
+        "eyebrow": {
+          "ar": "قصتنا",
+          "en": "Our story"
+        },
+        "heading": {
+          "ar": "عطر يشبهك",
+          "en": "A scent that is yours"
+        },
+        "text": {
+          "ar": "نختار كل زيت وكل خشب بنفسنا من مصادره، ونمزجه في الدوحة بدفعات صغيرة ليصلك طازجًا.",
+          "en": "We choose every oil and every wood ourselves, and blend them in small batches in Doha so they reach you fresh."
+        },
+        "button_label": {
+          "ar": "تصفّح التصنيفات",
+          "en": "Browse collections"
+        }
+      }
+    },
+    "oud": {
+      "type": "featured-collection",
+      "settings": {
+        "collection": "oud",
+        "count": 6,
+        "layout": "rail",
+        "eyebrow": {
+          "ar": "العود والبخور",
+          "en": "Oud and incense"
+        },
+        "heading": {
+          "ar": "للأمسيات الطويلة",
+          "en": "For long evenings"
+        }
+      }
+    },
+    "props": {
+      "type": "value-props",
+      "settings": {
+        "heading": {
+          "ar": "لماذا نحن",
+          "en": "Why us"
+        }
+      },
+      "blocks": {
+        "p1": {
+          "type": "prop",
+          "settings": {
+            "icon": "gift",
+            "title": {
+              "ar": "تغليف هدية",
+              "en": "Gift wrapping"
+            },
+            "text": {
+              "ar": "كل طلب يصلك في علبة أنيقة جاهزة للإهداء.",
+              "en": "Every order arrives in an elegant box, ready to give."
+            }
+          }
+        },
+        "p2": {
+          "type": "prop",
+          "settings": {
+            "icon": "leaf",
+            "title": {
+              "ar": "مكوّنات طبيعية",
+              "en": "Natural ingredients"
+            },
+            "text": {
+              "ar": "زيوت وأخشاب منتقاة بلا إضافات.",
+              "en": "Oils and woods chosen with nothing added."
+            }
+          }
+        },
+        "p3": {
+          "type": "prop",
+          "settings": {
+            "icon": "truck",
+            "title": {
+              "ar": "توصيل سريع",
+              "en": "Fast delivery"
+            },
+            "text": {
+              "ar": "نوصّل لباب بيتك داخل قطر.",
+              "en": "We deliver to your door across Qatar."
+            }
+          }
+        },
+        "p4": {
+          "type": "prop",
+          "settings": {
+            "icon": "chat",
+            "title": {
+              "ar": "نرد عليك",
+              "en": "We answer"
+            },
+            "text": {
+              "ar": "اسألنا عن أي عطر عبر واتساب.",
+              "en": "Ask us about any scent on WhatsApp."
+            }
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ]
+    },
+    "faq": {
+      "type": "faq",
+      "settings": {
+        "content_type": "faq"
+      }
+    }
+  },
+  "order": [
+    "hero",
+    "categories",
+    "latest",
+    "about",
+    "oud",
+    "props",
+    "faq"
+  ]
+}

@@ -1,6 +1,9 @@
 <section class="container cart">
-  <header class="page-head">
-    <h1 class="page-head__title">{{ 'cart.title' | t }}</h1>
+  <header class="page-banner page-banner--plain">
+    <div class="page-banner__body">
+      <h1 class="page-banner__title">{{ 'cart.title' | t }}</h1>
+      {%- if cart.item_count > 0 -%}<p class="chip-note">{{ 'cart.items_count' | t: count: cart.item_count }}</p>{%- endif -%}
+    </div>
   </header>
   {%- for notice in cart.notices -%}
     <p class="notice" role="status">
@@ -14,45 +17,53 @@
     </p>
   {%- endfor -%}
   {%- if cart.item_count > 0 -%}
-    {% form 'cart_update' %}
-      <ul class="cart__items" role="list">
-        {%- for item in cart.items -%}
-          <li class="cart__item">
-            {%- if item.image -%}
-              <div class="cart__image">{{ item.image | image_url: width: 160 | img_tag: item.image.alt }}</div>
-            {%- endif -%}
-            <div class="cart__details">
-              <a class="cart__name" href="{{ item.url }}">{{ item.title }}</a>
-              {%- if item.variant_title != blank -%}<p class="muted">{{ item.variant_title }}</p>{%- endif -%}
-              <p>{{ item.price | money }}</p>
-            </div>
-            <div class="field cart__quantity">
-              <label for="cart-qty-{{ forloop.index }}">{{ 'cart.quantity' | t }}</label>
-              <input id="cart-qty-{{ forloop.index }}" type="number" name="updates[]" value="{{ item.quantity }}" min="0" max="99" inputmode="numeric">
-            </div>
-            <p class="cart__line-total">{{ item.line_price | money }}</p>
-          </li>
-        {%- endfor -%}
-      </ul>
-      <p class="muted">{{ 'cart.remove_hint' | t }}</p>
-      <button class="button button--ghost" type="submit">{{ 'cart.update' | t }}</button>
-    {% endform %}
+    <div class="cart__layout">
+      <div class="cart__main">
+        {% form 'cart_update' %}
+          <ul class="cart__items" role="list">
+            {%- for item in cart.items -%}
+              <li class="cart__item" data-reveal style="--i: {{ forloop.index0 }}">
+                <a class="cart__image" href="{{ item.url }}" tabindex="-1" aria-hidden="true">
+                  {%- if item.image -%}{{ item.image | image_url: width: 240 | img_tag: '' }}{%- else -%}{% render 'placeholder' %}{%- endif -%}
+                </a>
+                <div class="cart__details">
+                  <a class="cart__name" href="{{ item.url }}">{{ item.title }}</a>
+                  {%- if item.variant_title != blank -%}<p class="muted">{{ item.variant_title }}</p>{%- endif -%}
+                  <p class="cart__unit">{{ item.price | money }}</p>
+                </div>
+                <div class="field cart__quantity">
+                  <label for="cart-qty-{{ forloop.index }}">{{ 'cart.quantity' | t }}</label>
+                  <input id="cart-qty-{{ forloop.index }}" type="number" name="updates[]" value="{{ item.quantity }}" min="0" max="99" inputmode="numeric">
+                </div>
+                <p class="cart__line-total">{{ item.line_price | money }}</p>
+              </li>
+            {%- endfor -%}
+          </ul>
+          <p class="muted cart__hint">{{ 'cart.remove_hint' | t }}</p>
+          <button class="button button--secondary" type="submit">{{ 'cart.update' | t }}</button>
+        {% endform %}
+      </div>
+      <aside class="cart__summary">
+        <p class="cart__subtotal"><span>{{ 'cart.subtotal' | t }}</span> <strong>{{ cart.total_price | money }}</strong></p>
+        {% form 'checkout' %}
+          <button class="button button--primary button--block" type="submit">{{ 'cart.checkout' | t }}</button>
+        {% endform %}
+        {%- assign whatsapp_names = cart.items | map: 'title' | join: ', ' -%}
+        {%- assign whatsapp_total = cart.total_price | money -%}
+        {%- assign whatsapp_text = 'whatsapp.cart_text' | t: items: whatsapp_names, total: whatsapp_total -%}
+        {% render 'whatsapp-order', text: whatsapp_text %}
+        <a class="button button--text" href="{{ routes.all_products_collection_url }}">{{ 'general.continue_shopping' | t }}</a>
+      </aside>
+    </div>
   {%- else -%}
-    <p class="notice">{{ 'cart.empty' | t }}</p>
-    <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'general.continue_shopping' | t }}</a>
+    {%- assign empty_title = 'cart.empty' | t -%}
+    {%- assign empty_text = 'cart.empty_text' | t -%}
+    {%- assign empty_label = 'general.continue_shopping' | t -%}
+    {% render 'empty-state', icon: 'cart', title: empty_title, text: empty_text, label: empty_label, href: routes.all_products_collection_url %}
+    <div hidden>
+      {% form 'checkout' %}<button type="submit" disabled>{{ 'cart.checkout' | t }}</button>{% endform %}
+    </div>
   {%- endif -%}
-  <div class="cart__summary">
-    <p class="cart__subtotal"><span>{{ 'cart.subtotal' | t }}</span> <strong>{{ cart.total_price | money }}</strong></p>
-    {% form 'checkout' %}
-      <button class="button button--block" type="submit"{% if cart.item_count == 0 %} disabled{% endif %}>{{ 'cart.checkout' | t }}</button>
-    {% endform %}
-    {%- if cart.item_count > 0 -%}
-      {%- assign whatsapp_names = cart.items | map: 'title' | join: ', ' -%}
-      {%- assign whatsapp_total = cart.total_price | money -%}
-      {%- assign whatsapp_text = 'whatsapp.cart_text' | t: items: whatsapp_names, total: whatsapp_total -%}
-      {% render 'whatsapp-order', text: whatsapp_text %}
-    {%- endif -%}
-  </div>
 </section>
 
 {% schema %}

@@ -72,7 +72,8 @@ describe('THM-15: 2000 products, 48 to the page', () => {
     const res = await h.get(host, '/collections/big');
     expect(res.statusCode).toBe(200);
     expect(cards(res.body)).toBe(PAGE);
-    expect(res.body).toContain(`${PRODUCTS} `);
+    // The base theme isolates the number for bidi text: <bdi>2000</bdi> products.
+    expect(res.body).toMatch(new RegExp(`${String(PRODUCTS)}(</bdi>)? `, 'u'));
     expect(res.body).toContain('href="/collections/big?page=42"');
     expect(res.body).not.toContain('href="/collections/big?page=43"');
     expect(pageLinks(res.body)).toBeGreaterThan(1);

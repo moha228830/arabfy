@@ -110,8 +110,11 @@ describe.each(IDS)('THM-9: the %s theme without the browser', (id) => {
 
   it('reads every platform font and names no other site', async () => {
     const files = (await catalog.load(id))?.files ?? {};
-    expect(selectOptions(files, 'font_ar')).toEqual(['system', ...STARTER_FONTS.ar]);
-    expect(selectOptions(files, 'font_en')).toEqual(['system', ...STARTER_FONTS.en]);
+    // A theme offers at least the platform's starter fonts; the base theme offers all ten, for the body and the headings.
+    expect(selectOptions(files, 'font_ar')[0]).toBe('system');
+    expect(selectOptions(files, 'font_ar')).toEqual(expect.arrayContaining([...STARTER_FONTS.ar]));
+    expect(selectOptions(files, 'font_en')[0]).toBe('system');
+    expect(selectOptions(files, 'font_en')).toEqual(expect.arrayContaining([...STARTER_FONTS.en]));
     const layout = files['layout/theme.liquid'] ?? '';
     expect(layout).toContain('/_fonts/');
     expect(layout).not.toMatch(/https?:\/\/|fonts\.googleapis|fonts\.gstatic/u);

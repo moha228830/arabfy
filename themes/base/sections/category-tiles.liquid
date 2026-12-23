@@ -1,0 +1,59 @@
+{%- assign layout = section.settings.layout | default: 'bento' -%}
+{%- assign shown = 0 -%}
+{%- for block in section.blocks -%}
+  {%- if collections[block.settings.collection] -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}
+{%- endfor -%}
+{%- if section.blocks.size == 0 -%}
+  {%- paginate collections by section.settings.count -%}
+    {%- assign shown = collections.size -%}
+    {%- if shown > 0 -%}
+      <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+        <div class="container">
+          {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: section.settings.heading, link: routes.collections_url %}
+          <ul class="tiles tiles--{{ layout }}" data-count="{{ shown }}" role="list">
+            {%- for item in collections -%}
+              {% render 'category-tile', collection: item, index: forloop.index0 %}
+            {%- endfor -%}
+          </ul>
+        </div>
+      </section>
+    {%- endif -%}
+  {%- endpaginate -%}
+{%- elsif shown > 0 -%}
+  <section class="block"{% if section.settings.heading != blank %} aria-labelledby="head-{{ section.id }}"{% endif %}>
+    <div class="container">
+      {% render 'section-head', id: section.id, eyebrow: section.settings.eyebrow, heading: section.settings.heading, link: routes.collections_url %}
+      <ul class="tiles tiles--{{ layout }}" data-count="{{ shown }}" role="list">
+        {%- for block in section.blocks -%}
+          {%- assign picked = collections[block.settings.collection] -%}
+          {%- if picked -%}
+            {% render 'category-tile', collection: picked, image: block.settings.image, title: block.settings.title, index: forloop.index0 %}
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": { "ar": "بلاطات التصنيفات", "en": "Category tiles" },
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": { "ar": "السطر الصغير فوق العنوان", "en": "Small line above the heading" } },
+    { "type": "text", "id": "heading", "label": { "ar": "العنوان (الفارغ يخفيه)", "en": "Heading (empty hides it)" } },
+    { "type": "select", "id": "layout", "label": { "ar": "التخطيط", "en": "Layout" }, "options": [
+      { "value": "bento", "label": { "ar": "فسيفساء غير متساوية", "en": "Bento (uneven tiles)" } },
+      { "value": "grid", "label": { "ar": "شبكة متساوية", "en": "Even grid" } } ], "default": "bento" },
+    { "type": "range", "id": "count", "label": { "ar": "عدد التصنيفات حين لا تُختار يدويًا", "en": "Collections shown when none are picked by hand" }, "min": 2, "max": 5, "step": 1, "default": 5 }
+  ],
+  "blocks": [
+    { "type": "tile", "name": { "ar": "بلاطة", "en": "Tile" }, "settings": [
+      { "type": "collection", "id": "collection", "label": { "ar": "التصنيف", "en": "Collection" } },
+      { "type": "image_picker", "id": "image", "label": { "ar": "صورة بدل صورة التصنيف", "en": "Image instead of the collection's" } },
+      { "type": "text", "id": "title", "label": { "ar": "عنوان بدل اسم التصنيف", "en": "Title instead of the collection's name" } }
+    ] }
+  ],
+  "max_blocks": 5,
+  "presets": [{ "name": { "ar": "بلاطات التصنيفات", "en": "Category tiles" } }]
+}
+{% endschema %}

@@ -50,7 +50,8 @@ describe('the preview address', () => {
     expect(page).toContain(SUGGESTED);
     expect(page).toContain('Suggested · ');
     expect(page).not.toContain(MERCHANT_DRAFT);
-    expect(page.match(/Suggested · /gu)).toHaveLength(1);
+    // The mark is in the card's visible title; its aria-labels repeat the title for screen readers.
+    expect(page.match(/>Suggested · /gu)).toHaveLength(1);
   });
 
   it('marks it in Arabic on an Arabic page', async () => {

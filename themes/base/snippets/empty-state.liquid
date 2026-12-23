@@ -1,0 +1,7 @@
+{%- comment -%} A friendly empty page: {% render 'empty-state', icon: 'cart', title: x, text: y, label: z, href: url %} {%- endcomment -%}
+<div class="empty" data-reveal>
+  <span class="empty__icon">{% render 'icon', name: icon %}</span>
+  <p class="empty__title">{{ title }}</p>
+  {%- if text != blank -%}<p class="empty__text">{{ text }}</p>{%- endif -%}
+  {%- if label != blank -%}<a class="button button--primary" href="{{ href }}"><span>{{ label }}</span>{% render 'icon', name: 'arrow' %}</a>{%- endif -%}
+</div>

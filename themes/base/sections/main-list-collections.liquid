@@ -1,27 +1,21 @@
-<section class="container">
-  <header class="page-head">
-    <h1 class="page-head__title">{{ 'list_collections.title' | t }}</h1>
-  </header>
-  {%- paginate collections by 12 -%}
-    <ul class="grid" role="list">
-      {%- for item in collections -%}
-        <li>
-          <article class="card">
-            <a class="card__link" href="{{ item.url }}">
-              <div class="card__media">
-                {%- if item.image -%}{{ item.image | image_url: width: 480 | img_tag: item.image.alt }}{%- endif -%}
-              </div>
-              <p class="card__title">{{ item.title }}</p>
-              <p class="muted">{{ item.products_count }} {{ 'collection.products_count' | t }}</p>
-            </a>
-          </article>
-        </li>
-      {%- endfor -%}
-    </ul>
-    {%- if paginate.pages > 1 -%}
-      <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
-    {%- endif -%}
-  {%- endpaginate -%}
+<section class="collection">
+  <div class="container">
+    <header class="page-banner">
+      <div class="page-banner__body">
+        <h1 class="page-banner__title">{{ 'list_collections.title' | t }}</h1>
+      </div>
+    </header>
+    {%- paginate collections by 12 -%}
+      <ul class="tiles tiles--grid" data-count="{{ collections.size }}" role="list">
+        {%- for item in collections -%}
+          {% render 'category-tile', collection: item, index: forloop.index0 %}
+        {%- endfor -%}
+      </ul>
+      {%- if paginate.pages > 1 -%}
+        <nav class="pagination" aria-label="{{ 'general.pagination' | t }}">{{ paginate | default_pagination }}</nav>
+      {%- endif -%}
+    {%- endpaginate -%}
+  </div>
 </section>
 
 {% schema %}

@@ -42,7 +42,7 @@ describe('a policy page is a page of the store', () => {
     const page = await get('/policies/return');
     expect(page.statusCode).toBe(200);
     expect(page.body).toContain('class="header__brand"');
-    expect(page.body).toContain('class="header__cart"');
+    expect(page.body).toMatch(/class="[^"]*\bheader__cart\b/u);
     expect(page.body).toContain('class="footer"');
     expect(page.body).toMatch(/<link rel="stylesheet" href="\/assets\/[^"]+\/theme\.css"/u);
     expect(page.body).toContain('--font-body');
@@ -66,10 +66,10 @@ describe('a policy page is a page of the store', () => {
   it('shows the policy title in the page language only', async () => {
     await put('privacy', 'خصوصيتك', 'Your privacy');
     const en = (await get('/policies/privacy?lang=en')).body;
-    expect(en).toContain('<h1 class="page-head__title">Privacy policy</h1>');
+    expect(en).toContain('<h1 class="page-banner__title">Privacy policy</h1>');
     expect(en).toContain('<title>Privacy policy');
     const ar = (await get('/policies/privacy')).body;
-    expect(ar).toContain('<h1 class="page-head__title">سياسة الخصوصية</h1>');
+    expect(ar).toContain('<h1 class="page-banner__title">سياسة الخصوصية</h1>');
   });
 
   it('draws the template, prefilled, for a policy the merchant has not touched', async () => {

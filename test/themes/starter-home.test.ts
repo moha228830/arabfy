@@ -60,7 +60,9 @@ describe.each(IDS)('the %s theme on the home page of a new store', (id) => {
     it(`with no products shows no heading over nothing, and says so, in ${locale}`, async () => {
       const html = await home(id, locale, 'fresh-0');
       expect(bodiesOfHeadedSections(html).filter((body) => body === '')).toEqual([]);
-      expect(html).toContain(NO_PRODUCTS[locale]);
+      // The base theme draws nothing at all for a section with nothing to show (design-system.md section 4); the others say so.
+      if (id === 'base') expect(html).not.toContain(NO_PRODUCTS[locale]);
+      else expect(html).toContain(NO_PRODUCTS[locale]);
       expect(html).not.toContain('class="grid"');
     });
 

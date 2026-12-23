@@ -1,6 +1,6 @@
 {
   "sections": {
-    "main": { "type": "main-product", "settings": {} }
+    "main": { "type": "main-product", "settings": { "show_related": true } }
   },
   "order": ["main"]
 }

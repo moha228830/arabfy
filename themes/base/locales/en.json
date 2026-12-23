@@ -10,16 +10,27 @@
     "cart": "Cart",
     "continue_shopping": "Continue shopping",
     "pagination": "Pages",
-    "language": "Language"
+    "language": "Language",
+    "menu_open": "Open menu",
+    "menu_close": "Close menu",
+    "close": "Close",
+    "search_open": "Open search",
+    "skip": "Skip",
+    "cart_open": "Cart, open",
+    "back_to_top": "Back to top",
+    "view_all": "View all",
+    "shop_now": "Shop now"
   },
   "hero": {
     "heading": "Welcome to {{ name }}",
     "text": "Browse our products and order with ease.",
-    "button": "Shop now"
+    "button": "Shop now",
+    "scroll": "Scroll down",
+    "eyebrow": "New arrivals",
+    "second_button": "All collections"
   },
   "featured_collection": {
-    "view_all": "View all",
-    "empty": "No products yet. They will appear here as soon as they are added."
+    "view_all": "View all"
   },
   "product": {
     "sold_out": "Sold out",
@@ -27,11 +38,28 @@
     "quantity": "Quantity",
     "add_to_cart": "Add to cart",
     "regular_price": "Regular price",
-    "sale_price": "Sale price"
+    "sale_price": "Sale price",
+    "sale_percent": "{{ percent }}% off",
+    "quick_add": "Quick add",
+    "view_options": "Choose options",
+    "option": "Option",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity",
+    "gallery": "Product images",
+    "image_n": "Image {{ n }} of {{ total }}",
+    "description": "Description",
+    "delivery": "Shipping and delivery",
+    "returns": "Return policy",
+    "related": "You may also like",
+    "sticky_add": "Add to cart",
+    "available": "In stock"
   },
   "collection": {
     "products_count": "products",
-    "empty": "There are no products in this collection yet."
+    "empty": "There are no products in this collection yet.",
+    "empty_title": "Nothing here yet",
+    "empty_text": "We are getting this collection ready. Browse everything else meanwhile.",
+    "browse_all": "Browse all products"
   },
   "list_collections": {
     "title": "Collections"
@@ -46,7 +74,15 @@
     "notice_sold_out": "“{{ title }}” sold out and was removed from your cart.",
     "notice_quantity_capped": "The most you can order of “{{ title }}” is {{ max }}, so its quantity in your cart was lowered.",
     "notice_unavailable": "“{{ title }}” is no longer available and was removed from your cart.",
-    "checkout": "Check out"
+    "checkout": "Check out",
+    "drawer_title": "Your cart",
+    "view_cart": "View cart",
+    "empty_title": "Your cart is empty",
+    "empty_text": "Add something you like and it will show up here.",
+    "remove": "Remove",
+    "items_count": "{{ count }} in your cart",
+    "added": "Added to your cart",
+    "line_total": "Line total"
   },
   "search": {
     "title": "Search",
@@ -54,12 +90,15 @@
     "submit": "Search",
     "results_count": "results",
     "no_results": "Nothing matched your search. Try other words.",
-    "prompt": "Type a word to search our products."
+    "prompt": "Type a word to search our products.",
+    "empty_title": "Search the store",
+    "browse": "Browse all products"
   },
   "not_found": {
     "title": "Page not found",
     "text": "The page you are looking for does not exist or has moved.",
-    "back_home": "Back to the home page"
+    "back_home": "Back to the home page",
+    "code": "404"
   },
   "content_list": {
     "heading": "Our branches",
@@ -83,7 +122,10 @@
     "rights": "All rights reserved.",
     "hours": "Opening hours",
     "returns": "Return policy",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "shop": "Shop",
+    "help": "Help",
+    "follow": "Get in touch"
   },
   "whatsapp": {
     "order": "Order on WhatsApp",
@@ -99,5 +141,12 @@
     "message": "Your message",
     "submit": "Send",
     "sent": "Your message was sent. We will get back to you soon."
+  },
+  "category_tiles": {
+    "items": "{{ count }} products",
+    "shop": "Shop"
+  },
+  "marquee": {
+    "sr": "Announcements"
   }
 }
