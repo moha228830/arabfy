@@ -50,6 +50,10 @@
           "button_label": {
             "ar": "اطلب باقتك",
             "en": "Order your bouquet"
+          },
+          "button2_label": {
+            "ar": "كل التصنيفات",
+            "en": "All collections"
           }
         }
       },
