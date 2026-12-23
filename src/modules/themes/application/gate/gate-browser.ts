@@ -32,6 +32,7 @@ export function browserPages(pages: readonly RenderedPage[]): BrowserPageSpec[] 
     path: withQuery(page.target.path, page.target.query),
     html: page.html,
     purchasable: page.target.purchasable === true,
+    handle: page.target.handle,
   }));
 }
 

@@ -10,7 +10,7 @@ import type { BrowserChecks, BrowserFinding, BrowserFindingCode, BrowserOutcome,
 import { GATE_ORIGIN } from './csp.ts';
 import { serveGate } from './browser-serve.ts';
 import { sharedGateSemaphore, type Semaphore } from './semaphore.ts';
-import { criticalViolations, readMetrics } from './page-probes.ts';
+import { criticalViolations, FORM_PRODUCT, readMetrics } from './page-probes.ts';
 
 export interface PlaywrightOptions {
   /** Where the sample media files are. Default: themes/sample-media of this repository. */
@@ -61,12 +61,14 @@ function watch(page: Page, width: number, found: Collector): void {
 /** How long a theme's own script may take to enable its add-to-cart button before there is none to press. */
 const BUTTON_APPEARS_MS = 3000;
 
-async function submitAddToCart(page: Page, width: number, found: Collector, forms: number, boundMs: number): Promise<void> {
+async function submitAddToCart(page: Page, width: number, found: Collector, forms: number, boundMs: number, handle: string | undefined): Promise<void> {
   if (forms === 0) {
-    found.add('b7.add_to_cart_missing', width, 'no form posts to /cart/add');
+    found.add('b7.add_to_cart_missing', width, 'no form of this product posts to /cart/add');
     return;
   }
-  const button = page.locator('form[action="/cart/add"] :is(button:not([type]), button[type="submit"], input[type="submit"]):not([disabled])').first();
+  // The page's own form: the one the engine marked with this product, or one a theme wrote by hand with no mark.
+  const own = handle === undefined ? '' : `:is(:not([${FORM_PRODUCT}]), [${FORM_PRODUCT}=${JSON.stringify(handle)}])`;
+  const button = page.locator(`form[action="/cart/add"]${own} :is(button:not([type]), button[type="submit"], input[type="submit"]):not([disabled])`).first();
   // A button that is not there is the theme's fault however slow the machine is: said at once, not after the long bound.
   const there = await button.waitFor({ state: 'visible', timeout: BUTTON_APPEARS_MS }).then(() => true, () => false);
   if (!there) {
@@ -83,7 +85,7 @@ async function submitAddToCart(page: Page, width: number, found: Collector, form
 }
 
 async function inspect(context: BrowserContext, page: Page, spec: BrowserPageSpec, width: number, found: Collector, addToCartMs: number): Promise<void> {
-  const metrics = await readMetrics(page);
+  const metrics = await readMetrics(page, spec.template === 'product' ? spec.handle : undefined);
   if (metrics.scrollWidth > metrics.clientWidth) found.add('b7.horizontal_scroll', width, `scrollWidth ${String(metrics.scrollWidth)} > clientWidth ${String(metrics.clientWidth)}`);
   if (metrics.brokenImages.length > 0) found.add('b7.broken_image', width, metrics.brokenImages.slice(0, 3).join(', '));
   if ((spec.template === 'index' || spec.template === 'product') && !metrics.cartLink) found.add('b7.cart_link_missing', width, 'no link to /cart on the page');
@@ -96,7 +98,7 @@ async function inspect(context: BrowserContext, page: Page, spec: BrowserPageSpe
   }
   for (const violation of critical) found.add('b8.axe_critical', width, `${violation.id}: ${violation.help} (${String(violation.nodes)} element(s))`);
   // Last: submitting leaves the page.
-  if (spec.template === 'product' && spec.purchasable) await submitAddToCart(page, width, found, metrics.addToCartForms, addToCartMs);
+  if (spec.template === 'product' && spec.purchasable) await submitAddToCart(page, width, found, metrics.addToCartForms, addToCartMs, spec.handle);
 }
 
 /** One look at a page at one width, with every time bound of the options multiplied by `scale`. The findings are the collector's. */

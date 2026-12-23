@@ -13,7 +13,7 @@ function productPage(form: string, script: string | (() => string) | undefined):
   const html = `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Product</title><meta name="viewport" content="width=device-width,initial-scale=1">${script === undefined ? '' : `<script src="${PREFIX}slow.js" defer></script>`}</head><body><main><h1>Product</h1>${form}<a href="/cart">Cart</a></main></body></html>`;
   return {
     assetPrefix: PREFIX,
-    pages: [{ id: 'sample:product:en:0', dataset: 'sample', locale: 'en', template: 'product', path: '/products/x', html, purchasable: true }],
+    pages: [{ id: 'sample:product:en:0', dataset: 'sample', locale: 'en', template: 'product', path: '/products/x', html, purchasable: true, handle: 'x' }],
     // A function is read at each request for the file, so a page can be slow the first time it is looked at and quick the second.
     files: script === undefined ? {} : { get 'assets/slow.js'(): string { return typeof script === 'function' ? script() : script; } },
     readBinary: () => Promise.resolve(undefined),

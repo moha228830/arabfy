@@ -82,6 +82,8 @@ export interface BrowserPageSpec {
   readonly path: string;
   readonly html: string;
   readonly purchasable: boolean;
+  /** The product a product page is of: its own add-to-cart form is the one that names it, or names none. */
+  readonly handle: string | undefined;
 }
 
 export interface BrowserRun {
