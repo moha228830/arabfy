@@ -221,6 +221,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   [data-header-layout="stacked"] .header__tools { justify-self: end; }
 }
 /* Over a full-screen hero the bar is dark glass with light text, and turns solid after a few pixels of scrolling (theme.js) */
+/* The header's height, said in CSS for each look so the first paint is already right (theme.js only corrects a custom logo height). */
+[data-radius="0"] { --header-h: 3.75rem; }
+@media (min-width: 68.75rem) { [data-header-layout="stacked"]:not([data-radius="0"]) { --header-h: 7.625rem; } }
 body:has(main > .section-hero:first-child .hero--overlay) .header { margin-block-end: calc(var(--header-h) * -1); }
 body:has(main > .section-hero:first-child .hero--overlay) .header:not(.is-scrolled) { --hdr-fg: var(--c-on-media); }
 body:has(main > .section-hero:first-child .hero--overlay) .header:not(.is-scrolled) .header__bar { background: color-mix(in srgb, var(--c-inverse-bg) 50%, transparent); border-color: color-mix(in srgb, var(--c-on-media) 22%, transparent); box-shadow: none; }

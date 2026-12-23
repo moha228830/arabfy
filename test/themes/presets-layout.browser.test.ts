@@ -91,3 +91,25 @@ describe.each(Object.entries(PAGES))('layout, %s page', (name, path) => {
     }
   }, 600_000);
 });
+
+describe('the header height', () => {
+  // The hero and the sticky columns stand on `--header-h`. CSS says the header's real height for every look, so the page
+  // does not jump when theme.js measures it a moment after the first paint: read here with scripts off.
+  it('states the header height in CSS for every look, before any script runs', async () => {
+    for (const look of LOOKS) {
+      for (const width of [390, 768, 1440]) {
+        const context = await browser.newContext({ viewport: { width, height: 844 }, javaScriptEnabled: false });
+        const page = await context.newPage();
+        await page.goto(`http://layout-${look}.${origin}/?lang=ar`);
+        const probe = await page.locator('[data-header]').evaluate((header) => {
+          const box = document.createElement('div');
+          box.style.blockSize = 'var(--header-h)';
+          document.body.append(box);
+          return [header.getBoundingClientRect().height, box.getBoundingClientRect().height];
+        });
+        await context.close();
+        expect(Math.abs((probe[0] ?? 0) - (probe[1] ?? -99)), `${look}/${String(width)}: header ${String(probe[0])}, --header-h ${String(probe[1])}`).toBeLessThanOrEqual(1);
+      }
+    }
+  }, 300_000);
+});

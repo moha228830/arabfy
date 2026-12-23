@@ -14,7 +14,7 @@
   /* Header: solid once scrolled; its height is published for the hero and the sticky columns. */
   const header = $('[data-header]');
   if (header) {
-    const measure = () => root.style.setProperty('--header-h', `${header.offsetHeight}px`);
+    const measure = () => doc.body.style.setProperty('--header-h', `${header.offsetHeight}px`);
     const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 24);
     measure();
     onScroll();
