@@ -196,7 +196,7 @@ describe('applying a starter to a store', () => {
 
   it('leaves out what the merchant left out: no hours, no WhatsApp', async () => {
     const s = await fresh('start-min');
-    const choices: StarterChoices = { storeName: { ar: 'متجري' }, palette: CHOICES.palette, fonts: CHOICES.fonts, defaultLanguage: 'en' };
+    const choices: StarterChoices = { storeName: { ar: 'متجري' }, ...(CHOICES.palette === undefined ? {} : { palette: CHOICES.palette }), fonts: CHOICES.fonts, defaultLanguage: 'en' };
     const r = await starters.applyStarter(input(s.id, 'boutique', choices));
     expect(r.ok).toBe(true);
     const saved = r.ok ? await versions.files(s.id, r.themeVersionId) : undefined;

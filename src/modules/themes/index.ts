@@ -76,7 +76,8 @@ export type {
 export { STARTER_THEMES } from './domain/starter-catalog.ts';
 export { checkChoices, settingsFor } from './domain/starter-choices.ts';
 export { createStarters } from './application/starters.ts';
-export { PRESET_FILES, presetCard, presetEdit } from './domain/presets.ts';
+export { PRESET_FILES, presetEdit } from './domain/presets.ts';
+export { presetCard } from './domain/preset-look.ts';
 export type { Preset, PresetLibrary } from './domain/presets.ts';
 export { checkPreset } from './domain/preset-check.ts';
 export { presetHistoryLine, withPreset } from './application/presets.ts';

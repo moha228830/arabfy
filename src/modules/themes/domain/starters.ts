@@ -27,6 +27,8 @@ export interface StarterSummary {
   readonly previewPath?: string;
   /** Every starter is free in the first version (spec 22, decision 8). */
   readonly priceUnits: 0;
+  /** The theme's own colours and fonts, which the start form opens on; absent for a theme that has no designed look of its own. */
+  readonly look?: { readonly brand: string; readonly accent: string; readonly fontAr: string; readonly fontEn: string };
 }
 
 /**
@@ -36,9 +38,10 @@ export interface StarterSummary {
  */
 export interface StarterChoices {
   readonly storeName: { readonly ar: string; readonly en?: string };
-  /** `primary` is the brand colour; `secondary` the second colour of the chosen palette. */
-  readonly palette: { readonly primary: HexColour; readonly secondary: HexColour };
-  readonly fonts: { readonly ar: string; readonly en: string };
+  /** `primary` is the brand colour; `secondary` the second colour of the chosen palette. Absent: the merchant kept the theme's own colours. */
+  readonly palette?: { readonly primary: HexColour; readonly secondary: HexColour };
+  /** A language's font; an absent one keeps the theme's own. */
+  readonly fonts: { readonly ar?: string; readonly en?: string };
   readonly defaultLanguage: StarterLocale;
   /** The store's WhatsApp number in international form (`+974…`), or absent. */
   readonly whatsapp?: string;

@@ -43,11 +43,6 @@ export function presetEdit(preset: Preset): ThemeEdit {
   };
 }
 
-/** What the catalogue shows of a preset: the same shape as a ready theme's card. */
-export function presetCard(preset: Preset): { readonly id: string; readonly name: Preset['name']; readonly description: Preset['description']; readonly category: string; readonly previewPath: string; readonly priceUnits: 0 } {
-  return { id: preset.id, name: preset.name, description: preset.description, category: preset.category, previewPath: `/example-previews/${preset.id}/1/shot-ar.webp`, priceUnits: 0 };
-}
-
 /** The presets the platform ships, by id. The loader (infra) fills it at start. */
 export interface PresetLibrary {
   list(): readonly Preset[];
