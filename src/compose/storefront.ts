@@ -1,10 +1,12 @@
 // The storefront's listener: the stores' host (spec 11): store pages, theme files, the media host,
 // the shopper's forms, cart and checkout pages, and the platform's own fonts.
 import { fileURLToPath } from 'node:url';
-import Fastify, { type FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
+import { buildServer } from '../kernel/http/build-server.ts';
+import type { RequestTelemetry } from '../kernel/http/request-telemetry.ts';
 import { mergeMessages } from '../kernel/http/merge-messages.ts';
 import { installRouteLimits } from '../kernel/http/route-limits.ts';
 import { installIndexing } from '../kernel/http/indexing.ts';
@@ -38,7 +40,13 @@ const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', im
 /** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
 const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader): FastifyInstance {
+/** What the storefront reports (spec 18.1): its requests, and whether the page cache had the page asked for. */
+export interface StorefrontWatch {
+  readonly telemetry: RequestTelemetry;
+  readonly pageCache: (result: 'hit' | 'miss') => void;
+}
+
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -52,10 +60,11 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     ...(policies === undefined ? {} : { policies }),
     ...(live === undefined ? {} : { live }),
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
+    ...(watch === undefined ? {} : { onPageCache: watch.pageCache }),
     log: { error: (event, fields) => logLine(event, fields) },
   });
   // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
-  const app = Fastify({ logger: false, ...(config.trustProxy === undefined ? {} : { trustProxy: [...config.trustProxy] }) });
+  const app = buildServer({ listener: 'storefront', ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }), ...(watch === undefined ? {} : { telemetry: watch.telemetry }) });
   // What a shared cache in front of the stores may keep (SCL-2): a response with a cookie, or none that says, is private. Before any plugin: its hook runs first.
   installSharedCacheGuard(app);
   installIndexing(app, { indexing: config.indexing, urls: config.urls });

@@ -67,6 +67,8 @@ export interface HarnessOptions {
   readonly admission?: StoreAdmission;
   /** Keep rendered pages in the page cache (spec 11.6), with room for this many bytes. Off by default: most tests count renders. */
   readonly pageCacheBytes?: number;
+  /** Told whether each cacheable page was in the page cache (the metrics' hit rate). */
+  readonly onPageCache?: (result: 'hit' | 'miss') => void;
   /** Wire the real cart: the checkout service behind the storefront's cart reader, and the cart's own doors (/cart/add ...). */
   readonly cart?: boolean;
   /** The store policies the storefront draws at /policies/<kind> (the composition root wires the real ones). */
@@ -139,6 +141,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     ...(options.live === undefined ? {} : { live: options.live }),
     ...(options.admission === undefined ? {} : { admission: options.admission }),
     ...(options.pageCacheBytes === undefined ? {} : { cache: createPageCache({ maxBytes: options.pageCacheBytes }) }),
+    ...(options.onPageCache === undefined ? {} : { onPageCache: options.onPageCache }),
   });
 
   const app = Fastify({ logger: false });

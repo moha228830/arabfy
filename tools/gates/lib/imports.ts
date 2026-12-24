@@ -8,7 +8,7 @@ export interface ImportRef {
   line: number;
 }
 
-interface Token {
+export interface Token {
   kind: 'word' | 'string' | 'punct';
   text: string;
   line: number;
@@ -82,7 +82,7 @@ function skipTemplateExpression(source: string, start: number): number {
   return i;
 }
 
-function tokenize(source: string): Token[] {
+export function tokenize(source: string): Token[] {
   const tokens: Token[] = [];
   let line = 1;
   let i = 0;

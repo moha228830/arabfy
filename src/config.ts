@@ -2,6 +2,7 @@
 // with zod (spec 5, 12.3). A bad value stops the program before it opens a port.
 // Secrets (provider keys, database passwords) are read here or by the database
 // kernel from the environment; they never have a default.
+import { hostname } from 'node:os';
 import { z } from 'zod';
 import { checkBindings, type ListenerPlan } from './kernel/http/binding.ts';
 import { type Indexing } from './kernel/http/indexing.ts';
@@ -26,6 +27,10 @@ const Env = z.object({
   STOREFRONT_PORT: port.default(8081),
   RELAY_PORT: port.default(8090),
   TOOLS_PORT: port.default(8091),
+  /** The internal port /metrics answers on (spec 18.1). Never a public listener: the proxy does not forward it. Absent: no metrics listener. */
+  METRICS_PORT: port.optional(),
+  /** This copy's name in every request line, so a line says which of the running copies wrote it. Default: the machine's name. */
+  INSTANCE_NAME: text.optional(),
   /** Where the build workshops and the file-extraction workshops run: a local Docker container, or an E2B sandbox (spec 4.3, 5.4). */
   WORKSHOP_PROVIDER: z.enum(['docker', 'e2b']).default('docker'),
   /** With e2b: the listener the reverse proxy forwards https://<platform host>/_workshop/ to, so a sandbox on the internet reaches the relay and the tool door. Bound to the core address. */
@@ -103,7 +108,9 @@ export interface AppConfig {
   readonly urls: UrlConfig;
   readonly coreAddress: string;
   readonly workshopAddress: string;
-  readonly ports: { readonly app: number; readonly storefront: number; readonly relay: number; readonly tools: number; readonly gateway: number };
+  readonly ports: { readonly app: number; readonly storefront: number; readonly relay: number; readonly tools: number; readonly gateway: number; readonly metrics: number | undefined };
+  /** This copy's name in the request line (INSTANCE_NAME, else the host name). */
+  readonly instance: string;
   readonly workshop: WorkshopConfig;
   /** Present only when the keys of the relay and the image provider are all given. */
   readonly studio: StudioConfig | undefined;
@@ -207,6 +214,7 @@ export function listenerPlans(config: AppConfig): ListenerPlan[] {
     { name: 'app', role: 'core', host: config.coreAddress, port: config.ports.app },
     { name: 'storefront', role: 'core', host: config.coreAddress, port: config.ports.storefront },
   ];
+  if (config.ports.metrics !== undefined) plans.push({ name: 'metrics', role: 'core', host: config.coreAddress, port: config.ports.metrics });
   if (config.studio !== undefined) {
     plans.push(
       { name: 'relay', role: 'workshop', host: config.workshopAddress, port: config.ports.relay },
@@ -228,7 +236,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     urls: { scheme: e.PUBLIC_SCHEME, platformDomain: e.PLATFORM_DOMAIN, storesDomain: e.STORES_DOMAIN, ...(e.PUBLIC_PORT === undefined ? {} : { port: e.PUBLIC_PORT }) },
     coreAddress: e.CORE_ADDRESS,
     workshopAddress: e.WORKSHOP_ADDRESS,
-    ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT, gateway: e.WORKSHOP_GATEWAY_PORT },
+    ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT, gateway: e.WORKSHOP_GATEWAY_PORT, metrics: e.METRICS_PORT },
+    instance: e.INSTANCE_NAME ?? hostname(),
     workshop: workshopOf(e),
     studio: studioOf(e),
     sampleMedia: e.SAMPLE_MEDIA === '1',

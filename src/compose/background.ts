@@ -66,6 +66,8 @@ export interface BackgroundInput {
   readonly orders: Pick<OrdersService, 'expireDue'>;
   readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'>;
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
+  /** Told how each run of a job ended (spec 18.1: the job metrics). */
+  readonly jobRun?: ((job: string, result: 'ok' | 'failed') => void) | undefined;
 }
 
 /** The mail leaves the way the settings say (MAIL_TRANSPORT): see compose/mail.ts. */
@@ -86,7 +88,7 @@ export function failureFields(error: unknown): Record<string, unknown> {
   return { error: safeError(error) };
 }
 
-function repeating(name: string, task: () => Promise<unknown>, firstMs: number, everyMs: number): Repeating {
+function repeating(name: string, task: () => Promise<unknown>, firstMs: number, everyMs: number, jobRun: BackgroundInput['jobRun']): Repeating {
   let timer: NodeJS.Timeout | undefined;
   let inFlight: Promise<void> = Promise.resolve();
   let stopped = true;
@@ -94,8 +96,11 @@ function repeating(name: string, task: () => Promise<unknown>, firstMs: number, 
     if (stopped) return;
     timer = setTimeout(() => {
       inFlight = task().then(
-        () => undefined,
-        (error: unknown) => logLine(`${name}.failed`, failureFields(error)),
+        () => jobRun?.(name, 'ok'),
+        (error: unknown) => {
+          jobRun?.(name, 'failed');
+          logLine(`${name}.failed`, failureFields(error));
+        },
       );
       void inFlight.then(() => schedule(everyMs));
     }, afterMs);
@@ -129,12 +134,12 @@ export function composeBackground(input: BackgroundInput): Background {
     clock,
   });
   const jobs = [
-    repeating('outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs),
-    repeating('notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs),
-    repeating('expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs),
-    repeating('build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs),
-    repeating('retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs),
-    repeating('carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs),
+    repeating('outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
+    repeating('notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs, input.jobRun),
+    repeating('expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs, input.jobRun),
+    repeating('build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
+    repeating('retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
+    repeating('carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
   ];
   return {
     dispatcher,

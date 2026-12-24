@@ -201,6 +201,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
           query: route.query,
         });
   const kept = key === undefined ? undefined : deps.cache?.get(key);
+  if (key !== undefined) deps.onPageCache?.(kept === undefined ? 'miss' : 'hit');
   if (kept !== undefined) {
     // A page the cache answers is not counted against the store's cap (spec 16).
     deps.admission?.leave(target.subdomain);
