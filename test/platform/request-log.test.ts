@@ -11,7 +11,7 @@ import { check } from '../../tools/gates/server-builder.gate.ts';
 import { makeTree, removeTrees } from '../gates/tree.ts';
 import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
 
-const FREE_PORTS = { APP_PORT: '0', STOREFRONT_PORT: '0', INSTANCE_NAME: 'web-7' };
+const FREE_PORTS = { APP_PORT: '0', STOREFRONT_PORT: '0', ARABFY_INSTANCE: 'web-7' };
 const STORE = '7a1f0c52-3d0e-4b57-9a54-6f1d2b8c9e10';
 
 let td: TestDatabase;

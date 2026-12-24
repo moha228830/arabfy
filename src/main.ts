@@ -36,7 +36,7 @@ import { mergeMessages } from './kernel/http/merge-messages.ts';
 import { KERNEL_MESSAGES, createMessageCatalog, type Dictionary, type Language } from './kernel/http/messages.ts';
 import type { RoutePlugin } from './kernel/http/routes.ts';
 import { createHttpServer, type HttpServer } from './kernel/http/server.ts';
-import { listenerPlans } from './config.ts';
+import { listenerPlans, runsJobs } from './config.ts';
 import { CATALOG_MESSAGES } from './modules/catalog/http/messages.ts';
 import { catalogRoutes } from './modules/catalog/http/catalog-routes.ts';
 import { createPostgresCatalog } from './modules/catalog/infra/postgres-catalog.ts';
@@ -210,7 +210,8 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   });
   for (const bound of listeners.addresses()) logLine('listening', { ...bound });
   // The worker takes jobs only now that the doors it builds through are open.
-  await studio?.begin();
+  // A `web` process serves and runs no job: the studio's worker and every timer wait for a `worker` (or `all`).
+  if (runsJobs(config.role)) await studio?.begin();
   background.begin();
 
   return {

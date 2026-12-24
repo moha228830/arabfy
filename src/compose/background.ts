@@ -2,16 +2,19 @@
 // announced event to its consumers, the notifications worker that sends mail and writes reminders, and
 // the build success check (BLD-13), the daily retention pass that erases stores closed for 31 days. The two sweeps that end what nobody answered
 // (orders past their confirmation time, carts idle for 30 days) run here as well. Each is safe beside a second copy of
-// itself on another process: the dispatcher claims an event with FOR UPDATE SKIP LOCKED, the worker locks
+// itself on another process: every run first takes the job's lease (kernel/job-leases.ts), so two workers on one database
+// run each job once per interval and a stopped one hands its jobs over; the dispatcher also claims an event with FOR UPDATE SKIP LOCKED, the worker locks
 // the mail it sends, and retention is idempotent (a store already purged is not listed again).
 //
 // A timer never overlaps itself: the next wait starts after the run ends. `stop` clears the timers and
-// waits for the run in flight, so the database is not closed under it.
+// waits for the run in flight, so the database is not closed under it. A process whose role is `web` starts none.
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { AppConfig } from '../config.ts';
+import { runsJobs, type AppConfig } from '../config.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createDispatcher, type Dispatcher } from '../kernel/events/index.ts';
+import { createJobLeases, type JobLeases } from '../kernel/job-leases.ts';
 import { createRetention, type Retention } from '../modules/admin/index.ts';
 import { createDiskFileEraser } from '../modules/admin/infra/disk-file-eraser.ts';
 import { createPostgresPurge } from '../modules/admin/infra/postgres-purge.ts';
@@ -88,15 +91,18 @@ export function failureFields(error: unknown): Record<string, unknown> {
   return { error: safeError(error) };
 }
 
-function repeating(name: string, task: () => Promise<unknown>, firstMs: number, everyMs: number, jobRun: BackgroundInput['jobRun']): Repeating {
+function repeating(leases: JobLeases, name: string, task: () => Promise<unknown>, firstMs: number, everyMs: number, jobRun: BackgroundInput['jobRun']): Repeating {
   let timer: NodeJS.Timeout | undefined;
   let inFlight: Promise<void> = Promise.resolve();
   let stopped = true;
   const schedule = (afterMs: number): void => {
     if (stopped) return;
     timer = setTimeout(() => {
-      inFlight = task().then(
-        () => jobRun?.(name, 'ok'),
+      inFlight = leases.runLeased(name, everyMs, task).then(
+        (ran) => {
+          // A tick another worker holds the lease for is not a run of this one.
+          if (ran) jobRun?.(name, 'ok');
+        },
         (error: unknown) => {
           jobRun?.(name, 'failed');
           logLine(`${name}.failed`, failureFields(error));
@@ -133,13 +139,14 @@ export function composeBackground(input: BackgroundInput): Background {
     files: createDiskFileEraser({ blobRoot: config.mediaDir, derivativeRoot: join(config.mediaDir, 'derived') }),
     clock,
   });
+  const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
   const jobs = [
-    repeating('outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
-    repeating('notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs, input.jobRun),
-    repeating('expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs, input.jobRun),
-    repeating('build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
-    repeating('retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
-    repeating('carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
+    repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
+    repeating(leases, 'notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs, input.jobRun),
+    repeating(leases, 'expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs, input.jobRun),
+    repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
+    repeating(leases, 'retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
+    repeating(leases, 'carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
   ];
   return {
     dispatcher,
@@ -147,6 +154,7 @@ export function composeBackground(input: BackgroundInput): Background {
     retention,
     funnel: createPostgresFunnelRecorder(db),
     begin() {
+      if (!runsJobs(config.role)) return;
       for (const job of jobs) job.start();
     },
     async halt() {
