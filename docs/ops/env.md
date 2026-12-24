@@ -59,6 +59,8 @@
 | --- | --- | --- |
 | `PGHOST` | نعم | Postgres address (the standard libpq variable). |
 | `PGPORT` | لا (5432) | Postgres port. |
+| `PGHOST_DIRECT` | خلف PgBouncer | Postgres address for what cannot go through a pooler (migrations, theme render sessions, listeners). Set it when PGHOST is PgBouncer in transaction mode; default PGHOST. |
+| `PGPORT_DIRECT` | لا | Its port (default PGPORT). |
 | `PGDATABASE` | نعم | The program database. |
 | `PGSSLMODE` | لا | TLS to Postgres, when it is not on the same private network. |
 | `ARABFY_APP_PASSWORD` | نعم | Password of the arabfy_app role (every use case). |

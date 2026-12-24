@@ -19,7 +19,7 @@
 // Postgres rolls the open transaction back: nothing stays idle in transaction.
 import { createHash } from 'node:crypto';
 import pg from 'pg';
-import { connectionConfig, type DatabaseConfig } from '../../../../kernel/db/config.ts';
+import { directConnectionConfig, type DatabaseConfig } from '../../../../kernel/db/config.ts';
 import { AppError } from '../../../../kernel/errors.ts';
 
 export interface RenderSession {
@@ -54,7 +54,7 @@ let kept: Connection | undefined;
 /** Everything that decides which database a connection reaches. */
 function connectionKey(config: DatabaseConfig): string {
   const env = process.env;
-  return JSON.stringify([config, env['PGHOST'], env['PGPORT'], env['PGDATABASE'], env['PGSSLMODE']]);
+  return JSON.stringify([config, env['PGHOST'], env['PGPORT'], env['PGHOST_DIRECT'], env['PGPORT_DIRECT'], env['PGDATABASE'], env['PGSSLMODE']]);
 }
 
 function discard(connection: Connection): Promise<void> {
@@ -65,8 +65,8 @@ function discard(connection: Connection): Promise<void> {
 
 function makeConnection(config: DatabaseConfig, key: string): Connection {
   const client = new pg.Client({
-    ...connectionConfig('arabfy_render', config),
-    // The role's own statement limit (kernel/db/config.ts, 2 s) is the second layer under the external kill timer.
+    ...directConnectionConfig('arabfy_render', config),
+    // The role's own statement limit (db/bootstrap.sql, 2 s) is the second layer under the external kill timer.
     // Named statements keep one plan for good: these queries are the same for every store (the
     // store is read from app.store_id at run time) and planning them costs as much as running them.
     options: '-c plan_cache_mode=force_generic_plan',

@@ -38,6 +38,17 @@ BEGIN
 END
 $$;
 
+-- The time limits of each role (spec 18.1, SCL-12). They are settings of the role, not of the connection, so they hold
+-- on a connection a pooler opened (PgBouncer rejects startup parameters). A server connection logs in as its role,
+-- and the role's settings apply to it whoever asked for it.
+ALTER ROLE arabfy_app SET statement_timeout = '5s';
+ALTER ROLE arabfy_app SET lock_timeout = '2s';
+ALTER ROLE arabfy_app SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE arabfy_platform SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE arabfy_render SET statement_timeout = '2s';
+ALTER ROLE arabfy_render SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE arabfy_migrator SET lock_timeout = '3s';
+
 -- Nobody gets anything by default: only the four roles may connect, and the
 -- public schema stops being a free-for-all.
 DO $$

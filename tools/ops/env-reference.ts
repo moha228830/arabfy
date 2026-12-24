@@ -20,6 +20,8 @@ export interface EnvVariable {
 export const OUTSIDE_CONFIG: readonly { readonly name: string; readonly doc: string; readonly required: string }[] = [
   { name: 'PGHOST', doc: 'Postgres address (the standard libpq variable).', required: 'نعم' },
   { name: 'PGPORT', doc: 'Postgres port.', required: 'لا (5432)' },
+  { name: 'PGHOST_DIRECT', doc: 'Postgres address for what cannot go through a pooler (migrations, theme render sessions, listeners). Set it when PGHOST is PgBouncer in transaction mode; default PGHOST.', required: 'خلف PgBouncer' },
+  { name: 'PGPORT_DIRECT', doc: 'Its port (default PGPORT).', required: 'لا' },
   { name: 'PGDATABASE', doc: 'The program database.', required: 'نعم' },
   { name: 'PGSSLMODE', doc: 'TLS to Postgres, when it is not on the same private network.', required: 'لا' },
   { name: 'ARABFY_APP_PASSWORD', doc: 'Password of the arabfy_app role (every use case).', required: 'نعم' },

@@ -56,6 +56,27 @@ services:
       minio:
         condition: service_healthy
 
+  # PgBouncer in transaction mode in front of db, for the SCL-13 test (spec 18.1): the application's pools connect here,
+  # the migrator, the render sessions and anything that listens connect to db directly. One server connection per
+  # role, so two stores in the test really do share one; production sizes the pool from max_connections.
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1@sha256:3db3d7223e93af52b4116f642951a1a5fa44702a88c2a59cf7562cac19320c9e
+    environment:
+      DB_HOST: db
+      AUTH_TYPE: trust
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: "1"
+      MAX_CLIENT_CONN: "200"
+    networks: [core]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   dev:
     image: node:24
     working_dir: /app

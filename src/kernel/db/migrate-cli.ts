@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { connectionConfig } from './config.ts';
+import { directConnectionConfig } from './config.ts';
 import { runMigrations } from './migrate.ts';
 
 function out(message: string): void {
@@ -15,7 +15,7 @@ const bootstrapPath = fileURLToPath(new URL('../../../db/bootstrap.sql', import.
 
 async function bootstrap(): Promise<void> {
   const admin = new pg.Client({
-    ...connectionConfig(process.env['ARABFY_ADMIN_USER'] ?? 'postgres'),
+    ...directConnectionConfig(process.env['ARABFY_ADMIN_USER'] ?? 'postgres'),
     ...(process.env['ARABFY_ADMIN_PASSWORD'] === undefined ? {} : { password: process.env['ARABFY_ADMIN_PASSWORD'] }),
   });
   await admin.connect();

@@ -4,7 +4,7 @@
 // the admin host and enrols the two-step code on the first sign-in.
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { connectionConfig } from '../../../kernel/db/config.ts';
+import { directConnectionConfig } from '../../../kernel/db/config.ts';
 
 export async function setPlatformAdmin(client: Pick<pg.Client, 'query'>, email: string, on: boolean, now: Date): Promise<boolean> {
   const found = await client.query<{ id: string }>('UPDATE accounts SET is_platform_admin = $2 WHERE lower(email) = lower($1) RETURNING id', [email.trim(), on]);
@@ -27,7 +27,7 @@ if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].re
     process.stderr.write('usage: pnpm admin:promote -- <email> [--revoke]\n');
     process.exit(2);
   }
-  const client = new pg.Client(connectionConfig('arabfy_migrator'));
+  const client = new pg.Client(directConnectionConfig('arabfy_migrator'));
   await client.connect();
   try {
     const done = await setPlatformAdmin(client, email, !args.includes('--revoke'), new Date());

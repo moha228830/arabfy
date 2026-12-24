@@ -1,5 +1,5 @@
 // SCL-12 (spec 18.1): every database role has its own time limits, and every connection says whose it is. The limits
-// are asked for on the connection itself (a startup parameter), so they hold without any change to the roles.
+// are settings of the role (db/bootstrap.sql), so they hold on every connection, also one a pooler opened.
 import { hostname } from 'node:os';
 import { sql } from 'kysely';
 import { DatabaseError } from 'pg';
