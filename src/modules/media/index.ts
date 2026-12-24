@@ -3,7 +3,7 @@
 // the disk live in infra/ and are built in the composition root.
 export { createMediaService } from './application/service.ts';
 export type { MediaService, MediaDeps, MediaPage, OpenedMedia, UploadInput } from './application/service.ts';
-export type { BlobStore, DerivativeStore, ImageProcessor, MediaRepository } from './application/ports.ts';
+export type { BlobStore, DerivativeStore, ImageProcessor, MediaRepository, S3Settings, StoredStream } from './application/ports.ts';
 export { mediaUrl } from './application/url.ts';
 export { isMediaType, mediaPath } from './domain/media.ts';
 export type { MediaKind, MediaObject, MediaType } from './domain/media.ts';

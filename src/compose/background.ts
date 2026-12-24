@@ -9,14 +9,13 @@
 // A timer never overlaps itself: the next wait starts after the run ends. `stop` clears the timers and
 // waits for the run in flight, so the database is not closed under it. A process whose role is `web` starts none.
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { runsJobs, type AppConfig } from '../config.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createDispatcher, type Dispatcher } from '../kernel/events/index.ts';
 import { createJobLeases, type JobLeases } from '../kernel/job-leases.ts';
 import { createRetention, type Retention } from '../modules/admin/index.ts';
-import { createDiskFileEraser } from '../modules/admin/infra/disk-file-eraser.ts';
+import { createStoreFileEraser } from '../modules/admin/infra/store-file-eraser.ts';
 import { createPostgresPurge } from '../modules/admin/infra/postgres-purge.ts';
 import { createFunnelConsumer } from '../modules/metrics/index.ts';
 import { createPostgresFunnelRecorder, insertFunnelEvent } from '../modules/metrics/infra/postgres-funnel.ts';
@@ -30,6 +29,7 @@ import type { OrdersService } from '../modules/orders/index.ts';
 import type { StoresService } from '../modules/stores/index.ts';
 import { safeError } from '../kernel/redact.ts';
 import { logLine } from './log.ts';
+import { createMediaStorage } from './media-storage.ts';
 
 /** How often each background job runs, in milliseconds. A test gives short ones; the program uses the defaults. */
 export interface BackgroundIntervals {
@@ -140,7 +140,7 @@ export function composeBackground(input: BackgroundInput): Background {
   const retention = createRetention({
     stores: input.stores,
     purge: createPostgresPurge(db),
-    files: createDiskFileEraser({ blobRoot: config.mediaDir, derivativeRoot: join(config.mediaDir, 'derived') }),
+    files: createStoreFileEraser(createMediaStorage(config.media)),
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });

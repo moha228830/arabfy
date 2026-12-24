@@ -1,5 +1,6 @@
 // What the media use cases need from the outside (spec 4.1, 5.3): where the
 // rows are kept and where the bytes are. Declared here, implemented in infra.
+import type { Readable } from 'node:stream';
 import type { MediaObject, MediaType } from '../domain/media.ts';
 
 export interface MediaPageQuery {
@@ -20,12 +21,25 @@ export interface MediaRepository {
   remove(storeId: string, id: string): Promise<MediaObject | undefined>;
 }
 
-/** The bytes. A key is `<store id>/<sha256>`; an adapter refuses any other shape. */
+/** A kept file as it is read: its size is known before the first byte, so a reply can say it and send the file as it flows. */
+export interface StoredStream {
+  readonly stream: Readable;
+  readonly size: number;
+}
+
+/**
+ * The bytes. A key is `<store id>/<sha256>`; an adapter refuses any other shape. The store may be a disk or a bucket
+ * that several program instances share, so nothing here assumes the file is local.
+ */
 export interface BlobStore {
   /** Idempotent: the same key always holds the same bytes. */
   put(key: string, bytes: Uint8Array): Promise<void>;
+  /** The whole file in memory: for work that needs every byte (a resize, a hash). A reply uses `stream`. */
   get(key: string): Promise<Uint8Array | undefined>;
+  stream(key: string): Promise<StoredStream | undefined>;
   delete(key: string): Promise<void>;
+  /** Removes every file of one store; none is left, and a store with none is not an error. */
+  deletePrefix(storeId: string): Promise<void>;
 }
 
 /** Why a picture cannot be kept after it was read (the header rules of the domain have already passed). */
@@ -64,8 +78,21 @@ export interface DerivativeKey {
 
 /** Where the copies are kept, so each is made once. A lost copy is only made again. */
 export interface DerivativeStore {
-  get(key: DerivativeKey): Promise<Uint8Array | undefined>;
+  stream(key: DerivativeKey): Promise<StoredStream | undefined>;
   put(key: DerivativeKey, bytes: Uint8Array): Promise<void>;
   /** Removes every copy of one picture of one store. */
   discard(storeId: string, sha256: string): Promise<void>;
+  /** Removes every copy of every picture of one store. */
+  deletePrefix(storeId: string): Promise<void>;
+}
+
+/** The S3 service files are kept in (Cloudflare R2 in production, MinIO in development). The key pair never reaches a log. */
+export interface S3Settings {
+  readonly endpoint: string;
+  readonly region: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  /** True for MinIO (the bucket in the path); R2 answers either way. */
+  readonly forcePathStyle: boolean;
 }

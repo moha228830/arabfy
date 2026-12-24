@@ -2,10 +2,12 @@
 // the original, width, format); when it is not there it is made, under a limit
 // on how many are made at once, and kept. Callers of the same copy at the same
 // moment share one run. The cache is only a cache: when it cannot be read the
-// copy is made, and when it cannot be written the copy is still answered.
+// copy is made, and when it cannot be written the copy is still answered. A copy
+// that is kept is answered as a stream from the store; one just made, from memory.
+import { Readable } from 'node:stream';
 import type { MediaType } from '../domain/media.ts';
 import { createLimiter, createSingleFlight } from './limiter.ts';
-import type { DerivativeStore, ImageProcessor } from './ports.ts';
+import type { DerivativeStore, ImageProcessor, StoredStream } from './ports.ts';
 
 export interface VariantsDeps {
   readonly images: Pick<ImageProcessor, 'resize'>;
@@ -27,24 +29,22 @@ export interface VariantSource {
 
 export interface Variants {
   /** The copy, or undefined when the original is gone. */
-  get(source: VariantSource): Promise<Uint8Array | undefined>;
+  get(source: VariantSource): Promise<StoredStream | undefined>;
 }
 
 export function createVariants({ images, store, concurrent, queue }: VariantsDeps): Variants {
   const limiter = createLimiter({ concurrent, queue });
   const flight = createSingleFlight<Uint8Array | undefined>();
 
-  async function cached(source: VariantSource): Promise<Uint8Array | undefined> {
+  async function cached(source: VariantSource): Promise<StoredStream | undefined> {
     try {
-      return await store.get(source);
+      return await store.stream(source);
     } catch {
       return undefined;
     }
   }
 
-  async function make(source: VariantSource): Promise<Uint8Array | undefined> {
-    const kept = await cached(source);
-    if (kept !== undefined) return kept;
+  function make(source: VariantSource): Promise<Uint8Array | undefined> {
     return limiter.run(async () => {
       // The original is read inside the limit, so the pictures held in memory are as few as the copies made.
       const original = await source.original();
@@ -56,6 +56,11 @@ export function createVariants({ images, store, concurrent, queue }: VariantsDep
   }
 
   return {
-    get: (source) => flight.run(`${source.storeId}/${source.sha256}/${source.width}/${source.contentType}`, () => make(source)),
+    async get(source) {
+      const kept = await cached(source);
+      if (kept !== undefined) return kept;
+      const copy = await flight.run(`${source.storeId}/${source.sha256}/${source.width}/${source.contentType}`, () => make(source));
+      return copy === undefined ? undefined : { stream: Readable.from([Buffer.from(copy)]), size: copy.byteLength };
+    },
   };
 }

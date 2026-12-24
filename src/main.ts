@@ -10,12 +10,12 @@
 //   workshop  relay             the model relay, behind a job token
 //             tools             the tool door, behind a job token
 // Only the relay and the tool door bind the workshop address; no listener binds a wildcard.
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, type AppConfig } from './config.ts';
 import { healthRoutes } from './compose/health.ts';
 import { createDrain, createShutdown } from './compose/shutdown.ts';
+import { createMediaStorage } from './compose/media-storage.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
@@ -47,8 +47,6 @@ import { IDENTITY_MESSAGES } from './modules/identity/http/messages.ts';
 import { installMediaBody } from './modules/media/http/body.ts';
 import { MEDIA_MESSAGES } from './modules/media/http/messages.ts';
 import { mediaRoutes } from './modules/media/http/media-routes.ts';
-import { createDiskBlobStore } from './modules/media/infra/disk-blob-store.ts';
-import { createDiskDerivatives } from './modules/media/infra/disk-derivatives.ts';
 import { createSharpImages } from './modules/media/infra/sharp-images.ts';
 import { createPostgresMedia } from './modules/media/infra/postgres-media.ts';
 import { createMediaService } from './modules/media/index.ts';
@@ -150,11 +148,11 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
   const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun });
   const m7 = composeM7({ config, db, services, background });
+  const mediaStorage = createMediaStorage(config.media);
   const media = createMediaService({
     repository: mediaRepository,
-    blobs: createDiskBlobStore(config.mediaDir),
+    ...mediaStorage,
     images: createSharpImages(),
-    derivatives: createDiskDerivatives(join(config.mediaDir, 'derived')),
     clock: systemClock,
   });
 

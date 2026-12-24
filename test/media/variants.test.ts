@@ -3,12 +3,19 @@
 // format), two requests at the same moment make it once, a burst of different
 // copies never runs more than the limit at once, and the cache never fails a
 // request.
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import { describe, expect, it } from 'vitest';
-import type { DerivativeKey, DerivativeStore, ImageProcessor } from '../../src/modules/media/application/ports.ts';
+import type { DerivativeKey, DerivativeStore, ImageProcessor, StoredStream } from '../../src/modules/media/application/ports.ts';
 import { createVariants, type VariantSource } from '../../src/modules/media/application/variants.ts';
 
 const STORE = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const SHA = 'a'.repeat(64);
+/** The bytes of an answered copy (or undefined), read from its stream. */
+const bytesOf = async (answer: Promise<StoredStream | undefined>): Promise<Uint8Array | undefined> => {
+  const opened = await answer;
+  return opened === undefined ? undefined : new Uint8Array(await buffer(opened.stream));
+};
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
 class MemoryStore implements DerivativeStore {
@@ -19,8 +26,13 @@ class MemoryStore implements DerivativeStore {
   private static name(k: DerivativeKey): string {
     return `${k.storeId}/${k.sha256}/${k.width}.${k.contentType}`;
   }
-  get(k: DerivativeKey): Promise<Uint8Array | undefined> {
-    return this.failGet ? Promise.reject(new Error('EIO')) : Promise.resolve(this.files.get(MemoryStore.name(k)));
+  stream(k: DerivativeKey): Promise<StoredStream | undefined> {
+    if (this.failGet) return Promise.reject(new Error('EIO'));
+    const bytes = this.files.get(MemoryStore.name(k));
+    return Promise.resolve(bytes === undefined ? undefined : { stream: Readable.from([Buffer.from(bytes)]), size: bytes.byteLength });
+  }
+  deletePrefix(): Promise<void> {
+    return Promise.resolve();
   }
   put(k: DerivativeKey, bytes: Uint8Array): Promise<void> {
     if (this.failPut) return Promise.reject(new Error('ENOSPC'));
@@ -78,8 +90,8 @@ describe('a copy is made once and kept', () => {
     const first = variants.get(source(320));
     await tick();
     images.release();
-    expect(Array.from((await first) ?? [])).toEqual([64, 1]);
-    expect(await variants.get(source(320))).toEqual(new Uint8Array([64, 1]));
+    expect(await bytesOf(first)).toEqual(new Uint8Array([64, 1]));
+    expect(await bytesOf(variants.get(source(320)))).toEqual(new Uint8Array([64, 1]));
     expect(images.calls).toEqual([320]);
     expect([...store.files.keys()]).toEqual([`${STORE}/${SHA}/320.image/jpeg`]);
   });
@@ -107,7 +119,7 @@ describe('a copy is made once and kept', () => {
     const calls = Array.from({ length: 12 }, () => variants.get(source(480, { original })));
     await tick();
     images.release();
-    const results = await Promise.all(calls);
+    const results = await Promise.all(calls.map(bytesOf));
     expect(images.calls).toEqual([480]);
     expect(loads).toBe(1);
     for (const result of results) expect(result).toEqual(new Uint8Array([224, 1]));
@@ -146,7 +158,7 @@ describe('a burst cannot starve the server', () => {
       images.release();
       await tick();
     }
-    expect((await Promise.all(line)).every((bytes) => bytes !== undefined)).toBe(true);
+    expect((await Promise.all(line)).every((opened) => opened !== undefined)).toBe(true);
   });
 });
 
@@ -159,7 +171,7 @@ describe('the cache never fails a request', () => {
     const result = variants.get(source(320));
     await tick();
     images.release();
-    expect(await result).toEqual(new Uint8Array([64, 1]));
+    expect(await bytesOf(result)).toEqual(new Uint8Array([64, 1]));
   });
 
   it('answers the copy even when it cannot be written', async () => {
@@ -170,7 +182,7 @@ describe('the cache never fails a request', () => {
     const result = variants.get(source(320));
     await tick();
     images.release();
-    expect(await result).toEqual(new Uint8Array([64, 1]));
+    expect(await bytesOf(result)).toEqual(new Uint8Array([64, 1]));
   });
 
   it('fails the request when the picture cannot be encoded, and tries again next time', async () => {
@@ -184,6 +196,6 @@ describe('the cache never fails a request', () => {
     };
     const variants = createVariants({ images, store: new MemoryStore(), concurrent: 1, queue: 1 });
     await expect(variants.get(source(320))).rejects.toThrow('corrupt');
-    expect(await variants.get(source(320))).toEqual(new Uint8Array([7]));
+    expect(await bytesOf(variants.get(source(320)))).toEqual(new Uint8Array([7]));
   });
 });

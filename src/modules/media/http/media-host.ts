@@ -89,8 +89,12 @@ export function installMediaHost(app: FastifyInstance, { media, urls, storeStatu
         .header('cross-origin-resource-policy', 'cross-origin')
         .header('access-control-allow-origin', '*')
         .header('etag', etag);
-      if (matches(request.headers['if-none-match'], etag)) return reply.code(304).send();
-      return reply.send(Buffer.from(opened.bytes));
+      if (matches(request.headers['if-none-match'], etag)) {
+        opened.stream.destroy();
+        return reply.code(304).send();
+      }
+      // A HEAD is answered the same way: the length is sent as declared and node drops the body.
+      return reply.header('content-length', opened.size).send(opened.stream);
     } catch (error) {
       request.log.error({ err: error }, 'media_serve_failed');
       return plain(reply, 503, 'Unavailable', { 'retry-after': '5' });

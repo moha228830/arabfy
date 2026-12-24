@@ -9,7 +9,9 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createRetention } from '../../src/modules/admin/index.ts';
-import { createDiskFileEraser } from '../../src/modules/admin/infra/disk-file-eraser.ts';
+import { createStoreFileEraser } from '../../src/modules/admin/infra/store-file-eraser.ts';
+import { createDiskBlobStore } from '../../src/modules/media/infra/disk-blob-store.ts';
+import { createDiskDerivatives } from '../../src/modules/media/infra/disk-derivatives.ts';
 import { createPostgresPurge } from '../../src/modules/admin/infra/postgres-purge.ts';
 import { STORE_STATUSES } from '../../src/modules/stores/domain/lifecycle.ts';
 import { closeRig, countOf, createOrdersRig, freshPhone, makeVariant, place, type OrdersRig } from '../orders/kit.ts';
@@ -187,7 +189,7 @@ describe('SEC-12: what the 31st day erases', () => {
   }
 
   function retentionOver(failFiles = false) {
-    const files = createDiskFileEraser({ blobRoot: join(root, 'blobs'), derivativeRoot: join(root, 'derived') });
+    const files = createStoreFileEraser({ blobs: createDiskBlobStore(join(root, 'blobs')), derivatives: createDiskDerivatives(join(root, 'derived')) });
     return createRetention({
       stores: orders.catalog.stores.service,
       purge: createPostgresPurge(orders.catalog.stores.td.db),

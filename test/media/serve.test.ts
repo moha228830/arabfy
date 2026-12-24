@@ -182,7 +182,7 @@ describe('the host and the method', () => {
   it('answers 503 and keeps the words to itself when the files cannot be read', async () => {
     let failing = false;
     const broken = await createMediaHttp({
-      blobs: (inner) => ({ ...inner, get: (key) => (failing ? Promise.reject(new Error('EIO /secret/path')) : inner.get(key)) }),
+      blobs: (inner) => ({ ...inner, stream: (key) => (failing ? Promise.reject(new Error('EIO /secret/path')) : inner.stream(key)) }),
     });
     try {
       const mine = await broken.member('served-broken');

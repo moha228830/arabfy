@@ -3,6 +3,8 @@
 // who may (spec 8) and of which store (TEN: another store's file is not there).
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Scope } from '../../src/kernel/actor.ts';
@@ -181,7 +183,7 @@ describe('delete and open', () => {
     const { id, actor } = await rig.store('remover');
     const { media } = await rig.service.upload(actor, id, { bytes: await r.picture('webp', 40, 40), filename: 'a.webp' });
     const stored = await rig.blobs.get(media.storageKey);
-    expect(Array.from((await rig.service.open(id, media.id))?.bytes ?? [])).toEqual(Array.from(stored ?? []));
+    expect(Array.from(await buffer((await rig.service.open(id, media.id))?.stream ?? Readable.from([])))).toEqual(Array.from(stored ?? []));
     await rig.service.remove(actor, id, media.id);
     expect(await rig.service.open(id, media.id)).toBeUndefined();
     expect(await codeOf(rig.service.remove(actor, id, media.id))).toBe('not_found:media.not_found');

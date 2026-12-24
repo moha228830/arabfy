@@ -20,6 +20,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm gates && pnpm test"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1196.0",
     "e2b": "^2.68.0",
     "fastify": "5.12.10",
     "kysely": "0.29.10",

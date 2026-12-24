@@ -4,6 +4,7 @@
 // and the relay and the tool door. Without the keys none of it exists; the merchant's page still
 // works and the routes it calls answer in the shapes of «not yet».
 import { randomUUID } from 'node:crypto';
+import { buffer } from 'node:stream/consumers';
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig, StudioConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
@@ -116,7 +117,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
       origin: mediaOrigin(config.urls),
       read: async (storeId, mediaId) => {
         const opened = await input.media.open(storeId, mediaId, { width: 1080 });
-        return opened === undefined ? undefined : { bytes: opened.bytes, contentType: opened.object.contentType };
+        return opened === undefined ? undefined : { bytes: new Uint8Array(await buffer(opened.stream)), contentType: opened.object.contentType };
       },
     },
     gatewayHost: config.workshop.provider === 'e2b' ? new URL(config.workshop.publicBaseUrl).hostname : undefined,
