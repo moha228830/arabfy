@@ -8,6 +8,7 @@ import { checkBindings, type ListenerPlan } from './kernel/http/binding.ts';
 import { type Indexing } from './kernel/http/indexing.ts';
 import { hasControl, isMailbox } from './kernel/mail/http-mail.ts';
 import { parseTrustProxy } from './kernel/http/trust-proxy.ts';
+import { parseKeyring, type Keyring } from './kernel/secrets/keyring.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
 import type { S3Settings } from './modules/media/index.ts';
 
@@ -96,6 +97,10 @@ const Env = z.object({
   MAIL_KEY: z.string().optional(),
   /** The one mailbox mail is sent from, for example no-reply@example.com: no name, no list. */
   MAIL_FROM: z.string().optional(),
+  /** The keys that seal the secrets stores give the platform (SEC-16), as `id:base64` pairs of 32-byte keys separated by commas, kept outside the database. Never logged. Several during a rotation. Needs SECRETS_ACTIVE_KEY_ID. */
+  SECRETS_KEYS: z.string().optional(),
+  /** The id, in SECRETS_KEYS, of the key that seals new values; the others only open older ones. */
+  SECRETS_ACTIVE_KEY_ID: z.string().optional(),
   /** `off` on the closed trial: every page answers noindex, nofollow and /robots.txt disallows all. */
   INDEXING: z.enum(['on', 'off']).default('on'),
   /** Off by default. Otherwise the reverse proxies' addresses or CIDRs, comma-separated; never "true" or a network of everyone. */
@@ -149,6 +154,8 @@ export interface AppConfig {
   readonly sampleMedia: boolean;
   readonly media: MediaConfig;
   readonly mail: MailConfig;
+  /** The keys that seal store secrets; absent while nothing is configured to store one. */
+  readonly secrets: Keyring | undefined;
   /** `off` keeps every page out of search engines (the closed trial). */
   readonly indexing: Indexing;
   /** The proxies whose X-Forwarded-For is believed, so request.ip is the client; undefined = none. */
@@ -237,6 +244,17 @@ function publicBaseOf(env: z.infer<typeof Env>, base: string): string {
   return url.origin;
 }
 
+function secretsOf(env: z.infer<typeof Env>): Keyring | undefined {
+  const { SECRETS_KEYS: keys, SECRETS_ACTIVE_KEY_ID: activeId } = env;
+  if (keys === undefined && activeId === undefined) return undefined;
+  if (keys === undefined || activeId === undefined) throw new Error('invalid configuration: SECRETS_KEYS and SECRETS_ACTIVE_KEY_ID are given together or not at all');
+  try {
+    return parseKeyring(keys, activeId);
+  } catch (error) {
+    throw new Error(`invalid configuration: ${error instanceof Error ? error.message : 'secrets keys'}`, { cause: error });
+  }
+}
+
 function studioOf(env: z.infer<typeof Env>): StudioConfig | undefined {
   const given = [env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL, env.FAL_API_KEY];
   if (given.every((v) => v === undefined)) return undefined;
@@ -296,6 +314,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     sampleMedia: e.SAMPLE_MEDIA === '1',
     media: mediaOf(e),
     mail: mailOf(e),
+    secrets: secretsOf(e),
     indexing: e.INDEXING,
     trustProxy: e.TRUST_PROXY,
     sourceSalt: sourceSaltOf(e),
