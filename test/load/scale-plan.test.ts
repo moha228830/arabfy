@@ -2,7 +2,7 @@
 // the highest passing step. Always run: no instance, no load.
 import { describe, expect, it } from 'vitest';
 import { pickPort, type StepResult } from '../../tools/perf/open-loop.ts';
-import { holds, parseCpuGroups, parseSteps, ratio, scaleSteps, searchHighest } from '../../tools/perf/scale-plan.ts';
+import { distinctPaths, holds, parseCpuGroups, parseSteps, ratio, scaleSteps, searchHighest } from '../../tools/perf/scale-plan.ts';
 
 const step = (rate: number, p95Ms: number, errors = 0): StepResult => ({
   rate,
@@ -75,5 +75,13 @@ describe('the plan', () => {
   it('gives the scale-out ratio to two places, 0 when one instance held nothing', () => {
     expect(ratio(500, 950)).toBe(1.9);
     expect(ratio(0, 900)).toBe(0);
+  });
+});
+
+const threePaths = (n: number) => ({ path: `/p/${String(n % 3)}` });
+
+describe('distinctPaths', () => {
+  it('lists each address of a mix once, in the order the mix first asks it', () => {
+    expect(distinctPaths(threePaths, 7)).toEqual(['/p/0', '/p/1', '/p/2']);
   });
 });
