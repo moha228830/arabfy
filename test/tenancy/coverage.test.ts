@@ -55,6 +55,7 @@ describe('TEN-3: isolation coverage', () => {
       // plans and account_plans (0025): the three plans and the plan each account is on. An account has a plan before it has a store,
       // and every store reads the same plans; the app role reads them through plan_of_store, and only the platform admin's use case writes account_plans.
       // fair_use_hits (0029): the shared counter of the fair-use caps (spec 16), unlogged, keys are an address or a store id; only the app role writes it.
+      // job_leases (0043): the lease each periodic job takes before it runs (spec 18.1), one row per job name and no store; only the app role writes it.
       // funnel_events (0027): product metrics of spec 18, ids only, written by every store's events and read only by the platform admin,
       // so it belongs to no store; the app role may only insert (and read the id column).
       // admin_mfa, admin_recovery_codes and admin_sessions (0026): the platform team's own sign-in, per account and never per
@@ -80,6 +81,7 @@ describe('TEN-3: isolation coverage', () => {
         'fair_use_hits',
         'funnel_events',
         'identity_settings',
+        'job_leases',
         'order_transitions',
         'plans',
         'platform_alerts',

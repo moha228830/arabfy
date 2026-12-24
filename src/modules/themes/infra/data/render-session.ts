@@ -21,7 +21,6 @@ import { createHash } from 'node:crypto';
 import pg from 'pg';
 import { connectionConfig, type DatabaseConfig } from '../../../../kernel/db/config.ts';
 import { AppError } from '../../../../kernel/errors.ts';
-import { LIMITS } from '../../domain/contract.ts';
 
 export interface RenderSession {
   query<R extends pg.QueryResultRow>(text: string, values?: readonly unknown[]): Promise<pg.QueryResult<R>>;
@@ -67,8 +66,7 @@ function discard(connection: Connection): Promise<void> {
 function makeConnection(config: DatabaseConfig, key: string): Connection {
   const client = new pg.Client({
     ...connectionConfig('arabfy_render', config),
-    // A second layer under the external kill timer: Postgres abandons a statement that runs this long.
-    statement_timeout: LIMITS.renderTimeoutMs,
+    // The role's own statement limit (kernel/db/config.ts, 2 s) is the second layer under the external kill timer.
     // Named statements keep one plan for good: these queries are the same for every store (the
     // store is read from app.store_id at run time) and planning them costs as much as running them.
     options: '-c plan_cache_mode=force_generic_plan',
