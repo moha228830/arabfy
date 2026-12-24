@@ -3,6 +3,7 @@
 // the platform role and see only the columns migration 0024 grants it.
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
+import { currentTraceId } from '../../../kernel/request-scope.ts';
 import type { DueMail, NotificationsRepository, PanelRow } from '../application/ports.ts';
 import type { Locale, MailKind, MailParams, PanelKind, PanelParams } from '../domain/types.ts';
 
@@ -16,6 +17,8 @@ interface DueRow {
   to_address: string;
   params: MailParams;
   attempts: number;
+  trace_id: string | null;
+  created_at: Date;
 }
 
 interface PanelDbRow {
@@ -31,10 +34,10 @@ export function createPostgresNotifications(db: Pick<Database, 'withPlatform'>):
     async addMail(tx: Tx, m) {
       const r = await sql`
         INSERT INTO notification_mails
-          (store_id, id, idempotency_key, kind, recipient, entity_type, entity_id, locale, to_address, params, created_at, next_attempt_at)
+          (store_id, id, idempotency_key, kind, recipient, entity_type, entity_id, locale, to_address, params, created_at, next_attempt_at, trace_id)
         VALUES
           (NULLIF(current_setting('app.store_id', true), '')::uuid, ${m.id}, ${m.idempotencyKey}, ${m.kind}, ${m.recipient}, ${m.entityType},
-           ${m.entityId}, ${m.locale}, ${m.to}, ${JSON.stringify(m.params)}::jsonb, ${m.at}, ${m.at})
+           ${m.entityId}, ${m.locale}, ${m.to}, ${JSON.stringify(m.params)}::jsonb, ${m.at}, ${m.at}, ${currentTraceId() ?? null})
         ON CONFLICT (store_id, idempotency_key) DO NOTHING`.execute(tx);
       return (r.numAffectedRows ?? 0n) > 0n;
     },
@@ -56,15 +59,18 @@ export function createPostgresNotifications(db: Pick<Database, 'withPlatform'>):
       });
     },
 
-    async dueMail(tx: Tx, now, limit): Promise<DueMail[]> {
+    async claimDue(tx: Tx, now, limit, holdUntil): Promise<DueMail[]> {
       const r = await sql<DueRow>`
-        SELECT id, idempotency_key, kind, entity_type, entity_id, locale, to_address, params, attempts
-          FROM notification_mails
-         WHERE status = 'pending' AND next_attempt_at <= ${now}
-         ORDER BY next_attempt_at, id
-         LIMIT ${limit}
-         FOR UPDATE SKIP LOCKED`.execute(tx);
-      return r.rows.map((row) => ({
+        UPDATE notification_mails SET next_attempt_at = ${holdUntil}
+         WHERE id IN (
+           SELECT id FROM notification_mails
+            WHERE status = 'pending' AND next_attempt_at <= ${now}
+            ORDER BY next_attempt_at, id
+            LIMIT ${limit}
+            FOR UPDATE SKIP LOCKED)
+        RETURNING id, idempotency_key, kind, entity_type, entity_id, locale, to_address, params, attempts, trace_id, created_at`.execute(tx);
+      // An UPDATE returns its rows in no order: the oldest goes first.
+      return r.rows.toSorted((a, b) => a.created_at.getTime() - b.created_at.getTime() || a.id.localeCompare(b.id)).map((row) => ({
         id: row.id,
         idempotencyKey: row.idempotency_key,
         kind: row.kind,
@@ -74,6 +80,7 @@ export function createPostgresNotifications(db: Pick<Database, 'withPlatform'>):
         to: row.to_address,
         params: row.params,
         attempts: row.attempts,
+        traceId: row.trace_id ?? undefined,
       }));
     },
 

@@ -27,7 +27,7 @@ function report(listener: string, telemetry: RequestTelemetry, request: FastifyR
   const started = performance.now();
   telemetry.begin(listener);
   // The scope is entered here so everything the request runs in (the handler, its queries) can say which store it is for.
-  const scope = runInRequestScope(done);
+  const scope = runInRequestScope(done, request.id);
   // `close` comes once per request, answered or abandoned: the one place a request is certainly over.
   reply.raw.once('close', () =>
     telemetry.end({

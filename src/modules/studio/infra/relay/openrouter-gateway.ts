@@ -3,15 +3,18 @@
 // and hands back the answer as a stream of bytes. The key goes into one header
 // and nowhere else: not into a URL, a log line, an error message or a thrown
 // value (errors here carry only a fixed kind).
+import { createProviderCalls, ProviderTimeoutError, type ProviderCalls } from '../../../../kernel/providers/provider-calls.ts';
 import { ProviderTransportError, type ProviderGateway, type ProviderReply } from '../../application/relay/index.ts';
 
 export interface OpenRouterConfig {
   /** e.g. https://openrouter.ai/api/v1, without a trailing slash. */
   readonly baseUrl: string;
   readonly apiKey: string;
-  /** Until the response headers arrive; a stream, once started, runs as long as it likes. */
+  /** Until the response headers arrive (a model may think for a while before it answers: its documented limit, not 5 seconds); a stream, once started, runs as long as it likes. */
   readonly connectTimeoutMs: number;
   readonly fetch?: typeof fetch;
+  /** The breaker and the metrics of the provider calls. Absent: a private set, with no metrics. */
+  readonly providers?: ProviderCalls;
 }
 
 async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
@@ -34,26 +37,26 @@ async function* empty(): AsyncGenerator<Uint8Array> {
 export function createOpenRouterGateway(config: OpenRouterConfig): ProviderGateway {
   const doFetch = config.fetch ?? fetch;
   const url = `${config.baseUrl.replace(/\/+$/u, '')}/chat/completions`;
+  const client = (config.providers ?? createProviderCalls()).client('model', { timeoutMs: config.connectTimeoutMs });
   return {
     async send(body, signal) {
-      const connect = new AbortController();
-      const timer = setTimeout(() => connect.abort(new ProviderTransportError('timeout')), config.connectTimeoutMs);
-      const both = AbortSignal.any([signal, connect.signal]);
       let response: Response;
       try {
-        response = await doFetch(url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
-          body: JSON.stringify(body),
-          // The stream is the relay's to cancel; the connect timer only guards the wait for headers.
-          signal: both,
-        });
-      } catch {
-        // The caller's abort wins (its reason is the stop); the connect timer is a timeout; anything else is unreachable.
+        // The deadline covers the wait for headers only: once the answer is here its stream is the relay's to cancel.
+        response = await client.call(
+          (deadline) =>
+            doFetch(url, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
+              body: JSON.stringify(body),
+              signal: deadline,
+            }),
+          { signal, unwell: (answer) => answer.status >= 500 },
+        );
+      } catch (error) {
+        // The caller's abort wins (its reason is the stop); the deadline is a timeout; anything else is unreachable.
         if (signal.aborted) throw signal.reason;
-        throw new ProviderTransportError(connect.signal.aborted ? 'timeout' : 'unavailable');
-      } finally {
-        clearTimeout(timer);
+        throw new ProviderTransportError(error instanceof ProviderTimeoutError ? 'timeout' : 'unavailable');
       }
       const reply: ProviderReply = {
         status: response.status,

@@ -3,9 +3,13 @@
 // where a fake SDK tests it. This file is checked by the type-checker and by the one
 // real-E2B smoke test (test/studio/e2b-smoke.test.ts, skipped without a key).
 import { CommandExitError, NotFoundError, Sandbox, TimeoutError, type CommandHandle, type SandboxOpts } from 'e2b';
+import type { E2bFault } from './guarded-sdk.ts';
 import type { BoxCreateOptions, BoxRunOptions, BoxRunResult, BoxSummary, E2bBox, E2bSdk } from './port.ts';
 
 const MAX_LIST_PAGES = 50;
+
+/** A box that is not there and a command that failed are the request's doing: they do not say E2B is unwell (the breaker). */
+export const isE2bFault: E2bFault = (error) => !(error instanceof NotFoundError || error instanceof CommandExitError);
 
 /** Keeps at most `cap` bytes, with a note when more came. */
 function capped(cap: number): { add(chunk: string): void; text(): string } {

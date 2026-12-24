@@ -8,7 +8,9 @@ import type { WorkshopProvider } from '../modules/studio/domain/workshop.ts';
 import { createE2bExtractWorkshopFactory, type ExtractWorkshopFactory } from '../modules/studio/infra/extract/index.ts';
 import type { E2bSdk } from '../modules/studio/infra/workshop/e2b/port.ts';
 import { createE2bWorkshopProvider } from '../modules/studio/infra/workshop/e2b/provider.ts';
-import { createRealE2bSdk } from '../modules/studio/infra/workshop/e2b/sdk.ts';
+import { guardE2b } from '../modules/studio/infra/workshop/e2b/guarded-sdk.ts';
+import { createRealE2bSdk, isE2bFault } from '../modules/studio/infra/workshop/e2b/sdk.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 
 export interface ComposedWorkshops {
   /** Absent with Docker: the studio then builds its own local provider. */
@@ -22,9 +24,9 @@ export interface ComposedWorkshops {
 /** A crash leaves sandboxes that die by themselves within their lifetime; this removes the ones older than a few minutes sooner. */
 const SWEEP_OLDER_THAN_MS = 5 * 60_000;
 
-export function composeWorkshops(config: WorkshopConfig, sdk?: E2bSdk): ComposedWorkshops {
+export function composeWorkshops(config: WorkshopConfig, providers: ProviderCalls, sdk?: E2bSdk): ComposedWorkshops {
   if (config.provider === 'docker') return { provider: undefined, extract: undefined, sweep: () => Promise.resolve(0) };
-  const e2b = sdk ?? createRealE2bSdk({ apiKey: config.apiKey });
+  const e2b = guardE2b(sdk ?? createRealE2bSdk({ apiKey: config.apiKey }), providers, isE2bFault);
   const provider = createE2bWorkshopProvider({ sdk: e2b, template: config.workshopTemplate, publicBaseUrl: config.publicBaseUrl });
   const extract = createE2bExtractWorkshopFactory({ sdk: e2b, template: config.extractTemplate });
   return {

@@ -60,6 +60,11 @@ export function currentStoreId(): string | undefined {
   return running?.kind === 'store' ? running.storeId : undefined;
 }
 
+/** Whether the running code is inside a transaction of withStore or withPlatform: a provider call must not be (spec 18.1). */
+export function insideTransaction(): boolean {
+  return context.getStore() !== undefined;
+}
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const storeStatuses: readonly StoreStatus[] = ['pending_review', 'active', 'suspended', 'closed', 'deleted'];

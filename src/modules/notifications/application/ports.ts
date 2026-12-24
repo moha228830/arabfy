@@ -52,6 +52,8 @@ export interface DueMail {
   readonly to: string;
   readonly params: MailParams;
   readonly attempts: number;
+  /** The request that caused the mail: the trace id the provider call and its log line carry. */
+  readonly traceId: string | undefined;
 }
 
 export interface PanelRow {
@@ -76,8 +78,11 @@ export interface NotificationsRepository {
   addPanel(tx: Tx, notice: NewPanel): Promise<boolean>;
   /** Stores with mail due (the platform sees only that, not who it is for). */
   storesWithMailDue(now: Date): Promise<string[]>;
-  /** The oldest due mail, locked so two workers never hold the same one. */
-  dueMail(tx: Tx, now: Date, limit: number): Promise<DueMail[]>;
+  /**
+   * The oldest due mail, taken for this worker: each is held (not due again) until `holdUntil`, so another worker finds it
+   * taken while this one sends outside the transaction. A mail whose outcome is never written is due again after the hold.
+   */
+  claimDue(tx: Tx, now: Date, limit: number, holdUntil: Date): Promise<DueMail[]>;
   markSent(tx: Tx, id: string, at: Date): Promise<void>;
   markSkipped(tx: Tx, id: string): Promise<void>;
   markFailed(tx: Tx, id: string, failure: { readonly attempts: number; readonly next: Date; readonly dead: boolean; readonly code: string }): Promise<void>;
