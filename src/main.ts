@@ -19,6 +19,7 @@ import { createMediaStorage } from './compose/media-storage.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
+import { createPostgresIdempotency } from './kernel/http/postgres-idempotency.ts';
 import { composeObservability } from './compose/observability.ts';
 import { composePanelHome } from './compose/panel-home.ts';
 import { composeThemeEditor } from './compose/theme-editor.ts';
@@ -127,7 +128,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // The theme gate renders with a pool of its own and a gate's time limits: a busy server must not fail a valid save, nor a long gate render hold a shopper's page up.
   const gateRenderer = createGateRenderPool();
   await Promise.all([renderer.ready(), gateRenderer.ready()]);
-  const mail = composeMail(config.mail, logLine);
+  const mail = composeMail(config.mail, logLine, observe.providers);
   const services = composePlatform(db, mail.confirmations);
   // Form notices leave by the same transport as the identity module's and the notifications' (MAIL_TRANSPORT, compose/mail.ts).
   const content = createContentService({ repository: createPostgresContent(db), mailer: mail.forms, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
@@ -146,7 +147,9 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const live = createPostgresLiveSnapshots({ db });
   // What runs on timers once the doors are open: the outbox dispatcher and its consumers, the mail worker, the expiry of
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
-  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun });
+  // The answers of requests that carried an Idempotency-Key (SCL-16); the background sweeps what has expired.
+  const idempotency = createPostgresIdempotency({ db, clock: systemClock });
+  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const mediaStorage = createMediaStorage(config.media);
   const media = createMediaService({
@@ -162,13 +165,14 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets, telemetry: observe.telemetry });
+      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets, telemetry: observe.telemetry, providers: observe.providers });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
     // the entry token of a platform admin inside a store (30 minutes, audited) and the admin host's cookie guard.
     ...m7.server,
     audit: createPostgresAudit({ db, clock: systemClock }),
+    idempotency,
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
     // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
     notFoundPage: platformNotFound(config.urls),
@@ -199,7 +203,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache }),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }),
     metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,

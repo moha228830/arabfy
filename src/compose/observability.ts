@@ -7,12 +7,15 @@ import type { Database } from '../kernel/db/index.ts';
 import { buildServer } from '../kernel/http/build-server.ts';
 import { combineTelemetry, type RequestRecord, type RequestTelemetry } from '../kernel/http/request-telemetry.ts';
 import { createMetrics, type Metrics } from '../kernel/observability/metrics.ts';
+import { createProviderCalls, type ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { oldestOutboxAgeSeconds } from './health.ts';
 import { createPlatformReader } from './platform-reading.ts';
 import { logLine } from './log.ts';
 
 export interface Observability {
   readonly metrics: Metrics;
+  /** Every call to an outside provider goes through it: its deadline, its breaker, its metric and its log line. */
+  readonly providers: ProviderCalls;
   /** The request line and the request metrics, for every listener but the metrics door. */
   readonly telemetry: RequestTelemetry;
   /** The door `/metrics` is read at: a listener of its own, never one of the public two. */
@@ -44,6 +47,7 @@ export function composeObservability(config: Pick<AppConfig, 'instance' | 'studi
   const metrics = createMetrics();
   return {
     metrics,
+    providers: createProviderCalls({ metrics, log: logLine }),
     telemetry: combineTelemetry(requestLine(config.instance), metrics.requests),
     metricsServer() {
       const app = buildServer({ listener: 'metrics' });

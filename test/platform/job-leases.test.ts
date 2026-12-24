@@ -7,6 +7,7 @@ import { composeBackground, type Background, type BackgroundInput } from '../../
 import { systemClock } from '../../src/kernel/clock.ts';
 import { createJobLeases, type JobLeases } from '../../src/kernel/job-leases.ts';
 import { startApplication, type Application } from '../../src/main.ts';
+import { testProviders } from '../support/provider-calls.ts';
 import { insertStore } from '../support/tenant-tables.ts';
 import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
 
@@ -95,6 +96,7 @@ function counted(): { calls: () => number; input: BackgroundInput } {
     },
     checkout: { sweepIdleCarts: () => Promise.resolve({ stores: 0, carts: 0 }) },
     live: { sweep: () => Promise.resolve(0) },
+    providers: testProviders(),
     intervals: { dispatchMs: SLOW, workerMs: SLOW, expireMs: 500, buildSuccessMs: SLOW, liveSweepMs: SLOW, retentionMs: SLOW, retentionFirstMs: SLOW },
   };
   return { calls: () => calls, input };

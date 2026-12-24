@@ -24,6 +24,7 @@ import { sql } from 'kysely';
 import { systemClock, type Clock } from '../clock.ts';
 import type { Database, Tx } from '../db/index.ts';
 import { AppError, isAppError } from '../errors.ts';
+import { runInTrace } from '../request-scope.ts';
 import type { EventPayload } from './envelope.ts';
 
 export interface DeliveredEvent {
@@ -36,6 +37,8 @@ export interface DeliveredEvent {
   readonly payload: EventPayload;
   /** 1 on the first delivery attempt. */
   readonly attempt: number;
+  /** The id of the request that wrote the event (OBS-3); the consumer runs inside that trace. */
+  readonly traceId?: string | undefined;
 }
 
 export interface ConsumerContext {
@@ -122,6 +125,7 @@ interface ClaimedRow {
   entity_version: number;
   payload: EventPayload;
   attempts: number;
+  trace_id: string | null;
 }
 
 type Outcome = 'skipped' | 'delivered' | 'ignored' | 'failed' | 'dead';
@@ -166,7 +170,7 @@ async function mark(tx: Tx, consumer: string, row: ClaimedRow, outcome: 'handled
 
 async function claim(tx: Tx, candidate: Candidate, now: Date): Promise<ClaimedRow | undefined> {
   const result = await sql<ClaimedRow>`
-    SELECT id, store_id, type, entity_type, entity_id, entity_version, payload, attempts
+    SELECT id, store_id, type, entity_type, entity_id, entity_version, payload, attempts, trace_id
     FROM outbox_events
     WHERE id = ${candidate.id}
       AND attempts = ${candidate.attempts}
@@ -200,8 +204,9 @@ async function deliver(tx: Tx, consumer: EventConsumer, row: ClaimedRow, clock: 
       entityVersion: row.entity_version,
       payload: row.payload,
       attempt: row.attempts + 1,
+      traceId: row.trace_id ?? undefined,
     };
-    await consumer.handle({ tx, event });
+    await runInTrace(event.traceId, () => consumer.handle({ tx, event }));
     await mark(tx, consumer.name, row, 'handled', clock.now());
     await sql.raw(`RELEASE SAVEPOINT ${SAVEPOINT}`).execute(tx);
     return { kind: 'handled' };

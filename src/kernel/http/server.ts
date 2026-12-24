@@ -18,6 +18,7 @@ import type { AuditLog } from './audit.ts';
 import type { SessionAuthenticator, StoreActorResolver } from './auth.ts';
 import { audited, authenticate, identities, type AuthDeps, type Identity } from './auth-hook.ts';
 import { installErrorHandling, type NotFoundPageFor } from './error-handler.ts';
+import { installIdempotency, type IdempotencyStore } from './idempotency.ts';
 import { buildServer } from './build-server.ts';
 import type { MessageCatalog } from './messages.ts';
 import {
@@ -51,6 +52,8 @@ export interface HttpServerOptions {
   readonly notFoundPage?: NotFoundPageFor;
   /** Told of every request as it starts and ends (the request line, the metrics). */
   readonly telemetry?: RequestTelemetry;
+  /** Keeps the answers of requests that carry an `Idempotency-Key` (SCL-16). Absent: the header is ignored. */
+  readonly idempotency?: IdempotencyStore;
 }
 
 export interface HttpServer {
@@ -123,6 +126,10 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
     adminSessions: options.adminSessions,
     warn: (request, event, error) => request.log.error({ err: error, requestId: request.id }, event),
   };
+
+  if (options.idempotency !== undefined) {
+    installIdempotency(app, { store: options.idempotency, warn: auth.warn });
+  }
 
   // Every write by someone who signed in leaves a line naming who (PLT-2). Refusals the auth step logged are not repeated.
   app.addHook('onResponse', async (request, reply) => {
