@@ -35,6 +35,9 @@ const { values } = parseArgs({
 });
 
 const DATABASE = 'arabfy_perf_scale';
+/** Passes over the pages still uncached, and the pause between them, which lets the store's render budget refill. */
+const WARM_PASSES = 30;
+const WARM_PAUSE_MS = 1500;
 const log = (line: string): void => console.log(`PERF ${line}`);
 const servers: Running[] = [];
 
@@ -43,10 +46,14 @@ async function addInstance(index: number): Promise<void> {
   servers.push(await startServer({ database: DATABASE, instance: `perf-${String(index + 1)}`, ...(cpus === undefined ? {} : { cpus }) }));
 }
 
-/** Asks every page of the mix once on each instance, a few at a time, so the measure is of cached pages (SCL-18) and not of a cold start. */
+/**
+ * Asks every page of the mix on each instance until each is in its cache, so the measure is of cached pages (SCL-18) and
+ * not of a cold start. A store may have only so many pages rendered a second (STORE_RENDERS_PER_SECOND, fair use): a page
+ * refused for that is asked again after a pause, a few at a time, rather than counted against the instance.
+ */
 async function warmCache(ports: readonly number[]): Promise<void> {
   const paths = distinctPaths(perfPaths(), 3 * PRODUCTS);
-  const agent = new http.Agent({ keepAlive: true, maxSockets: 8 });
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 4 });
   const ask = (port: number, path: string): Promise<number> =>
     new Promise((resolve) => {
       const req = http.get({ agent, host: '127.0.0.1', port, path, headers: { host: PERF_HOST_HEADER } }, (res) => {
@@ -57,17 +64,22 @@ async function warmCache(ports: readonly number[]): Promise<void> {
     });
   try {
     for (const port of ports) {
-      const queue = [...paths];
-      const failed: number[] = [];
-      await Promise.all(
-        Array.from({ length: 8 }, async () => {
-          for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
-            const status = await ask(port, path);
-            if (status !== 200) failed.push(status);
-          }
-        }),
-      );
-      log(`warm ${JSON.stringify({ port, pages: paths.length, failed: failed.length })}`);
+      let pending = [...paths];
+      for (let pass = 1; pending.length > 0 && pass <= WARM_PASSES; pass += 1) {
+        const queue = [...pending];
+        const refused: string[] = [];
+        await Promise.all(
+          Array.from({ length: 4 }, async () => {
+            for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+              if ((await ask(port, path)) !== 200) refused.push(path);
+            }
+          }),
+        );
+        log(`warm ${JSON.stringify({ port, pass, pages: pending.length, refused: refused.length })}`);
+        pending = refused;
+        if (pending.length > 0) await sleep(WARM_PAUSE_MS);
+      }
+      if (pending.length > 0) throw new Error(`warm: ${String(pending.length)} pages never reached the cache of port ${String(port)}`);
     }
   } finally {
     agent.destroy();
