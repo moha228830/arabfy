@@ -67,7 +67,8 @@ describe('the lease of one job', () => {
     // The holder's process is gone: its task never ends and nothing renews the lease (the heartbeat is cancelled).
     const dead = createJobLeases({ db: td.db, holder: 'dead', heartbeatMs: SLOW });
     void dead.runLeased('lease_dead', 400, () => new Promise<never>(() => undefined));
-    await sleep(100);
+    // Wait until the dead holder has the row, rather than guessing how long taking it lasts.
+    await expect.poll(async () => (await td.admin.query("SELECT holder FROM job_leases WHERE name = 'lease_dead'")).rows[0]?.holder).toBe('dead');
     expect(await a.runLeased('lease_dead', 400, () => Promise.resolve())).toBe(false);
     await sleep(500);
     expect(await b.runLeased('lease_dead', 400, () => Promise.resolve())).toBe(true);
@@ -180,9 +181,10 @@ describe('the role decides what a process starts', () => {
     expect(webDelivered).toBe(false);
 
     const worker = await boot('worker');
-    await sleep(600);
-    const workerDelivered = await done(webEvent);
-    await worker.stop();
-    expect(workerDelivered).toBe(true);
-  });
+    try {
+      await expect.poll(() => done(webEvent), { timeout: 10_000 }).toBe(true);
+    } finally {
+      await worker.stop();
+    }
+  }, 60_000);
 });
