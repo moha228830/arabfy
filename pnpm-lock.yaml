@@ -56,7 +56,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: 6.3.1
-        version: 6.3.1(vite@8.4.4(@types/node@24.19.5))
+        version: 6.3.1(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))
       axe-core:
         specifier: 4.14.1
         version: 4.14.1
@@ -74,10 +74,13 @@ importers:
         version: 7.1.2
       vite:
         specifier: 8.4.4
-        version: 8.4.4(@types/node@24.19.5)
+        version: 8.4.4(@types/node@24.19.5)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
 packages:
 
@@ -1432,6 +1435,11 @@ packages:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -2019,19 +2027,19 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@24.19.5))':
+  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))':
     dependencies:
       '@rolldown/pluginutils': 1.1.2
-      vite: 8.4.4(@types/node@24.19.5)
+      vite: 8.4.4(@types/node@24.19.5)(yaml@2.9.1)
 
-  '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@24.19.5))':
+  '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.5.1
     optionalDependencies:
-      vite: 8.4.4(@types/node@24.19.5)
+      vite: 8.4.4(@types/node@24.19.5)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -2538,7 +2546,7 @@ snapshots:
 
   undici@8.14.1: {}
 
-  vite@8.4.4(@types/node@24.19.5):
+  vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -2549,11 +2557,12 @@ snapshots:
       '@types/node': 24.19.5
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
+      yaml: 2.9.1
 
-  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)):
+  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.4(@types/node@24.19.5))
+      '@vitest/mocker': 5.1.2(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -2564,7 +2573,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 8.4.4(@types/node@24.19.5)
+      vite: 8.4.4(@types/node@24.19.5)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
@@ -2575,5 +2584,7 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   xtend@4.0.2: {}
+
+  yaml@2.9.1: {}
 
   zod@4.6.7: {}

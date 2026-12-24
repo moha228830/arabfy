@@ -1,0 +1,44 @@
+# Alert rules for what the program cannot say about itself (spec 18 and 18.1, OBS-4): whether it answers from outside,
+# the disk and the backups. Each rule names the exporter that writes its metric in `exporter`, and
+# test/ops/alert-rules.test.ts allows only the metrics listed there for that exporter.
+#
+#   blackbox       blackbox_exporter probing https://<platform host>/readyz as job "arabfy-readyz" (module http_2xx)
+#   node           node_exporter on the database host, mountpoint of the Docker volumes
+#   node-textfile  node_exporter's textfile collector, written by cron from the scripts in ops/postgres/:
+#                    arabfy_backup_last_success_timestamp_seconds   mtime of the newest verified base backup (backup-status.sh)
+#                    arabfy_restore_drill_success                   1 or 0, the last run of test/ops/restore.test.ts
+groups:
+  - name: arabfy-infrastructure
+    rules:
+      - alert: ReadyzFailing
+        expr: probe_success{job="arabfy-readyz"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: /readyz has failed from outside for 2 minutes.
+          exporter: blackbox
+          runbook: docs/ops/runbooks/alerts.md#ReadyzFailing
+      - alert: DiskUsageHigh
+        expr: 1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: The database host's disk is more than 80% full.
+          exporter: node
+          runbook: docs/ops/runbooks/alerts.md#DiskUsageHigh
+      - alert: BackupStale
+        expr: time() - arabfy_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: No verified base backup in the last 26 hours.
+          exporter: node-textfile
+          runbook: docs/ops/runbooks/alerts.md#BackupStale
+      - alert: RestoreDrillFailed
+        expr: arabfy_restore_drill_success == 0
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: The last restore drill failed.
+          exporter: node-textfile
+          runbook: docs/ops/runbooks/alerts.md#RestoreDrillFailed

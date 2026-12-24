@@ -74,7 +74,7 @@ export interface BackgroundInput {
   readonly live: { sweep(): Promise<number> };
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
   /** Told how each run of a job ended (spec 18.1: the job metrics). */
-  readonly jobRun?: ((job: string, result: 'ok' | 'failed') => void) | undefined;
+  readonly jobRun?: ((job: string, result: 'ok' | 'failed', intervalSeconds: number) => void) | undefined;
 }
 
 /** The mail leaves the way the settings say (MAIL_TRANSPORT): see compose/mail.ts. */
@@ -105,10 +105,10 @@ function repeating(leases: JobLeases, name: string, task: () => Promise<unknown>
       inFlight = leases.runLeased(name, everyMs, task).then(
         (ran) => {
           // A tick another worker holds the lease for is not a run of this one.
-          if (ran) jobRun?.(name, 'ok');
+          if (ran) jobRun?.(name, 'ok', everyMs / 1000);
         },
         (error: unknown) => {
-          jobRun?.(name, 'failed');
+          jobRun?.(name, 'failed', everyMs / 1000);
           logLine(`${name}.failed`, failureFields(error));
         },
       );
