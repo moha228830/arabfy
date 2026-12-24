@@ -203,7 +203,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache }),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }),
     metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,

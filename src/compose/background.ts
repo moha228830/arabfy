@@ -21,7 +21,7 @@ import { createFunnelConsumer } from '../modules/metrics/index.ts';
 import { createPostgresFunnelRecorder, insertFunnelEvent } from '../modules/metrics/infra/postgres-funnel.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import type { Mailer } from '../modules/notifications/index.ts';
-import { createProviderCalls, type ProviderCalls } from '../kernel/providers/provider-calls.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { composeMail } from './mail.ts';
 import { createPostgresNotifications, type Notifications } from '../modules/notifications/infra/create-notifications.ts';
 import { createBuildSuccessCheck } from '../modules/studio/infra/health/postgres-build-success.ts';
@@ -81,7 +81,7 @@ export interface BackgroundInput {
   /** Told how each run of a job ended (spec 18.1: the job metrics). */
   readonly jobRun?: ((job: string, result: 'ok' | 'failed') => void) | undefined;
   /** Every call to an outside provider goes through it (spec 18.1). */
-  readonly providers?: ProviderCalls | undefined;
+  readonly providers: ProviderCalls;
 }
 
 /** The mail leaves the way the settings say (MAIL_TRANSPORT): see compose/mail.ts. */
@@ -139,7 +139,7 @@ function repeating(leases: JobLeases, name: string, task: () => Promise<unknown>
 export function composeBackground(input: BackgroundInput): Background {
   const { config, db, clock } = input;
   const intervals = { ...DEFAULT_INTERVALS, ...input.intervals };
-  const notifications = createPostgresNotifications({ db, mailer: notificationMailer(config, input.providers ?? createProviderCalls()), clock, log: logLine });
+  const notifications = createPostgresNotifications({ db, mailer: notificationMailer(config, input.providers), clock, log: logLine });
   const dispatcher = createDispatcher({ db, clock });
   dispatcher.register(notifications.consumer);
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));

@@ -9,6 +9,8 @@ import { buildServer } from '../kernel/http/build-server.ts';
 import type { RequestTelemetry } from '../kernel/http/request-telemetry.ts';
 import { mergeMessages } from '../kernel/http/merge-messages.ts';
 import { installRouteLimits } from '../kernel/http/route-limits.ts';
+import { installIdempotency, type IdempotencyStore } from '../kernel/http/idempotency.ts';
+import { storefrontKeepsCookieAnswers, storefrontKeepsOwnKey, storefrontRefusal, storefrontScope } from '../kernel/http/storefront-idempotency.ts';
 import { installIndexing } from '../kernel/http/indexing.ts';
 import { installSharedCacheGuard } from '../kernel/http/shared-cache.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../kernel/http/messages.ts';
@@ -40,8 +42,9 @@ const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', im
 /** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
 const PAGE_CACHE_BYTES = 64 * 1024 * 1024;
 
-/** What the storefront reports (spec 18.1): its requests, and whether the page cache had the page asked for. */
+/** What the storefront reports (spec 18.1): its requests, and whether the page cache had the page asked for; and where it keeps the answers of requests that carry an Idempotency-Key (SCL-16). */
 export interface StorefrontWatch {
+  readonly idempotency: IdempotencyStore;
   readonly telemetry: RequestTelemetry;
   readonly pageCache: (result: 'hit' | 'miss') => void;
 }
@@ -67,6 +70,8 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   const app = buildServer({ listener: 'storefront', ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }), ...(watch === undefined ? {} : { telemetry: watch.telemetry }) });
   // What a shared cache in front of the stores may keep (SCL-2): a response with a cookie, or none that says, is private. Before any plugin: its hook runs first.
   installSharedCacheGuard(app);
+  // A retried cart change or form gets the first answer (SCL-16); the checkout page keeps its own order key.
+  if (watch !== undefined) installIdempotency(app, { store: watch.idempotency, scope: storefrontScope, skip: storefrontKeepsOwnKey, keepsCookieAnswers: storefrontKeepsCookieAnswers, refuse: storefrontRefusal, warn: (_request, event, error) => logLine(event, { error: error instanceof Error ? error.name : 'unknown' }) });
   installIndexing(app, { indexing: config.indexing, urls: config.urls });
   // The per-address caps on search, the cart, the checkout, tracking and the forms (spec 16), before any body is read.
   // A browser is answered with a page in its language, as every other refusal of the store is; a script, with data.

@@ -5,6 +5,8 @@ import { createFixedClock, type FixedClock } from '../../src/kernel/clock.ts';
 import { createPostgresIdempotency } from '../../src/kernel/http/postgres-idempotency.ts';
 import type { IdempotencyStore } from '../../src/kernel/http/idempotency.ts';
 import { ACCOUNT_A, ACCOUNT_B, STORE_A, STORE_B, actorOf, createFixture, type Fixture } from '../support/http-fixture.ts';
+import { z } from 'zod';
+import { createHttpKit, type HttpKit } from '../checkout/http-kit.ts';
 import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
 
 let td: TestDatabase;
@@ -250,5 +252,65 @@ describe('expiry', () => {
     clock.advance(25 * 3_600_000);
     await post(fx, `/v1/stores/${STORE_A}/things`, token, 'lapsed');
     expect(ran).toEqual(['store-thing', 'store-thing']);
+  });
+});
+
+describe('the storefront listener', () => {
+  let kit: HttpKit;
+  beforeAll(async () => {
+    kit = await createHttpKit({ idempotency: createPostgresIdempotency({ db: td.db, clock: createFixedClock('2026-12-24T10:00:00Z') }) });
+  });
+  afterAll(async () => {
+    await kit.close();
+  });
+
+  const JSON_ACCEPT = { accept: 'application/json' } as const;
+
+  async function openedCart(): Promise<{ host: string; cookie: string; variantId: string }> {
+    const shop = await kit.newMerchant();
+    const v = await kit.variant(shop, { priceMinor: 100n });
+    const first = await kit.post(shop.host, '/cart/add', { id: v.variantId, quantity: '1' }, { headers: JSON_ACCEPT });
+    const header = first.headers['set-cookie'];
+    return { host: shop.host, cookie: typeof header === 'string' ? (header.split(';')[0] ?? '') : '', variantId: v.variantId };
+  }
+
+  const itemCount = async (cart: { host: string; cookie: string }): Promise<number> => {
+    const read = await kit.get(cart.host, '/cart.json', { cookie: cart.cookie });
+    return z.object({ cart: z.object({ itemCount: z.number() }) }).parse(read.body).cart.itemCount;
+  };
+
+  it('runs a cart add once when the shopper sends it twice with one key, and answers the same', async () => {
+    const cart = await openedCart();
+    const headers = { ...JSON_ACCEPT, cookie: cart.cookie, 'idempotency-key': 'cart-key-1' };
+    const first = await kit.post(cart.host, '/cart/add', { id: cart.variantId, quantity: '2' }, { headers });
+    const second = await kit.post(cart.host, '/cart/add', { id: cart.variantId, quantity: '2' }, { headers });
+    expect(second.status).toBe(first.status);
+    expect(second.body).toEqual(first.body);
+    expect(second.headers['idempotent-replayed']).toBe('true');
+    expect(await itemCount(cart)).toBe(3);
+  });
+
+  it('refuses the same key with another body, and runs nothing', async () => {
+    const cart = await openedCart();
+    const headers = { ...JSON_ACCEPT, cookie: cart.cookie, 'idempotency-key': 'cart-key-2' };
+    await kit.post(cart.host, '/cart/add', { id: cart.variantId, quantity: '1' }, { headers });
+    const other = await kit.post(cart.host, '/cart/add', { id: cart.variantId, quantity: '5' }, { headers });
+    expect(other.status).toBe(422);
+    expect(await itemCount(cart)).toBe(2);
+  });
+
+  it('keeps one shopper\'s key apart from another\'s, and replays a redirect with its place', async () => {
+    const a = await openedCart();
+    const b = await openedCart();
+    const key = { 'idempotency-key': 'same-key' };
+    await kit.post(a.host, '/cart/add', { id: a.variantId }, { headers: { ...key, cookie: a.cookie } });
+    await kit.post(b.host, '/cart/add', { id: b.variantId }, { headers: { ...key, cookie: b.cookie } });
+    expect(await itemCount(a)).toBe(2);
+    expect(await itemCount(b)).toBe(2);
+    const redirect = await kit.post(a.host, '/cart/add', { id: a.variantId }, { headers: { ...key, cookie: a.cookie } });
+    expect(redirect.status).toBe(303);
+    expect(redirect.headers['location']).toBe('/cart');
+    expect(redirect.headers['idempotent-replayed']).toBe('true');
+    expect(await itemCount(a)).toBe(2);
   });
 });

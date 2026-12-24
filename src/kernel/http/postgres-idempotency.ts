@@ -17,6 +17,7 @@ interface Row {
   fingerprint: string;
   status: number | null;
   content_type: string | null;
+  location: string | null;
   body: Buffer | null;
 }
 
@@ -35,25 +36,25 @@ export function createPostgresIdempotency(deps: PostgresIdempotencyDeps): Idempo
           INSERT INTO idempotency_keys (store_id, caller, key, fingerprint, created_at, expires_at)
           VALUES (${scope.storeId}, ${scope.caller}, ${scope.key}, ${fingerprint}, ${now}, ${expiresAt})
           ON CONFLICT (store_id, caller, key) DO UPDATE
-            SET fingerprint = EXCLUDED.fingerprint, status = NULL, content_type = NULL, body = NULL,
+            SET fingerprint = EXCLUDED.fingerprint, status = NULL, content_type = NULL, location = NULL, body = NULL,
                 created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
             WHERE idempotency_keys.expires_at <= ${now} OR (idempotency_keys.status IS NULL AND idempotency_keys.created_at <= ${staleBefore})
           RETURNING 1`.execute(tx);
         if (taken.rows.length > 0) return { kind: 'fresh' };
         const found = await sql<Row>`
-          SELECT fingerprint, status, content_type, body FROM idempotency_keys
+          SELECT fingerprint, status, content_type, location, body FROM idempotency_keys
            WHERE store_id = ${scope.storeId} AND caller = ${scope.caller} AND key = ${scope.key}`.execute(tx);
         const row = found.rows[0];
         if (row === undefined) return { kind: 'busy' };
         if (row.fingerprint !== fingerprint) return { kind: 'mismatch' };
         if (row.status === null || row.body === null) return { kind: 'busy' };
-        return { kind: 'replay', answer: { status: row.status, contentType: row.content_type ?? undefined, body: row.body } };
+        return { kind: 'replay', answer: { status: row.status, contentType: row.content_type ?? undefined, location: row.location ?? undefined, body: row.body } };
       });
     },
 
     async finish(scope: IdempotencyScope, answer: KeptAnswer): Promise<void> {
       await db.withStore(scope.storeId, (tx) =>
-        sql`UPDATE idempotency_keys SET status = ${answer.status}, content_type = ${answer.contentType ?? null}, body = ${answer.body}
+        sql`UPDATE idempotency_keys SET status = ${answer.status}, content_type = ${answer.contentType ?? null}, location = ${answer.location ?? null}, body = ${answer.body}
              WHERE store_id = ${scope.storeId} AND caller = ${scope.caller} AND key = ${scope.key} AND status IS NULL`.execute(tx),
       );
     },

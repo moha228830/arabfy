@@ -4,12 +4,12 @@
 --
 -- One row per (store, who, key). A request of a store's route is kept under that store (row level security like every
 -- tenant table); a request with no store (an account's, an admin's, a visitor's) is kept under the all-zero scope, as the
--- other platform tables the app role writes are. `caller` is who asked (an actor or an account id, or a hash of the address
--- for a visitor), so one caller's key can never replay another's answer.
+-- other platform tables the app role writes are. `caller` is who asked (an actor or an account id, or a hash of the address,
+-- or for a store's pages of the host, the cookies and the address), so one caller's key can never replay another's answer.
 --
 --   fingerprint   hash of method, route and path, query and body: what "the same request" means
 --   status        null while the first request still runs (the claim); its HTTP status once it has answered
---   body          the answer, kept as sent (never a cookie or a header that carries a secret)
+--   body          the answer, kept as sent, with its content type and, for a redirect, its location (never a cookie)
 --   expires_at    24 hours after the claim; a periodic job deletes what has expired
 CREATE TABLE idempotency_keys (
   store_id uuid NOT NULL,
@@ -18,6 +18,7 @@ CREATE TABLE idempotency_keys (
   fingerprint text NOT NULL,
   status integer,
   content_type text,
+  location text,
   body bytea,
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
