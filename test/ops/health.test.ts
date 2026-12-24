@@ -37,7 +37,7 @@ describe('health paths', () => {
   it('is ready when the database answers and nothing waits too long in the outbox', async () => {
     const r = await fetch(`${base}/readyz`);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ status: 'ready', checks: { database: 'ok', outbox: 'ok' } });
+    expect(await r.json()).toEqual({ status: 'ready', checks: { database: 'ok', outbox: 'ok', draining: 'no' } });
   });
 
   it('is not ready when the oldest waiting event is older than five minutes, and says why in words only', async () => {
@@ -48,6 +48,6 @@ describe('health paths', () => {
     );
     const r = await fetch(`${base}/readyz`);
     expect(r.status).toBe(503);
-    expect(await r.json()).toEqual({ status: 'not_ready', checks: { database: 'ok', outbox: 'late' } });
+    expect(await r.json()).toEqual({ status: 'not_ready', checks: { database: 'ok', outbox: 'late', draining: 'no' } });
   });
 });

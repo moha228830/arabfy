@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, type AppConfig } from './config.ts';
 import { healthRoutes } from './compose/health.ts';
+import { createDrain, createShutdown } from './compose/shutdown.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
@@ -79,6 +80,9 @@ import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/
 
 export type { PlatformServices } from './compose/platform.ts';
 
+/** The listeners shoppers and merchants reach; the others are the workshops' doors. */
+const PUBLIC_LISTENERS = ['app', 'storefront'] as const;
+
 // The merchant page, copied from nobel unchanged (spec 13.1).
 const WEB_ROOT = fileURLToPath(new URL('../apps/web/', import.meta.url));
 /** The pictures of the ready themes' cards, made by tools/themes/make-previews.ts. */
@@ -110,13 +114,17 @@ export interface Application {
   readonly checkoutHold: CheckoutHold;
   /** The orders use cases: checkout's page places the order, the worker expires them (the next wave wires both). */
   readonly orders: OrdersService;
+  /** From now on `/readyz` answers 503, so the balancer stops sending requests; nothing is closed yet. */
+  beginDrain(): void;
+  /** Lets the requests in flight finish, closes the public listeners, halts the jobs, then closes the doors and the pools. */
   stop(): Promise<void>;
 }
 
 export async function startApplication(config: AppConfig, options: ApplicationOptions = {}): Promise<Application> {
   const observe = composeObservability(config);
-  const db = createDatabase({}, observe.metrics.pools);
+  const db = createDatabase({ instance: config.instance }, observe.metrics.pools);
   observe.readDatabase(db, systemClock);
+  const drain = createDrain();
   const renderer = createRenderPool();
   // The theme gate renders with a pool of its own and a gate's time limits: a busy server must not fail a valid save, nor a long gate render hold a shopper's page up.
   const gateRenderer = createGateRenderPool();
@@ -173,7 +181,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
@@ -218,8 +226,11 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     listeners,
     checkoutHold,
     orders,
+    beginDrain: () => drain.begin(),
     async stop() {
-      // The jobs running finish or end first: their doors are still open while they do.
+      drain.begin();
+      // The requests in flight finish first; the workshop doors stay open while the jobs running finish or end.
+      await listeners.close(PUBLIC_LISTENERS);
       await studio?.halt();
       await background.halt();
       await listeners.close();
@@ -230,24 +241,11 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 }
 
 async function main(): Promise<void> {
+  const config = loadConfig(process.env);
   // The handlers are in place before anything starts: a signal during start-up must stop the
   // program the orderly way, not by the default kill.
-  const starting = startApplication(loadConfig(process.env));
-  let stopping = false;
-  const shutdown = (signal: string): void => {
-    if (stopping) return;
-    stopping = true;
-    logLine('stopping', { signal });
-    starting
-      .then((app) => app.stop())
-      .then(
-        () => process.exit(0),
-        (error: unknown) => {
-          logLine('stop.failed', { error: error instanceof Error ? error.name : 'unknown' });
-          process.exit(1);
-        },
-      );
-  };
+  const starting = startApplication(config);
+  const shutdown = createShutdown({ app: starting, drainMs: config.drainMs, forceExitMs: config.forceExitMs, exit: (code) => process.exit(code), log: logLine });
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
   await starting;

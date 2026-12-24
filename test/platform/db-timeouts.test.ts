@@ -2,7 +2,7 @@
 // are asked for on the connection itself (a startup parameter), so they hold without any change to the roles.
 import { hostname } from 'node:os';
 import { sql } from 'kysely';
-import type pg from 'pg';
+import { DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectionConfig } from '../../src/kernel/db/config.ts';
 import { createDatabase } from '../../src/kernel/db/index.ts';
@@ -24,12 +24,12 @@ async function setting(role: DbRole, name: string): Promise<string> {
   return result.rows[0]?.value ?? '';
 }
 
-async function failureOf(run: Promise<unknown>): Promise<{ code?: string; ms: number }> {
+async function failureOf(run: Promise<unknown>): Promise<{ code: string | undefined; ms: number }> {
   const started = Date.now();
   try {
     await run;
   } catch (error) {
-    return { code: (error as pg.DatabaseError).code, ms: Date.now() - started };
+    return { code: error instanceof DatabaseError ? error.code : undefined, ms: Date.now() - started };
   }
   throw new Error('the statement was not stopped');
 }

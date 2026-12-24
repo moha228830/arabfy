@@ -3,9 +3,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { listenerPlans, loadConfig } from '../../src/config.ts';
-import { composeBackground, type Background } from '../../src/compose/background.ts';
+import { composeBackground, type Background, type BackgroundInput } from '../../src/compose/background.ts';
 import { systemClock } from '../../src/kernel/clock.ts';
-import { createJobLeases } from '../../src/kernel/job-leases.ts';
+import { createJobLeases, type JobLeases } from '../../src/kernel/job-leases.ts';
 import { startApplication, type Application } from '../../src/main.ts';
 import { insertStore } from '../support/tenant-tables.ts';
 import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
@@ -25,16 +25,19 @@ afterAll(async () => {
   await td.drop();
 });
 
+function workers(): readonly [JobLeases, JobLeases] {
+  return [createJobLeases({ db: td.db, holder: 'a' }), createJobLeases({ db: td.db, holder: 'b' })];
+}
+
 describe('the lease of one job', () => {
-  const workers = () => [createJobLeases({ db: td.db, holder: 'a' }), createJobLeases({ db: td.db, holder: 'b' })] as const;
 
   it('runs the job on one worker while the other finds it taken', async () => {
     const [a, b] = workers();
-    let release = (): void => undefined;
-    const running = a.runLeased('lease_one', 5000, () => new Promise<void>((resolve) => (release = resolve)));
+    const gate = Promise.withResolvers<void>();
+    const running = a.runLeased('lease_one', 5000, () => gate.promise);
     await sleep(100);
     expect(await b.runLeased('lease_one', 5000, () => Promise.resolve())).toBe(false);
-    release();
+    gate.resolve();
     expect(await running).toBe(true);
   });
 
@@ -77,22 +80,22 @@ describe('the lease of one job', () => {
   });
 });
 
-function counted(): { calls: () => number; input: Parameters<typeof composeBackground>[0] } {
+function counted(): { calls: () => number; input: BackgroundInput } {
   let calls = 0;
-  const input = {
+  const input: BackgroundInput = {
     config: loadConfig({}),
     db: td.db,
     clock: systemClock,
-    stores: { deleteClosedStores: () => Promise.resolve({ deleted: 0 }) },
+    stores: { deleteClosedStores: () => Promise.resolve([]) },
     orders: {
       expireDue: () => {
         calls += 1;
         return Promise.resolve({ expired: 0 });
       },
     },
-    checkout: { sweepIdleCarts: () => Promise.resolve({ swept: 0 }) },
+    checkout: { sweepIdleCarts: () => Promise.resolve({ stores: 0, carts: 0 }) },
     intervals: { dispatchMs: SLOW, workerMs: SLOW, expireMs: 500, buildSuccessMs: SLOW, retentionMs: SLOW, retentionFirstMs: SLOW },
-  } as unknown as Parameters<typeof composeBackground>[0];
+  };
   return { calls: () => calls, input };
 }
 

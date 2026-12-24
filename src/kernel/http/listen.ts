@@ -16,7 +16,22 @@ export interface BoundAddress {
 
 export interface RunningListeners {
   addresses(): readonly BoundAddress[];
-  close(): Promise<void>;
+  /** Closes the named listeners (all when none are named): each stops accepting and waits for its requests in flight. */
+  close(names?: readonly string[]): Promise<void>;
+}
+
+/**
+ * Stops accepting, lets the requests in flight finish, and ends each connection as soon as it is idle: a keep-alive
+ * connection that goes idle after the close began would otherwise hold the close open until its timeout.
+ */
+async function closeWhenIdle(app: FastifyInstance): Promise<void> {
+  const closing = app.close();
+  const sweep = setInterval(() => app.server.closeIdleConnections(), 50);
+  try {
+    await closing;
+  } finally {
+    clearInterval(sweep);
+  }
 }
 
 export async function listenAll(listeners: readonly Listener[], config: BindingConfig): Promise<RunningListeners> {
@@ -40,8 +55,9 @@ export async function listenAll(listeners: readonly Listener[], config: BindingC
   }
   return {
     addresses: () => bound,
-    async close() {
-      await Promise.allSettled(listeners.map((l) => l.app.close()));
+    async close(names) {
+      const closing = names === undefined ? listeners : listeners.filter((l) => names.includes(l.plan.name));
+      await Promise.allSettled(closing.map((l) => closeWhenIdle(l.app)));
     },
   };
 }

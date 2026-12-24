@@ -6,6 +6,10 @@
 
 | الاسم | النوع | الافتراضي | مطلوب | المعنى |
 | --- | --- | --- | --- | --- |
+| `ARABFY_ROLE` | z | `all` | لا |  (Which part of the program this process runs (see ROLES). The default runs everything: the trial and the tests.) |
+| `ARABFY_INSTANCE` | text | - | لا |  (Names this copy in the database's connection list, the logs and the lease table. Default the host name.) |
+| `ARABFY_DRAIN_MS` | z | `10000` | لا |  (After SIGTERM the program says it is not ready, waits this long for the balancer to stop sending, then closes.) |
+| `ARABFY_FORCE_EXIT_MS` | z | `30000` | لا |  (After SIGTERM the process exits at the latest after this long, whatever is still running (spec 18.1: 30 s).) |
 | `PLATFORM_DOMAIN` | text | `arabfy.localhost` | لا | نطاق المنصة (الصفحة واللوحة)، وadmin.<النطاق> للمدير. قرار المالك. |
 | `STORES_DOMAIN` | text | `stores.localhost` | لا | نطاق المتاجر: <المتجر>.<النطاق> وcheckout.<النطاق>. قرار المالك. |
 | `PUBLIC_SCHEME` | z | `https` | لا | https في الإنتاج دائمًا. |
