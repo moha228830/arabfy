@@ -28,11 +28,11 @@ const Env = z.object({
   /** Which part of the program this process runs (see ROLES). The default runs everything: the trial and the tests. */
   ARABFY_ROLE: z.enum(ROLES).default('all'),
   /** Names this copy in the database's connection list, the logs and the lease table. Default the host name. */
-  ARABFY_INSTANCE: text.default(() => hostname()),
+  ARABFY_INSTANCE: text.optional(),
   /** After SIGTERM the program says it is not ready, waits this long for the balancer to stop sending, then closes. */
-  ARABFY_DRAIN_MS: z.coerce.number().int().min(0).max(25_000).default(10_000),
+  ARABFY_DRAIN_MS: z.coerce.number().int().min(0).max(25000).default(10000),
   /** After SIGTERM the process exits at the latest after this long, whatever is still running (spec 18.1: 30 s). */
-  ARABFY_FORCE_EXIT_MS: z.coerce.number().int().min(100).max(120_000).default(30_000),
+  ARABFY_FORCE_EXIT_MS: z.coerce.number().int().min(100).max(120000).default(30000),
   PLATFORM_DOMAIN: text.default('arabfy.localhost'),
   STORES_DOMAIN: text.default('stores.localhost'),
   PUBLIC_SCHEME: z.enum(['http', 'https']).default('https'),
@@ -258,7 +258,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   const e = parsed.data;
   const config: AppConfig = {
     role: e.ARABFY_ROLE,
-    instance: e.ARABFY_INSTANCE,
+    instance: e.ARABFY_INSTANCE ?? hostname(),
     drainMs: e.ARABFY_DRAIN_MS,
     forceExitMs: e.ARABFY_FORCE_EXIT_MS,
     urls: { scheme: e.PUBLIC_SCHEME, platformDomain: e.PLATFORM_DOMAIN, storesDomain: e.STORES_DOMAIN, ...(e.PUBLIC_PORT === undefined ? {} : { port: e.PUBLIC_PORT }) },

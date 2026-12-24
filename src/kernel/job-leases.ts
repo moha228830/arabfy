@@ -29,9 +29,11 @@ export interface JobLeaseOptions {
   readonly onError?: (error: unknown) => void;
 }
 
+/** A length of time as SQL, to add to now(). */
+const forMs = (ms: number) => sql`${Math.max(0, Math.round(ms))}::double precision * interval '1 millisecond'`;
+
 export function createJobLeases(options: JobLeaseOptions): JobLeases {
   const { db, holder } = options;
-  const forMs = (ms: number) => sql`${Math.max(0, Math.round(ms))}::double precision * interval '1 millisecond'`;
 
   async function acquire(name: string, leaseMs: number): Promise<boolean> {
     const taken = await db.withStore(PLATFORM_SCOPE, (tx) =>
