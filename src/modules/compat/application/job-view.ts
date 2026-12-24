@@ -32,7 +32,7 @@ export interface JobWithEvents {
   readonly events: readonly JobEventRecord[];
 }
 
-const WORKING = new Set(['queued', 'running', 'gating', 'repairing']);
+const WORKING: ReadonlySet<string> = new Set(['queued', 'running', 'gating', 'repairing']);
 
 export const isBusy = (job: JobRecord | undefined): boolean => job !== undefined && (WORKING.has(job.state) || job.state === 'waiting_answer');
 

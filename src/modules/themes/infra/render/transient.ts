@@ -12,8 +12,8 @@ const SQLSTATE = /^[0-9A-Z]{5}$/u;
 /** Operator intervention (cancel, shutdown), insufficient resources (too many clients), connection exceptions. */
 const TRANSIENT_CLASSES = ['57', '53', '08'];
 /** A lock the statement could not take in time, and a transaction the server asks to try again. */
-const TRANSIENT_STATES = new Set(['55P03', '40001', '40P01']);
-const TRANSIENT_ERRNO = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN', 'ECONNABORTED', 'EHOSTUNREACH']);
+const TRANSIENT_STATES: ReadonlySet<string> = new Set(['55P03', '40001', '40P01']);
+const TRANSIENT_ERRNO: ReadonlySet<string> = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN', 'ECONNABORTED', 'EHOSTUNREACH']);
 /** Errors `pg` and `pg-pool` raise with a message and no code. */
 const TRANSIENT_MESSAGES = [/connection terminated/iu, /timeout exceeded when trying to connect/iu, /connection error/iu, /client has encountered/iu];
 

@@ -13,7 +13,7 @@ import type { CheckoutContext } from './context.ts';
 import type { CheckoutTx, VariantFacts } from './ports.ts';
 
 /** Shoppers of stores in these states may fill a cart (the same ones the storefront serves). */
-const SERVED = new Set(['active', 'pending_review']);
+const SERVED: ReadonlySet<string> = new Set(['active', 'pending_review']);
 const TOKEN = /^[A-Za-z0-9_-]{22}$/u;
 
 export interface CartLineView {

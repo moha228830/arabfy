@@ -19,6 +19,7 @@ const gzipped = promisify(gzip);
 const COMPRESSIBLE = /^(?:text\/|application\/json)/u;
 type Packing = 'br' | 'gzip';
 /** What each file became under each packing, made on first use and kept. */
+// disposable-cache: a speed-up: compressed bytes of an immutable file, remade from the file on a miss
 const packed = new WeakMap<PackableFile, Map<Packing, Promise<Buffer | undefined>>>();
 
 /** The packing a browser asked for that this file is worth sending in: Brotli before gzip, nothing for fonts and images. */

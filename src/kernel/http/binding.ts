@@ -20,7 +20,7 @@ export interface BindingConfig {
   readonly workshopAddress: string;
 }
 
-const WILDCARDS = new Set(['', '0', '0.0.0.0', '*', '::', '[::]']);
+const WILDCARDS: ReadonlySet<string> = new Set(['', '0', '0.0.0.0', '*', '::', '[::]']);
 
 export function isWildcardAddress(host: string): boolean {
   const value = host.trim().toLowerCase();

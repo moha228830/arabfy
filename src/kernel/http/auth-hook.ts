@@ -27,8 +27,10 @@ export interface AuthDeps {
 }
 
 /** Who a request proved to be, by request. Read by the handler wrapper and the audit hook. */
+// disposable-cache: keyed by the request object, lives as long as the request
 export const identities = new WeakMap<FastifyRequest, Identity>();
 /** Requests whose refusal the auth step already wrote to the audit. */
+// disposable-cache: keyed by the request object, lives as long as the request
 export const audited = new WeakSet<FastifyRequest>();
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;

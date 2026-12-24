@@ -49,6 +49,7 @@ interface Connection {
 }
 
 /** This thread's one kept connection, if any. */
+// disposable-cache: a pooled connection to Postgres kept by this thread; losing it means connecting again
 let kept: Connection | undefined;
 
 /** Everything that decides which database a connection reaches. */
@@ -147,6 +148,7 @@ export async function openRenderSession(
 // Every statement here is a fixed text (values go in parameters), so the names stay few; the cap
 // is only a guard against a caller that builds text from data.
 const NAMED_STATEMENT_LIMIT = 200;
+// disposable-cache: names of statements prepared on this thread's connection, derived from the statement text; a miss only prepares again
 const statementNames = new Map<string, string>();
 
 function statementName(text: string): string | undefined {

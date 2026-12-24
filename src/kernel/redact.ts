@@ -11,7 +11,7 @@ import { isAppError } from './errors.ts';
 export const REDACTED = '[redacted]';
 
 /** Field names whose value is a person's or a secret, compared without case, `_` and `-`. */
-const SENSITIVE_KEYS = new Set([
+const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   'phone', 'phonenumber', 'mobile', 'whatsapp', 'tel', 'telephone',
   'shippingaddress', 'deliveryaddress', 'streetaddress', 'line1', 'line2', 'street', 'city', 'zip', 'postcode', 'notes', 'note',
   'customer', 'customername', 'shopper', 'shoppername', 'fullname', 'firstname', 'lastname', 'email', 'useremail',

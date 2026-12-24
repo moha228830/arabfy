@@ -82,7 +82,7 @@ export const RESERVED_SUBDOMAINS: readonly string[] = [
   'webmaster',
 ];
 
-const RESERVED = new Set<string>(RESERVED_SUBDOMAINS);
+const RESERVED: ReadonlySet<string> = new Set<string>(RESERVED_SUBDOMAINS);
 const ALLOWED = /^[a-z0-9-]+$/;
 
 export type SubdomainRejection =

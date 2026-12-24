@@ -18,7 +18,7 @@ import type { StoreDirectory } from './ports.ts';
 export const SESSION_HOURS = 2;
 const HOUR_MS = 60 * 60 * 1000;
 const TOKEN = /^[A-Za-z0-9_-]{22}$/u;
-const SERVED = new Set(['active', 'pending_review']);
+const SERVED: ReadonlySet<string> = new Set(['active', 'pending_review']);
 
 export interface SessionsContext {
   readonly clock: Clock;

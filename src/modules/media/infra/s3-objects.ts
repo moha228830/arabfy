@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import type { StoredStream } from '../application/ports.ts';
 import type { S3Target } from './s3-client.ts';
 
-const NOT_FOUND = new Set(['NoSuchKey', 'NotFound']);
+const NOT_FOUND: ReadonlySet<string> = new Set(['NoSuchKey', 'NotFound']);
 const isNotFound = (error: unknown): boolean => error instanceof Error && NOT_FOUND.has(error.name);
 
 export async function putObject({ client, bucket }: S3Target, key: string, bytes: Uint8Array): Promise<void> {

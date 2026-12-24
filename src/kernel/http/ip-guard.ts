@@ -11,7 +11,7 @@ import { isIP } from 'node:net';
 
 export type BlockedReason = 'loopback' | 'private' | 'link_local' | 'cgnat' | 'multicast' | 'unspecified' | 'mapped' | 'metadata' | 'reserved';
 
-const METADATA_V4 = new Set(['169.254.169.254', '169.254.170.2', '168.63.129.16', '100.100.100.200']);
+const METADATA_V4: ReadonlySet<string> = new Set(['169.254.169.254', '169.254.170.2', '168.63.129.16', '100.100.100.200']);
 
 function v4Reason(octets: readonly number[]): BlockedReason | undefined {
   const [a = 0, b = 0, c = 0] = octets;

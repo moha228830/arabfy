@@ -14,7 +14,7 @@ export interface HtmlFinding {
 }
 
 /** Attributes that hold a URL the browser may fetch or follow. */
-const URL_ATTRIBUTES = new Set(['href', 'src', 'srcset', 'action', 'formaction', 'poster', 'data', 'background', 'xlink:href', 'ping', 'cite', 'longdesc', 'manifest', 'usemap', 'icon']);
+const URL_ATTRIBUTES: ReadonlySet<string> = new Set(['href', 'src', 'srcset', 'action', 'formaction', 'poster', 'data', 'background', 'xlink:href', 'ping', 'cite', 'longdesc', 'manifest', 'usemap', 'icon']);
 
 const ATTRIBUTE = /([^\s"'<>/=\uE000][^\s"'<>/=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
 

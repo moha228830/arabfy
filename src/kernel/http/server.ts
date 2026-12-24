@@ -64,7 +64,7 @@ export interface HttpServer {
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function mustHave<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new AppError('internal', 'route.identity_missing', { details: { what } });

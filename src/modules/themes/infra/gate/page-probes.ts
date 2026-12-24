@@ -64,6 +64,7 @@ export async function readMetrics(page: Page, handle: string | undefined): Promi
 
 const violations = z.array(z.object({ id: z.string(), impact: z.string().nullable(), help: z.string(), nodes: z.number() }));
 
+// disposable-cache: the text of axe-core read from the installed package; read again on a miss
 let axeSource: Promise<string> | undefined;
 function readAxe(): Promise<string> {
   axeSource ??= readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');

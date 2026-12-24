@@ -46,6 +46,7 @@ export function loadEventSchemas(dir: string): EventSchemaRegistry {
 }
 
 const DEFAULT_DIR = fileURLToPath(new URL('../../../docs/design/events/', import.meta.url));
+// disposable-cache: the schema files shipped with the program, read once; every process reads the same files
 let shared: EventSchemaRegistry | undefined;
 
 /** The registry of docs/design/events, read once. The folder ships with the program. */
