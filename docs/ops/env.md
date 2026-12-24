@@ -21,7 +21,6 @@
 | `RELAY_PORT` | port | `8090` | لا | منفذ مرحّل النماذج (للورشة فقط). |
 | `TOOLS_PORT` | port | `8091` | لا | منفذ باب الأدوات (للورشة فقط). |
 | `METRICS_PORT` | port | - | لا |  (The internal port /metrics answers on (spec 18.1). Never a public listener: the proxy does not forward it. Absent: no metrics listener.) |
-| `INSTANCE_NAME` | text | - | لا |  (This copy's name in every request line, so a line says which of the running copies wrote it. Default: the machine's name.) |
 | `WORKSHOP_PROVIDER` | z | `docker` | لا | docker للتطوير والاختبار فقط (يمنح البرنامج التحكم بـ Docker على الخادم). في الإنتاج المشترك مع منتج آخر: e2b دائمًا، ومعه المتغيرات الأربعة الآتية، وإلا لا يبدأ البرنامج. شرح البناء والمفاتيح: docs/ops/e2b.md. (Where the build workshops and the file-extraction workshops run: a local Docker container, or an E2B sandbox (spec 4.3, 5.4).) |
 | `WORKSHOP_GATEWAY_PORT` | port | `8092` | لا | منفذ بوابة الورشة (مع e2b فقط): يوجّه إليه الوسيط العكسي المسار /_workshop/ على نطاق المنصة. يربط على عنوان core ولا يُفتح خارج الوسيط. (With e2b: the listener the reverse proxy forwards https://<platform host>/_workshop/ to, so a sandbox on the internet reaches the relay and the tool door. Bound to the core address.) |
 | `E2B_API_KEY` | text | - | لا | سر. مفتاح حساب E2B؛ للبرنامج وحده ولا يوضع في أي صندوق. (The E2B account's key, for the program only; never placed in a sandbox. Required with e2b.) |
