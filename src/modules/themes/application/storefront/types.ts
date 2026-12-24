@@ -1,9 +1,10 @@
 // The storefront use case's request and response, plain data both ways: the
 // HTTP layer turns a response into headers and a body, and nothing here knows
 // what a header is called.
+import type { Clock } from '../../../../kernel/clock.ts';
 import type { UrlConfig } from '../../../../kernel/http/urls.ts';
 import type { Renderer } from '../../domain/render-types.ts';
-import type { CartReader, HeadSource, PolicyPageSource, PreviewResolver, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
+import type { CartReader, HeadSource, PolicyPageSource, PreviewResolver, RevisionSource, StoreDirectory, StorefrontLog, ThemeStore } from './ports.ts';
 import type { EnginePageKind } from './engine-pages.ts';
 import type { LiveSnapshotReader } from './live-snapshot.ts';
 
@@ -20,6 +21,13 @@ export interface StorefrontDeps {
   readonly policies?: PolicyPageSource;
   /** Rendered store pages (spec 11.6). Without one every request renders. */
   readonly cache?: PageCache;
+  /**
+   * Where a store's revision is read cheaply (spec 18.1). With it the storefront serves a kept page without a query: it
+   * remembers the host and the revision for a few seconds (hot-path.ts). Without it every request reads them.
+   */
+  readonly revisions?: RevisionSource;
+  /** The clock the memory ages by; the system's by default. */
+  readonly clock?: Clock;
   /** Told whether a cacheable page was in the cache (spec 18.1): the hit rate is what tells a cache that works from one that does not. */
   readonly onPageCache?: (result: 'hit' | 'miss') => void;
   readonly log: StorefrontLog;

@@ -75,6 +75,10 @@ export interface HarnessOptions {
   readonly policies?: PolicyPageSource;
   /** What a running build shows on a preview address (spec 11.8). */
   readonly live?: LiveSnapshotReader;
+  /** Serve through the hot path (spec 18.1): host and revision remembered for a few seconds, kept pages served without a query. Off by default: most tests change data and expect it at once. */
+  readonly hotPath?: boolean;
+  /** The clock the hot path ages its memory by; share one between two harnesses to move both. */
+  readonly clock?: FixedClock;
   /** An existing test database to serve from (its owner drops it); the harness makes and drops its own otherwise. */
   readonly database?: TestDatabase;
 }
@@ -125,9 +129,9 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   };
   const renderer = options.wrapRenderer === undefined ? counting : options.wrapRenderer(counting);
 
-  const clock = createFixedClock(new Date());
+  const clock = options.clock ?? createFixedClock(new Date());
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(td.db), clock });
-  const ports = createPostgresStorefrontPorts(td.db, options.cacheBytes === undefined ? {} : { cacheBytes: options.cacheBytes });
+  const { revisions, ...ports } = createPostgresStorefrontPorts(td.db, options.cacheBytes === undefined ? {} : { cacheBytes: options.cacheBytes });
   const log: StorefrontLog = { error: (event, fields) => void calls.logged.push({ event, fields }) };
   const checkout = options.cart === true ? createCheckoutService({ repository: createPostgresCheckout(td.db), stores: { resolve: (subdomain) => td.db.resolveStore(subdomain) }, clock }) : undefined;
   const storefront = createStorefront({
@@ -135,6 +139,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     ...(checkout === undefined ? {} : { cart: createCartReader(checkout) }),
     ...(options.policies === undefined ? {} : { policies: options.policies }),
     ...ports,
+    ...(options.hotPath === true ? { revisions, clock } : {}),
     previews,
     renderer,
     log,

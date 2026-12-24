@@ -10,9 +10,6 @@ export const PRIVATE_NO_STORE = 'private, no-store';
 /** What a public store page says to a shared cache: kept a minute, refreshed in the background for five more. A browser asks again every time. */
 export const SHARED_PAGE_CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=300';
 
-/** What a public page varies on: a cookie is how a cart would get into it. */
-export const SHARED_PAGE_VARY = 'cookie';
-
 export function installSharedCacheGuard(app: FastifyInstance): void {
   app.addHook('onSend', async (_request, reply, payload) => {
     const cookie = reply.getHeader('set-cookie');

@@ -8,7 +8,7 @@ function page(html: string): PageResponse {
   return { kind: 'page', status: 200, html, cache: 'revalidate', preview: false, noindex: false, etag: undefined, retryAfterSeconds: undefined, location: undefined, engine: undefined };
 }
 
-const base: PageKeyParts = { storeId: 's1', revision: 4, versionId: 'v1', subdomain: 'shop', locale: 'ar', path: '/products/oud', query: {} };
+const base: PageKeyParts = { storeId: 's1', revision: 4, subdomain: 'shop', language: undefined, pendingReview: false, path: '/products/oud', query: {} };
 
 describe('the page cache key', () => {
   it('is the same for the same request, whatever order the query was built in', () => {
@@ -18,9 +18,9 @@ describe('the page cache key', () => {
   it.each([
     ['store', { storeId: 's2' }],
     ['revision', { revision: 5 }],
-    ['theme version', { versionId: 'v2' }],
     ['host', { subdomain: 'other' }],
-    ['language', { locale: 'en' as const }],
+    ['language', { language: 'en' as const }],
+    ['approval status', { pendingReview: true }],
     ['path', { path: '/products/ud' }],
     ['query', { query: { page: '2' } }],
   ] as const)('differs when the %s differs', (_name, change) => {
