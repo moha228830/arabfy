@@ -5,6 +5,7 @@
 // Callers see typed methods, never a metric: `requests` is the server's telemetry, `pools` is what the database reports,
 // `pageCache`, `jobRun` and `providerCall` are called where those things happen, `outboxAge` is read when scraped.
 import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
+import { systemClock, type Clock } from '../clock.ts';
 import type { PoolObserver, PoolStats } from '../db/pool-observer.ts';
 import type { RequestRecord, RequestTelemetry } from '../http/request-telemetry.ts';
 
@@ -19,16 +20,32 @@ export interface ProviderCall {
   readonly seconds: number;
 }
 
+/** What the database says about the platform, read when a scrape asks (spec 18: build success, builds, the day's cost). */
+export interface PlatformReading {
+  /** Share of the newest real build jobs that succeeded, 0 to 1; undefined while too few jobs say nothing. */
+  readonly buildSuccessRatio: number | undefined;
+  readonly buildJobsByState: Readonly<Record<string, number>>;
+  readonly aiSpendTodayUsd: number;
+  /** The daily cut-off in force: the figure the breaker opens at. */
+  readonly aiDailyCapUsd: number;
+}
+
+/** A scrape reads several gauges one after another; one reading of the database serves them all. */
+const READING_TTL_MS = 2000;
+
 export interface Metrics {
   /** The server's report of each request: the duration histogram and the requests in flight. */
   readonly requests: RequestTelemetry;
   readonly pools: PoolObserver;
   readonly pageCache: (result: 'hit' | 'miss') => void;
-  readonly jobRun: (job: string, result: 'ok' | 'failed') => void;
+  /** How a run ended, and how often the job should run (seconds): a job whose last success is older than three intervals is stalled. */
+  readonly jobRun: (job: string, result: 'ok' | 'failed', intervalSeconds: number) => void;
   /** For whoever calls a provider (spec 18.1: no call without a timeout and a breaker). */
   readonly providerCall: (call: ProviderCall) => void;
   /** The age in seconds of the oldest event not yet delivered, read when a scrape asks; absent while it cannot be read. */
   readonly outboxAge: (read: () => Promise<number | undefined>) => void;
+  /** Starts reading the platform's health from the database when a scrape asks; absent while it cannot be read. */
+  readonly platform: (read: () => Promise<PlatformReading | undefined>) => void;
   readonly render: () => Promise<string>;
   readonly contentType: string;
 }
@@ -104,12 +121,64 @@ function outboxMetric(registry: Registry): Metrics['outboxAge'] {
   return (reader) => void (read = reader);
 }
 
-export function createMetrics(): Metrics {
+/** The jobs' last success and rhythm: the two numbers `time() - last > 3 * interval` needs. */
+function jobMetrics(registry: Registry, clock: Clock): Metrics['jobRun'] {
+  const runs = new Counter({ name: 'job_runs_total', help: 'Background job runs, by job and result.', labelNames: ['job', 'result'], registers: [registry] });
+  const lastSuccess = new Gauge({ name: 'job_last_success_timestamp_seconds', help: 'When the job last ran to the end on this process, in Unix seconds.', labelNames: ['job'], registers: [registry] });
+  const interval = new Gauge({ name: 'job_interval_seconds', help: 'How often the job is meant to run.', labelNames: ['job'], registers: [registry] });
+  return (job, result, intervalSeconds) => {
+    runs.inc({ job, result });
+    interval.set({ job }, intervalSeconds);
+    if (result === 'ok') lastSuccess.set({ job }, Math.floor(clock.now().getTime() / 1000));
+  };
+}
+
+/** Build success, builds by state and the day's AI cost, read from the database at scrape time (NaN while it cannot be). */
+function platformMetrics(registry: Registry, clock: Clock): Metrics['platform'] {
+  let read: (() => Promise<PlatformReading | undefined>) | undefined;
+  let cached: { readonly at: number; readonly reading: Promise<PlatformReading | undefined> } | undefined;
+  const current = (): Promise<PlatformReading | undefined> => {
+    const now = clock.now().getTime();
+    if (cached === undefined || now - cached.at > READING_TTL_MS) cached = { at: now, reading: (read?.() ?? Promise.resolve(undefined)).catch(() => undefined) };
+    return cached.reading;
+  };
+  const gauge = (name: string, help: string, pick: (reading: PlatformReading) => number): void => {
+    registry.registerMetric(
+      new Gauge({
+        name,
+        help,
+        registers: [],
+        async collect() {
+          const reading = await current();
+          this.set(reading === undefined ? Number.NaN : pick(reading));
+        },
+      }),
+    );
+  };
+  gauge('build_success_ratio', 'Share of the newest real build jobs that succeeded, 0 to 1. NaN while too few jobs say nothing.', (r) => r.buildSuccessRatio ?? Number.NaN);
+  gauge('ai_spend_today_usd', "The day's AI cost so far, in US dollars (UTC day).", (r) => r.aiSpendTodayUsd);
+  gauge('ai_daily_cap_usd', 'The daily AI cut-off in force: the breaker opens here.', (r) => r.aiDailyCapUsd);
+  registry.registerMetric(
+    new Gauge({
+      name: 'build_jobs_by_state',
+      help: 'Build jobs, by state.',
+      labelNames: ['state'],
+      registers: [],
+      async collect() {
+        this.reset();
+        const reading = await current();
+        for (const [state, count] of Object.entries(reading?.buildJobsByState ?? {})) this.set({ state }, count);
+      },
+    }),
+  );
+  return (reader) => void (read = reader);
+}
+
+export function createMetrics(clock: Clock = systemClock): Metrics {
   const registry = new Registry();
   // Includes `nodejs_eventloop_lag_seconds` (and its mean, p50, p90, p99 and max): a blocked loop is every request slow.
   collectDefaultMetrics({ register: registry });
   const cache = new Counter({ name: 'storefront_page_cache_total', help: 'Store pages asked of the page cache, by whether it had them.', labelNames: ['result'], registers: [registry] });
-  const jobs = new Counter({ name: 'job_runs_total', help: 'Background job runs, by job and result.', labelNames: ['job', 'result'], registers: [registry] });
   const providerCalls = new Counter({ name: 'provider_calls_total', help: 'Calls to outside providers, by provider and outcome.', labelNames: ['provider', 'outcome'], registers: [registry] });
   const providerSeconds = new Histogram({ name: 'provider_call_duration_seconds', help: 'Time a call to an outside provider took.', labelNames: ['provider'], buckets: DURATION_BUCKETS, registers: [registry] });
   const readOutboxAge = outboxMetric(registry);
@@ -117,12 +186,13 @@ export function createMetrics(): Metrics {
     requests: requestMetrics(registry),
     pools: poolMetrics(registry),
     pageCache: (result) => cache.inc({ result }),
-    jobRun: (job, result) => jobs.inc({ job, result }),
+    jobRun: jobMetrics(registry, clock),
     providerCall(call) {
       providerCalls.inc({ provider: call.provider, outcome: call.outcome });
       providerSeconds.observe({ provider: call.provider }, call.seconds);
     },
     outboxAge: readOutboxAge,
+    platform: platformMetrics(registry, clock),
     render: () => registry.metrics(),
     contentType: registry.contentType,
   };

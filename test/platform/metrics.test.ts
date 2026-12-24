@@ -4,7 +4,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../../src/config.ts';
 import { isWildcardAddress } from '../../src/kernel/http/binding.ts';
-import { createMetrics, statusClass } from '../../src/kernel/observability/metrics.ts';
+import { createFixedClock } from '../../src/kernel/clock.ts';
+import { createMetrics, statusClass, type PlatformReading } from '../../src/kernel/observability/metrics.ts';
 import { startApplication, type Application } from '../../src/main.ts';
 import { createTestDatabase, type TestDatabase } from '../support/test-database.ts';
 import { startHarness, storeHost, type Harness } from '../themes/storefront-kit.ts';
@@ -119,8 +120,8 @@ describe('OBS-2: the metrics door', () => {
 describe('OBS-2: the measurements other code reports', () => {
   it('counts job runs, provider calls and their time by name and result', async () => {
     const metrics = createMetrics();
-    metrics.jobRun('retention', 'ok');
-    metrics.jobRun('retention', 'failed');
+    metrics.jobRun('retention', 'ok', 86_400);
+    metrics.jobRun('retention', 'failed', 86_400);
     metrics.providerCall({ provider: 'openrouter', outcome: 'timeout', seconds: 5.2 });
     metrics.providerCall({ provider: 'openrouter', outcome: 'ok', seconds: 0.4 });
     const text = await metrics.render();
@@ -148,6 +149,38 @@ describe('OBS-2: the measurements other code reports', () => {
     expect(await metrics.render()).toMatch(/^outbox_oldest_event_age_seconds 42$/mu);
     age = undefined;
     expect(await metrics.render()).toMatch(/^outbox_oldest_event_age_seconds NaN$/imu);
+  });
+
+  it('tells when each job last succeeded and how often it should run, so a stalled job can be alerted on (OBS-4)', async () => {
+    const clock = createFixedClock('2031-06-01T12:00:00Z');
+    const metrics = createMetrics(clock);
+    metrics.jobRun('outbox', 'ok', 2);
+    clock.advance(60_000);
+    metrics.jobRun('outbox', 'failed', 2);
+    const text = await metrics.render();
+    expect(text).toContain('job_last_success_timestamp_seconds{job="outbox"} 1938081600');
+    expect(text).toContain('job_interval_seconds{job="outbox"} 2');
+  });
+
+  it('reads the platform health when asked: build success, builds by state and the day\'s AI spend against its cut-off', async () => {
+    const clock = createFixedClock('2031-06-01T12:00:00Z');
+    const metrics = createMetrics(clock);
+    let reading: PlatformReading | undefined = { buildSuccessRatio: 0.93, buildJobsByState: { succeeded: 40, timed_out: 2 }, aiSpendTodayUsd: 812.5, aiDailyCapUsd: 1000 };
+    metrics.platform(() => Promise.resolve(reading));
+    const text = await metrics.render();
+    expect(text).toMatch(/^build_success_ratio 0\.93$/mu);
+    expect(text).toContain('build_jobs_by_state{state="timed_out"} 2');
+    expect(text).toMatch(/^ai_spend_today_usd 812\.5$/mu);
+    expect(text).toMatch(/^ai_daily_cap_usd 1000$/mu);
+    reading = undefined;
+    clock.advance(3000);
+    expect(await metrics.render()).toMatch(/^build_success_ratio NaN$/imu);
+  });
+
+  it('says NaN for the build success ratio while too few jobs say nothing', async () => {
+    const metrics = createMetrics();
+    metrics.platform(() => Promise.resolve({ buildSuccessRatio: undefined, buildJobsByState: {}, aiSpendTodayUsd: 0, aiDailyCapUsd: 1000 }));
+    expect(await metrics.render()).toMatch(/^build_success_ratio NaN$/imu);
   });
 
   it('keeps one registry per object: two programs in one process never share a count', async () => {
