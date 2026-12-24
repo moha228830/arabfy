@@ -14,7 +14,25 @@ const port = z.coerce.number().int().min(0).max(65_535);
 const usd = z.coerce.number().positive().max(1_000_000);
 const text = z.string().trim().min(1);
 
+/** What one process of the one image does (spec 18.1): the two public listeners (web), the jobs and the workshop doors (worker), or all of it. */
+export const ROLES = ['web', 'worker', 'all'] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Whether a process of this role runs the periodic jobs, the studio's worker and the relay and tool door. */
+export const runsJobs = (role: Role): boolean => role !== 'web';
+/** Whether a process of this role opens the app and the storefront. */
+export const servesPublic = (role: Role): boolean => role !== 'worker';
+
+
 const Env = z.object({
+  /** Which part of the program this process runs (see ROLES). The default runs everything: the trial and the tests. */
+  ARABFY_ROLE: z.enum(ROLES).default('all'),
+  /** Names this copy in the database's connection list, the logs and the lease table. Default the host name. */
+  ARABFY_INSTANCE: text.default(() => hostname()),
+  /** After SIGTERM the program says it is not ready, waits this long for the balancer to stop sending, then closes. */
+  ARABFY_DRAIN_MS: z.coerce.number().int().min(0).max(25_000).default(10_000),
+  /** After SIGTERM the process exits at the latest after this long, whatever is still running (spec 18.1: 30 s). */
+  ARABFY_FORCE_EXIT_MS: z.coerce.number().int().min(100).max(120_000).default(30_000),
   PLATFORM_DOMAIN: text.default('arabfy.localhost'),
   STORES_DOMAIN: text.default('stores.localhost'),
   PUBLIC_SCHEME: z.enum(['http', 'https']).default('https'),
@@ -30,7 +48,6 @@ const Env = z.object({
   /** The internal port /metrics answers on (spec 18.1). Never a public listener: the proxy does not forward it. Absent: no metrics listener. */
   METRICS_PORT: port.optional(),
   /** This copy's name in every request line, so a line says which of the running copies wrote it. Default: the machine's name. */
-  INSTANCE_NAME: text.optional(),
   /** Where the build workshops and the file-extraction workshops run: a local Docker container, or an E2B sandbox (spec 4.3, 5.4). */
   WORKSHOP_PROVIDER: z.enum(['docker', 'e2b']).default('docker'),
   /** With e2b: the listener the reverse proxy forwards https://<platform host>/_workshop/ to, so a sandbox on the internet reaches the relay and the tool door. Bound to the core address. */
@@ -105,12 +122,14 @@ export type WorkshopConfig =
     };
 
 export interface AppConfig {
+  readonly role: Role;
+  readonly instance: string;
+  readonly drainMs: number;
+  readonly forceExitMs: number;
   readonly urls: UrlConfig;
   readonly coreAddress: string;
   readonly workshopAddress: string;
   readonly ports: { readonly app: number; readonly storefront: number; readonly relay: number; readonly tools: number; readonly gateway: number; readonly metrics: number | undefined };
-  /** This copy's name in the request line (INSTANCE_NAME, else the host name). */
-  readonly instance: string;
   readonly workshop: WorkshopConfig;
   /** Present only when the keys of the relay and the image provider are all given. */
   readonly studio: StudioConfig | undefined;
@@ -208,14 +227,19 @@ function studioOf(env: z.infer<typeof Env>): StudioConfig | undefined {
   };
 }
 
-/** Every listener the program will open. The relay and the tool door exist only with the studio. */
+/** Every listener this process will open: its role decides which. The relay and the tool door exist only with the studio. */
 export function listenerPlans(config: AppConfig): ListenerPlan[] {
-  const plans: ListenerPlan[] = [
-    { name: 'app', role: 'core', host: config.coreAddress, port: config.ports.app },
-    { name: 'storefront', role: 'core', host: config.coreAddress, port: config.ports.storefront },
-  ];
+  const plans: ListenerPlan[] = [];
+  if (servesPublic(config.role)) {
+    plans.push(
+      { name: 'app', role: 'core', host: config.coreAddress, port: config.ports.app },
+      { name: 'storefront', role: 'core', host: config.coreAddress, port: config.ports.storefront },
+    );
+  }
+  // Every process has its own metrics door: a worker is watched as much as a web process.
   if (config.ports.metrics !== undefined) plans.push({ name: 'metrics', role: 'core', host: config.coreAddress, port: config.ports.metrics });
-  if (config.studio !== undefined) {
+  // The doors of the workshops belong with the worker that builds through them.
+  if (config.studio !== undefined && runsJobs(config.role)) {
     plans.push(
       { name: 'relay', role: 'workshop', host: config.workshopAddress, port: config.ports.relay },
       { name: 'tools', role: 'workshop', host: config.workshopAddress, port: config.ports.tools },
@@ -233,11 +257,14 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   }
   const e = parsed.data;
   const config: AppConfig = {
+    role: e.ARABFY_ROLE,
+    instance: e.ARABFY_INSTANCE,
+    drainMs: e.ARABFY_DRAIN_MS,
+    forceExitMs: e.ARABFY_FORCE_EXIT_MS,
     urls: { scheme: e.PUBLIC_SCHEME, platformDomain: e.PLATFORM_DOMAIN, storesDomain: e.STORES_DOMAIN, ...(e.PUBLIC_PORT === undefined ? {} : { port: e.PUBLIC_PORT }) },
     coreAddress: e.CORE_ADDRESS,
     workshopAddress: e.WORKSHOP_ADDRESS,
     ports: { app: e.APP_PORT, storefront: e.STOREFRONT_PORT, relay: e.RELAY_PORT, tools: e.TOOLS_PORT, gateway: e.WORKSHOP_GATEWAY_PORT, metrics: e.METRICS_PORT },
-    instance: e.INSTANCE_NAME ?? hostname(),
     workshop: workshopOf(e),
     studio: studioOf(e),
     sampleMedia: e.SAMPLE_MEDIA === '1',
