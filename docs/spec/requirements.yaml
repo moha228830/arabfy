@@ -1084,3 +1084,130 @@
   tests:
     - test/stores/lifecycle-states.test.ts
     - test/stores/lifecycle-reopen.test.ts
+
+- id: SCL-3
+  milestone: m17
+  text: "نسختان من التطبيق على قاعدة واحدة والطلبات تتناوب بينهما: التسجيل وإنشاء المتجر ورفع صورة والمعاينة الحيّة ورحلة الشراء تنجح كاملة"
+  tests:
+    - test/e2e/two-instances.browser.test.ts
+
+- id: SCL-4
+  milestone: m17
+  text: "إيقاف نسخة في منتصف رحلة الشراء: تكملها الأخرى، ولا يرى المشتري خطأً"
+  tests:
+    - test/e2e/instance-kill.browser.test.ts
+
+- id: SCL-5
+  milestone: m17
+  text: "بوابة الحالة: خريطة أو مجموعة أو متغيّر أو مؤقّت على مستوى الوحدة بلا تعليق `disposable-cache` يذكر ما يجعله صحيحًا، أو كتابة على القرص خارج محوّلات القرص، أو قراءة `process.env` خارج ملف الإعداد، تُسقط الفحص"
+  tests:
+    - test/gates/statelessness.test.ts
+
+- id: SCL-6
+  milestone: m17
+  text: "الصور وملفاتها في مخزن S3: رفع على نسخة وقراءة من أخرى، والملف يُبثّ، ومسح المتجر لا يبقي له مفتاحًا، ونقل الملفات القديمة يتحقق من الحجم والبصمة ويمكن إعادته بلا ضرر"
+  tests:
+    - test/media/object-store.test.ts
+    - test/media/object-store-migrate.test.ts
+
+- id: SCL-7
+  milestone: m17
+  text: "المعاينة الحيّة في جدول: البناء على نسخة والمعاينة من أخرى، ومتجر لا يرى معاينة متجر آخر، واللقطة تسقط بعد مهلتها"
+  tests:
+    - test/themes/live-snapshot-store.test.ts
+
+- id: SCL-8
+  milestone: m17
+  text: "عاملان على قاعدة واحدة: كل مهمة دورية تُنفَّذ مرة واحدة في كل دورة، وإيقاف حامل الحجز ينقلها للآخر بعد مهلته، ونسخة `web` لا تشغّل أي مهمة"
+  tests:
+    - test/platform/job-leases.test.ts
+
+- id: SCL-9
+  milestone: m17
+  text: "بعد SIGTERM يصير `/readyz` 503 فورًا، والطلبات الجارية تكتمل، والعملية تخرج خلال 30 ثانية حتى لو علقت مهمة"
+  tests:
+    - test/platform/graceful-shutdown.test.ts
+
+- id: SCL-10
+  milestone: m17
+  text: "الصفحة المحفوظة تُخدم بلا أي استعلام لقاعدة البيانات، وتغيير منتج أو نشر ثيم أو إغلاق متجر يظهر على كل النسخ خلال 5 ثوانٍ"
+  tests:
+    - test/themes/hot-path.test.ts
+
+- id: SCL-11
+  milestone: m17
+  text: "الصفحة العامة بلا `Vary: cookie`، وطلب يحمل كوكي السلة أو الجلسة يأخذ `private, no-store`"
+  tests:
+    - test/themes/shared-cache-vary.test.ts
+
+- id: SCL-12
+  milestone: m17
+  text: "حدود زمنية لكل دور في قاعدة البيانات (التطبيق 5 ث وقفل 2 ث، العرض 2 ث، الانتظار داخل معاملة 10 ث، الترحيل قفل 3 ث)، وكل اتصال يحمل اسم دوره ونسخته"
+  tests:
+    - test/platform/db-timeouts.test.ts
+
+- id: SCL-13
+  milestone: m17
+  text: "التطبيق كله يعمل خلف PgBouncer بوضع المعاملة، والترحيل والعرض والاستماع تتصل مباشرة"
+  tests:
+    - test/platform/pgbouncer.test.ts
+
+- id: SCL-14
+  milestone: m17
+  text: "ترحيل يحذف جدولًا أو عمودًا أو يعيد تسميته أو يجعله إلزاميًا يرفضه الفحص إلا بإذن مكتوب في الملف، وكل ترحيل يبدأ بحدّ انتظار للقفل"
+  tests:
+    - test/gates/migrations-expand.test.ts
+
+- id: SCL-15
+  milestone: m17
+  text: "لا نداء لمزوّد خارجي داخل معاملة قاعدة بيانات، ولكل مزوّد مهلة، والقاطع يفتح بعد 5 أخطاء متتالية ويغلق بعد نجاح"
+  tests:
+    - test/platform/provider-calls.test.ts
+
+- id: SCL-16
+  milestone: m17
+  text: "كل طلب يغيّر شيئًا يقبل `Idempotency-Key`: الطلب نفسه مرتين يُنفَّذ مرة ويعطي الرد نفسه، والمفتاح نفسه بجسم مختلف يُرفض"
+  tests:
+    - test/platform/idempotency.test.ts
+
+- id: SCL-17
+  milestone: m17
+  text: "استعلامات المسارات الساخنة (صفحة المتجر، السلة، إنشاء الطلب، قائمة الطلبات) خطتها بلا مسح كامل لجدول المتاجر أو الطلبات أو المنتجات"
+  tests:
+    - test/load/explain-plans.test.ts
+
+- id: SCL-18
+  milestone: m17
+  text: "قياس الحمل على نسختين بمولّد منفصل: نسخة واحدة تخدم 500 صفحة محفوظة في الثانية بـ p95 أقل من 150 ملّي ثانية وبلا أخطاء، ونسختان تعطيان 1.8 ضعف على الأقل بالزمن نفسه، وإنشاء الطلب p95 أقل من 400"
+  tests:
+    - test/load/scale-out.test.ts
+
+- id: OBS-1
+  milestone: m17
+  text: "كل طلب على المنفذين يكتب سطر سجلّ واحدًا فيه رقم الطلب ورقم المتجر والمسار بقالبه والحالة والمدة والنسخة، وخادم يُبنى خارج الدالة المشتركة يرفضه الفحص"
+  tests:
+    - test/platform/request-log.test.ts
+
+- id: OBS-2
+  milestone: m17
+  text: "`/metrics` على منفذ داخلي فقط: زمن كل مسار، والطلبات الجارية، وانتظار الاتصالات لكل دور، وإصابة الذاكرة المؤقتة، وعمر أقدم حدث، والمهام، ونداءات المزوّدين، وتأخّر حلقة الأحداث، ولا رقم متجر في أي اسم أو وسم"
+  tests:
+    - test/platform/metrics.test.ts
+
+- id: OBS-3
+  milestone: m17
+  text: "رقم التتبّع يمرّ من الطلب إلى الحدث في الطابور، ومنه إلى المستهلك ونداء المزوّد وسجلّه"
+  tests:
+    - test/platform/trace-propagation.test.ts
+
+- id: OBS-4
+  milestone: m17
+  text: "قواعد التنبيه في `ops/alerts/` صحيحة الصيغة، وكل تنبيه في القسم 18 له قاعدة، وكل قاعدة تشير إلى مقياس موجود"
+  tests:
+    - test/ops/alert-rules.test.ts
+
+- id: SEC-16
+  milestone: m17
+  text: "أسرار المزوّدين مشفّرة في قاعدة البيانات بمفتاح خارجها (AES-256-GCM): صف منسوخ بلا المفتاح لا يُقرأ، وتدوير المفتاح يعيد تشفير الصفوف بلا توقف"
+  tests:
+    - test/security/secret-encryption.test.ts
