@@ -62,7 +62,7 @@ describe('the keys', () => {
 });
 
 describe('the envelope', () => {
-  const owner = { storeId: '11111111-1111-4111-8111-111111111111', name: 'gateway_key' };
+  const owner = { scope: '11111111-1111-4111-8111-111111111111', name: 'gateway_key' };
   const keyring = ring('k1', { k1: K1 });
 
   it('does not contain the secret, and carries the id of the key that sealed it', () => {
@@ -92,7 +92,7 @@ describe('the envelope', () => {
 
   it('is bound to its owner: another store or another name fails to open it', () => {
     const envelope = sealSecret(keyring, owner, PLAINTEXT);
-    expect(() => openSecret(keyring, { ...owner, storeId: '22222222-2222-4222-8222-222222222222' }, envelope)).toThrow();
+    expect(() => openSecret(keyring, { ...owner, scope: '22222222-2222-4222-8222-222222222222' }, envelope)).toThrow();
     expect(() => openSecret(keyring, { ...owner, name: 'other_key' }, envelope)).toThrow();
   });
 
@@ -120,7 +120,7 @@ describe('the table', () => {
     const [row] = await rowsOf();
     expect(JSON.stringify(row)).not.toContain(PLAINTEXT);
     expect(row?.['key_id']).toBe('k1');
-    expect(() => openSecret(ring('k1', { k1: newKey() }), { storeId: storeA, name: 'gateway_key' }, String(row?.['envelope']))).toThrow();
+    expect(() => openSecret(ring('k1', { k1: newKey() }), { scope: storeA, name: 'gateway_key' }, String(row?.['envelope']))).toThrow();
     expect(await secrets.get(storeA, 'gateway_key')).toBe(PLAINTEXT);
   });
 

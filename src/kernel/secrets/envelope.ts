@@ -1,6 +1,6 @@
 // One sealed secret as text: `v1:<key id>:<iv>:<ciphertext and tag>` (base64url), AES-256-GCM (spec 18.1, SEC-16).
 // The key id travels with the value so several keys can be live during a rotation. The IV is 96 random bits, new for
-// every value. The additional authenticated data is the owner (store id and secret name), so a row copied to another
+// every value. The additional authenticated data is the owner (scope and secret name), so a row copied to another
 // store or renamed fails to open instead of opening for the wrong owner.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { Keyring } from './keyring.ts';
@@ -9,12 +9,13 @@ const VERSION = 'v1';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
+/** Whose secret it is: a store id, or `platform` for what belongs to no store, and the name of the secret within it. */
 export interface SecretOwner {
-  readonly storeId: string;
+  readonly scope: string;
   readonly name: string;
 }
 
-const aadOf = (owner: SecretOwner): Buffer => Buffer.from(`arabfy-secret/${VERSION}\0${owner.storeId}\0${owner.name}`, 'utf8');
+const aadOf = (owner: SecretOwner): Buffer => Buffer.from(`arabfy-secret/${VERSION}\0${owner.scope}\0${owner.name}`, 'utf8');
 
 export function sealSecret(keyring: Keyring, owner: SecretOwner, plaintext: string): string {
   const iv = randomBytes(IV_BYTES);

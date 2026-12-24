@@ -7,8 +7,9 @@ import { loadConfig } from '../../src/config.ts';
 const KEY = randomBytes(32).toString('base64');
 
 describe('SECRETS_KEYS and SECRETS_ACTIVE_KEY_ID', () => {
-  it('are absent by default: nothing in the program stores a secret yet', () => {
-    expect(loadConfig({}).secrets).toBeUndefined();
+  it('are absent in production until given, and a public development key stands in elsewhere', () => {
+    expect(loadConfig({ NODE_ENV: 'production', SOURCE_SALT: 'a-production-salt-of-16-chars', PUBLIC_SCHEME: 'https' }).secrets).toBeUndefined();
+    expect(loadConfig({}).secrets?.activeId).toBe('development');
   });
 
   it('give a keyring whose active key seals', () => {

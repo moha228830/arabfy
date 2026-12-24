@@ -154,7 +154,7 @@ export interface AppConfig {
   readonly sampleMedia: boolean;
   readonly media: MediaConfig;
   readonly mail: MailConfig;
-  /** The keys that seal store secrets; absent while nothing is configured to store one. */
+  /** The keys that seal stored secrets (stores' credentials, the admins' second step). Absent in production until SECRETS_KEYS is set. */
   readonly secrets: Keyring | undefined;
   /** `off` keeps every page out of search engines (the closed trial). */
   readonly indexing: Indexing;
@@ -244,9 +244,12 @@ function publicBaseOf(env: z.infer<typeof Env>, base: string): string {
   return url.origin;
 }
 
+/** A development key is public knowledge, so production refuses to run on it: without SECRETS_KEYS it has none, and an admin cannot enrol. */
+const DEV_SECRETS_KEY = Buffer.from('arabfy-development-secrets-key-32').subarray(0, 32).toString('base64');
+
 function secretsOf(env: z.infer<typeof Env>): Keyring | undefined {
   const { SECRETS_KEYS: keys, SECRETS_ACTIVE_KEY_ID: activeId } = env;
-  if (keys === undefined && activeId === undefined) return undefined;
+  if (keys === undefined && activeId === undefined) return env.NODE_ENV === 'production' ? undefined : parseKeyring(`development:${DEV_SECRETS_KEY}`, 'development');
   if (keys === undefined || activeId === undefined) throw new Error('invalid configuration: SECRETS_KEYS and SECRETS_ACTIVE_KEY_ID are given together or not at all');
   try {
     return parseKeyring(keys, activeId);

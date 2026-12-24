@@ -32,7 +32,7 @@ export async function rotateSecrets(input: { readonly db: Pick<Database, 'withSt
                          ORDER BY name LIMIT ${batch} FOR UPDATE SKIP LOCKED`.execute(tx)
       ).rows;
       for (const row of rows) {
-        const owner = { storeId, name: row.name };
+        const owner = { scope: storeId, name: row.name };
         const keyId = envelopeKeyId(row.envelope);
         if (!keyring.has(keyId)) throw new Error(`cannot rotate secret "${row.name}" of store ${storeId}: its key "${keyId}" is not in the list`);
         const envelope = sealSecret(keyring, owner, openSecret(keyring, owner, row.envelope));
