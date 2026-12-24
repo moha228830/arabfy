@@ -7,20 +7,14 @@
 //
 // Creates the database `arabfy_perf_app` (dropping an old one) and drops it at the end. Nothing here asserts a number:
 // the spec's targets are shown beside the measure and the reader judges them on the machine named in the report.
-import { type ChildProcess, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import http from 'node:http';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import pg from 'pg';
-import { z } from 'zod';
-import { connectionConfig } from '../../src/kernel/db/config.ts';
-import { runMigrations } from '../../src/kernel/db/migrate.ts';
+import { dropDatabase, prepareDatabase, startServer, stopServer } from './app-fixture.ts';
 import { runFlows, send, type FlowReport, type Recorder } from './flows.ts';
 import { machineInfo, P95_LIMIT_MS, passes, PERF_HOST_HEADER, perfPaths } from './mix.ts';
 import { runStep, sleep, type StepResult } from './open-loop.ts';
-import { seedPerfStore } from './seed-store.ts';
+import { FORM, form, fresh, placeOrder } from './order-flow.ts';
 
 const { values } = parseArgs({
   options: {
@@ -37,84 +31,15 @@ const { values } = parseArgs({
 });
 
 const DATABASE = 'arabfy_perf_app';
-const ADMIN = process.env['ARABFY_ADMIN_USER'] ?? 'postgres';
-const CHECKOUT_HOST = 'checkout.stores.localhost';
 const PLATFORM_HOST = 'arabfy.localhost';
 const log = (line: string): void => console.log(`PERF ${line}`);
 
-async function prepareDatabase(): Promise<void> {
-  const maintenance = new pg.Client(connectionConfig(ADMIN, { database: 'postgres' }));
-  await maintenance.connect();
-  await maintenance.query(`DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
-  await maintenance.query(`CREATE DATABASE "${DATABASE}"`);
-  await maintenance.end();
-  const inDatabase = new pg.Client(connectionConfig(ADMIN, { database: DATABASE }));
-  await inDatabase.connect();
-  await inDatabase.query(await readFile(fileURLToPath(new URL('../../db/bootstrap.sql', import.meta.url)), 'utf8'));
-  await inDatabase.end();
-  await runMigrations({ database: DATABASE });
-  const pool = new pg.Pool({ ...connectionConfig(ADMIN, { database: DATABASE }), max: 2 });
-  await seedPerfStore(pool);
-  await pool.query("UPDATE identity_settings SET value = 'open' WHERE key = 'signup_mode'");
-  await pool.end();
-}
-
-async function dropDatabase(): Promise<void> {
-  const maintenance = new pg.Client(connectionConfig(ADMIN, { database: 'postgres' }));
-  await maintenance.connect();
-  await maintenance.query(`DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
-  await maintenance.end();
-}
-
-const Announced = z.object({ appPort: z.number(), storefrontPort: z.number(), token: z.string(), storeId: z.string(), zoneId: z.string(), variants: z.array(z.string()) });
-
-interface Running {
-  readonly child: ChildProcess;
-  readonly appPort: number;
-  readonly storefrontPort: number;
-  readonly token: string;
-  readonly storeId: string;
-  readonly zoneId: string;
-  readonly variants: readonly string[];
-}
-
-function startServer(): Promise<Running> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [fileURLToPath(new URL('./app-server.ts', import.meta.url))], {
-      env: { ...process.env, ARABFY_PERF_DB: DATABASE },
-      stdio: ['ignore', 'pipe', 'inherit'],
-    });
-    let buffer = '';
-    child.stdout.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('utf8');
-      if (process.env['PERF_DEBUG'] !== undefined) process.stderr.write(chunk);
-      const line = buffer.split('\n').find((l) => l.startsWith('PERF app '));
-      if (line === undefined) return;
-      const info = Announced.parse(JSON.parse(line.slice('PERF app '.length)));
-      resolve({ child, ...info });
-    });
-    child.once('exit', (code) => reject(new Error(`the program ended early with code ${String(code)}`)));
-  });
-}
-
 const agent = new http.Agent({ keepAlive: true, maxSockets: 2000 });
 
-const form = (fields: Record<string, string>): string => new URLSearchParams(fields).toString();
-
-function cartCookie(setCookie: string | string[] | undefined): string {
-  const first = Array.isArray(setCookie) ? setCookie[0] : setCookie;
-  return first?.split(';')[0] ?? '';
-}
-
-function fresh(n: number): { ip: string; phone: string } {
-  return { ip: `10.${String(Math.floor(n / 65_536) % 256)}.${String(Math.floor(n / 256) % 256)}.${String(n % 256)}`, phone: `+97455${String(n % 1_000_000).padStart(6, '0')}` };
-}
-
 async function main(): Promise<void> {
-  await prepareDatabase();
-  const server = await startServer();
+  await prepareDatabase(DATABASE);
+  const server = await startServer({ database: DATABASE });
   const store = { host: '127.0.0.1', port: server.storefrontPort, hostHeader: PERF_HOST_HEADER };
-  const FORM = { 'content-type': 'application/x-www-form-urlencoded' };
   try {
     log(`machine ${JSON.stringify(machineInfo())}`);
 
@@ -141,35 +66,7 @@ async function main(): Promise<void> {
 
     // 3. Placing an order: cart, checkout start, and the form of the checkout page, each step timed.
     const orders = await runFlows('checkout_place', { rate: Number(values['order-rate']), seconds }, async (n, recorder: Recorder) => {
-      const shopper = fresh(n);
-      const added = await send(agent, { ...store, method: 'POST', path: '/cart/add', headers: { ...FORM, accept: 'application/json', 'x-forwarded-for': shopper.ip }, body: form({ id: server.variants[n % server.variants.length] ?? '', quantity: '1' }) }, 10_000);
-      recorder.record('cart_add', added, (s) => s === 200);
-      const cookie = cartCookie(added.reply.headers['set-cookie']);
-      if (added.reply.status !== 200 || cookie === '') return false;
-      const started = await send(agent, { ...store, method: 'POST', path: '/checkout', headers: { ...FORM, cookie, 'x-forwarded-for': shopper.ip }, body: '' }, 10_000);
-      recorder.record('checkout_start', started, (s) => s === 303);
-      const token = /\/c\/([A-Za-z0-9_-]+)/u.exec(started.reply.headers.location ?? '')?.[1];
-      if (token === undefined) return false;
-      const page = await send(agent, { host: '127.0.0.1', port: server.storefrontPort, hostHeader: CHECKOUT_HOST, method: 'GET', path: `/c/${token}?zone=${server.zoneId}&method=cod`, headers: { 'x-forwarded-for': shopper.ip } }, 10_000);
-      recorder.record('checkout_page', page, (s) => s === 200);
-      const seen = /name="seen_total" value="([0-9]+)"/u.exec(page.reply.body)?.[1];
-      if (seen === undefined) return false;
-      const placed = await send(
-        agent,
-        {
-          host: '127.0.0.1',
-          port: server.storefrontPort,
-          hostHeader: CHECKOUT_HOST,
-          method: 'POST',
-          path: `/c/${token}`,
-          headers: { ...FORM, 'x-forwarded-for': shopper.ip, 'idempotency-key': randomUUID() },
-          body: form({ name: 'سعد', phone: shopper.phone, email: '', city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4', line2: '', notes: '', zone_id: server.zoneId, payment_method: 'cod', coupon: '', seen_total: seen }),
-        },
-        10_000,
-      );
-      recorder.record('order_place', placed, (s) => s === 303 && (placed.reply.headers.location ?? '').startsWith('/o/'));
-      if (process.env['PERF_DEBUG'] !== undefined) log(`place ${String(placed.reply.status)} ${placed.reply.headers.location ?? ''} refused ${String(placed.reply.status)} ${placed.reply.body.replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ').slice(0, 300)}`);
-      return placed.reply.status === 303;
+      return placeOrder(agent, { ...server, port: server.storefrontPort }, n, recorder);
     });
 
     // 4. The panel: the lists a merchant opens, with a session, on the platform host.
@@ -188,9 +85,8 @@ async function main(): Promise<void> {
     if (values.report !== undefined) await writeFile(values.report, reportText(result), 'utf8');
   } finally {
     agent.destroy();
-    server.child.kill('SIGTERM');
-    await new Promise((resolve) => server.child.once('exit', resolve));
-    await dropDatabase();
+    await stopServer(server);
+    await dropDatabase(DATABASE);
   }
 }
 

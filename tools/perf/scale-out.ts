@@ -1,0 +1,105 @@
+// Scale-out measurement (spec 18.1, SCL-18): the whole program on the 500-product store, as one instance and then as two on
+// the same database, asked by this generator (its own process; pin it away from the instances with taskset yourself).
+// Requests are spread round-robin over the instances' storefront ports, no proxy in between.
+//
+//   node tools/perf/scale-out.ts --cpus "2-3;4-5" --report docs/ops/scale-out-report.md
+//   options: --steps 300,400,500,600,700,800  --steps-two 600,...,1600  --seconds 20  --warmup 5
+//            --order-rate 10 --order-seconds 60  --cooldown 8
+//
+// Prints `PERF scale {...}`. Creates the database `arabfy_perf_scale` and drops it at the end, children killed on any exit.
+// Nothing here asserts a number: test/load/scale-out.test.ts does, on a machine set apart for it.
+import { writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import { parseArgs } from 'node:util';
+import { dropDatabase, prepareDatabase, startServer, stopServer, type Running } from './app-fixture.ts';
+import { runFlows, type FlowReport } from './flows.ts';
+import { machineInfo, PERF_HOST_HEADER, perfPaths } from './mix.ts';
+import { runStep, sleep, type StepResult } from './open-loop.ts';
+import { placeOrder } from './order-flow.ts';
+import { parseCpuGroups, parseSteps, ratio, scaleSteps, searchHighest, type Search } from './scale-plan.ts';
+import { P95_LIMIT_MS_SCALE } from './scale-limits.ts';
+import { scaleReport, type ScaleResult } from './scale-report.ts';
+
+const { values } = parseArgs({
+  options: {
+    report: { type: 'string' },
+    cpus: { type: 'string' },
+    steps: { type: 'string', default: '300,400,500,600,700,800' },
+    'steps-two': { type: 'string' },
+    seconds: { type: 'string', default: '20' },
+    warmup: { type: 'string', default: '5' },
+    cooldown: { type: 'string', default: '8' },
+    'order-rate': { type: 'string', default: '10' },
+    'order-seconds': { type: 'string', default: '60' },
+  },
+});
+
+const DATABASE = 'arabfy_perf_scale';
+const log = (line: string): void => console.log(`PERF ${line}`);
+const servers: Running[] = [];
+
+async function addInstance(index: number): Promise<void> {
+  const cpus = parseCpuGroups(values.cpus)[index];
+  servers.push(await startServer({ database: DATABASE, instance: `perf-${String(index + 1)}`, ...(cpus === undefined ? {} : { cpus }) }));
+}
+
+async function findHighest(label: string, steps: readonly number[]): Promise<Search> {
+  const ports = servers.map((s) => s.storefrontPort);
+  const target = { host: '127.0.0.1', port: ports[0] ?? 0, ports, hostHeader: PERF_HOST_HEADER, paths: perfPaths() };
+  const measure = async (rate: number): Promise<StepResult> => {
+    await sleep(Number(values.cooldown) * 1000);
+    const result = await runStep(target, { rate, seconds: Number(values.seconds), warmUpSeconds: Number(values.warmup), timeoutMs: 10_000 });
+    log(`${label} ${JSON.stringify({ rate, p95Ms: result.all.p95Ms, errors: result.errors, lagMs: result.generatorLagMaxMs })}`);
+    return result;
+  };
+  return searchHighest(steps, measure);
+}
+
+async function orders(): Promise<FlowReport> {
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 2000 });
+  try {
+    const first = servers[0];
+    if (first === undefined) throw new Error('no instance is running');
+    return await runFlows('order_creation', { rate: Number(values['order-rate']), seconds: Number(values['order-seconds']) }, (n, recorder) => {
+      const instance = servers[n % servers.length] ?? first;
+      return placeOrder(agent, { port: instance.storefrontPort, zoneId: first.zoneId, variants: first.variants }, n, recorder);
+    });
+  } finally {
+    agent.destroy();
+  }
+}
+
+async function main(): Promise<void> {
+  const oneSteps = parseSteps(values.steps ?? '');
+  const twoSteps = values['steps-two'] === undefined ? scaleSteps(oneSteps, 2) : parseSteps(values['steps-two']);
+  await prepareDatabase(DATABASE);
+  await addInstance(0);
+  const one = await findHighest('one', oneSteps);
+  await addInstance(1);
+  const two = await findHighest('two', twoSteps);
+  const placing = await orders();
+  const orderP95 = placing.steps['order_place']?.p95Ms ?? Number.POSITIVE_INFINITY;
+  const result: ScaleResult = {
+    finishedAt: new Date().toISOString(),
+    machine: machineInfo(),
+    cpus: values.cpus ?? null,
+    p95LimitMs: P95_LIMIT_MS_SCALE,
+    one,
+    two,
+    orders: placing,
+  };
+  log(`scale ${JSON.stringify({ one: one.highest, two: two.highest, ratio: ratio(one.highest, two.highest), orderP95, machineInfo: result.machine })}`);
+  if (values.report !== undefined) await writeFile(values.report, scaleReport(result, ratio(one.highest, two.highest), orderP95), 'utf8');
+}
+
+async function cleanUp(): Promise<void> {
+  await Promise.all(servers.splice(0).map(stopServer));
+  await dropDatabase(DATABASE);
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void cleanUp().finally(() => process.exit(130)));
+try {
+  await main();
+} finally {
+  await cleanUp();
+}

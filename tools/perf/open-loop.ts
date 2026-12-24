@@ -8,6 +8,8 @@ import http from 'node:http';
 export interface Target {
   readonly host: string;
   readonly port: number;
+  /** When given, request n goes to `ports[n % ports.length]` (client-side balancing across instances) and `port` is ignored. */
+  readonly ports?: readonly number[];
   /** The Host header: which store is asked. */
   readonly hostHeader: string;
   readonly paths: (n: number) => { readonly kind: string; readonly path: string };
@@ -71,6 +73,12 @@ export function summarise(samples: readonly Sample[]): Percentiles {
   };
 }
 
+/** The port request n is sent to: round-robin over `ports` when given. */
+export function pickPort(target: Pick<Target, 'port' | 'ports'>, n: number): number {
+  const { ports } = target;
+  return ports === undefined || ports.length === 0 ? target.port : (ports[n % ports.length] ?? target.port);
+}
+
 function fire(agent: http.Agent, target: Target, n: number, intendedAt: number, timeoutMs: number): Promise<Sample> {
   const { kind, path } = target.paths(n);
   return new Promise((resolve) => {
@@ -81,7 +89,7 @@ function fire(agent: http.Agent, target: Target, n: number, intendedAt: number, 
       resolve({ kind, ms: performance.now() - intendedAt, status, retryAfter });
     };
     const req = http.request(
-      { agent, host: target.host, port: target.port, path, method: 'GET', headers: { host: target.hostHeader }, timeout: timeoutMs },
+      { agent, host: target.host, port: pickPort(target, n), path, method: 'GET', headers: { host: target.hostHeader }, timeout: timeoutMs },
       (res) => {
         const retryAfter = res.headers['retry-after'] !== undefined;
         res.resume();
