@@ -61,6 +61,7 @@ export function defaultGateBrowserRuns(env: Readonly<Record<string, string | und
   return Math.max(1, Math.floor(cores / 3));
 }
 
+// disposable-cache: limits the browser runs of this process only, as the cores it protects belong to this process
 let shared: Semaphore | undefined;
 
 /** The one every `createPlaywrightChecks()` of this process waits on unless it is given its own. */

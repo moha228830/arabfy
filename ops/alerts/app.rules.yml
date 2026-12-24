@@ -1,0 +1,104 @@
+# Alert rules for what the program itself measures (spec 18 and 18.1, OBS-4). Every metric here is in the registry of
+# src/kernel/observability/metrics.ts or is a default prom-client metric; test/ops/alert-rules.test.ts checks that.
+# Load with `rule_files:` in prometheus.yml. Each alert's runbook: docs/ops/runbooks/alerts.md (what it means, first action).
+groups:
+  - name: arabfy-storefront
+    rules:
+      - alert: StorefrontErrorRateHigh
+        expr: >-
+          sum(rate(http_request_duration_seconds_count{listener="storefront",status_class="5xx"}[5m]))
+          / sum(rate(http_request_duration_seconds_count{listener="storefront"}[5m])) > 0.01
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Storefront answers more than 1% of requests with a 5xx for 5 minutes.
+          runbook: docs/ops/runbooks/alerts.md#StorefrontErrorRateHigh
+      - alert: PageLatencyHigh
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{listener="storefront",method="GET"}[5m]))) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Storefront page p95 is above 200 ms for 10 minutes.
+          runbook: docs/ops/runbooks/alerts.md#PageLatencyHigh
+      - alert: OrderCreateLatencyHigh
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{listener="storefront",route="/c/:token",method="POST"}[5m]))) > 0.4
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Placing an order has a p95 above 400 ms for 10 minutes.
+          runbook: docs/ops/runbooks/alerts.md#OrderCreateLatencyHigh
+      - alert: OrderCreateErrorsHigh
+        expr: >-
+          sum(rate(http_request_duration_seconds_count{listener="storefront",route="/c/:token",method="POST",status_class="5xx"}[5m]))
+          / sum(rate(http_request_duration_seconds_count{listener="storefront",route="/c/:token",method="POST"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 2% of order placements fail with a 5xx for 5 minutes.
+          runbook: docs/ops/runbooks/alerts.md#OrderCreateErrorsHigh
+
+  - name: arabfy-platform
+    rules:
+      - alert: OutboxLate
+        expr: outbox_oldest_event_age_seconds > 300
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The oldest undelivered event is more than 5 minutes old; the dispatcher is not running.
+          runbook: docs/ops/runbooks/alerts.md#OutboxLate
+      - alert: OutboxBacklog
+        expr: outbox_oldest_event_age_seconds > 120
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: The oldest undelivered event is more than 120 seconds old.
+          runbook: docs/ops/runbooks/alerts.md#OutboxBacklog
+      - alert: DbPoolWaiting
+        expr: max by (role) (db_pool_waiting_requests) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: Callers have waited for a database connection for 2 minutes.
+          runbook: docs/ops/runbooks/alerts.md#DbPoolWaiting
+      - alert: EventLoopLagHigh
+        expr: nodejs_eventloop_lag_p99_seconds > 0.2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: The event loop lag p99 is above 200 ms; every request on that process is slow.
+          runbook: docs/ops/runbooks/alerts.md#EventLoopLagHigh
+      # A job runs on whichever worker holds its lease, so the newest success across workers is the one that counts.
+      # A job that never succeeded since start has no series yet and is caught by ReadyzFailing and the outbox rules.
+      - alert: JobStalled
+        expr: time() - max by (job) (job_last_success_timestamp_seconds) > 3 * max by (job) (job_interval_seconds)
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: A background job has not succeeded for 3 of its intervals.
+          runbook: docs/ops/runbooks/alerts.md#JobStalled
+
+  - name: arabfy-studio
+    rules:
+      - alert: BuildJobTimedOut
+        expr: delta(build_jobs_by_state{state="timed_out"}[10m]) > 0
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: A build job passed its time limit in the last 10 minutes.
+          runbook: docs/ops/runbooks/alerts.md#BuildJobTimedOut
+      - alert: BuildSuccessLow
+        expr: build_success_ratio < 0.9
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Under 90% of the newest real build jobs succeeded.
+          runbook: docs/ops/runbooks/build-success-low.md
+      - alert: AiDailyCostNearCap
+        expr: ai_spend_today_usd >= 0.8 * ai_daily_cap_usd
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: The day's AI cost reached 80% of the daily breaker.
+          runbook: docs/ops/runbooks/alerts.md#AiDailyCostNearCap

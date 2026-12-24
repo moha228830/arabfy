@@ -40,8 +40,8 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 export interface LivePreview {
-  /** Ends the preview of this job: its snapshot is dropped now, and a pull still running puts nothing after it. */
-  stop(): void;
+  /** Ends the preview of this job: its snapshot is dropped now, and a pull still running puts nothing after it. A snapshot that cannot be dropped now is dropped by its time to live. */
+  stop(): Promise<void>;
 }
 
 /** Starts the periodic pull for a run whose workshop is filled. `forVersions`: the versions the preview address may name and still show the snapshot. */
@@ -64,14 +64,16 @@ export function startLivePreview(ctx: RunContext, config: LivePreviewConfig, for
       return;
     }
     if (now === last) {
-      config.sink.touch(storeId, jobId);
+      await config.sink.touch(storeId, jobId);
       return;
     }
     const pulled = await pullTheme(workshop, themeRoot, pull);
     if (stopped || ctx.signal.aborted) return;
     last = now;
     if (Object.keys(pulled.files).length === 0) return;
-    config.sink.put({ storeId, jobId, forVersions, files: pulled.files, binaries: pulled.binaryContents });
+    await config.sink.put({ storeId, jobId, forVersions, files: pulled.files, binaries: pulled.binaryContents });
+    // The run ended while the snapshot was being written: what landed after `stop` cleared is cleared again.
+    if (stopped) await config.sink.clear(storeId, jobId);
   }
 
   function schedule(): void {
@@ -93,10 +95,10 @@ export function startLivePreview(ctx: RunContext, config: LivePreviewConfig, for
     .finally(schedule);
 
   return {
-    stop() {
+    async stop() {
       stopped = true;
       if (timer !== undefined) clearTimeout(timer);
-      config.sink.clear(storeId, jobId);
+      await config.sink.clear(storeId, jobId).catch((error: unknown) => log('clear_failed', error));
     },
   };
 }

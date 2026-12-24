@@ -78,9 +78,9 @@ export interface RunnerConfig {
 
 /** What the run hands a snapshot to: the themes module's live store, seen through the types of this one. */
 export interface LivePreviewSink {
-  put(input: { readonly storeId: string; readonly jobId: string; readonly forVersions: readonly string[]; readonly files: Readonly<Record<string, string>>; readonly binaries: Readonly<Record<string, Uint8Array>> }): void;
-  touch(storeId: string, jobId: string): void;
-  clear(storeId: string, jobId: string): void;
+  put(input: { readonly storeId: string; readonly jobId: string; readonly forVersions: readonly string[]; readonly files: Readonly<Record<string, string>>; readonly binaries: Readonly<Record<string, Uint8Array>> }): Promise<void>;
+  touch(storeId: string, jobId: string): Promise<void>;
+  clear(storeId: string, jobId: string): Promise<void>;
 }
 
 export interface LivePreviewConfig {

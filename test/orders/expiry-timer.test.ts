@@ -3,6 +3,7 @@
 // every tick, and the tick after the deadline expires it, gives the stock back and writes the system as the one who did it.
 // The clock is the test's own, so the 24 hours pass in a moment; the timer is the real one, set to a short interval.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { testProviders } from '../support/provider-calls.ts';
 import { DEFAULT_INTERVALS, composeBackground, type Background } from '../../src/compose/background.ts';
 import { loadConfig } from '../../src/config.ts';
 import { HOUR_MS, closeRig, createOrdersRig, makeVariant, place, rowOf, stockOf, type OrdersRig } from './kit.ts';
@@ -41,8 +42,10 @@ describe('the expiry timer', () => {
         },
       },
       checkout: { sweepIdleCarts: () => Promise.resolve({ stores: 0, carts: 0 }) },
+      live: { sweep: () => Promise.resolve(0) },
+      providers: testProviders(),
       // Only the expiry runs here; the others are an hour away.
-      intervals: { expireMs: 30, dispatchMs: HOUR_MS, workerMs: HOUR_MS, buildSuccessMs: HOUR_MS, retentionMs: HOUR_MS, retentionFirstMs: HOUR_MS },
+      intervals: { expireMs: 30, dispatchMs: HOUR_MS, workerMs: HOUR_MS, buildSuccessMs: HOUR_MS, liveSweepMs: HOUR_MS, retentionMs: HOUR_MS, retentionFirstMs: HOUR_MS },
     });
     background.begin();
 

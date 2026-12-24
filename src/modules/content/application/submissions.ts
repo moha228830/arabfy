@@ -37,7 +37,7 @@ function hashOf(storeId: string, ip: string): string {
   return createHash('sha256').update(`${storeId}:${ip}`).digest('hex');
 }
 
-const SERVED = new Set(['active', 'pending_review']);
+const SERVED: ReadonlySet<string> = new Set(['active', 'pending_review']);
 
 export async function submitForm(ctx: ContentContext, request: FormRequest): Promise<SubmissionAccepted> {
   if (isHoneypotFilled(request.fields)) throw new AppError('invalid', 'form.rejected');

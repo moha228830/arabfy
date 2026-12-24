@@ -43,7 +43,7 @@ jobs:
           docker build -t arabfy-workshop:dev docker/workshop
           docker build -t arabfy-extract:dev docker/extract
       - name: Start Postgres
-        run: docker compose up -d --wait db
+        run: docker compose up -d --wait db minio pgbouncer
       - name: Install, typecheck, lint, gates and tests
         run: >-
           docker compose run --rm dev sh -c

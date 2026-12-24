@@ -2,7 +2,7 @@
 // published store address, never to another store; and it does not outlive its job, whether the job failed, was cancelled,
 // lost its worker, or its worker died without a word.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createLiveSnapshots } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPostgresLiveSnapshots } from '../../src/modules/themes/infra/postgres-live-snapshots.ts';
 import { drivenEngine, latch, layoutWith, providerOf, scriptedWorkshop, startLiveRig, THEME_ROOT, until, type LiveRig } from './live-preview-kit.ts';
 import { markedThemeFiles, previewHost, startHarness, storeHost } from './storefront-kit.ts';
 
@@ -32,7 +32,7 @@ async function building(name: string, over: { readonly end?: 'finish' | 'fail' |
   const runner = rig.kit.runner(engine, { workshops: providerOf(workshop), livePreview: { sink: rig.live, intervalMs: 100 }, ...(over.heartbeatMs === undefined ? {} : { heartbeatMs: over.heartbeatMs }) });
   const { job } = await rig.kit.claimed(store.id);
   const run = runner.run({ storeId: store.id, jobId: job.id });
-  await until(async () => (rig.live.entry(store.id) === undefined ? undefined : true), 10_000);
+  await until(async () => ((await rig.live.entry(store.id)) === undefined ? undefined : true), 10_000);
   return { store, token, run, stop: () => ended.release(), jobId: job.id };
 }
 
@@ -43,7 +43,7 @@ describe('while a build shows its snapshot', () => {
     const mine = await building('iso-a');
     const other = await rig.store('iso-b', 'other-v0');
     const otherToken = (await rig.h.previews.create({ storeId: other.id, versionId: other.versionId ?? '' })).token;
-    const entry = rig.live.entry(mine.store.id);
+    const entry = await rig.live.entry(mine.store.id);
     expect(entry).toBeDefined();
     await until(async () => ((await shows(previewHost(mine.token, mine.store.subdomain), 'snap-iso-a')) ? true : undefined), 10_000);
 
@@ -71,7 +71,7 @@ describe('while a build shows its snapshot', () => {
 
 /** The job is over: no entry, and the preview address is the draft head again. */
 async function back(s: Started): Promise<void> {
-  expect(rig.live.entry(s.store.id)).toBeUndefined();
+  expect(await rig.live.entry(s.store.id)).toBeUndefined();
   expect(await shows(previewHost(s.token, s.store.subdomain), 'v0')).toBe(true);
   const page = (await rig.h.get(previewHost(s.token, s.store.subdomain), '/')).body;
   expect(page).not.toContain('يُبنى الآن');
@@ -102,24 +102,24 @@ describe('after the job', () => {
   });
 
   it('a worker that died without a word leaves a snapshot nobody keeps alive, and it is gone after the time to live', async () => {
-    let now = 1_000_000;
-    const live = createLiveSnapshots({ now: () => now, ttlMs: 30_000 });
+    const live = createPostgresLiveSnapshots({ db: rig.kit.h.td.db, ttlMs: 30_000 });
+    const age = (seconds: number) => rig.kit.h.td.admin.query('UPDATE live_snapshots SET touched_at = touched_at - make_interval(secs => $1)', [seconds]);
     const h = await startHarness({ database: rig.kit.h.td, live });
     try {
       const store = await rig.store('iso-crash', 'v0');
       const { token } = await h.previews.create({ storeId: store.id, versionId: store.versionId ?? '' });
       const files = await markedThemeFiles('snap-crash');
-      live.put({ storeId: store.id, jobId: 'job-that-died', forVersions: [store.versionId ?? ''], files, binaries: {} });
+      await live.put({ storeId: store.id, jobId: 'job-that-died', forVersions: [store.versionId ?? ''], files, binaries: {} });
       expect((await h.get(store.host(token), '/')).body).toContain('data-version="snap-crash"');
-      now += 29_000;
-      live.touch(store.id, 'job-that-died');
-      now += 29_000;
+      await age(29);
+      await live.touch(store.id, 'job-that-died');
+      await age(29);
       expect((await h.get(store.host(token), '/')).body).toContain('data-version="snap-crash"');
-      now += 31_000;
+      await age(31);
       const page = (await h.get(store.host(token), '/')).body;
       expect(page).toContain('data-version="v0"');
       expect(page).not.toContain('يُبنى الآن');
-      expect(live.entry(store.id)).toBeUndefined();
+      expect(await live.entry(store.id)).toBeUndefined();
     } finally {
       await h.close();
     }

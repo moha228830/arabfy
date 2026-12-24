@@ -29,6 +29,54 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
 
+  # S3-compatible storage for development and the media tests (spec 18.1: production is Cloudflare R2).
+  # Local only: a fixed root key on a network nothing outside reaches; data lives in memory.
+  minio:
+    # Pinned by digest: the project's Docker Hub images are gone; this is the Chainguard build of MinIO.
+    image: cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: arabfy
+      MINIO_ROOT_PASSWORD: arabfy-dev-secret
+    networks: [core]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3; [[ $$line == *200* ]]"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /data
+
+  # One-shot: makes the development bucket `arabfy-media` (the tests make a bucket of their own).
+  minio-bucket:
+    image: cgr.dev/chainguard/minio-client@sha256:6bca8665beeac562caf45207060372e49e24b60a94eded2107d78a10345852c3
+    entrypoint: ["sh", "-c", "mc alias set local http://minio:9000 arabfy arabfy-dev-secret && mc mb --ignore-existing local/arabfy-media"]
+    networks: [core]
+    depends_on:
+      minio:
+        condition: service_healthy
+
+  # PgBouncer in transaction mode in front of db, for the SCL-13 test (spec 18.1): the application's pools connect here,
+  # the migrator, the render sessions and anything that listens connect to db directly. One server connection per
+  # role, so two stores in the test really do share one; production sizes the pool from max_connections.
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1@sha256:3db3d7223e93af52b4116f642951a1a5fa44702a88c2a59cf7562cac19320c9e
+    environment:
+      DB_HOST: db
+      AUTH_TYPE: trust
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: "1"
+      MAX_CLIENT_CONN: "200"
+    networks: [core]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   dev:
     image: node:24
     working_dir: /app

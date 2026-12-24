@@ -14,11 +14,15 @@ let browser: Browser;
 let page: Page;
 
 beforeAll(async () => {
-  // The first run of a request fails at once; the second takes a moment (so the page can be seen building again) and fails too.
-  arabfy = await bootArabfy((input, run) =>
-    /FAILME/u.test(input.instructions)
-      ? [{ do: 'say', text: 'start' }, ...(run > 1 ? ([{ do: 'wait', ms: 7000 }] as const) : []), { do: 'fail', cause: 'engine', retryable: false, message: 'mcp__nobel__write exploded: ENOENT /work/theme' }]
-      : [{ do: 'finish', summary: 'ok' }]);
+  // The first run of a request fails at once; its retry takes a moment (so the page can be seen building again) and fails too.
+  // A retry is told by its own words being asked before, not by the engine's run count, which the four cases share.
+  const asked = new Set<string>();
+  arabfy = await bootArabfy((input) => {
+    if (!/FAILME/u.test(input.instructions)) return [{ do: 'finish', summary: 'ok' }];
+    const retry = asked.has(input.instructions);
+    asked.add(input.instructions);
+    return [{ do: 'say', text: 'start' }, ...(retry ? ([{ do: 'wait', ms: 7000 }] as const) : []), { do: 'fail', cause: 'engine', retryable: false, message: 'mcp__nobel__write exploded: ENOENT /work/theme' }];
+  });
   browser = await chromium.launch();
   const context = await browser.newContext({ locale: 'ar', viewport: { width: 1440, height: 900 } });
   page = await context.newPage();

@@ -7,7 +7,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { AppError } from '../errors.ts';
-import { connectionConfig, type DatabaseConfig } from './config.ts';
+import { directConnectionConfig, type DatabaseConfig } from './config.ts';
 
 export const defaultMigrationsDir = fileURLToPath(new URL('../../../db/migrations', import.meta.url));
 
@@ -17,6 +17,8 @@ export interface MigrateOptions {
 }
 
 const fileName = /^\d{4}_[a-z0-9_]+\.sql$/;
+// No file waits longer than this for a lock (spec 18.1, SCL-14): the runner sets it, so no file can forget it.
+export const MIGRATION_LOCK_WAIT_MS = 3000;
 // Arbitrary constant: one runner at a time per database.
 const lockKey = 727002;
 
@@ -65,6 +67,7 @@ export async function migrate(client: pg.Client, options: MigrateOptions = {}): 
       }
       await client.query('BEGIN');
       try {
+        await client.query("SELECT set_config('lock_timeout', $1, true)", [String(MIGRATION_LOCK_WAIT_MS)]);
         await client.query(text);
         await client.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)', [name, checksum]);
         await client.query('COMMIT');
@@ -83,7 +86,7 @@ export async function migrate(client: pg.Client, options: MigrateOptions = {}): 
 
 /** Connects as arabfy_migrator, applies what is pending, disconnects. */
 export async function runMigrations(config: DatabaseConfig = {}, options: MigrateOptions = {}): Promise<string[]> {
-  const client = new pg.Client(connectionConfig('arabfy_migrator', config));
+  const client = new pg.Client(directConnectionConfig('arabfy_migrator', config));
   await client.connect();
   try {
     return await migrate(client, options);

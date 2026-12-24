@@ -66,6 +66,7 @@ export function composeM7(input: { readonly config: AppConfig; readonly db: Data
     plans,
     ...(config.studio === undefined ? {} : { defaultDailyCapMicroUsd: capsOf(config.studio).platformDailyMicroUsd }),
     clock: services.clock,
+    secrets: config.secrets,
   });
   const policies = createStorePolicies({ repository: createPostgresPolicies(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: services.clock });
   return {

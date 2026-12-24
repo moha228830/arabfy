@@ -127,6 +127,7 @@ export class RenderEnv {
   }
 }
 
+// disposable-cache: keyed by the render's own globals object, lives as long as the render
 const envs = new WeakMap<object, RenderEnv>();
 
 /** The env is found through the globals object, which every spawned context shares. */

@@ -8,6 +8,7 @@ import { connectionConfig } from '../kernel/db/config.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { buildServer } from '../kernel/http/build-server.ts';
 import type { RequestTelemetry } from '../kernel/http/request-telemetry.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { openStorefrontData } from '../modules/themes/infra/data/open.ts';
 import { openPostgresStorefrontWith } from '../modules/themes/infra/data/postgres-storefront.ts';
 import { CONTENT_SEEDS } from '../modules/themes/infra/data/sample-data.ts';
@@ -50,6 +51,8 @@ export interface DoorExtras {
   readonly audit: ToolAudit;
   /** Told of every request the doors take (the request line, the metrics). */
   readonly telemetry?: RequestTelemetry;
+  /** Every call to the model and to the picture provider goes through it. */
+  readonly providers: ProviderCalls;
   /** The platform's host the gateway answers (WORKSHOP_PUBLIC_BASE_URL); absent with Docker workshops: no gateway exists. */
   readonly gatewayHost?: string | undefined;
 }
@@ -68,7 +71,7 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
   const relayConfig: RelayConfig = { model: studio.openrouterModel, ...RELAY_LIMITS, deniedTools: DEFAULT_DENIED_TOOLS, caps };
   const relay = createRelay({
     verifier,
-    provider: createOpenRouterGateway({ baseUrl: studio.openrouterBaseUrl, apiKey: studio.openrouterApiKey, connectTimeoutMs: 30_000 }),
+    provider: createOpenRouterGateway({ baseUrl: studio.openrouterBaseUrl, apiKey: studio.openrouterApiKey, connectTimeoutMs: 30_000, providers: extras.providers }),
     ledger: usage,
     counter: usage,
     lock,
@@ -95,7 +98,7 @@ export function studioServers(studio: StudioConfig, db: Database, renderer: Rend
     gate,
     store,
     images: createImageUsage({ lock, ledger: usage, spend: usage, limits, defaults: caps, clock: systemClock }),
-    provider: createFalImageProvider({ apiKey: studio.falApiKey }),
+    provider: createFalImageProvider({ apiKey: studio.falApiKey, providers: extras.providers }),
     counter: createPostgresImageCounter(db),
     config: TOOLS_LIMITS,
     data: extras.data,

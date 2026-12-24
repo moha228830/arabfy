@@ -96,3 +96,10 @@ export function parseSetCookie(header: string): ParsedSetCookie {
   }
   return { name: pair.slice(0, eq), value: pair.slice(eq + 1), attributes };
 }
+
+/** Does a request's Cookie header hold a cookie of one person: the session, its token, the cart or the checkout? Any other cookie (an analytics id) says nothing about who asks. */
+export function carriesPersonalCookie(header: string | undefined): boolean {
+  if (header === undefined) return false;
+  const personal = new Set(COOKIE_KINDS.map((kind) => `${HOST_PREFIX}${kind}`));
+  return header.split(';').some((part) => personal.has(part.slice(0, Math.max(part.indexOf('='), 0)).trim()));
+}

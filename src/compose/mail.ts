@@ -6,6 +6,7 @@
 // outbox behind them and make two.
 import type { MailConfig } from '../config.ts';
 import { createHttpMailPost, type HttpMailPost, type MailTraceLog } from '../kernel/mail/http-mail.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import type { FormMailer } from '../modules/content/index.ts';
 import { createLogFormMailer } from '../modules/content/infra/log-form-mailer.ts';
 import type { MailSender } from '../modules/identity/index.ts';
@@ -22,11 +23,11 @@ export interface Mailers {
 const KIND_WORDS: Readonly<Record<string, string>> = { contact: 'رسالة تواصل', newsletter: 'اشتراك في النشرة' };
 
 
-export function composeMail(config: MailConfig, log: MailTraceLog, fetchImpl?: typeof fetch): Mailers {
+export function composeMail(config: MailConfig, log: MailTraceLog, providers: ProviderCalls, fetchImpl?: typeof fetch): Mailers {
   if (config.transport === 'log') {
     return { confirmations: createLogMailSender(log), notifications: createLogMailer(log), forms: createLogFormMailer(log) };
   }
-  const make = (attempts: number): HttpMailPost => createHttpMailPost({ url: config.url, key: config.key, from: config.from, attempts, log, ...(fetchImpl === undefined ? {} : { fetchImpl }) });
+  const make = (attempts: number): HttpMailPost => createHttpMailPost({ url: config.url, key: config.key, from: config.from, attempts, log, providers, ...(fetchImpl === undefined ? {} : { fetchImpl }) });
   const once = make(1);
   const twice = make(2);
   return {

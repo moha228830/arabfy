@@ -13,6 +13,11 @@ export interface StoreDirectory {
   resolve(subdomain: string): Promise<ResolvedStore | undefined>;
 }
 
+/** The store's page revision (spec 11.6): the one number that moves with anything that changes a public page. A store nothing changed has 0. */
+export interface RevisionSource {
+  read(storeId: string): Promise<number>;
+}
+
 /** The files of theme versions. Versions never change, so what is read once may be kept. */
 export interface ThemeStore {
   /** The store's one published version. */

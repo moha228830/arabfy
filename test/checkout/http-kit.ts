@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance, type InjectOptions } from 'fastify';
 import type { Actor } from '../../src/kernel/actor.ts';
 import type { UrlConfig } from '../../src/kernel/http/urls.ts';
+import { installIdempotency, type IdempotencyStore } from '../../src/kernel/http/idempotency.ts';
+import { storefrontKeepsCookieAnswers, storefrontKeepsOwnKey, storefrontRefusal, storefrontScope } from '../../src/kernel/http/storefront-idempotency.ts';
 import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
 import { createHttpServer, type HttpServer } from '../../src/kernel/http/server.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
@@ -79,7 +81,12 @@ function replyOf(response: { readonly statusCode: number; readonly body: string;
   return { status: response.statusCode, body: text.startsWith('{') || text.startsWith('[') ? (JSON.parse(text) as unknown) : text === '' ? undefined : text, headers: response.headers };
 }
 
-export async function createHttpKit(): Promise<HttpKit> {
+export interface HttpKitOptions {
+  /** Where the store host keeps the answers of requests that carry an Idempotency-Key. Absent: the header is ignored. */
+  readonly idempotency?: IdempotencyStore;
+}
+
+export async function createHttpKit(kitOptions: HttpKitOptions = {}): Promise<HttpKit> {
   const h = await createHarness();
   await openSignups(h);
   const stores = createStoresService({
@@ -109,6 +116,7 @@ export async function createHttpKit(): Promise<HttpKit> {
   await server.ready();
 
   const storefront = Fastify({ logger: false });
+  if (kitOptions.idempotency !== undefined) installIdempotency(storefront, { store: kitOptions.idempotency, scope: storefrontScope, skip: storefrontKeepsOwnKey, keepsCookieAnswers: storefrontKeepsCookieAnswers, refuse: storefrontRefusal, warn: () => undefined });
   await storefront.register(storefrontCartRoutes({ checkout, urls: URLS }));
   await storefront.ready();
 

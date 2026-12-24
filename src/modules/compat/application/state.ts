@@ -87,7 +87,7 @@ export async function readState(deps: CompatDeps, principal: Principal, rawId: s
   const turn = latest === undefined ? undefined : { input: 0, output: 0, usd, elapsedMs: elapsedMs(latest, now) };
 
   let preview: StateAnswer['preview'] = { state: 'ready', label: words.PREVIEW_NONE };
-  const live = studio.live?.(storeId);
+  const live = await studio.live?.(storeId);
   if (shownVersion !== undefined) {
     const token = await keeperOf(studio, deps.clock).tokenFor(storeId, shownVersion);
     preview = { state: 'ready', label: words.PREVIEW_READY, url: previewOrigin(deps.urls, token, store.subdomain) };

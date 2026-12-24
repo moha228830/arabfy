@@ -98,7 +98,7 @@ const ENGINE_TAGS: Readonly<Record<string, TagConstructor>> = {
   form: FormStub,
 };
 
-const CONTINUATIONS = new Set(['else', 'elsif', 'when']);
+const CONTINUATIONS: ReadonlySet<string> = new Set(['else', 'elsif', 'when']);
 
 export function createGateLiquid(scans: readonly LiquidScan[]): Liquid {
   const liquid = new Liquid({ strictFilters: false, strictVariables: false, ownPropertyOnly: true });

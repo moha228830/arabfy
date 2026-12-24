@@ -8,7 +8,7 @@ import { LIMITS, REQUIRED_TEMPLATES, THEME_FOLDERS, type BinarySniff, type GateI
 import type { ToolFile, ToolProblem } from '../../domain/tools.ts';
 import { pathProblem, sniffBinary } from '../pull/pull-theme.ts';
 
-const TEXT_EXTENSIONS = new Set(['.liquid', '.json', '.css', '.js']);
+const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(['.liquid', '.json', '.css', '.js']);
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 
 export type ThemeInput = { readonly ok: true; readonly input: GateInput } | { readonly ok: false; readonly problems: readonly ToolProblem[] };

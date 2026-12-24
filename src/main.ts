@@ -10,15 +10,16 @@
 //   workshop  relay             the model relay, behind a job token
 //             tools             the tool door, behind a job token
 // Only the relay and the tool door bind the workshop address; no listener binds a wildcard.
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, type AppConfig } from './config.ts';
 import { healthRoutes } from './compose/health.ts';
 import { createDrain, createShutdown } from './compose/shutdown.ts';
+import { createMediaStorage } from './compose/media-storage.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
+import { createPostgresIdempotency } from './kernel/http/postgres-idempotency.ts';
 import { composeObservability } from './compose/observability.ts';
 import { composePanelHome } from './compose/panel-home.ts';
 import { composeThemeEditor } from './compose/theme-editor.ts';
@@ -47,8 +48,6 @@ import { IDENTITY_MESSAGES } from './modules/identity/http/messages.ts';
 import { installMediaBody } from './modules/media/http/body.ts';
 import { MEDIA_MESSAGES } from './modules/media/http/messages.ts';
 import { mediaRoutes } from './modules/media/http/media-routes.ts';
-import { createDiskBlobStore } from './modules/media/infra/disk-blob-store.ts';
-import { createDiskDerivatives } from './modules/media/infra/disk-derivatives.ts';
 import { createSharpImages } from './modules/media/infra/sharp-images.ts';
 import { createPostgresMedia } from './modules/media/infra/postgres-media.ts';
 import { createMediaService } from './modules/media/index.ts';
@@ -73,7 +72,7 @@ import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
 import { createGateRenderPool, createRenderPool } from './modules/themes/infra/render/index.ts';
-import { createLiveSnapshots } from './modules/themes/index.ts';
+import { createPostgresLiveSnapshots } from './modules/themes/infra/postgres-live-snapshots.ts';
 import { loadPresets } from './modules/themes/infra/presets/folder-presets.ts';
 import { THEMES_DIR } from './modules/themes/infra/starters/folder-catalog.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/fonts/platform-fonts.ts';
@@ -129,7 +128,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // The theme gate renders with a pool of its own and a gate's time limits: a busy server must not fail a valid save, nor a long gate render hold a shopper's page up.
   const gateRenderer = createGateRenderPool();
   await Promise.all([renderer.ready(), gateRenderer.ready()]);
-  const mail = composeMail(config.mail, logLine);
+  const mail = composeMail(config.mail, logLine, observe.providers);
   const services = composePlatform(db, mail.confirmations);
   // Form notices leave by the same transport as the identity module's and the notifications' (MAIL_TRANSPORT, compose/mail.ts).
   const content = createContentService({ repository: createPostgresContent(db), mailer: mail.forms, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
@@ -143,33 +142,37 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
   const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: checkoutHold, clock: systemClock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
+  // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
+  // It lives in a table, so any instance may build and any may show it (SCL-7).
+  const live = createPostgresLiveSnapshots({ db });
   // What runs on timers once the doors are open: the outbox dispatcher and its consumers, the mail worker, the expiry of
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
-  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, intervals: options.background, jobRun: observe.metrics.jobRun });
+  // The answers of requests that carried an Idempotency-Key (SCL-16); the background sweeps what has expired.
+  const idempotency = createPostgresIdempotency({ db, clock: systemClock });
+  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
+  const mediaStorage = createMediaStorage(config.media);
   const media = createMediaService({
     repository: mediaRepository,
-    blobs: createDiskBlobStore(config.mediaDir),
+    ...mediaStorage,
     images: createSharpImages(),
-    derivatives: createDiskDerivatives(join(config.mediaDir, 'derived')),
     clock: systemClock,
   });
 
-  // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
-  const live = createLiveSnapshots();
   // The presets are read and checked once, here: a broken one stops the start, never a render.
   const presets = await loadPresets({ themesDir: THEMES_DIR });
   // The studio exists only when its keys are given: the worker, the ready themes' start, the attached files, the relay and the tool door.
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets, telemetry: observe.telemetry });
+      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets, telemetry: observe.telemetry, providers: observe.providers });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
     // the entry token of a platform admin inside a store (30 minutes, audited) and the admin host's cookie guard.
     ...m7.server,
     audit: createPostgresAudit({ db, clock: systemClock }),
+    idempotency,
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
     // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
     notFoundPage: platformNotFound(config.urls),
@@ -200,7 +203,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache }),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }),
     metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,

@@ -9,7 +9,7 @@ import { LIMITS } from '../../domain/contract.ts';
 import { binaryContentType } from '../../domain/theme-binaries.ts';
 import { extensionOf } from './problem.ts';
 
-const TEXT_EXTENSIONS = new Set(['.liquid', '.json', '.css', '.js', '.html', '.txt', '.md']);
+const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(['.liquid', '.json', '.css', '.js', '.html', '.txt', '.md']);
 
 export { sniffBinary };
 

@@ -5,8 +5,8 @@
 // never kept. Mount it on the instance that serves the stores domain: it takes
 // every path.
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import { HOST_PREFIX } from '../../../kernel/http/cookies.ts';
-import { PRIVATE_NO_STORE, SHARED_PAGE_CACHE, SHARED_PAGE_VARY } from '../../../kernel/http/shared-cache.ts';
+import { carriesPersonalCookie, HOST_PREFIX } from '../../../kernel/http/cookies.ts';
+import { PRIVATE_NO_STORE, SHARED_PAGE_CACHE } from '../../../kernel/http/shared-cache.ts';
 import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
 import type { UrlConfig } from '../../../kernel/http/urls.ts';
 import {
@@ -39,11 +39,13 @@ const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 const REVALIDATE_CACHE = 'public, max-age=0, must-revalidate';
 
 /**
- * A page that is there (200) and is no preview is kept by a shared cache for a minute (SCL-2), unless it was asked for
- * with a cart cookie: a cache cannot see what a cart holds, so such a request is never answered from one nor stored in one.
+ * A page that is there (200) and is no preview is kept by a shared cache for a minute (SCL-2), and says nothing of the
+ * cookie: one copy for everyone (SCL-11). A request that carries a person's cookie (the cart, the session) is answered
+ * `private, no-store`: a cache cannot see what a cart holds, so such a request is never stored in one. The CDN is set to
+ * skip its cache for those cookies (docs/ops/cdn.md), so such a request does not meet a copy either.
  */
-function cacheControl(policy: CachePolicy, preview: boolean, status = 200, withCart = false): string {
-  if (policy === 'revalidate') return withCart ? PRIVATE_CACHE : status === 200 ? SHARED_PAGE_CACHE : REVALIDATE_CACHE;
+function cacheControl(policy: CachePolicy, preview: boolean, status = 200, personal = false): string {
+  if (policy === 'revalidate') return personal ? PRIVATE_CACHE : status === 200 ? SHARED_PAGE_CACHE : REVALIDATE_CACHE;
   if (policy === 'immutable') return IMMUTABLE_CACHE;
   if (policy === 'private') return PRIVATE_CACHE;
   return preview ? PRIVATE_CACHE : 'no-store';
@@ -76,8 +78,7 @@ function plain(reply: FastifyReply, status: number, text: string): FastifyReply 
 }
 
 function sendPage(request: FastifyRequest, reply: FastifyReply, response: PageResponse): FastifyReply {
-  reply.header('cache-control', cacheControl(response.cache, response.preview, response.status, cartTokenOf(request.headers.cookie) !== undefined));
-  if (response.cache === 'revalidate' && response.status === 200) reply.header('vary', SHARED_PAGE_VARY);
+  reply.header('cache-control', cacheControl(response.cache, response.preview, response.status, carriesPersonalCookie(request.headers.cookie)));
   if (response.preview) reply.header('referrer-policy', 'no-referrer');
   if (response.noindex) reply.header('x-robots-tag', 'noindex');
   if (response.retryAfterSeconds !== undefined) reply.header('retry-after', String(response.retryAfterSeconds));

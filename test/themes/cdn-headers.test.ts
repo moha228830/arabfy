@@ -1,6 +1,6 @@
 // SCL-2 (spec 16, fair use and the CDN): what a shared cache in front of the stores may keep.
 // A public store page is kept for a short time (`s-maxage`, with `stale-while-revalidate`) and
-// says what it varies on. A page with a cart in it, the cart, checkout and tracking pages, a
+// varies on nothing (SCL-11: shared-cache-vary.test.ts). A page with a cart in it, the cart, checkout and tracking pages, a
 // preview, an engine-written error, and any response that sets a cookie are `private, no-store`.
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -58,11 +58,9 @@ describe('SCL-2: public store pages', () => {
     expect(res.headers['set-cookie']).toBeUndefined();
   });
 
-  it('says what the page varies on: the cookie that would put a cart in it', async () => {
+  it('does not vary on the cookie: one copy for everyone, a person\'s cookie is kept out by the CDN rule and by private, no-store (SCL-11)', async () => {
     const res = await h.get(storeHost('cdn-shop'), '/products/oud');
-    const vary = (res.headers['vary'] ?? '').toLowerCase();
-    expect(vary).toContain('cookie');
-    expect(vary).not.toContain('*');
+    expect(res.headers['vary']).toBeUndefined();
   });
 
   it('keeps the same policy on a page the process had cached, and on a 304', async () => {
@@ -70,7 +68,7 @@ describe('SCL-2: public store pages', () => {
     const again = await h.get(storeHost('cdn-shop'), '/products/oud', { 'if-none-match': String(first.headers['etag']) });
     expect(again.statusCode).toBe(304);
     expectSharedCacheable(again.headers['cache-control']);
-    expect((again.headers['vary'] ?? '').toLowerCase()).toContain('cookie');
+    expect(again.headers['vary']).toBeUndefined();
   });
 
   it('does not offer a page that is not there to the shared cache for a minute', async () => {

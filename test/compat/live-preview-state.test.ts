@@ -18,7 +18,7 @@ beforeEach(async () => {
   showing = undefined;
   const fakes = createFakes();
   studio = createFakeStudio();
-  const deps: CompatDeps = { identity: fakes.identity, stores: fakes.stores, clock: createFixedClock(NOW), urls: { ...URLS, port: 8443 }, studio: { ...studio.studio, live: () => showing } };
+  const deps: CompatDeps = { identity: fakes.identity, stores: fakes.stores, clock: createFixedClock(NOW), urls: { ...URLS, port: 8443 }, studio: { ...studio.studio, live: () => Promise.resolve(showing) } };
   fx = await createFixture({ bare: true, prepare: installAttachmentBody, extra: [compatRoutes(deps, { pollMs: 20, keepAliveMs: 10_000 })] });
   const token = fx.login(ACCOUNT_A);
   const base = `/api/projects/${fakes.addStore(ACCOUNT_A.id, { subdomain: 'perfumes' }).id}`;

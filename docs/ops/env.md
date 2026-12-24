@@ -38,10 +38,19 @@
 | `SOURCE_SALT` | z | - | لا | سر، 16 حرفًا فأكثر. يلزم في الإنتاج. تغييره يفصل ما بُني على قيمته السابقة، فلا يُغيَّر بلا سبب. (Keeps the hash of a requester's address from being a lookup table of addresses (spec 13.3). Required in production.) |
 | `SAMPLE_MEDIA` | z | `0` | لا | 0 في الإنتاج. (Serve the sample store's pictures (development only).) |
 | `MEDIA_DIR` | text | `./var/media` | لا | مجلد الصور والخطوط المرفوعة: يجب أن يكون على قرص دائم ويدخل في النسخ الاحتياطي. (The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory.) |
+| `MEDIA_BACKEND` | z | `disk` | لا | disk (الافتراضي) للتطوير على جهاز واحد: يستعمل MEDIA_DIR. s3 للإنتاج بأكثر من نسخة: الصور وما يُشتق منها في سلّة S3 واحدة يراها كل النسخ (Cloudflare R2 في الإنتاج، MinIO في التطوير)، وتلزم معه S3_ENDPOINT وS3_BUCKET وS3_ACCESS_KEY_ID وS3_SECRET_ACCESS_KEY وإلا لا يبدأ البرنامج. نقل الملفات الموجودة: node src/modules/media/infra/object-store-migrate-cli.ts. (Where pictures and fonts are kept: `disk` (MEDIA_DIR, one machine, development) or `s3` (an S3-compatible bucket every instance shares; spec 18.1).) |
+| `S3_ENDPOINT` | z | - | لا | عنوان خدمة S3، https في الإنتاج (R2: https://<الحساب>.r2.cloudflarestorage.com). (With s3: the service's endpoint, e.g. https://<account>.r2.cloudflarestorage.com or http://minio:9000.) |
+| `S3_REGION` | text | `auto` | لا | auto مع R2؛ المنطقة الفعلية مع غيره. |
+| `S3_BUCKET` | text | - | لا | اسم السلّة. تُنشأ قبل التشغيل؛ لا ينشئها البرنامج. |
+| `S3_ACCESS_KEY_ID` | text | - | لا | سر. يكفيه الاطلاع والكتابة والحذف على هذه السلّة وحدها. (With s3: the access key id.) |
+| `S3_SECRET_ACCESS_KEY` | text | - | لا | سر. لا يُكتب في سجل ولا في رسالة خطأ. (With s3: the secret key. Never logged.) |
+| `S3_FORCE_PATH_STYLE` | z | `false` | لا | true مع MinIO (السلّة في المسار)، false مع R2. (`true` for MinIO (the bucket in the path); `false` for R2.) |
 | `MAIL_TRANSPORT` | z | `log` | لا | log (الافتراضي) يكتب لمن كان البريد ولا يرسل شيئًا؛ http يرسل إلى MAIL_URL. مفتاح واحد يحرّك بريد الهوية والإشعارات ونماذج المتاجر. مع http تلزم MAIL_URL وMAIL_KEY وMAIL_FROM وإلا لا يبدأ البرنامج. (How mail leaves the program (identity, notifications and the stores' form notices all use it): `log` writes who it was for and delivers nothing; `http` posts to MAIL_URL.) |
 | `MAIL_URL` | z | - | لا | عنوان واجهة البريد، https فقط وبلا اسم مستخدم أو كلمة سر فيه. نفس صيغة مرسل سويحا: POST بـJSON {from,to,subject,text} ومفتاح Bearer. (The provider's endpoint when MAIL_TRANSPORT=http: https, no user or password in it.) |
 | `MAIL_KEY` | z | - | لا | سر. مفتاح مزوّد البريد، ويُفضَّل مفتاح خاص بعربفاي. لا يُكتب في سجل ولا في رسالة خطأ. (The provider's key (a secret), sent as a bearer token. Use a key of this program's own.) |
 | `MAIL_FROM` | z | - | لا | صندوق بريد واحد يُرسَل منه، مثل no-reply@example.com: بلا اسم عرض وبلا قائمة. (The one mailbox mail is sent from, for example no-reply@example.com: no name, no list.) |
+| `SECRETS_KEYS` | z | - | لا |  (The keys that seal the secrets stores give the platform (SEC-16), as `id:base64` pairs of 32-byte keys separated by commas, kept outside the database. Never logged. Several during a rotation. Needs SECRETS_ACTIVE_KEY_ID.) |
+| `SECRETS_ACTIVE_KEY_ID` | z | - | لا |  (The id, in SECRETS_KEYS, of the key that seals new values; the others only open older ones.) |
 | `INDEXING` | z | `on` | لا | on (الافتراضي). off للتجربة المغلقة: كل صفحة تجيب X-Robots-Tag: noindex, nofollow، وrobots.txt يمنع كل شيء. (`off` on the closed trial: every page answers noindex, nofollow and /robots.txt disallows all.) |
 | `STORE_RENDERS_PER_SECOND` | z | `60` | لا |  (How many pages one store may have rendered per second before ITS visitors are told to wait (spec 16, fair use). Pages the page cache answers are not counted.) |
 | `TRUST_PROXY` | z | - | لا | عناوين الوسيط العكسي (CIDR)، مفصولة بفاصلة. بلا قيمة لا يُصدَّق X-Forwarded-For. لا true ولا شبكة الجميع. يلزم ضبطه في الإنتاج خلف وسيط: منه يُؤخذ عنوان الزبون في حدود الدخول وحدّ الطلبات (ORD-16: خمسة في الساعة لكل جهاز، أي العنوان مع الجوال، وثلاثون للعنوان الواحد)، وبدونه يرى الخادم عنوان الوسيط لكل الزبائن. |
@@ -52,6 +61,8 @@
 | --- | --- | --- |
 | `PGHOST` | نعم | Postgres address (the standard libpq variable). |
 | `PGPORT` | لا (5432) | Postgres port. |
+| `PGHOST_DIRECT` | خلف PgBouncer | Postgres address for what cannot go through a pooler (migrations, theme render sessions, listeners). Set it when PGHOST is PgBouncer in transaction mode; default PGHOST. |
+| `PGPORT_DIRECT` | لا | Its port (default PGPORT). |
 | `PGDATABASE` | نعم | The program database. |
 | `PGSSLMODE` | لا | TLS to Postgres, when it is not on the same private network. |
 | `ARABFY_APP_PASSWORD` | نعم | Password of the arabfy_app role (every use case). |

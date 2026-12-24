@@ -5,7 +5,7 @@ import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { THEME_FOLDERS, type ThemeSource } from '../../../themes/index.ts';
 
-const TEXT = new Set(['.liquid', '.json', '.css', '.js']);
+const TEXT: ReadonlySet<string> = new Set(['.liquid', '.json', '.css', '.js']);
 
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');

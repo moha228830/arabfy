@@ -67,7 +67,7 @@ export async function resolveTarget(deps: StorefrontDeps, hostHeader: string | u
     let liveOnly = false;
     if (host.kind === 'preview') {
       // A running job's entry is looked up by the store the HOST names, so no other store ever meets it; a store's own address never asks (spec 11.8).
-      const entry = deps.live?.entry(store.id);
+      const entry = await deps.live?.entry(store.id);
       if (entry !== undefined && entry.token === host.token) {
         live = entry;
         liveOnly = true;

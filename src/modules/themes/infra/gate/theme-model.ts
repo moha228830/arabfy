@@ -26,6 +26,7 @@ export interface ThemeModel {
   readonly json: ReadonlyMap<string, JsonFile>;
 }
 
+// disposable-cache: a parse of one theme object, remade from the theme on a miss
 const cache = new WeakMap<GateTheme, ThemeModel>();
 
 function parseJson(text: string): JsonFile {

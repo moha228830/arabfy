@@ -19,7 +19,7 @@
 // Postgres rolls the open transaction back: nothing stays idle in transaction.
 import { createHash } from 'node:crypto';
 import pg from 'pg';
-import { connectionConfig, type DatabaseConfig } from '../../../../kernel/db/config.ts';
+import { directConnectionConfig, type DatabaseConfig } from '../../../../kernel/db/config.ts';
 import { AppError } from '../../../../kernel/errors.ts';
 
 export interface RenderSession {
@@ -49,12 +49,13 @@ interface Connection {
 }
 
 /** This thread's one kept connection, if any. */
+// disposable-cache: a pooled connection to Postgres kept by this thread; losing it means connecting again
 let kept: Connection | undefined;
 
 /** Everything that decides which database a connection reaches. */
 function connectionKey(config: DatabaseConfig): string {
   const env = process.env;
-  return JSON.stringify([config, env['PGHOST'], env['PGPORT'], env['PGDATABASE'], env['PGSSLMODE']]);
+  return JSON.stringify([config, env['PGHOST'], env['PGPORT'], env['PGHOST_DIRECT'], env['PGPORT_DIRECT'], env['PGDATABASE'], env['PGSSLMODE']]);
 }
 
 function discard(connection: Connection): Promise<void> {
@@ -65,8 +66,8 @@ function discard(connection: Connection): Promise<void> {
 
 function makeConnection(config: DatabaseConfig, key: string): Connection {
   const client = new pg.Client({
-    ...connectionConfig('arabfy_render', config),
-    // The role's own statement limit (kernel/db/config.ts, 2 s) is the second layer under the external kill timer.
+    ...directConnectionConfig('arabfy_render', config),
+    // The role's own statement limit (db/bootstrap.sql, 2 s) is the second layer under the external kill timer.
     // Named statements keep one plan for good: these queries are the same for every store (the
     // store is read from app.store_id at run time) and planning them costs as much as running them.
     options: '-c plan_cache_mode=force_generic_plan',
@@ -147,6 +148,7 @@ export async function openRenderSession(
 // Every statement here is a fixed text (values go in parameters), so the names stay few; the cap
 // is only a guard against a caller that builds text from data.
 const NAMED_STATEMENT_LIMIT = 200;
+// disposable-cache: names of statements prepared on this thread's connection, derived from the statement text; a miss only prepares again
 const statementNames = new Map<string, string>();
 
 function statementName(text: string): string | undefined {

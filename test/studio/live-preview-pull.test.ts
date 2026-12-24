@@ -2,7 +2,7 @@
 // a change costs one pull, a workshop that cannot list by hash is listed by size, and a workshop that fails the pull
 // costs the preview and never the build.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createLiveSnapshots } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPostgresLiveSnapshots } from '../../src/modules/themes/infra/postgres-live-snapshots.ts';
 import type { ExecOptions, ExecResult, WorkshopEntry } from '../../src/modules/studio/domain/workshop.ts';
 import { createRunnerKit, type RunnerKit } from './runner-kit.ts';
 import { ScriptedWorkshop } from '../support/workshop-double.ts';
@@ -45,7 +45,7 @@ describe('the cost of the live preview', () => {
   it('lists a quiet workshop again and again but copies the theme once for one change', async () => {
     const storeId = await kit.store('live-cost');
     const workshop = new CountingWorkshop('ws-cost');
-    const live = createLiveSnapshots();
+    const live = createPostgresLiveSnapshots({ db: kit.h.td.db });
     let before = { reads: 0, listings: 0 };
     let during = { reads: 0, listings: 0 };
     const engine = drivenEngine(async ({ workshop: ws }) => {
@@ -70,12 +70,12 @@ describe('the cost of the live preview', () => {
     const storeId = await kit.store('live-sizes');
     const workshop = new CountingWorkshop('ws-sizes');
     workshop.hashFails = true;
-    const live = createLiveSnapshots();
+    const live = createPostgresLiveSnapshots({ db: kit.h.td.db });
     let shown = false;
     const engine = drivenEngine(async ({ workshop: ws }) => {
       await sleep(300);
       await ws.writeFile(`${THEME_ROOT}/assets/theme.css`, 'body { color: blue; }\n');
-      shown = await until(async () => live.entry(storeId)?.current.files['assets/theme.css']?.includes('blue'), 10_000);
+      shown = await until(async () => (await live.entry(storeId))?.current.files['assets/theme.css']?.includes('blue'), 10_000);
       return undefined;
     });
     const { job } = await kit.claimed(storeId);
@@ -86,7 +86,7 @@ describe('the cost of the live preview', () => {
   it('never costs the build: a workshop whose listing and pull fail leaves the job succeeding and the failure in the log', async () => {
     const storeId = await kit.store('live-broken');
     const workshop = new CountingWorkshop('ws-broken');
-    const live = createLiveSnapshots();
+    const live = createPostgresLiveSnapshots({ db: kit.h.td.db });
     const engine = drivenEngine(async ({ workshop: ws }) => {
       workshop.hashFails = true;
       workshop.walkFails = true;
@@ -99,7 +99,7 @@ describe('the cost of the live preview', () => {
     const { job } = await kit.claimed(storeId);
     const result = await kit.runner(engine, { workshops: providerOf(workshop), livePreview: { sink: live, intervalMs: 100 } }).run({ storeId, jobId: job.id });
     expect(result.outcome).toBe('succeeded');
-    expect(live.entry(storeId)).toBeUndefined();
+    expect(await live.entry(storeId)).toBeUndefined();
     expect(kit.logs.some((line) => line.includes('runner.live_preview_failed'))).toBe(true);
   });
 });

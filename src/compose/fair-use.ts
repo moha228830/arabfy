@@ -54,6 +54,7 @@ export interface FairUse {
   stop(): Promise<void>;
 }
 
+// disposable-cache: one counter per database object; a second program on another database gets its own, and the counter only batches writes the table already holds
 const running = new WeakMap<Pick<Database, 'withStore'>, FairUse>();
 
 /** The one counter of this database's program, started on first use. */

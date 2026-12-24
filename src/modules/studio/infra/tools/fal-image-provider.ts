@@ -10,6 +10,7 @@
 // then fetched from fal's media domain WITHOUT the key, through the one guarded
 // fetch (kernel/http/fetch-guard.ts, SEC-5). No error message
 // carries the key, fal's body, or the text of a network error.
+import { createProviderCalls, ProviderCircuitOpenError, ProviderTimeoutError, type ProviderCalls } from '../../../../kernel/providers/provider-calls.ts';
 import { FetchGuardError, guardedFetch, type GuardedFetch, type GuardedResponse } from '../../../../kernel/http/fetch-guard.ts';
 import {
   ImageProviderError,
@@ -21,6 +22,7 @@ import {
 import type { ImageShape } from '../../domain/tools.ts';
 
 const DEFAULT_ENDPOINT = 'https://fal.run/fal-ai/flux/schnell';
+/** A picture takes seconds to draw: the provider's documented limit, longer than the 5 seconds of a mail. */
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_PROVIDER_JSON_BYTES = 256 * 1024;
 const DEFAULT_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -59,6 +61,8 @@ export interface FalImageProviderOptions {
   readonly costMicroUsd?: bigint;
   /** Injected in tests; defaults to the global. */
   readonly fetch?: typeof fetch;
+  /** The breaker and the metrics of the provider calls. Absent: a private set, with no metrics. */
+  readonly providers?: ProviderCalls;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -132,6 +136,11 @@ export function createFalImageProvider(options: FalImageProviderOptions): ImageP
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_IMAGE_BYTES;
   const fetchPicture = options.download ?? guardedFetch;
+  const client = (options.providers ?? createProviderCalls()).client('images', {
+    timeoutMs,
+    // A refused request or a bad key is ours to fix: only a provider that is down or too slow is unwell.
+    countsAsFailure: (error) => !(error instanceof ImageProviderError) || error.kind === 'unavailable' || error.kind === 'timeout',
+  });
 
   /** One fetch, with every failure of the network typed and none of its text kept. */
   async function request(url: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
@@ -161,37 +170,47 @@ export function createFalImageProvider(options: FalImageProviderOptions): ImageP
     return response.bytes;
   }
 
+  /** One picture: the request to the provider, then the download of what it made. */
+  async function draw(wanted: ProviderImageRequest, outputFormat: 'jpeg' | 'png', signal: AbortSignal): Promise<ProviderImage> {
+    const made = await request(
+      endpoint,
+      {
+        method: 'POST',
+        headers: { authorization: `Key ${options.apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          prompt: `${wanted.prompt.trim()}${NO_TEXT_SUFFIX}`,
+          image_size: SIZE_BY_SHAPE[wanted.shape],
+          num_inference_steps: 4,
+          num_images: 1,
+          enable_safety_checker: true,
+          output_format: outputFormat,
+        }),
+      },
+      signal,
+    );
+    if (!made.ok) {
+      await made.body?.cancel().catch(() => undefined);
+      throw statusError(made.status);
+    }
+    const address = pictureAddress(await boundedBytes(made, MAX_PROVIDER_JSON_BYTES, signal));
+
+    const picture = await download(address, signal);
+    if (picture.length === 0) throw new ImageProviderError('unknown', 'The image provider sent an empty picture.');
+    return { bytes: picture, costMicroUsd: options.costMicroUsd ?? DEFAULT_COST_MICRO_USD };
+  }
+
   return {
     formats: ['png', 'jpeg'],
     async generate(wanted: ProviderImageRequest, caller: AbortSignal): Promise<ProviderImage> {
       const outputFormat = OUTPUT_FORMAT[wanted.format];
       if (outputFormat === undefined) throw new ImageProviderError('bad_request', `The image provider cannot make ${wanted.format} pictures.`);
-      const signal = AbortSignal.any([caller, AbortSignal.timeout(timeoutMs)]);
-      const made = await request(
-        endpoint,
-        {
-          method: 'POST',
-          headers: { authorization: `Key ${options.apiKey}`, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            prompt: `${wanted.prompt.trim()}${NO_TEXT_SUFFIX}`,
-            image_size: SIZE_BY_SHAPE[wanted.shape],
-            num_inference_steps: 4,
-            num_images: 1,
-            enable_safety_checker: true,
-            output_format: outputFormat,
-          }),
-        },
-        signal,
-      );
-      if (!made.ok) {
-        await made.body?.cancel().catch(() => undefined);
-        throw statusError(made.status);
+      try {
+        return await client.call((signal) => draw(wanted, outputFormat, signal), { signal: caller });
+      } catch (error) {
+        if (error instanceof ProviderTimeoutError) throw new ImageProviderError('timeout', 'The image provider did not answer in time.', { retryable: true });
+        if (error instanceof ProviderCircuitOpenError) throw new ImageProviderError('unavailable', 'The image provider is failing: calls are paused for a minute.', { retryable: true });
+        throw error;
       }
-      const address = pictureAddress(await boundedBytes(made, MAX_PROVIDER_JSON_BYTES, signal));
-
-      const picture = await download(address, signal);
-      if (picture.length === 0) throw new ImageProviderError('unknown', 'The image provider sent an empty picture.');
-      return { bytes: picture, costMicroUsd: options.costMicroUsd ?? DEFAULT_COST_MICRO_USD };
     },
   };
 }

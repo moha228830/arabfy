@@ -1,7 +1,8 @@
 // A cart is one shopper's. The page cache is every shopper's (spec 11.6), so a page
 // rendered for a request that carries a cart with items is never stored in it and
 // never served from it; /cart is never kept. A request with no cart, or an empty
-// one, keeps using the cache.
+// one, is not served from it either (SCL-11: a request that carries a cart cookie is
+// private); a request with no cookie keeps using the cache.
 import { SHARED_PAGE_CACHE } from '../../src/kernel/http/shared-cache.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { badgeOf, seedShopWithProduct, Shopper, startCartHarness, type ShopWithProduct } from './cart-kit.ts';
@@ -56,14 +57,18 @@ describe('the page cache and the cart', () => {
     expect(h.calls.renders).toBe(before + PAGES.length);
   });
 
-  it('keeps using the cache for a request whose cookie names an empty cart or none at all', async () => {
+  it('a cookie that names an empty cart is answered by a render of its own, and a request with no cookie keeps using the cache', async () => {
     const other = await seedShopWithProduct(h, 'cartcache3');
     const stranger = new Shopper(h, other.subdomain, '__Host-cart=AAAAAAAAAAAAAAAAAAAAAA');
     expect(badgeOf(await stranger.get('/'))).toBe(0);
     const before = h.calls.renders;
     expect(badgeOf(await stranger.get('/'))).toBe(0);
-    expect(badgeOf(await new Shopper(h, other.subdomain).get('/'))).toBe(0);
-    expect(h.calls.renders).toBe(before);
+    expect(h.calls.renders).toBe(before + 1);
+    const plain = new Shopper(h, other.subdomain);
+    expect(badgeOf(await plain.get('/'))).toBe(0);
+    const rendered = h.calls.renders;
+    expect(badgeOf(await plain.get('/'))).toBe(0);
+    expect(h.calls.renders).toBe(rendered);
   });
 
   it('says a cart page is private and not to be stored, and renders it every time', async () => {

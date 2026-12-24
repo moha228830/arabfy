@@ -8,7 +8,9 @@ import { checkBindings, type ListenerPlan } from './kernel/http/binding.ts';
 import { type Indexing } from './kernel/http/indexing.ts';
 import { hasControl, isMailbox } from './kernel/mail/http-mail.ts';
 import { parseTrustProxy } from './kernel/http/trust-proxy.ts';
+import { parseKeyring, type Keyring } from './kernel/secrets/keyring.ts';
 import type { UrlConfig } from './kernel/http/urls.ts';
+import type { S3Settings } from './modules/media/index.ts';
 
 const port = z.coerce.number().int().min(0).max(65_535);
 const usd = z.coerce.number().positive().max(1_000_000);
@@ -75,6 +77,18 @@ const Env = z.object({
   SAMPLE_MEDIA: z.enum(['0', '1']).default('0'),
   /** The folder uploaded pictures and fonts are kept in (spec 4.1). Relative paths are from the working directory. */
   MEDIA_DIR: text.default('./var/media'),
+  /** Where pictures and fonts are kept: `disk` (MEDIA_DIR, one machine, development) or `s3` (an S3-compatible bucket every instance shares; spec 18.1). */
+  MEDIA_BACKEND: z.enum(['disk', 's3']).default('disk'),
+  /** With s3: the service's endpoint, e.g. https://<account>.r2.cloudflarestorage.com or http://minio:9000. */
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: text.default('auto'),
+  S3_BUCKET: text.optional(),
+  /** With s3: the access key id. */
+  S3_ACCESS_KEY_ID: text.optional(),
+  /** With s3: the secret key. Never logged. */
+  S3_SECRET_ACCESS_KEY: text.optional(),
+  /** `true` for MinIO (the bucket in the path); `false` for R2. */
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
   /** How mail leaves the program (identity, notifications and the stores' form notices all use it): `log` writes who it was for and delivers nothing; `http` posts to MAIL_URL. */
   MAIL_TRANSPORT: z.enum(['log', 'http']).default('log'),
   /** The provider's endpoint when MAIL_TRANSPORT=http: https, no user or password in it. */
@@ -83,6 +97,10 @@ const Env = z.object({
   MAIL_KEY: z.string().optional(),
   /** The one mailbox mail is sent from, for example no-reply@example.com: no name, no list. */
   MAIL_FROM: z.string().optional(),
+  /** The keys that seal the secrets stores give the platform (SEC-16), as `id:base64` pairs of 32-byte keys separated by commas, kept outside the database. Never logged. Several during a rotation. Needs SECRETS_ACTIVE_KEY_ID. */
+  SECRETS_KEYS: z.string().optional(),
+  /** The id, in SECRETS_KEYS, of the key that seals new values; the others only open older ones. */
+  SECRETS_ACTIVE_KEY_ID: z.string().optional(),
   /** `off` on the closed trial: every page answers noindex, nofollow and /robots.txt disallows all. */
   INDEXING: z.enum(['on', 'off']).default('on'),
   /** Off by default. Otherwise the reverse proxies' addresses or CIDRs, comma-separated; never "true" or a network of everyone. */
@@ -134,8 +152,10 @@ export interface AppConfig {
   /** Present only when the keys of the relay and the image provider are all given. */
   readonly studio: StudioConfig | undefined;
   readonly sampleMedia: boolean;
-  readonly mediaDir: string;
+  readonly media: MediaConfig;
   readonly mail: MailConfig;
+  /** The keys that seal stored secrets (stores' credentials, the admins' second step). Absent in production until SECRETS_KEYS is set. */
+  readonly secrets: Keyring | undefined;
   /** `off` keeps every page out of search engines (the closed trial). */
   readonly indexing: Indexing;
   /** The proxies whose X-Forwarded-For is believed, so request.ip is the client; undefined = none. */
@@ -154,6 +174,9 @@ function sourceSaltOf(env: z.infer<typeof Env>): string {
   if (env.NODE_ENV === 'production') throw new Error('invalid configuration: SOURCE_SALT is required in production (at least 16 characters)');
   return DEV_SOURCE_SALT;
 }
+
+/** Where the files of pictures live: a folder (development) or a bucket (the key pair stays in this object and out of logs). */
+export type MediaConfig = { readonly backend: 'disk'; readonly dir: string } | { readonly backend: 's3'; readonly s3: S3Settings };
 
 export type MailConfig = { readonly transport: 'log' } | { readonly transport: 'http'; readonly url: string; readonly key: string; readonly from: string };
 
@@ -178,6 +201,16 @@ function mailOf(env: z.infer<typeof Env>): MailConfig {
   if (key !== key.trim() || key.length > 4096 || hasControl(key)) throw invalid('MAIL_KEY', 'is not a plain token');
   if (!isMailbox(from)) throw invalid('MAIL_FROM', 'must be one plain mailbox');
   return { transport: 'http', url: parsed.href, key, from };
+}
+
+function mediaOf(env: z.infer<typeof Env>): MediaConfig {
+  if (env.MEDIA_BACKEND === 'disk') return { backend: 'disk', dir: env.MEDIA_DIR };
+  const { S3_ENDPOINT: endpoint, S3_BUCKET: bucket, S3_ACCESS_KEY_ID: accessKeyId, S3_SECRET_ACCESS_KEY: secretAccessKey } = env;
+  if (endpoint === undefined || bucket === undefined || accessKeyId === undefined || secretAccessKey === undefined) {
+    const missing = [['S3_ENDPOINT', endpoint], ['S3_BUCKET', bucket], ['S3_ACCESS_KEY_ID', accessKeyId], ['S3_SECRET_ACCESS_KEY', secretAccessKey]].filter(([, value]) => value === undefined).map(([name]) => name);
+    throw new Error(`invalid configuration: MEDIA_BACKEND=s3 needs ${missing.join(', ')}`);
+  }
+  return { backend: 's3', s3: { endpoint, region: env.S3_REGION, bucket, accessKeyId, secretAccessKey, forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true' } };
 }
 
 function workshopOf(env: z.infer<typeof Env>): WorkshopConfig {
@@ -209,6 +242,20 @@ function publicBaseOf(env: z.infer<typeof Env>, base: string): string {
     throw new Error('invalid configuration: WORKSHOP_PUBLIC_BASE_URL must not be a store host, the stores domain or the admin host');
   }
   return url.origin;
+}
+
+/** A development key is public knowledge, so production refuses to run on it: without SECRETS_KEYS it has none, and an admin cannot enrol. */
+const DEV_SECRETS_KEY = Buffer.from('arabfy-development-secrets-key-32').subarray(0, 32).toString('base64');
+
+function secretsOf(env: z.infer<typeof Env>): Keyring | undefined {
+  const { SECRETS_KEYS: keys, SECRETS_ACTIVE_KEY_ID: activeId } = env;
+  if (keys === undefined && activeId === undefined) return env.NODE_ENV === 'production' ? undefined : parseKeyring(`development:${DEV_SECRETS_KEY}`, 'development');
+  if (keys === undefined || activeId === undefined) throw new Error('invalid configuration: SECRETS_KEYS and SECRETS_ACTIVE_KEY_ID are given together or not at all');
+  try {
+    return parseKeyring(keys, activeId);
+  } catch (error) {
+    throw new Error(`invalid configuration: ${error instanceof Error ? error.message : 'secrets keys'}`, { cause: error });
+  }
 }
 
 function studioOf(env: z.infer<typeof Env>): StudioConfig | undefined {
@@ -268,8 +315,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     workshop: workshopOf(e),
     studio: studioOf(e),
     sampleMedia: e.SAMPLE_MEDIA === '1',
-    mediaDir: e.MEDIA_DIR,
+    media: mediaOf(e),
     mail: mailOf(e),
+    secrets: secretsOf(e),
     indexing: e.INDEXING,
     trustProxy: e.TRUST_PROXY,
     sourceSalt: sourceSaltOf(e),

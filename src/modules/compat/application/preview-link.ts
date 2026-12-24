@@ -42,6 +42,7 @@ export function createPreviewKeeper(studio: Pick<CompatStudio, 'previews' | 'pre
   };
 }
 
+// disposable-cache: one keeper per studio object of this process; it only serialises token issue and holds nothing the database lacks
 const keepers = new WeakMap<object, PreviewKeeper>();
 
 /** One keeper for each studio, so every route of a deployment shares it. */

@@ -4,12 +4,14 @@
 // and the relay and the tool door. Without the keys none of it exists; the merchant's page still
 // works and the routes it calls answer in the shapes of «not yet».
 import { randomUUID } from 'node:crypto';
+import { buffer } from 'node:stream/consumers';
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig, StudioConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Principal } from '../kernel/actor.ts';
 import type { Database } from '../kernel/db/index.ts';
 import type { RequestTelemetry } from '../kernel/http/request-telemetry.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { createPostgresAudit } from '../kernel/http/postgres-audit.ts';
 import type { CatalogService } from '../modules/catalog/index.ts';
 import type { StartDeps } from '../modules/compat/application/start-ports.ts';
@@ -60,6 +62,8 @@ export interface StudioInput {
   readonly presets: PresetLibrary;
   /** Told of every request the relay, the tool door and the gateway take. */
   readonly telemetry?: RequestTelemetry;
+  /** Every call to a provider (the model, the pictures, the sandboxes) goes through it: deadline, breaker, metric. */
+  readonly providers: ProviderCalls;
 }
 
 export interface ComposedStudio {
@@ -83,7 +87,7 @@ export interface ComposedStudio {
 
 export function composeStudio(input: StudioInput): ComposedStudio {
   const { config, studio, db } = input;
-  const workshops = composeWorkshops(config.workshop);
+  const workshops = composeWorkshops(config.workshop, input.providers);
   const uploads = createStudioUploads({ db, clock: systemClock, extractFactory: workshops.extract, ...(input.options?.extractRunner === undefined ? {} : { runner: input.options.extractRunner }) });
   const runtime = createStudioRuntime({
     studio,
@@ -111,12 +115,13 @@ export function composeStudio(input: StudioInput): ComposedStudio {
     data: { catalog: input.catalog, content: input.content, uploads: uploads.reader, pictures: createMediaPictures(input.media) },
     audit: toolAudit.audit,
     ...(input.telemetry === undefined ? {} : { telemetry: input.telemetry }),
+    providers: input.providers,
     // Pictures at 1080 wide at most: a look is small, and the media service answers a copy of that width (never larger than the original).
     media: {
       origin: mediaOrigin(config.urls),
       read: async (storeId, mediaId) => {
         const opened = await input.media.open(storeId, mediaId, { width: 1080 });
-        return opened === undefined ? undefined : { bytes: opened.bytes, contentType: opened.object.contentType };
+        return opened === undefined ? undefined : { bytes: new Uint8Array(await buffer(opened.stream)), contentType: opened.object.contentType };
       },
     },
     gatewayHost: config.workshop.provider === 'e2b' ? new URL(config.workshop.publicBaseUrl).hostname : undefined,

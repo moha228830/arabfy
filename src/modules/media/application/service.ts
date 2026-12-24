@@ -9,6 +9,7 @@
 // leave a stray blob but never a row without bytes; a failed blob write takes
 // its row back.
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { requireScope, type Actor } from '../../../kernel/actor.ts';
 import type { Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
@@ -43,7 +44,9 @@ export interface MediaPage {
 export interface OpenedMedia {
   /** The stored picture, even when the bytes are a resized copy of it. */
   readonly object: MediaObject;
-  readonly bytes: Uint8Array;
+  /** The file as it flows: a reply sends it with `size` as its length and never holds it whole. */
+  readonly stream: Readable;
+  readonly size: number;
   /** The ETag to send: the hash of the picture, and the width of the copy when it is one. */
   readonly etag: string;
 }
@@ -139,10 +142,10 @@ export function createMediaService(deps: MediaDeps): MediaService {
       const width = object.kind === 'image' && object.width !== undefined && object.height !== undefined ? variantWidth({ width: object.width, height: object.height }, size) : undefined;
       if (width !== undefined) {
         const copy = await variants.get({ storeId, sha256: object.sha256, contentType: object.contentType, width, original: () => deps.blobs.get(object.storageKey) });
-        return copy === undefined ? undefined : { object, bytes: copy, etag: `"${object.sha256}-${width}"` };
+        return copy === undefined ? undefined : { object, ...copy, etag: `"${object.sha256}-${width}"` };
       }
-      const bytes = await deps.blobs.get(object.storageKey);
-      return bytes === undefined ? undefined : { object, bytes, etag: `"${object.sha256}"` };
+      const file = await deps.blobs.stream(object.storageKey);
+      return file === undefined ? undefined : { object, ...file, etag: `"${object.sha256}"` };
     },
   };
 }

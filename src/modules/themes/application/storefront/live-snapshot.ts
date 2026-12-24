@@ -2,11 +2,11 @@
 // the merchant's preview address, as files that were never saved. A snapshot is NOT a theme version: nothing here is
 // written to `theme_versions`, nothing passes the gate, and the store's own address never asks this store.
 //
-// Where it lives: in this process's memory, one entry per store, because the trial runs one application process and
-// because a snapshot is worth nothing a minute after the job that made it. The entry is dropped by the runner when the
-// job ends in any way, and by itself when nobody has kept it alive for `ttlMs` (a worker that died cannot say it ended).
-// The next step for several processes is a table with the same two ports; no caller would change.
-import { createHash, randomBytes } from 'node:crypto';
+// This file is the contract: the entry, the two ports, and the name a snapshot gets from its content. Where entries live
+// is infra/postgres-live-snapshots.ts: a table, so the process that builds and the one that serves need not be the same
+// (spec 18.1, SCL-7). The entry is dropped by the runner when the job ends in any way, and by itself when nobody has kept
+// it alive for the time to live (a worker that died cannot say it ended).
+import { createHash } from 'node:crypto';
 import type { ThemeSource } from '../../domain/render-types.ts';
 import type { ThemeBinaries } from '../../domain/theme-binaries.ts';
 
@@ -34,32 +34,21 @@ export interface LiveEntry {
 
 /** What the runner writes. */
 export interface LiveSnapshotSink {
-  put(input: { readonly storeId: string; readonly jobId: string; readonly forVersions: readonly string[]; readonly files: ThemeSource; readonly binaries: ThemeBinaries }): void;
+  put(input: { readonly storeId: string; readonly jobId: string; readonly forVersions: readonly string[]; readonly files: ThemeSource; readonly binaries: ThemeBinaries }): Promise<void>;
   /** Says the job is still working and nothing changed, so the entry is not taken for a dead worker's. */
-  touch(storeId: string, jobId: string): void;
+  touch(storeId: string, jobId: string): Promise<void>;
   /** The job ended: only the entry of this job is dropped. */
-  clear(storeId: string, jobId: string): void;
+  clear(storeId: string, jobId: string): Promise<void>;
 }
 
 /** What the storefront and the editor read. */
 export interface LiveSnapshotReader {
-  entry(storeId: string): LiveEntry | undefined;
+  entry(storeId: string): Promise<LiveEntry | undefined>;
   /** Remembers that this snapshot rendered. */
-  markRendered(storeId: string, snapshotId: string): void;
+  markRendered(storeId: string, snapshotId: string): Promise<void>;
 }
 
 export type LiveSnapshots = LiveSnapshotSink & LiveSnapshotReader;
-
-export interface LiveSnapshotOptions {
-  /** An entry nobody touched for this long is gone. Default 60 s (the runner touches it every few seconds). */
-  readonly ttlMs?: number;
-  readonly now?: () => number;
-}
-
-interface Held {
-  entry: LiveEntry;
-  touchedAt: number;
-}
 
 function uuidOf(hash: Buffer): string {
   const hex = hash.toString('hex');
@@ -67,56 +56,9 @@ function uuidOf(hash: Buffer): string {
 }
 
 /** The same files and pictures of the same job always name the same snapshot. */
-function snapshotOf(jobId: string, files: ThemeSource, binaries: ThemeBinaries): LiveSnapshot {
+export function snapshotOf(jobId: string, files: ThemeSource, binaries: ThemeBinaries): LiveSnapshot {
   const hash = createHash('sha256').update('live\0').update(jobId);
   for (const path of Object.keys(files).toSorted()) hash.update('\0f\0').update(path).update('\0').update(files[path] ?? '');
   for (const path of Object.keys(binaries).toSorted()) hash.update('\0b\0').update(path).update('\0').update(binaries[path] ?? new Uint8Array());
   return { id: uuidOf(hash.digest()), files, binaries };
-}
-
-export function createLiveSnapshots(options: LiveSnapshotOptions = {}): LiveSnapshots {
-  const ttlMs = options.ttlMs ?? 60_000;
-  const now = options.now ?? Date.now;
-  const held = new Map<string, Held>();
-  let counter = 0;
-
-  function live(storeId: string): Held | undefined {
-    const found = held.get(storeId);
-    if (found === undefined) return undefined;
-    if (now() - found.touchedAt <= ttlMs) return found;
-    held.delete(storeId);
-    return undefined;
-  }
-
-  return {
-    put({ storeId, jobId, forVersions, files, binaries }) {
-      const snapshot = snapshotOf(jobId, files, binaries);
-      const found = live(storeId);
-      if (found?.entry.jobId === jobId) {
-        found.touchedAt = now();
-        if (found.entry.current.id === snapshot.id) return;
-        counter += 1;
-        found.entry = { ...found.entry, current: snapshot, seq: counter };
-        return;
-      }
-      counter += 1;
-      held.set(storeId, {
-        touchedAt: now(),
-        entry: { storeId, jobId, token: randomBytes(10).toString('hex'), forVersions: new Set(forVersions), current: snapshot, lastGood: undefined, seq: counter },
-      });
-    },
-    touch(storeId, jobId) {
-      const found = live(storeId);
-      if (found?.entry.jobId === jobId) found.touchedAt = now();
-    },
-    clear(storeId, jobId) {
-      if (held.get(storeId)?.entry.jobId === jobId) held.delete(storeId);
-    },
-    entry: (storeId) => live(storeId)?.entry,
-    markRendered(storeId, snapshotId) {
-      const found = live(storeId);
-      if (found === undefined || found.entry.current.id !== snapshotId || found.entry.lastGood?.id === snapshotId) return;
-      found.entry = { ...found.entry, lastGood: found.entry.current };
-    },
-  };
 }

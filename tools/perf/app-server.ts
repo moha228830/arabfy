@@ -40,14 +40,18 @@ const store = await admin.query<{ id: string }>('SELECT id FROM stores WHERE sub
 const storeId = store.rows[0]?.id ?? '';
 const registered = await services.identity.register({ email: `perf-${randomUUID().slice(0, 8)}@example.com`, password: 'correct horse battery', ip: '10.9.9.9' });
 await admin.query('UPDATE accounts SET email_confirmed_at = now() WHERE id = $1', [registered.accountId]);
-await admin.query("INSERT INTO store_members (store_id, account_id, role, created_at) VALUES ($1, $2, 'owner', now())", [storeId, registered.accountId]);
-const zoneId = randomUUID();
-await admin.query('INSERT INTO delivery_zones (store_id, id, name_en, fee_amount, active) VALUES ($1, $2, $3, $4, true)', [storeId, zoneId, 'Perf', '1000']);
-// The m1 seed gives the profile QAR and leaves the store row on its default currency; an order needs the two to agree.
-await admin.query("UPDATE stores SET currency = 'QAR' WHERE id = $1", [storeId]);
-const locationId = randomUUID();
-await admin.query("INSERT INTO locations (store_id, id, name, is_default, created_at) VALUES ($1, $2, 'Main', true, now())", [storeId, locationId]);
-await admin.query('INSERT INTO inventory_levels (store_id, variant_id, location_id, available) SELECT store_id, id, $2, 100000 FROM catalog_variants WHERE store_id = $1', [storeId, locationId]);
+await admin.query("INSERT INTO store_members (store_id, account_id, role, created_at) VALUES ($1, $2, 'owner', now()) ON CONFLICT DO NOTHING", [storeId, registered.accountId]);
+// A second program on the same database (scale-out.ts) finds the zone, the location and the stock the first one made.
+const existingZone = await admin.query<{ id: string }>("SELECT id FROM delivery_zones WHERE store_id = $1 AND name_en = 'Perf'", [storeId]);
+const zoneId = existingZone.rows[0]?.id ?? randomUUID();
+if (existingZone.rows.length === 0) {
+  await admin.query('INSERT INTO delivery_zones (store_id, id, name_en, fee_amount, active) VALUES ($1, $2, $3, $4, true)', [storeId, zoneId, 'Perf', '1000']);
+  // The m1 seed gives the profile QAR and leaves the store row on its default currency; an order needs the two to agree.
+  await admin.query("UPDATE stores SET currency = 'QAR' WHERE id = $1", [storeId]);
+  const locationId = randomUUID();
+  await admin.query("INSERT INTO locations (store_id, id, name, is_default, created_at) VALUES ($1, $2, 'Main', true, now())", [storeId, locationId]);
+  await admin.query('INSERT INTO inventory_levels (store_id, variant_id, location_id, available) SELECT store_id, id, $2, 100000 FROM catalog_variants WHERE store_id = $1', [storeId, locationId]);
+}
 const variants = await admin.query<{ id: string }>('SELECT v.id FROM catalog_variants v WHERE v.store_id = $1 AND v.position = 1 ORDER BY v.sku', [storeId]);
 await admin.end();
 

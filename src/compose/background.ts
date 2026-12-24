@@ -9,19 +9,19 @@
 // A timer never overlaps itself: the next wait starts after the run ends. `stop` clears the timers and
 // waits for the run in flight, so the database is not closed under it. A process whose role is `web` starts none.
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { runsJobs, type AppConfig } from '../config.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createDispatcher, type Dispatcher } from '../kernel/events/index.ts';
 import { createJobLeases, type JobLeases } from '../kernel/job-leases.ts';
 import { createRetention, type Retention } from '../modules/admin/index.ts';
-import { createDiskFileEraser } from '../modules/admin/infra/disk-file-eraser.ts';
+import { createStoreFileEraser } from '../modules/admin/infra/store-file-eraser.ts';
 import { createPostgresPurge } from '../modules/admin/infra/postgres-purge.ts';
 import { createFunnelConsumer } from '../modules/metrics/index.ts';
 import { createPostgresFunnelRecorder, insertFunnelEvent } from '../modules/metrics/infra/postgres-funnel.ts';
 import type { FunnelRecorder } from '../modules/metrics/index.ts';
 import type { Mailer } from '../modules/notifications/index.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { composeMail } from './mail.ts';
 import { createPostgresNotifications, type Notifications } from '../modules/notifications/infra/create-notifications.ts';
 import { createBuildSuccessCheck } from '../modules/studio/infra/health/postgres-build-success.ts';
@@ -30,6 +30,7 @@ import type { OrdersService } from '../modules/orders/index.ts';
 import type { StoresService } from '../modules/stores/index.ts';
 import { safeError } from '../kernel/redact.ts';
 import { logLine } from './log.ts';
+import { createMediaStorage } from './media-storage.ts';
 
 /** How often each background job runs, in milliseconds. A test gives short ones; the program uses the defaults. */
 export interface BackgroundIntervals {
@@ -43,11 +44,15 @@ export interface BackgroundIntervals {
   readonly retentionMs: number;
   /** The build success check (spec 18, BLD-13): the rate of the newest real jobs, and its alert. */
   readonly buildSuccessMs: number;
+  /** The sweep of live preview snapshots nobody keeps alive (SCL-7). */
+  readonly liveSweepMs: number;
+  /** The sweep of the kept answers of requests that carried an Idempotency-Key, once they have expired (SCL-16). */
+  readonly idempotencySweepMs: number;
   /** The wait before the first retention pass after start. */
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, buildSuccessMs: 60_000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -68,14 +73,20 @@ export interface BackgroundInput {
   readonly stores: Pick<StoresService, 'deleteClosedStores'>;
   readonly orders: Pick<OrdersService, 'expireDue'>;
   readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'>;
+  /** The live preview snapshots, which the sweep clears of what a dead worker left. */
+  readonly live: { sweep(): Promise<number> };
+  /** The kept answers of idempotent requests, which the sweep clears once they have expired. Absent: nothing is swept. */
+  readonly idempotency?: { sweep(): Promise<number> } | undefined;
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
   /** Told how each run of a job ended (spec 18.1: the job metrics). */
-  readonly jobRun?: ((job: string, result: 'ok' | 'failed') => void) | undefined;
+  readonly jobRun?: ((job: string, result: 'ok' | 'failed', intervalSeconds: number) => void) | undefined;
+  /** Every call to an outside provider goes through it (spec 18.1). */
+  readonly providers: ProviderCalls;
 }
 
 /** The mail leaves the way the settings say (MAIL_TRANSPORT): see compose/mail.ts. */
-export function notificationMailer(config: AppConfig): Mailer {
-  return composeMail(config.mail, logLine).notifications;
+export function notificationMailer(config: AppConfig, providers: ProviderCalls): Mailer {
+  return composeMail(config.mail, logLine, providers).notifications;
 }
 
 interface Repeating {
@@ -101,10 +112,10 @@ function repeating(leases: JobLeases, name: string, task: () => Promise<unknown>
       inFlight = leases.runLeased(name, everyMs, task).then(
         (ran) => {
           // A tick another worker holds the lease for is not a run of this one.
-          if (ran) jobRun?.(name, 'ok');
+          if (ran) jobRun?.(name, 'ok', everyMs / 1000);
         },
         (error: unknown) => {
-          jobRun?.(name, 'failed');
+          jobRun?.(name, 'failed', everyMs / 1000);
           logLine(`${name}.failed`, failureFields(error));
         },
       );
@@ -128,7 +139,7 @@ function repeating(leases: JobLeases, name: string, task: () => Promise<unknown>
 export function composeBackground(input: BackgroundInput): Background {
   const { config, db, clock } = input;
   const intervals = { ...DEFAULT_INTERVALS, ...input.intervals };
-  const notifications = createPostgresNotifications({ db, mailer: notificationMailer(config), clock, log: logLine });
+  const notifications = createPostgresNotifications({ db, mailer: notificationMailer(config, input.providers), clock, log: logLine });
   const dispatcher = createDispatcher({ db, clock });
   dispatcher.register(notifications.consumer);
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
@@ -136,15 +147,18 @@ export function composeBackground(input: BackgroundInput): Background {
   const retention = createRetention({
     stores: input.stores,
     purge: createPostgresPurge(db),
-    files: createDiskFileEraser({ blobRoot: config.mediaDir, derivativeRoot: join(config.mediaDir, 'derived') }),
+    files: createStoreFileEraser(createMediaStorage(config.media)),
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
+  const { idempotency } = input;
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
     repeating(leases, 'notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs, input.jobRun),
     repeating(leases, 'expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs, input.jobRun),
     repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
+    repeating(leases, 'live_sweep', () => input.live.sweep(), intervals.liveSweepMs, intervals.liveSweepMs, input.jobRun),
+    ...(idempotency === undefined ? [] : [repeating(leases, 'idempotency_sweep', () => idempotency.sweep(), intervals.idempotencySweepMs, intervals.idempotencySweepMs, input.jobRun)]),
     repeating(leases, 'retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
     repeating(leases, 'carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
   ];

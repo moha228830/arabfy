@@ -3,6 +3,7 @@
 // (through index.ts); tests build their own with createDatabase.
 import { createDatabase, type Database, type ResolvedStore, type Tx } from './database.ts';
 
+// disposable-cache: a pool of connections to Postgres, opened on first use; losing it means opening another
 let current: Database | undefined;
 
 function defaultDatabase(): Database {
