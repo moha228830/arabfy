@@ -223,8 +223,8 @@ export function createStudioRuntime(input: StudioRuntimeInput): StudioRuntime {
     ...(input.live === undefined
       ? {}
       : {
-          live: (storeId: string) => {
-            const entry = input.live?.entry(storeId);
+          live: async (storeId: string) => {
+            const entry = await input.live?.entry(storeId);
             return entry === undefined ? undefined : { token: entry.token, seq: entry.seq };
           },
         }),

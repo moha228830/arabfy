@@ -41,8 +41,9 @@ describe('the expiry timer', () => {
         },
       },
       checkout: { sweepIdleCarts: () => Promise.resolve({ stores: 0, carts: 0 }) },
+      live: { sweep: () => Promise.resolve(0) },
       // Only the expiry runs here; the others are an hour away.
-      intervals: { expireMs: 30, dispatchMs: HOUR_MS, workerMs: HOUR_MS, buildSuccessMs: HOUR_MS, retentionMs: HOUR_MS, retentionFirstMs: HOUR_MS },
+      intervals: { expireMs: 30, dispatchMs: HOUR_MS, workerMs: HOUR_MS, buildSuccessMs: HOUR_MS, liveSweepMs: HOUR_MS, retentionMs: HOUR_MS, retentionFirstMs: HOUR_MS },
     });
     background.begin();
 

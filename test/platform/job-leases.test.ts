@@ -94,7 +94,8 @@ function counted(): { calls: () => number; input: BackgroundInput } {
       },
     },
     checkout: { sweepIdleCarts: () => Promise.resolve({ stores: 0, carts: 0 }) },
-    intervals: { dispatchMs: SLOW, workerMs: SLOW, expireMs: 500, buildSuccessMs: SLOW, retentionMs: SLOW, retentionFirstMs: SLOW },
+    live: { sweep: () => Promise.resolve(0) },
+    intervals: { dispatchMs: SLOW, workerMs: SLOW, expireMs: 500, buildSuccessMs: SLOW, liveSweepMs: SLOW, retentionMs: SLOW, retentionFirstMs: SLOW },
   };
   return { calls: () => calls, input };
 }
@@ -164,7 +165,7 @@ describe('the role decides what a process starts', () => {
         "INSERT INTO outbox_events (store_id, id, type, entity_type, entity_id, entity_version, payload, created_at, next_attempt_at) VALUES ($1, $2, 'store.created', 'store', $1, 1, '{}', now(), now())",
         [store, id],
       );
-    const background = { dispatchMs: 40, workerMs: SLOW, expireMs: SLOW, buildSuccessMs: SLOW, retentionMs: SLOW, retentionFirstMs: SLOW };
+    const background = { dispatchMs: 40, workerMs: SLOW, expireMs: SLOW, buildSuccessMs: SLOW, liveSweepMs: SLOW, retentionMs: SLOW, retentionFirstMs: SLOW };
     const boot = (role: string): Promise<Application> => startApplication(loadConfig({ APP_PORT: '0', STOREFRONT_PORT: '0', ARABFY_ROLE: role }), { background });
     const done = async (id: string): Promise<boolean> => (await td.admin.query('SELECT done_at FROM outbox_events WHERE id = $1', [id])).rows[0]?.done_at !== null;
 

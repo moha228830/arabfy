@@ -3,7 +3,8 @@
 // database reading the same live snapshots the runner writes.
 import type { BuildEngine, EngineOutcome, EngineRunInput } from '../../src/modules/studio/domain/engine.ts';
 import type { Workshop, WorkshopProvider } from '../../src/modules/studio/domain/workshop.ts';
-import { createLiveSnapshots, type LiveSnapshots } from '../../src/modules/themes/application/storefront/index.ts';
+import type { LiveSnapshots } from '../../src/modules/themes/application/storefront/index.ts';
+import { createPostgresLiveSnapshots } from '../../src/modules/themes/infra/postgres-live-snapshots.ts';
 import { createRunnerKit, type RunnerKit } from '../studio/runner-kit.ts';
 import { ScriptedWorkshop } from '../support/workshop-double.ts';
 import { seedStore, seedVersion, type SeededStore } from './db-seed.ts';
@@ -56,7 +57,7 @@ export interface LiveRig {
 
 export async function startLiveRig(): Promise<LiveRig> {
   const kit = await createRunnerKit();
-  const live = createLiveSnapshots();
+  const live = createPostgresLiveSnapshots({ db: kit.h.td.db });
   const h = await startHarness({ database: kit.h.td, live });
   return {
     kit,

@@ -181,7 +181,7 @@ export async function runJob(address: JobAddress, deps: RunnerDeps): Promise<Run
     return await endAfterError(deps, address, controller.signal);
   } finally {
     // Every way out of the run: the snapshot goes with it (spec 11.8).
-    preview?.stop();
+    await preview?.stop();
     lease.stop();
     unregister();
     await workshop?.kill().catch((error: unknown) => deps.log(`runner.kill_failed job=${jobId} ${error instanceof Error ? error.message : String(error)}`));

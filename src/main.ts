@@ -73,7 +73,7 @@ import { panelPage } from './modules/compat/http/panel-page.ts';
 import { mediaOrigin } from './kernel/http/urls.ts';
 import { composeStudio, type StudioOptions } from './compose/studio-app.ts';
 import { createGateRenderPool, createRenderPool } from './modules/themes/infra/render/index.ts';
-import { createLiveSnapshots } from './modules/themes/index.ts';
+import { createPostgresLiveSnapshots } from './modules/themes/infra/postgres-live-snapshots.ts';
 import { loadPresets } from './modules/themes/infra/presets/folder-presets.ts';
 import { THEMES_DIR } from './modules/themes/infra/starters/folder-catalog.ts';
 import { createPlatformFonts, PLATFORM_FONTS_DIR } from './modules/themes/infra/fonts/platform-fonts.ts';
@@ -143,9 +143,12 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
   const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: checkoutHold, clock: systemClock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
+  // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
+  // It lives in a table, so any instance may build and any may show it (SCL-7).
+  const live = createPostgresLiveSnapshots({ db });
   // What runs on timers once the doors are open: the outbox dispatcher and its consumers, the mail worker, the expiry of
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
-  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, intervals: options.background, jobRun: observe.metrics.jobRun });
+  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun });
   const m7 = composeM7({ config, db, services, background });
   const media = createMediaService({
     repository: mediaRepository,
@@ -155,8 +158,6 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     clock: systemClock,
   });
 
-  // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
-  const live = createLiveSnapshots();
   // The presets are read and checked once, here: a broken one stops the start, never a render.
   const presets = await loadPresets({ themesDir: THEMES_DIR });
   // The studio exists only when its keys are given: the worker, the ready themes' start, the attached files, the relay and the tool door.

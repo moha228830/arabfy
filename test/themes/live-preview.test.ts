@@ -64,7 +64,7 @@ describe('the live preview of a running build', () => {
 
     // A snapshot that cannot be drawn does not replace the one that could.
     toBroken.release();
-    await until(async () => (rig.live.entry(store.id)?.current.files['layout/theme.liquid']?.includes('snap-broken') === true ? true : undefined), 10_000);
+    await until(async () => ((await rig.live.entry(store.id))?.current.files['layout/theme.liquid']?.includes('snap-broken') === true ? true : undefined), 10_000);
     const kept = await page();
     expect(kept).toContain('data-version="snap-one"');
     expect(kept).not.toContain('snap-broken');
@@ -83,7 +83,7 @@ describe('the live preview of a running build', () => {
     finish.release();
     const result = await run;
     expect(result.outcome).toBe('succeeded');
-    expect(rig.live.entry(store.id)).toBeUndefined();
+    expect(await rig.live.entry(store.id)).toBeUndefined();
     const after = await page();
     expect(after).toContain('data-version="v0"');
     expect(after).not.toContain('يُبنى الآن');
@@ -105,7 +105,7 @@ describe('the live preview of a running build', () => {
     const { job } = await rig.kit.claimed(store.id);
     const run = runner.run({ storeId: store.id, jobId: job.id });
     await written.open;
-    const entry = await until(async () => rig.live.entry(store.id), 10_000);
+    const entry = await until(async () => await rig.live.entry(store.id), 10_000);
     const shown = await until(async () => {
       const response = await rig.h.get(store.host(entry.token), '/');
       return response.body.includes('data-version="first-build"') ? response.body : undefined;
@@ -114,7 +114,7 @@ describe('the live preview of a running build', () => {
     finish.release();
     await run;
     // The build ended without a version: the address of the build is no address any more.
-    expect(rig.live.entry(store.id)).toBeUndefined();
+    expect(await rig.live.entry(store.id)).toBeUndefined();
     expect((await rig.h.get(store.host(entry.token), '/')).statusCode).toBe(404);
   });
 });

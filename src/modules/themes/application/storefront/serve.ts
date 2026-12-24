@@ -244,7 +244,7 @@ async function renderPage(deps: StorefrontDeps, target: Target, request: PageReq
   for (const snapshot of liveCandidates(target.live)) {
     const drawn = await draw(snapshot.id, snapshot.files, true);
     if ('kind' in drawn) {
-      deps.live?.markRendered(target.storeId, snapshot.id);
+      await deps.live?.markRendered(target.storeId, snapshot.id);
       return drawn;
     }
     if (failureKind(drawn.failed) === 'unavailable') return engineResponse('unavailable', true, RETRY_AFTER_SECONDS);

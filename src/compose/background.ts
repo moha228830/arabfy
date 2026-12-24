@@ -43,11 +43,13 @@ export interface BackgroundIntervals {
   readonly retentionMs: number;
   /** The build success check (spec 18, BLD-13): the rate of the newest real jobs, and its alert. */
   readonly buildSuccessMs: number;
+  /** The sweep of live preview snapshots nobody keeps alive (SCL-7). */
+  readonly liveSweepMs: number;
   /** The wait before the first retention pass after start. */
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, buildSuccessMs: 60_000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -68,6 +70,8 @@ export interface BackgroundInput {
   readonly stores: Pick<StoresService, 'deleteClosedStores'>;
   readonly orders: Pick<OrdersService, 'expireDue'>;
   readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'>;
+  /** The live preview snapshots, which the sweep clears of what a dead worker left. */
+  readonly live: { sweep(): Promise<number> };
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
   /** Told how each run of a job ended (spec 18.1: the job metrics). */
   readonly jobRun?: ((job: string, result: 'ok' | 'failed') => void) | undefined;
@@ -145,6 +149,7 @@ export function composeBackground(input: BackgroundInput): Background {
     repeating(leases, 'notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs, input.jobRun),
     repeating(leases, 'expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs, input.jobRun),
     repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
+    repeating(leases, 'live_sweep', () => input.live.sweep(), intervals.liveSweepMs, intervals.liveSweepMs, input.jobRun),
     repeating(leases, 'retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
     repeating(leases, 'carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
   ];
