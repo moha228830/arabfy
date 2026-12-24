@@ -20,9 +20,13 @@ const open = async (pool: RenderPool): Promise<RenderPool> => {
   return pool;
 };
 
-/** A template whose render takes about `ms` here, found by growing a loop; null when it never got that slow. */
+/**
+ * A template whose render takes about `ms` here, found by growing a loop; null when it never got that slow. It is timed
+ * without the cooperative limit, as the shopper's pool below renders it: checking that limit slows a render, so a loop
+ * timed with it on can finish under the shopper's 2 s once the check is off, and the test would prove nothing.
+ */
 async function loopTakingAbout(ms: number): Promise<{ readonly body: string; readonly took: number } | undefined> {
-  const probe = await open(createRenderPool({ size: 1, dataModule: FAKE, renderTimeoutMs: 20_000, liquidLimits: { renderLimit: 20_000 } }));
+  const probe = await open(createRenderPool({ size: 1, dataModule: FAKE, renderTimeoutMs: 20_000, liquidLimits: NO_COOPERATIVE_LIMITS }));
   for (let n = 20_000; n <= 20_000_000; n *= 2) {
     const body = `{% for i in (1..${String(n)}) %}{% endfor %}`;
     const started = performance.now();
