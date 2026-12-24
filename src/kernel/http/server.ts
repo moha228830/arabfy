@@ -10,8 +10,7 @@
 //       { kind: 'store', scope: 'read_products', storeParam: 'storeId' },
 //       ({ actor, request }) => listProducts(actor, parseInput(query, request.query)));
 //   });
-import { randomUUID } from 'node:crypto';
-import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import { auditActorOf } from '../actor.ts';
 import { AppError } from '../errors.ts';
 import type { AdminSessionGuard } from './admin-session.ts';
@@ -19,7 +18,7 @@ import type { AuditLog } from './audit.ts';
 import type { SessionAuthenticator, StoreActorResolver } from './auth.ts';
 import { audited, authenticate, identities, type AuthDeps, type Identity } from './auth-hook.ts';
 import { installErrorHandling, type NotFoundPageFor } from './error-handler.ts';
-import { redactingLogger } from './log-options.ts';
+import { buildServer } from './build-server.ts';
 import type { MessageCatalog } from './messages.ts';
 import {
   RouteRegistry,
@@ -33,7 +32,8 @@ import {
   type StoreCall,
   type StoreHandler,
 } from './routes.ts';
-import { acceptableRequestId, installSecurityHeaders } from './security-headers.ts';
+import type { RequestTelemetry } from './request-telemetry.ts';
+import { installSecurityHeaders } from './security-headers.ts';
 
 export interface HttpServerOptions {
   readonly authenticator: SessionAuthenticator;
@@ -49,6 +49,8 @@ export interface HttpServerOptions {
   readonly trustProxy?: readonly string[];
   /** The page an unmatched request is answered with, where there is one for it (the platform host's 404 page). */
   readonly notFoundPage?: NotFoundPageFor;
+  /** Told of every request as it starts and ends (the request line, the metrics). */
+  readonly telemetry?: RequestTelemetry;
 }
 
 export interface HttpServer {
@@ -93,14 +95,13 @@ function auditOutcome(status: number): 'ok' | 'denied' | 'failed' {
 
 export function createHttpServer(options: HttpServerOptions): HttpServer {
   const registry = new RouteRegistry();
-  const app = Fastify({
-    logger: redactingLogger(options.logger),
-    bodyLimit: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT,
-    requestIdHeader: false,
-    genReqId: (req) => acceptableRequestId(req.headers['x-request-id']) ?? randomUUID(),
+  const app = buildServer({
+    listener: 'app',
+    logger: options.logger,
+    bodyLimitBytes: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT,
     exposeHeadRoutes: false,
-    // Fastify takes a list as the exact proxies to believe; absent it is false.
-    trustProxy: options.trustProxy === undefined ? false : [...options.trustProxy],
+    ...(options.trustProxy === undefined ? {} : { trustProxy: options.trustProxy }),
+    ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
   });
 
   // The guard of the rule: a route the registry does not know is not allowed to exist.
@@ -111,10 +112,6 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
         throw new Error(`route ${method} ${routeOptions.url} has no declaration: add it through server.register (who may call it, and for a store route its store param)`);
       }
     }
-  });
-  app.addHook('onRequest', (request, reply, done) => {
-    reply.header('x-request-id', request.id);
-    done();
   });
   installSecurityHeaders(app);
   installErrorHandling(app, options.messages, options.notFoundPage);

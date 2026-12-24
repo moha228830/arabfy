@@ -9,6 +9,7 @@ import type { AppConfig, StudioConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Principal } from '../kernel/actor.ts';
 import type { Database } from '../kernel/db/index.ts';
+import type { RequestTelemetry } from '../kernel/http/request-telemetry.ts';
 import { createPostgresAudit } from '../kernel/http/postgres-audit.ts';
 import type { CatalogService } from '../modules/catalog/index.ts';
 import type { StartDeps } from '../modules/compat/application/start-ports.ts';
@@ -57,6 +58,8 @@ export interface StudioInput {
   readonly live?: LiveSnapshots;
   /** The presets of the base theme: the ready themes a new store is offered. */
   readonly presets: PresetLibrary;
+  /** Told of every request the relay, the tool door and the gateway take. */
+  readonly telemetry?: RequestTelemetry;
 }
 
 export interface ComposedStudio {
@@ -107,6 +110,7 @@ export function composeStudio(input: StudioInput): ComposedStudio {
   const servers = studioServers(studio, db, input.renderer, {
     data: { catalog: input.catalog, content: input.content, uploads: uploads.reader, pictures: createMediaPictures(input.media) },
     audit: toolAudit.audit,
+    ...(input.telemetry === undefined ? {} : { telemetry: input.telemetry }),
     // Pictures at 1080 wide at most: a look is small, and the media service answers a copy of that width (never larger than the original).
     media: {
       origin: mediaOrigin(config.urls),

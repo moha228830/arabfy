@@ -18,6 +18,7 @@ import { healthRoutes } from './compose/health.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
 import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
+import { composeObservability } from './compose/observability.ts';
 import { composePanelHome } from './compose/panel-home.ts';
 import { composeThemeEditor } from './compose/theme-editor.ts';
 import { THEME_EDITOR_MESSAGES } from './modules/themes/http/theme-editor-messages.ts';
@@ -113,7 +114,9 @@ export interface Application {
 }
 
 export async function startApplication(config: AppConfig, options: ApplicationOptions = {}): Promise<Application> {
-  const db = createDatabase();
+  const observe = composeObservability(config);
+  const db = createDatabase({}, observe.metrics.pools);
+  observe.readDatabase(db, systemClock);
   const renderer = createRenderPool();
   // The theme gate renders with a pool of its own and a gate's time limits: a busy server must not fail a valid save, nor a long gate render hold a shopper's page up.
   const gateRenderer = createGateRenderPool();
@@ -134,7 +137,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
   // What runs on timers once the doors are open: the outbox dispatcher and its consumers, the mail worker, the expiry of
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
-  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, intervals: options.background });
+  const background = composeBackground({ config, db, clock: systemClock, stores: services.stores, orders, checkout, intervals: options.background, jobRun: observe.metrics.jobRun });
   const m7 = composeM7({ config, db, services, background });
   const media = createMediaService({
     repository: mediaRepository,
@@ -152,7 +155,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const studio =
     config.studio === undefined
       ? undefined
-      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets });
+      : composeStudio({ config, studio: config.studio, db, renderer: gateRenderer, catalog, content, media, authenticator: services.identity.authenticator, options: options.studio, funnel: background.funnel, live, presets, telemetry: observe.telemetry });
 
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
@@ -162,6 +165,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
     // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
     notFoundPage: platformNotFound(config.urls),
+    telemetry: observe.telemetry,
     messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
@@ -188,7 +192,8 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache }),
+    metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,
     'workshop-gateway': studio?.gateway,

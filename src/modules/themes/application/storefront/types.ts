@@ -20,6 +20,8 @@ export interface StorefrontDeps {
   readonly policies?: PolicyPageSource;
   /** Rendered store pages (spec 11.6). Without one every request renders. */
   readonly cache?: PageCache;
+  /** Told whether a cacheable page was in the cache (spec 18.1): the hit rate is what tells a cache that works from one that does not. */
+  readonly onPageCache?: (result: 'hit' | 'miss') => void;
   readonly log: StorefrontLog;
   /** What a running build job has pulled out of its workshop (spec 11.8): shown on a preview address only, never on a store's own. */
   readonly live?: LiveSnapshotReader;

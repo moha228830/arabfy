@@ -16,18 +16,23 @@ export interface Readiness {
   readonly checks: { readonly database: 'ok' | 'down'; readonly outbox: 'ok' | 'late' | 'unknown' };
 }
 
-export async function readiness(db: Pick<Database, 'withPlatform'>, clock: Clock): Promise<Readiness> {
+/** Seconds the oldest event not yet delivered has waited; 0 when none waits. Fails when the database does not answer in time. */
+export async function oldestOutboxAgeSeconds(db: Pick<Database, 'withPlatform'>, clock: Clock): Promise<number> {
   const now = clock.now();
+  return Promise.race([
+    db.withPlatform(async (tx) => {
+      const r = await sql<{ age: number | null }>`
+        SELECT extract(epoch FROM (${now}::timestamptz - min(created_at)))::float8 AS age
+          FROM outbox_events WHERE done_at IS NULL AND dead_at IS NULL`.execute(tx);
+      return r.rows[0]?.age ?? 0;
+    }),
+    new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('database wait')), DATABASE_WAIT_MS).unref()),
+  ]);
+}
+
+export async function readiness(db: Pick<Database, 'withPlatform'>, clock: Clock): Promise<Readiness> {
   try {
-    const age = await Promise.race([
-      db.withPlatform(async (tx) => {
-        const r = await sql<{ age: number | null }>`
-          SELECT extract(epoch FROM (${now}::timestamptz - min(created_at)))::float8 AS age
-            FROM outbox_events WHERE done_at IS NULL AND dead_at IS NULL`.execute(tx);
-        return r.rows[0]?.age ?? 0;
-      }),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('database wait')), DATABASE_WAIT_MS).unref()),
-    ]);
+    const age = await oldestOutboxAgeSeconds(db, clock);
     const late = age > OUTBOX_MAX_AGE_SECONDS;
     return { status: late ? 'not_ready' : 'ready', checks: { database: 'ok', outbox: late ? 'late' : 'ok' } };
   } catch {

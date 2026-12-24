@@ -20,7 +20,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { AppError } from '../errors.ts';
+import { noteRequestStore } from '../request-scope.ts';
 import { connectionConfig, type DatabaseConfig } from './config.ts';
+import { observePool, type PoolObserver } from './pool-observer.ts';
 import type { DbRole } from './roles.ts';
 
 /** Tables are described by the modules that own them; the kernel knows none. */
@@ -74,7 +76,7 @@ function normaliseStoreId(storeId: string): string {
   return id;
 }
 
-export function createDatabase(config: DatabaseConfig = {}): Database {
+export function createDatabase(config: DatabaseConfig = {}, observer?: PoolObserver): Database {
   const owner = Symbol('arabfy.database');
   const connections = new Map<DbRole, Kysely<TenantTables>>();
 
@@ -85,7 +87,7 @@ export function createDatabase(config: DatabaseConfig = {}): Database {
     const pool = new pg.Pool({ ...connectionConfig(role, config), max: config.poolMax ?? 10 });
     // An idle connection that dies must not crash the process; the pool drops it.
     pool.on('error', () => undefined);
-    const created = new Kysely<TenantTables>({ dialect: new PostgresDialect({ pool }) });
+    const created = new Kysely<TenantTables>({ dialect: new PostgresDialect({ pool: observer === undefined ? pool : observePool(pool, role, observer) }) });
     connections.set(role, created);
     return created;
   }
@@ -100,6 +102,7 @@ export function createDatabase(config: DatabaseConfig = {}): Database {
   return {
     async withStore(storeId, fn) {
       const id = normaliseStoreId(storeId);
+      noteRequestStore(id);
       const running = context.getStore();
       if (running !== undefined) {
         if (running.kind === 'store' && running.owner === owner && running.storeId === id) return fn(running.tx);

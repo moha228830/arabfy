@@ -3,7 +3,8 @@
 // (every route there is declared). So the plugin runs on a private instance and these two declared public
 // routes hand the request to it and return its answer unchanged, headers and all; the plugin itself says
 // which host and which paths answer, so what a store host or an odd path gets is its own 404.
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { buildServer } from '../kernel/http/build-server.ts';
 import type { RoutePlugin } from '../kernel/http/routes.ts';
 import type { UrlConfig } from '../kernel/http/urls.ts';
 import { legalRoutes } from '../modules/policies/http/legal-routes.ts';
@@ -11,7 +12,7 @@ import { legalRoutes } from '../modules/policies/http/legal-routes.ts';
 const COPIED = ['content-type', 'content-language', 'vary', 'cache-control', 'content-security-policy', 'x-content-type-options'] as const;
 
 export function legalPages(urls: UrlConfig): RoutePlugin {
-  const inner = Fastify({ logger: false });
+  const inner = buildServer({ listener: 'legal' });
   const ready = inner.register(legalRoutes({ urls })).ready();
   const forward = async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> => {
     await ready;
