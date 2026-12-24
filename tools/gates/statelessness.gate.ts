@@ -22,6 +22,7 @@ export const ENV_READERS: Readonly<Record<string, string>> = {
   'src/kernel/db/config.ts': 'connection settings per database role (password, direct host and port), the PG* variables of the driver; secrets are not carried in Config',
   'src/kernel/db/migrate-cli.ts': 'command line entry: the migrator connects as the database administrator named in its environment',
   'src/modules/media/infra/object-store-migrate-cli.ts': 'command line entry: loads the configuration once',
+  'src/kernel/secrets/rotate-cli.ts': 'command line entry: loads the configuration once',
   'src/modules/themes/infra/data/render-session.ts': 'render session connects directly to the database with the PG* variables, as the driver does',
   'src/modules/themes/infra/gate/semaphore.ts': 'default argument of a function whose callers can pass their own environment',
   'src/modules/studio/infra/engine/overlay.ts': 'text of a Docker Compose overlay (`!!js process.env.X` is read by the compose tool), not a read here',

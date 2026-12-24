@@ -18,7 +18,7 @@ export const IDEMPOTENCY_TTL_MS = 24 * 3_600_000;
 export const CLAIM_STALE_MS = 2 * 60_000;
 /** The answers kept are small: a larger one is simply not kept, and the retry runs again. */
 const MAX_ANSWER_BYTES = 256 * 1024;
-const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const MUTATING: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const KEY = /^[\x21-\x7e]{1,255}$/u;
 /** The scope of a request with no store: the all-zero id the other platform tables use. */
 export const PLATFORM_SCOPE = '00000000-0000-0000-0000-000000000000';

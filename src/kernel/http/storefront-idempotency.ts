@@ -13,7 +13,7 @@ import type { AppError } from '../errors.ts';
 import { PLATFORM_SCOPE, type IdempotencyScope } from './idempotency.ts';
 
 /** The route templates that keep keys of their own: the order is placed under the checkout session's key. */
-const OWN_KEYS = new Set(['/c/:token']);
+const OWN_KEYS: ReadonlySet<string> = new Set(['/c/:token']);
 
 export function storefrontScope(request: FastifyRequest, key: string): IdempotencyScope {
   const visitor = createHash('sha256').update(`${request.headers.host ?? ''}\n${request.headers.cookie ?? ''}\n${request.ip}`).digest('hex').slice(0, 32);
