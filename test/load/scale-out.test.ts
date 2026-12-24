@@ -8,24 +8,20 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { ONE_INSTANCE_RPS, ORDER_P95_LIMIT_MS, SCALE_FACTOR } from '../../tools/perf/scale-limits.ts';
 
 const run = promisify(execFile);
 
-interface Scale {
-  readonly one: number;
-  readonly two: number;
-  readonly ratio: number;
-  readonly orderP95: number;
-}
+const Scale = z.object({ one: z.number(), two: z.number(), ratio: z.number(), orderP95: z.number() });
+type Scale = z.infer<typeof Scale>;
 
 function parseScale(stdout: string): Scale {
   const line = stdout.split('\n').find((l) => l.startsWith('PERF scale '));
   if (line === undefined) throw new Error(`the tool reported no scale line:\n${stdout.slice(-2000)}`);
-  const parsed = JSON.parse(line.slice('PERF scale '.length)) as Partial<Record<keyof Scale, unknown>>;
-  const numbers = [parsed.one, parsed.two, parsed.ratio, parsed.orderP95];
-  if (!numbers.every((n) => typeof n === 'number')) throw new Error(`unexpected scale report: ${line}`);
-  return parsed as Scale;
+  const parsed = Scale.safeParse(JSON.parse(line.slice('PERF scale '.length)));
+  if (!parsed.success) throw new Error(`unexpected scale report: ${line}`);
+  return parsed.data;
 }
 
 describe.skipIf(process.env['ARABFY_LOAD'] !== '1')('SCL-18: two instances carry the storefront and keep orders fast', () => {
