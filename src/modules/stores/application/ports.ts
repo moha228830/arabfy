@@ -16,6 +16,8 @@ export interface StoreRecord {
   readonly currency: CurrencyCode;
   readonly locale: StoreLocale;
   readonly starred: boolean;
+  /** When the owner paused it, while it is paused: the store stays active and is shown to visitors as closed for now. */
+  readonly pausedAt: Date | undefined;
   /** Who owns it; undefined for a row made outside createStore (the seeds of other modules' tests). */
   readonly ownerAccountId: string | undefined;
   readonly createdAt: Date;
@@ -126,6 +128,8 @@ export interface StoreTransaction {
   /** Writes the settings; false when the logo is not an image of this store's library. */
   saveProfile(save: ProfileSave, at: Date): Promise<boolean>;
   setStarred(starred: boolean): Promise<void>;
+  /** Pauses or resumes the store; the database refuses a store that is not active, or already in that state. */
+  setPaused(paused: boolean, at: Date): Promise<void>;
   changeSubdomain(subdomain: string, at: Date): Promise<void>;
   /** One move; the database judges it against the life cycle table. */
   move(to: StoreStatus, caller: LifecycleCaller, at: Date): Promise<void>;

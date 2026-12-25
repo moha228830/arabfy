@@ -39,6 +39,7 @@ describe('creating a store', () => {
       subdomain: 'roses-shop',
       status: 'pending_review',
       starred: false,
+      paused: false,
       currency: 'KWD',
       locale: 'ar',
       role: 'owner',

@@ -126,6 +126,7 @@ export async function startCheckout(ctx: SessionsContext, input: { readonly subd
   if (input.cartToken === undefined || !TOKEN.test(input.cartToken)) return undefined;
   const cartToken = input.cartToken;
   return ctx.sessions.inStore(store.id, async (tx) => {
+    if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
     const cart = await tx.lockCart(hashToken(cartToken));
     if (cart === undefined) return undefined;
     // Lines whose product went away or sold out are dropped here, as the cart page does.
@@ -254,6 +255,7 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     const method = form.method === 'cod' || form.method === 'manual' ? form.method : undefined;
     if (method === undefined) throw new AppError('invalid', 'orders.payment_method_invalid');
     if (!used) {
+      if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
       if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
       if (method === 'manual' && manualUnavailable(await tx.shopFacts())) throw new AppError('invalid', 'pages.manual_unavailable');
       // What the shopper saw is what they pay: the same quote, now. A total they saw that is not this one stops the order.

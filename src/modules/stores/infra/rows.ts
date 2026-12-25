@@ -15,6 +15,7 @@ export interface StoreRow {
   readonly currency: string;
   readonly default_locale: string;
   readonly starred: boolean;
+  readonly paused_at: Date | null;
   readonly owner_account_id: string | null;
   readonly created_at: Date;
   readonly closed_at: Date | null;
@@ -61,6 +62,7 @@ export function toStoreRecord(row: StoreRow): StoreRecord {
     currency: row.currency,
     locale,
     starred: row.starred,
+    pausedAt: row.paused_at ?? undefined,
     ownerAccountId: row.owner_account_id ?? undefined,
     createdAt: row.created_at,
     closedAt: row.closed_at ?? undefined,

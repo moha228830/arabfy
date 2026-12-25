@@ -9,6 +9,7 @@ export function toSummary(store: StoreRecord, role: StoreRole, scopes: Iterable<
     subdomain: store.subdomain,
     status: store.status,
     starred: store.starred,
+    paused: store.pausedAt !== undefined,
     currency: store.currency,
     locale: store.locale,
     role,
