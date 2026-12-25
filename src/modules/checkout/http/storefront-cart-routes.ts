@@ -4,8 +4,8 @@
 // plugin for the instance that serves the stores domain, beside the storefront's own
 // plugin: a static route wins over its wildcard.
 //
-//   POST /cart/add      id (variant), quantity (default 1)
-//   POST /cart/change   id (variant) or line (1-based), quantity (0 removes)
+//   POST /cart/add      id (variant), quantity (default 1), addons[] (option ids), note
+//   POST /cart/change   id (a line's key in cart.items) or line (1-based), quantity (0 removes)
 //   POST /cart/update   updates[]  one quantity per line, in the order of cart.items
 //   GET  /cart.json     the cart as JSON (GET /cart is the theme's cart page)
 //
@@ -73,7 +73,15 @@ type Action = (checkout: StorefrontCheckout, subdomain: string, token: string | 
 
 const ACTIONS: Readonly<Record<'add' | 'change' | 'update', Action>> = {
   add: (checkout, subdomain, token, fields) =>
-    checkout.addToCart({ subdomain, token, variantId: fields.first('id') ?? '', quantity: fields.has('quantity') ? integerOf(fields.first('quantity')) : 1 }),
+    checkout.addToCart({
+      subdomain,
+      token,
+      variantId: fields.first('id') ?? '',
+      quantity: fields.has('quantity') ? integerOf(fields.first('quantity')) : 1,
+      // The add-ons are option ids and the note is text: the names and the prices are the catalog's (ORD-1).
+      addonOptionIds: [...fields.all('addons[]'), ...fields.all('addons')],
+      note: fields.first('note'),
+    }),
   change: (checkout, subdomain, token, fields) =>
     checkout.changeCart({
       subdomain,

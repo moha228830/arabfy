@@ -16,6 +16,14 @@ export interface VariantRow {
   readonly price_amount: string;
   readonly available: number | null;
   readonly image_src: string | null;
+  readonly preorder: boolean;
+  readonly preorder_expected_on: string | null;
+  readonly sold_by_weight: boolean;
+  readonly quantity_step: number;
+  readonly min_quantity: number;
+  readonly max_quantity: number | null;
+  readonly unit_ar: string;
+  readonly unit_en: string;
 }
 
 export function variantOf(row: VariantRow): VariantFacts {
@@ -32,6 +40,11 @@ export function variantOf(row: VariantRow): VariantFacts {
     priceMinor: BigInt(row.price_amount),
     available: row.available,
     imageSrc: row.image_src,
+    preorder: row.preorder,
+    preorderExpectedOn: row.preorder_expected_on,
+    rule: { soldByWeight: row.sold_by_weight, step: row.quantity_step, min: row.min_quantity, max: row.max_quantity },
+    unitAr: row.unit_ar,
+    unitEn: row.unit_en,
   };
 }
 

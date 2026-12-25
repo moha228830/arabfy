@@ -63,14 +63,30 @@ export function cleanAddress(address: AddressInput): Required<AddressInput> {
   return { city, line1, line2, notes };
 }
 
-/** The same variant named twice is one line of the sum; each quantity is a whole number of one or more. */
+/** The option ids of a line as a set: lower case, once each, in one order. */
+function idsOf(line: RequestedLine): readonly string[] {
+  return [...new Set((line.addonOptionIds ?? []).map((id) => id.toLowerCase()))].toSorted();
+}
+
+/**
+ * The same variant with the same add-ons and note named twice is one line of the sum; each quantity is a whole number of one or more.
+ * The same variant with other add-ons or another note is another line (spec 18.5).
+ */
 export function mergeLines(lines: readonly RequestedLine[]): readonly RequestedLine[] {
   if (lines.length === 0 || lines.length > MAX_LINES) throw invalid('orders.lines_invalid');
-  const sums = new Map<string, number>();
+  const sums = new Map<string, { variantId: string; ids: readonly string[]; note: string; quantity: number; ceiling: number | undefined }>();
   for (const line of lines) {
     if (!Number.isSafeInteger(line.quantity) || line.quantity < 1 || !isUuid(line.variantId)) throw invalid('orders.lines_invalid');
-    const id = line.variantId.toLowerCase();
-    sums.set(id, (sums.get(id) ?? 0) + line.quantity);
+    const variantId = line.variantId.toLowerCase();
+    const ids = idsOf(line);
+    const note = (line.note ?? '').trim();
+    if (ids.some((id) => !isUuid(id)) || note.length > 1000) throw invalid('orders.lines_invalid');
+    const key = `${variantId}|${ids.join(',')}|${note}`;
+    const there = sums.get(key);
+    const ceiling = there?.ceiling === undefined ? line.ceiling : Math.max(there.ceiling, line.ceiling ?? 0);
+    sums.set(key, { variantId, ids, note, quantity: (there?.quantity ?? 0) + line.quantity, ceiling });
   }
-  return [...sums].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([variantId, quantity]) => ({ variantId, quantity }));
+  return [...sums.entries()]
+    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, l]) => ({ variantId: l.variantId, quantity: l.quantity, ...(l.ids.length === 0 ? {} : { addonOptionIds: l.ids }), ...(l.note === '' ? {} : { note: l.note }), ...(l.ceiling === undefined ? {} : { ceiling: l.ceiling }) }));
 }

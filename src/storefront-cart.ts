@@ -8,6 +8,7 @@ const NOTICE_CODES = {
   'checkout.cart_line_removed_unavailable': 'line_removed_unavailable',
   'checkout.cart_line_removed_sold_out': 'line_removed_sold_out',
   'checkout.cart_quantity_capped': 'quantity_capped',
+  'checkout.cart_addons_changed': 'addons_changed',
 } as const;
 
 /** Minor units as a number, the way the theme's other prices are (a price too large for a number does not occur in a cart). */

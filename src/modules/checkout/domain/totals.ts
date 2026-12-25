@@ -39,7 +39,8 @@ export interface CodTerms {
   readonly feeMinor: bigint;
 }
 
-export type PricedLine = Omit<QuotedLine, 'lineTotalMinor'>;
+/** A line priced, with the most its product lets it hold when that is more than the ordinary ceiling (a weight, a limit of its own). */
+export type PricedLine = Omit<QuotedLine, 'lineTotalMinor'> & { readonly ceiling?: number };
 
 export interface QuoteInput {
   readonly currency: CurrencyCode;
@@ -50,8 +51,9 @@ export interface QuoteInput {
   readonly cod: CodTerms;
 }
 
-export function isValidQuantity(quantity: number): boolean {
-  return Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= MAX_LINE_QUANTITY;
+/** `ceiling`: the most a line of a weight product may hold, which counts grams (spec 18.5). */
+export function isValidQuantity(quantity: number, ceiling = MAX_LINE_QUANTITY): boolean {
+  return Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= Math.max(ceiling, MAX_LINE_QUANTITY);
 }
 
 function discountOf(subtotal: bigint, terms: CouponTerms, currency: CurrencyCode): bigint {
@@ -63,8 +65,8 @@ function discountOf(subtotal: bigint, terms: CouponTerms, currency: CurrencyCode
 
 export function computeQuote(input: QuoteInput): Quote {
   if (input.lines.length === 0) throw new AppError('invalid', 'checkout.cart_empty');
-  const lines: QuotedLine[] = input.lines.map((line) => {
-    if (!isValidQuantity(line.quantity)) throw new AppError('invalid', 'checkout.quantity_invalid');
+  const lines: QuotedLine[] = input.lines.map(({ ceiling, ...line }) => {
+    if (!isValidQuantity(line.quantity, ceiling)) throw new AppError('invalid', 'checkout.quantity_invalid');
     return { ...line, lineTotalMinor: line.unitPriceMinor * BigInt(line.quantity) };
   });
 

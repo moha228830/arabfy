@@ -18,9 +18,22 @@ interface SessionRow {
 function linesOf(value: unknown): readonly SessionLine[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) => {
-    const variantId: unknown = typeof item === 'object' && item !== null ? Reflect.get(item, 'variantId') : undefined;
-    const quantity: unknown = typeof item === 'object' && item !== null ? Reflect.get(item, 'quantity') : undefined;
-    return typeof variantId === 'string' && typeof quantity === 'number' ? [{ variantId, quantity }] : [];
+    const get = (key: string): unknown => (typeof item === 'object' && item !== null ? Reflect.get(item, key) : undefined);
+    const variantId = get('variantId');
+    const quantity = get('quantity');
+    if (typeof variantId !== 'string' || typeof quantity !== 'number') return [];
+    const ids = get('addonOptionIds');
+    const note = get('note');
+    const ceiling = get('ceiling');
+    return [
+      {
+        variantId,
+        quantity,
+        ...(Array.isArray(ids) && ids.length > 0 ? { addonOptionIds: ids.filter((id): id is string => typeof id === 'string') } : {}),
+        ...(typeof note === 'string' && note !== '' ? { note } : {}),
+        ...(typeof ceiling === 'number' ? { ceiling } : {}),
+      },
+    ];
   });
 }
 

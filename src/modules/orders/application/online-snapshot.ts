@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { isPaymentMethod } from '../domain/payment-methods.ts';
 import { isChannel } from '../domain/types.ts';
-import type { Quote } from './checkout.ts';
+import type { Quote, QuotedLine, RequestedLine } from './checkout.ts';
 import type { Placement } from './place-steps.ts';
 
 const MONEY = z.string().regex(/^\d{1,18}$/u);
@@ -20,6 +20,10 @@ const LINE = z.strictObject({
   variantTitleAr: z.string(),
   variantTitleEn: z.string(),
   sku: z.string().nullable(),
+  addons: z.array(z.strictObject({ optionId: z.string(), groupNameAr: z.string(), groupNameEn: z.string(), nameAr: z.string(), nameEn: z.string(), deltaMinor: MONEY })).optional(),
+  note: z.string().optional(),
+  unitAr: z.string().optional(),
+  unitEn: z.string().optional(),
 });
 
 const SNAPSHOT = z.strictObject({
@@ -32,7 +36,7 @@ const SNAPSHOT = z.strictObject({
   customer: z.strictObject({ name: z.string(), phone: z.string(), email: z.string() }),
   address: z.strictObject({ city: z.string(), line1: z.string(), line2: z.string(), notes: z.string() }),
   request: z.strictObject({
-    lines: z.array(z.strictObject({ variantId: z.string(), quantity: z.number().int().positive() })),
+    lines: z.array(z.strictObject({ variantId: z.string(), quantity: z.number().int().positive(), addonOptionIds: z.array(z.string()).optional(), note: z.string().optional(), ceiling: z.number().int().positive().optional() })),
     zoneId: z.string(),
     paymentMethod: z.string().refine(isPaymentMethod),
     couponCode: z.string().optional(),
@@ -67,10 +71,10 @@ export function snapshotOf(placement: Placement, quote: Quote): OrderSnapshot {
     ip: placement.ip,
     customer: placement.customer,
     address: { city: placement.address.city, line1: placement.address.line1, line2: placement.address.line2 ?? '', notes: placement.address.notes ?? '' },
-    request: { lines: placement.request.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), zoneId: placement.request.zoneId, paymentMethod: placement.request.paymentMethod, ...(couponCode === undefined ? {} : { couponCode }) },
+    request: { lines: placement.request.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, ...(l.addonOptionIds === undefined ? {} : { addonOptionIds: [...l.addonOptionIds] }), ...(l.note === undefined ? {} : { note: l.note }), ...(l.ceiling === undefined ? {} : { ceiling: l.ceiling }) })), zoneId: placement.request.zoneId, paymentMethod: placement.request.paymentMethod, ...(couponCode === undefined ? {} : { couponCode }) },
     quote: {
       currency: quote.currency,
-      lines: quote.lines.map((l) => ({ ...l, unitPriceMinor: l.unitPriceMinor.toString(), lineTotalMinor: l.lineTotalMinor.toString() })),
+      lines: quote.lines.map(({ addons, ...l }) => ({ ...l, unitPriceMinor: l.unitPriceMinor.toString(), lineTotalMinor: l.lineTotalMinor.toString(), ...(addons === undefined ? {} : { addons: addons.map((a) => ({ ...a, deltaMinor: a.deltaMinor.toString() })) }) })),
       subtotalMinor: quote.subtotalMinor.toString(),
       discountMinor: quote.discountMinor.toString(),
       deliveryMinor: quote.deliveryMinor.toString(),
@@ -90,12 +94,45 @@ export function parseSnapshot(value: unknown): OrderSnapshot {
   return SNAPSHOT.parse(value);
 }
 
+type StoredLine = OrderSnapshot['quote']['lines'][number];
+
+/** A stored line as the quote's own type: the optional parts are there only when the line has them. */
+function quotedLineOf(l: StoredLine): QuotedLine {
+  return {
+    variantId: l.variantId,
+    productId: l.productId,
+    quantity: l.quantity,
+    unitPriceMinor: BigInt(l.unitPriceMinor),
+    lineTotalMinor: BigInt(l.lineTotalMinor),
+    titleAr: l.titleAr,
+    titleEn: l.titleEn,
+    variantTitleAr: l.variantTitleAr,
+    variantTitleEn: l.variantTitleEn,
+    sku: l.sku,
+    ...(l.addons === undefined ? {} : { addons: l.addons.map((a) => ({ ...a, deltaMinor: BigInt(a.deltaMinor) })) }),
+    ...(l.note === undefined ? {} : { note: l.note }),
+    ...(l.unitAr === undefined ? {} : { unitAr: l.unitAr }),
+    ...(l.unitEn === undefined ? {} : { unitEn: l.unitEn }),
+  };
+}
+
+/** The lines of a stored request, as the placement keeps them. */
+export function requestLinesOf(snapshot: OrderSnapshot): readonly RequestedLine[] {
+  return snapshot.request.lines.map((l) => ({
+    variantId: l.variantId,
+    quantity: l.quantity,
+    ...(l.addonOptionIds === undefined ? {} : { addonOptionIds: l.addonOptionIds }),
+    ...(l.note === undefined ? {} : { note: l.note }),
+    ...(l.ceiling === undefined ? {} : { ceiling: l.ceiling }),
+  }));
+}
+
 export function quoteOf(snapshot: OrderSnapshot): Quote {
   const q = snapshot.quote;
   if (!isCurrencyCode(q.currency)) throw new RangeError('currency');
   return {
     currency: q.currency,
-    lines: q.lines.map((l) => ({ ...l, unitPriceMinor: BigInt(l.unitPriceMinor), lineTotalMinor: BigInt(l.lineTotalMinor) })),
+    lines: q.lines.map(quotedLineOf),
     subtotalMinor: BigInt(q.subtotalMinor),
     discountMinor: BigInt(q.discountMinor),
     deliveryMinor: BigInt(q.deliveryMinor),

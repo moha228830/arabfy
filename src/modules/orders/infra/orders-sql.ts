@@ -36,7 +36,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
     if (row === undefined) return undefined;
     const lines = await sql<LineRow>`
       SELECT id, variant_id, product_id, quantity, unit_price_minor::text AS unit_price_minor, line_total_minor::text AS line_total_minor,
-             title_ar, title_en, variant_title_ar, variant_title_en, sku
+             title_ar, title_en, variant_title_ar, variant_title_en, sku, addons, note, unit_ar, unit_en
         FROM order_lines WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY position`.execute(tx);
     const returned = await sql<ReturnRow>`
       SELECT kind, restocked, refund_minor::text AS refund_minor, reason, created_at FROM order_returns WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid`.execute(tx);

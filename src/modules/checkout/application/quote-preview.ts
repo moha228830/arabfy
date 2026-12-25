@@ -8,9 +8,11 @@ import { DEFAULT_PAYMENT_METHOD, methodsOffered } from '../../orders/index.ts';
 import type { PaymentMethod, Quote } from '../domain/quote.ts';
 import { codTermsOf } from './hold.ts';
 import { computeQuote, type PricedLine } from '../domain/totals.ts';
+import { priceLine } from './line-pricing.ts';
 import type { CartNotice } from './cart.ts';
 import { previewCoupon } from './coupon-preview.ts';
-import type { CheckoutTx } from './ports.ts';
+import type { AddonGroupFacts } from '../domain/addons.ts';
+import type { CheckoutTx, VariantFacts } from './ports.ts';
 import type { SessionData, SessionLine } from './session-ports.ts';
 
 export interface PageLine {
@@ -23,6 +25,12 @@ export interface PageLine {
   readonly quantity: number;
   readonly unitPriceMinor: string;
   readonly lineTotalMinor: string;
+  /** The add-ons chosen (their price differences are inside the unit price), the shopper's note, and the unit of a weight line. */
+  readonly addons: readonly { readonly nameAr: string; readonly nameEn: string; readonly groupNameAr: string; readonly groupNameEn: string; readonly deltaMinor: string }[];
+  readonly note: string;
+  readonly unitAr: string;
+  readonly unitEn: string;
+  readonly preorder: boolean;
 }
 
 export interface PageZone {
@@ -48,7 +56,7 @@ export interface Selection {
 }
 
 /** The questions the preview asks of storage: the same few the page's own transaction answers. */
-export type PreviewReads = Pick<CheckoutTx, 'variants' | 'activeZones' | 'paymentSetup' | 'couponByCode' | 'heldUses'> & Pick<SessionData, 'shopFacts'>;
+export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | 'couponByCode' | 'heldUses'> & Pick<SessionData, 'shopFacts'>;
 
 export interface QuotePreview {
   /** The shop's names, read with the rest of its facts. */
@@ -68,6 +76,16 @@ export interface QuotePreview {
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
 }
 
+/** The line as the order would price it; undefined when it no longer can be (its add-ons or its quantity are not allowed now). */
+function pricedOne(f: VariantFacts, groups: readonly AddonGroupFacts[], line: SessionLine, cap: number): PricedLine | undefined {
+  try {
+    return priceLine(f, groups, line, cap);
+  } catch (error) {
+    if (error instanceof AppError) return undefined;
+    throw error;
+  }
+}
+
 export async function previewQuote(reads: PreviewReads, sessionLines: readonly SessionLine[], selection: Selection, now: Date): Promise<QuotePreview> {
   const facts = await reads.shopFacts();
   if (facts.currency === undefined || !isCurrencyCode(facts.currency)) throw new AppError('internal', 'checkout.store_currency_missing');
@@ -76,12 +94,20 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
   const lines: PageLine[] = [];
   const priced: PricedLine[] = [];
   const notices: CartNotice[] = [];
+  const groups = await reads.addonGroups([...new Set([...found.values()].map((f) => f.productId))]);
+  const cap = await reads.lineQuantityCap();
   for (const line of sessionLines) {
     const f = found.get(line.variantId);
     if (f === undefined) continue;
-    if (!f.published) notices.push({ code: 'checkout.cart_line_removed_unavailable', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
-    else if (f.available === 0) notices.push({ code: 'checkout.cart_line_removed_sold_out', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
+    const named = { variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn };
+    if (!f.published) notices.push({ code: 'checkout.cart_line_removed_unavailable', ...named });
+    else if (f.available === 0 && !f.preorder) notices.push({ code: 'checkout.cart_line_removed_sold_out', ...named });
     else {
+      const one = pricedOne(f, groups, line, cap);
+      if (one === undefined) {
+        notices.push({ code: 'checkout.cart_addons_changed', ...named });
+        continue;
+      }
       lines.push({
         variantId: f.variantId,
         titleAr: f.titleAr,
@@ -90,10 +116,15 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
         variantTitleEn: f.variantTitleEn,
         imageSrc: f.imageSrc,
         quantity: line.quantity,
-        unitPriceMinor: f.priceMinor.toString(),
-        lineTotalMinor: (f.priceMinor * BigInt(line.quantity)).toString(),
+        unitPriceMinor: one.unitPriceMinor.toString(),
+        lineTotalMinor: (one.unitPriceMinor * BigInt(line.quantity)).toString(),
+        addons: (one.addons ?? []).map((a) => ({ nameAr: a.nameAr, nameEn: a.nameEn, groupNameAr: a.groupNameAr, groupNameEn: a.groupNameEn, deltaMinor: a.deltaMinor.toString() })),
+        note: one.note ?? '',
+        unitAr: one.unitAr ?? '',
+        unitEn: one.unitEn ?? '',
+        preorder: f.preorder,
       });
-      priced.push({ variantId: f.variantId, productId: f.productId, quantity: line.quantity, unitPriceMinor: f.priceMinor, titleAr: f.titleAr, titleEn: f.titleEn, variantTitleAr: f.variantTitleAr, variantTitleEn: f.variantTitleEn, sku: f.sku });
+      priced.push(one);
     }
   }
   const zoneRecords = await reads.activeZones();

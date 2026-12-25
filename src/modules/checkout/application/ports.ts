@@ -3,6 +3,8 @@
 // the order does and passes it to the hold); none commits. Postgres answers them
 // in infra/, and a test can answer them with anything.
 import type { MethodTerms, PaymentSetup } from '../../orders/index.ts';
+import type { AddonGroupFacts } from '../domain/addons.ts';
+import type { QuantityRule } from '../domain/quantity.ts';
 
 export type CouponKind = 'percent' | 'fixed';
 
@@ -22,6 +24,13 @@ export interface VariantFacts {
   /** null: the stock is not tracked, so it never runs out. */
   readonly available: number | null;
   readonly imageSrc: string | null;
+  /** Sold before it is in stock (spec 18.5, CAT-20): an empty shelf does not refuse it. */
+  readonly preorder: boolean;
+  readonly preorderExpectedOn: string | null;
+  readonly rule: QuantityRule;
+  /** The unit a weight product counts in; '' for a piece. */
+  readonly unitAr: string;
+  readonly unitEn: string;
 }
 
 export interface ZoneRecord {
@@ -87,6 +96,10 @@ export interface HoldData {
   /** The store's currency. A store without a profile has none: that is a bug, not a refusal. */
   currency(): Promise<string | undefined>;
   variants(ids: readonly string[]): Promise<readonly VariantFacts[]>;
+  /** The add-on groups of these products, each with its options, in the merchant's order. */
+  addonGroups(productIds: readonly string[]): Promise<readonly AddonGroupFacts[]>;
+  /** The most of one line an order may hold: the merchant's setting, else the default. The cart keeps to it so the page never shows a total the order refuses. */
+  lineQuantityCap(): Promise<number>;
   zone(id: string): Promise<ZoneRecord | undefined>;
   activeZoneCount(): Promise<number>;
   /** What decides how a shopper may pay: the instructions, the gateway, and the store's rows of payment methods (spec 18.3). */
@@ -106,6 +119,16 @@ export interface HoldData {
 export interface CartLineRow {
   readonly variantId: string;
   readonly quantity: number;
+  /** '' for a line without add-ons or a note (see domain/addons.ts). */
+  readonly lineKey: string;
+  readonly addonOptionIds: readonly string[];
+  readonly note: string;
+}
+
+/** A line of a cart: the variant and the key that tells its add-ons and note from another line's. */
+export interface LineRef {
+  readonly variantId: string;
+  readonly lineKey: string;
 }
 
 /** The shopper's cart. */
@@ -117,11 +140,9 @@ export interface CartData {
   /** In the order the lines were added, which is the order of `cart.items` in the theme. */
   lines(cartId: string): Promise<readonly CartLineRow[]>;
   /** Adds `quantity` to the line, making it when it is not there. */
-  addToLine(input: { readonly cartId: string; readonly variantId: string; readonly quantity: number; readonly at: Date }): Promise<void>;
-  setLine(input: { readonly cartId: string; readonly variantId: string; readonly quantity: number; readonly at: Date }): Promise<void>;
-  removeLines(cartId: string, variantIds: readonly string[]): Promise<void>;
-  /** The most of one line an order may hold: the merchant's setting, else the default. The cart keeps to it so the page never shows a total the order refuses. */
-  lineQuantityCap(): Promise<number>;
+  addToLine(input: LineRef & { readonly cartId: string; readonly addonOptionIds: readonly string[]; readonly note: string; readonly quantity: number; readonly at: Date }): Promise<void>;
+  setLine(input: LineRef & { readonly cartId: string; readonly quantity: number; readonly at: Date }): Promise<void>;
+  removeLines(cartId: string, lines: readonly LineRef[]): Promise<void>;
   /** Deletes carts idle since before `before`, with their lines; how many went. */
   deleteIdleCarts(before: Date): Promise<number>;
 }

@@ -13,6 +13,8 @@ import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { COD_METHOD, methodsOffered, paidOnline, termsFor, type PaymentSetup } from '../../orders/index.ts';
 import { MAX_LINES, computeQuote, type CodTerms, type CouponTerms, type PricedLine } from '../domain/totals.ts';
+import { lineKeyOf, cleanNote } from '../domain/addons.ts';
+import { priceLine } from './line-pricing.ts';
 import { isUuid, typedCouponCode } from '../domain/refs.ts';
 import type { CheckoutHold, HoldPort, Quote, QuoteRequest } from '../domain/quote.ts';
 import type { CouponRecord, HoldData, HoldDataFactory, VariantFacts, ZoneRecord } from './ports.ts';
@@ -33,8 +35,10 @@ function checkLines(request: QuoteRequest): void {
   if (request.lines.length > MAX_LINES) throw new AppError('invalid', 'checkout.too_many_lines');
   const seen = new Set<string>();
   for (const line of request.lines) {
-    if (seen.has(line.variantId)) throw new AppError('invalid', 'checkout.lines_duplicate');
-    seen.add(line.variantId);
+    // The same variant twice is fine when the add-ons or the note differ: those are two lines.
+    const key = `${line.variantId.toLowerCase()}|${lineKeyOf(line.addonOptionIds ?? [], cleanNote(line.note))}`;
+    if (seen.has(key)) throw new AppError('invalid', 'checkout.lines_duplicate');
+    seen.add(key);
   }
 }
 
@@ -43,21 +47,13 @@ async function pricedLines(data: HoldData, request: QuoteRequest): Promise<reado
   // An id that is not even a UUID names nothing; the database is not asked.
   const found = new Map<string, VariantFacts>();
   for (const facts of await data.variants(ids.filter(isUuid))) found.set(facts.variantId.toLowerCase(), facts);
+  const facts = [...found.values()];
+  const groups = await data.addonGroups([...new Set(facts.map((f) => f.productId))]);
+  const cap = await data.lineQuantityCap();
   return request.lines.map((line) => {
-    const facts = found.get(line.variantId.toLowerCase());
-    if (facts === undefined) throw new AppError('invalid', 'checkout.variant_unknown');
-    if (!facts.published) throw new AppError('conflict', 'checkout.product_unavailable');
-    return {
-      variantId: facts.variantId,
-      productId: facts.productId,
-      quantity: line.quantity,
-      unitPriceMinor: facts.priceMinor,
-      titleAr: facts.titleAr,
-      titleEn: facts.titleEn,
-      variantTitleAr: facts.variantTitleAr,
-      variantTitleEn: facts.variantTitleEn,
-      sku: facts.sku,
-    };
+    const f = found.get(line.variantId.toLowerCase());
+    if (f === undefined) throw new AppError('invalid', 'checkout.variant_unknown');
+    return priceLine(f, groups, line, cap);
   });
 }
 

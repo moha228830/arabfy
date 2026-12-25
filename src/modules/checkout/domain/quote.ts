@@ -16,6 +16,15 @@ export type { PaymentMethod } from '../../orders/index.ts';
 export interface RequestedLine {
   readonly variantId: string;
   readonly quantity: number;
+  /** The add-ons chosen, by option id (spec 18.5); the names and prices are read from the catalog. A line with other add-ons is another line. */
+  readonly addonOptionIds?: readonly string[];
+  /** The shopper's note on the line. */
+  readonly note?: string;
+  /**
+   * The most the cart allowed of this line, which a product with its own limit can set above the merchant's per-line cap.
+   * Orders reads it only to let such a line through its own cap; the hold checks the product's limit itself, so a forged value buys nothing.
+   */
+  readonly ceiling?: number;
 }
 
 export interface QuoteRequest {
@@ -31,6 +40,16 @@ export interface QuoteRequest {
   readonly shopper?: boolean;
 }
 
+/** One add-on as an order line keeps it: the names and the price difference as they were when the order was made. */
+export interface QuotedAddon {
+  readonly optionId: string;
+  readonly groupNameAr: string;
+  readonly groupNameEn: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly deltaMinor: bigint;
+}
+
 /** A priced line, copied into the order line (the price is read at order time). */
 export interface QuotedLine {
   readonly variantId: string;
@@ -43,6 +62,12 @@ export interface QuotedLine {
   readonly variantTitleAr: string;
   readonly variantTitleEn: string;
   readonly sku: string | null;
+  /** The add-ons are part of `unitPriceMinor`; absent for a line without any. */
+  readonly addons?: readonly QuotedAddon[];
+  readonly note?: string;
+  /** The unit a weight line counts in; absent for a piece. */
+  readonly unitAr?: string;
+  readonly unitEn?: string;
 }
 
 /**

@@ -107,7 +107,13 @@ export async function startCheckout(ctx: SessionsContext, input: { readonly subd
       cartId: cart.id,
       tokenHash: hashToken(token),
       formKey: randomToken(ctx),
-      lines: view.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+      lines: view.lines.map((l) => ({
+        variantId: l.variantId,
+        quantity: l.quantity,
+        ...(l.addonOptionIds.length === 0 ? {} : { addonOptionIds: l.addonOptionIds }),
+        ...(l.note === '' ? {} : { note: l.note }),
+        ceiling: l.maxQuantity,
+      })),
       at,
       expiresAt: new Date(at.getTime() + SESSION_HOURS * HOUR_MS),
     });

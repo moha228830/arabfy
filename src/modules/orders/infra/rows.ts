@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
 import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
-import { isChannel, type Channel, type Language, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
+import { isChannel, type Channel, type Language, type OrderLineAddon, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
   return new AppError('internal', 'orders.unreadable_row', { details: { what } });
@@ -82,9 +82,26 @@ export interface LineRow {
   readonly variant_title_ar: string;
   readonly variant_title_en: string;
   readonly sku: string | null;
+  readonly addons: unknown;
+  readonly note: string;
+  readonly unit_ar: string;
+  readonly unit_en: string;
+}
+
+/** The copy of the add-ons an order line keeps (migration 0071), read defensively: a row of an older shape has none. */
+export function addonsOf(value: unknown): readonly OrderLineAddon[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item: unknown) => {
+    const text = (key: string): string => {
+      const v: unknown = typeof item === 'object' && item !== null ? Reflect.get(item, key) : undefined;
+      return typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+    };
+    return { groupNameAr: text('group_ar'), groupNameEn: text('group_en'), nameAr: text('name_ar'), nameEn: text('name_en'), deltaMinor: text('delta_minor') };
+  });
 }
 
 export function lineOf(row: LineRow): OrderLineView {
+  const addons = addonsOf(row.addons);
   return {
     id: row.id,
     variantId: row.variant_id,
@@ -97,6 +114,9 @@ export function lineOf(row: LineRow): OrderLineView {
     variantTitleAr: row.variant_title_ar,
     variantTitleEn: row.variant_title_en,
     sku: row.sku,
+    ...(addons.length === 0 ? {} : { addons }),
+    ...(row.note === '' ? {} : { note: row.note }),
+    ...(row.unit_ar === '' && row.unit_en === '' ? {} : { unitAr: row.unit_ar, unitEn: row.unit_en }),
   };
 }
 

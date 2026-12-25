@@ -8,6 +8,18 @@ import type { PaymentMethod } from '../domain/types.ts';
 export interface RequestedLine {
   readonly variantId: string;
   readonly quantity: number;
+  readonly addonOptionIds?: readonly string[];
+  readonly note?: string;
+  readonly ceiling?: number;
+}
+
+export interface QuotedAddon {
+  readonly optionId: string;
+  readonly groupNameAr: string;
+  readonly groupNameEn: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly deltaMinor: bigint;
 }
 
 export interface QuoteRequest {
@@ -33,6 +45,10 @@ export interface QuotedLine {
   readonly variantTitleAr: string;
   readonly variantTitleEn: string;
   readonly sku: string | null;
+  readonly addons?: readonly QuotedAddon[];
+  readonly note?: string;
+  readonly unitAr?: string;
+  readonly unitEn?: string;
 }
 
 export interface Quote {

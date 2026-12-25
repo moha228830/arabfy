@@ -15,7 +15,7 @@ const RIYADH = '33333333-3333-4333-8333-333333333333';
 const JEDDAH = '44444444-4444-4444-8444-444444444444';
 
 function variant(id: string, over: Partial<VariantFacts> = {}): VariantFacts {
-  return { variantId: id, productId: `p-${id}`, productHandle: 'p', published: true, titleAr: 'قميص', titleEn: 'Shirt', variantTitleAr: '', variantTitleEn: '', sku: null, priceMinor: 4500n, available: null, imageSrc: null, ...over };
+  return { variantId: id, productId: `p-${id}`, productHandle: 'p', published: true, titleAr: 'قميص', titleEn: 'Shirt', variantTitleAr: '', variantTitleEn: '', sku: null, priceMinor: 4500n, available: null, imageSrc: null, preorder: false, preorderExpectedOn: null, rule: { soldByWeight: false, step: 1, min: 1, max: null }, unitAr: '', unitEn: '', ...over };
 }
 
 function zone(id: string, nameEn: string, feeMinor: bigint): ZoneRecord {
@@ -35,6 +35,8 @@ function reads(setup: Setup = {}): PreviewReads {
   return {
     shopFacts: () => Promise.resolve({ nameAr: 'متجر', nameEn: 'Shop', currency: 'SAR', manualInstructionsAr: setup.instructions ?? '', manualInstructionsEn: '', whatsappNumber: '' }),
     variants: (ids) => Promise.resolve(variants.filter((v) => ids.includes(v.variantId))),
+    addonGroups: () => Promise.resolve([]),
+    lineQuantityCap: () => Promise.resolve(10),
     activeZones: () => Promise.resolve(setup.zones ?? [zone(RIYADH, 'Riyadh', 1000n), zone(JEDDAH, 'Jeddah', 2500n)]),
     paymentSetup: () => Promise.resolve({ hasInstructions: (setup.instructions ?? '').trim() !== '', hasGateway: false, terms: setup.codFee === undefined ? [] : [{ ...defaultTerms('cod'), feeMinor: setup.codFee }] }),
     couponByCode: (code) => Promise.resolve((setup.coupons ?? []).find((c) => c.code.toLowerCase() === code.toLowerCase())),

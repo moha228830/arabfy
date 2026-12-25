@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { OrdersTransaction } from '../application/ports.ts';
 import type { TrackingView } from '../domain/types.ts';
-import { fulfilmentStatus, orderStatus, paymentMethod, paymentStatus } from './rows.ts';
+import { addonsOf, fulfilmentStatus, orderStatus, paymentMethod, paymentStatus } from './rows.ts';
 
 type ShopperMethods = Pick<OrdersTransaction, 'blocked' | 'block' | 'unblock' | 'track' | 'eraseShopper'>;
 
@@ -70,8 +70,8 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         for (const subject of subjects) await sql`INSERT INTO order_tracking_failures (store_id, subject, at) VALUES (${storeId}, ${subject}, ${at}::timestamptz)`.execute(tx);
         return { kind: 'miss' };
       }
-      const lines = await sql<{ title_ar: string; title_en: string; variant_title_ar: string; variant_title_en: string; quantity: number; unit_price_minor: string }>`
-        SELECT title_ar, title_en, variant_title_ar, variant_title_en, quantity, unit_price_minor::text AS unit_price_minor
+      const lines = await sql<{ title_ar: string; title_en: string; variant_title_ar: string; variant_title_en: string; quantity: number; unit_price_minor: string; addons: unknown; note: string }>`
+        SELECT title_ar, title_en, variant_title_ar, variant_title_en, quantity, unit_price_minor::text AS unit_price_minor, addons, note
           FROM order_lines WHERE store_id = ${storeId} AND order_id = ${row.id}::uuid ORDER BY position`.execute(tx);
       const view: TrackingView = {
         number: Number(row.number),
@@ -86,7 +86,10 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         createdAt: row.created_at,
         courierName: row.courier_name,
         trackingNumber: row.courier_tracking,
-        lines: lines.rows.map((l) => ({ titleAr: l.title_ar, titleEn: l.title_en, variantTitleAr: l.variant_title_ar, variantTitleEn: l.variant_title_en, quantity: l.quantity, unitPriceMinor: l.unit_price_minor })),
+        lines: lines.rows.map((l) => {
+          const addons = addonsOf(l.addons);
+          return { titleAr: l.title_ar, titleEn: l.title_en, variantTitleAr: l.variant_title_ar, variantTitleEn: l.variant_title_en, quantity: l.quantity, unitPriceMinor: l.unit_price_minor, ...(addons.length === 0 ? {} : { addons }), ...(l.note === '' ? {} : { note: l.note }) };
+        }),
       };
       return { kind: 'found', view };
     },
