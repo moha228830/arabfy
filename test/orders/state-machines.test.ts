@@ -33,6 +33,8 @@ async function seed(id: string, s: OrderState, now: Date): Promise<boolean> {
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
+    // The order is rewound many times: its return outcome (ORD-28) goes with each rewind.
+    await client.query('DELETE FROM order_returns WHERE order_id = $1', [id]);
     const refunded = s.payment === 'refunded';
     const completedAt = s.status === 'completed' ? new Date(now.getTime() - (s.late ? 8 : 1) * DAY) : null;
     try {

@@ -5,15 +5,14 @@
 // transaction), then marks the session used and empties the cart. A submit that fails leaves the session as it was.
 import type { Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
-import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { PlaceOrderInput, PlacedOrder } from '../../orders/index.ts';
-import { computeQuote, type PricedLine } from '../domain/totals.ts';
-import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, methodsShown, type PaymentSetup } from '../../orders/index.ts';
+import { isPaymentMethod, methodsShown } from '../../orders/index.ts';
 import type { PaymentMethod } from '../domain/quote.ts';
 import { hashToken, viewOf, type CartNotice } from './cart.ts';
-import { previewCoupon } from './coupon-preview.ts';
+import { previewQuote, setupOf, type PageLine, type PageTotals, type PageZone, type Selection } from './quote-preview.ts';
 import type { ErrorKind } from '../../../kernel/errors.ts';
-import type { SessionRepository, SessionRecord, SessionTx, ShopFacts } from './session-ports.ts';
+import type { SessionRepository, SessionRecord, SessionTx } from './session-ports.ts';
 import type { StoreDirectory } from './ports.ts';
 
 export const SESSION_HOURS = 2;
@@ -28,33 +27,6 @@ export interface SessionsContext {
   readonly sessions: SessionRepository;
   readonly stores: StoreDirectory;
   readonly placeOrder: (input: PlaceOrderInput) => Promise<PlacedOrder>;
-}
-
-export interface PageLine {
-  readonly variantId: string;
-  readonly titleAr: string;
-  readonly titleEn: string;
-  readonly variantTitleAr: string;
-  readonly variantTitleEn: string;
-  readonly imageSrc: string | null;
-  readonly quantity: number;
-  readonly unitPriceMinor: string;
-  readonly lineTotalMinor: string;
-}
-
-export interface PageZone {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly nameEn: string;
-  readonly feeMinor: string;
-}
-
-export interface PageTotals {
-  readonly discountMinor: string;
-  readonly subtotalMinor: string;
-  readonly deliveryMinor: string;
-  readonly codFeeMinor: string;
-  readonly totalMinor: string;
 }
 
 /** What the checkout page prints. Every number is the server's; none was sent by a browser. */
@@ -77,12 +49,6 @@ export interface CheckoutView {
   readonly whatsapp: string;
   /** Why the typed coupon does not apply (the totals are then without it); absent when none was typed or it applies. */
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
-}
-
-export interface Selection {
-  readonly zoneId?: string | undefined;
-  readonly method?: string | undefined;
-  readonly coupon?: string | undefined;
 }
 
 /** What the shopper typed. Orders cleans and checks every field of it. */
@@ -165,65 +131,23 @@ function isOpen(session: SessionRecord | undefined, now: Date): session is Sessi
   return session !== undefined && session.consumedAt === null && session.expiresAt.getTime() > now.getTime();
 }
 
-/** The merchant's side of what the methods' rules ask: whether instructions were written in either language. */
-function setupOf(facts: Pick<ShopFacts, 'manualInstructionsAr' | 'manualInstructionsEn'>): PaymentSetup {
-  return { hasInstructions: facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '' };
-}
-
+/** The page of a session: the preview of its lines for a selection, with the session's own form key. */
 async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string, selection: Selection, now: Date): Promise<CheckoutView> {
-  const facts = await tx.shopFacts();
-  if (facts.currency === undefined || !isCurrencyCode(facts.currency)) throw new AppError('internal', 'checkout.store_currency_missing');
-  const currency = facts.currency;
-  const found = new Map((await tx.variants(session.lines.map((l) => l.variantId))).map((f) => [f.variantId, f]));
-  const lines: PageLine[] = [];
-  const priced: PricedLine[] = [];
-  const notices: CartNotice[] = [];
-  for (const line of session.lines) {
-    const f = found.get(line.variantId);
-    if (f === undefined) continue;
-    if (!f.published) notices.push({ code: 'checkout.cart_line_removed_unavailable', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
-    else if (f.available === 0) notices.push({ code: 'checkout.cart_line_removed_sold_out', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
-    else {
-      lines.push({
-        variantId: f.variantId,
-        titleAr: f.titleAr,
-        titleEn: f.titleEn,
-        variantTitleAr: f.variantTitleAr,
-        variantTitleEn: f.variantTitleEn,
-        imageSrc: f.imageSrc,
-        quantity: line.quantity,
-        unitPriceMinor: f.priceMinor.toString(),
-        lineTotalMinor: (f.priceMinor * BigInt(line.quantity)).toString(),
-      });
-      priced.push({ variantId: f.variantId, productId: f.productId, quantity: line.quantity, unitPriceMinor: f.priceMinor, titleAr: f.titleAr, titleEn: f.titleEn, variantTitleAr: f.variantTitleAr, variantTitleEn: f.variantTitleEn, sku: f.sku });
-    }
-  }
-  const zones = await tx.activeZones();
-  const methods = methodsShown(setupOf(facts));
-  const zone = zones.find((z) => z.id === selection.zoneId?.toLowerCase()) ?? zones[0];
-  const method = methods.find((m) => m === selection.method) ?? DEFAULT_PAYMENT_METHOD;
-  const coupon = await previewCoupon(tx, selection.coupon, now);
-  const totals =
-    zone === undefined || priced.length === 0
-      ? undefined
-      : computeQuote({ currency, lines: priced, zone: { id: zone.id, nameAr: zone.nameAr, nameEn: zone.nameEn, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor }, coupon: coupon.kind === 'applied' ? coupon.coupon : undefined, paymentMethod: method, cod: await tx.codSettings() });
+  const preview = await previewQuote(tx, session.lines, selection, now);
   return {
     subdomain,
-    shop: { nameAr: facts.nameAr, nameEn: facts.nameEn },
-    currency,
-    lines,
-    notices,
-    zones: zones.map((z) => ({ id: z.id, nameAr: z.nameAr, nameEn: z.nameEn, feeMinor: z.feeMinor.toString() })),
-    methods,
-    zoneId: zone?.id,
-    method,
-    totals:
-      totals === undefined
-        ? undefined
-        : { discountMinor: totals.discountMinor.toString(), subtotalMinor: totals.subtotalMinor.toString(), deliveryMinor: totals.deliveryMinor.toString(), codFeeMinor: totals.codFeeMinor.toString(), totalMinor: totals.totalMinor.toString() },
+    shop: preview.shop,
+    currency: preview.currency,
+    lines: preview.lines,
+    notices: preview.notices,
+    zones: preview.zones,
+    methods: preview.methods,
+    zoneId: preview.zone?.id,
+    method: preview.method,
+    totals: preview.totals,
     formKey: session.formKey,
-    whatsapp: facts.whatsappNumber,
-    couponError: coupon.kind === 'refused' ? { kind: coupon.error.kind, code: coupon.error.code } : undefined,
+    whatsapp: preview.whatsapp,
+    couponError: preview.couponError,
   };
 }
 
