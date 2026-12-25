@@ -5,7 +5,7 @@ export { createOrdersService } from './application/service.ts';
 export type { OrdersService } from './application/service.ts';
 export type { OrdersDeps } from './application/context.ts';
 export type { OrdersRepository, OrdersTransaction } from './application/ports.ts';
-export type { CheckoutHold, Quote, QuoteRequest, QuotedLine, RequestedLine } from './application/checkout.ts';
+export type { CheckoutHold, HoldPort, Quote, QuoteRequest, QuotedLine, RequestedLine } from './application/checkout.ts';
 export type { PlaceOrderInput } from './application/place.ts';
 export type { ActionInput, ActionRequest } from './application/actions.ts';
 export { MERCHANT_ACTIONS } from './application/actions.ts';

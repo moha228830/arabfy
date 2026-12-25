@@ -16,7 +16,7 @@ export function checkoutMethods(tx: Tx, storeId: string): CheckoutTx {
 }
 
 /** What `createCheckoutHold` is given: the pricing's statements on the order's own transaction. */
-export const postgresHoldData: HoldDataFactory = (tx, storeId) => holdMethods(tx, storeId);
+export const postgresHoldData: HoldDataFactory<Tx> = (tx, storeId) => holdMethods(tx, storeId);
 
 export function createPostgresCheckout(db: Database): CheckoutRepository {
   return {

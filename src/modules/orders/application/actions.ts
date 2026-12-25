@@ -16,7 +16,7 @@ import {
 import type { OrderDetail, OrderView, Who } from '../domain/types.ts';
 import { asActor, knownOrderId, type OrdersContext } from './context.ts';
 import type { Actor } from '../../../kernel/actor.ts';
-import type { OrdersTransaction } from './ports.ts';
+import type { MoveTransaction } from './ports.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -68,7 +68,7 @@ function courierAfter(order: OrderView, input: ActionInput): { readonly name: st
   return { name: words(input.courierName, 120) || kept.name, trackingNumber: words(input.trackingNumber, 120) || kept.trackingNumber };
 }
 
-async function announceMove(tx: OrdersTransaction, before: OrderView, after: OrderView, action: OrderAction): Promise<void> {
+async function announceMove(tx: Pick<MoveTransaction, 'announce'>, before: OrderView, after: OrderView, action: OrderAction): Promise<void> {
   if (after.status !== before.status) {
     const total = Number(after.totalMinor);
     await tx.announce({
@@ -99,9 +99,8 @@ async function announceMove(tx: OrdersTransaction, before: OrderView, after: Ord
  * needs a tick or a reason the caller did not give. Nothing changes in either case.
  */
 export async function applyAction(
-  ctx: OrdersContext,
-  tx: OrdersTransaction,
-  storeId: string,
+  ctx: Pick<OrdersContext, 'newId'>,
+  tx: MoveTransaction,
   order: OrderView,
   action: OrderAction,
   input: ActionInput,
@@ -137,7 +136,7 @@ export async function applyAction(
 
   // What the order took goes back once (the database's log makes a second call a no-op), in the order of the spec's locks.
   if (transition.stock === 'release' || (transition.stock === 'optional' && restock)) await tx.release(order.id, who);
-  if (transition.coupon) await ctx.checkout.releaseHold(tx.tx, storeId, order.id);
+  if (transition.coupon) await tx.releaseHold(order.id);
   if (next.status === 'returned') {
     await tx.recordReturn({
       id: ctx.newId(),
@@ -165,7 +164,7 @@ export async function perform(ctx: OrdersContext, actor: Actor | undefined, orde
     if (OWNER_ONLY.includes(action) && who.kind !== 'owner') throw new AppError('forbidden', 'orders.owner_only');
     const order = await tx.lockOrder(knownOrderId(orderId));
     if (order === undefined) throw new AppError('not_found', 'orders.not_found');
-    return detailOf(await applyAction(ctx, tx, who.storeId, order, action, request, at, { kind: who.kind, id: who.id }), at);
+    return detailOf(await applyAction(ctx, tx, order, action, request, at, { kind: who.kind, id: who.id }), at);
   });
 }
 
@@ -180,7 +179,7 @@ export async function expireOrder(ctx: OrdersContext, storeId: string, orderId: 
   return ctx.repository.inStore(storeId, { who: SYSTEM_EXPIRY, at }, async (tx) => {
     const order = await tx.lockOrder(orderId);
     if (order === undefined || order.status !== 'pending_confirmation' || order.confirmDeadline.getTime() > at.getTime()) return false;
-    await applyAction(ctx, tx, storeId, order, 'expire', { reason: 'confirm_timeout' }, at, SYSTEM_EXPIRY);
+    await applyAction(ctx, tx, order, 'expire', { reason: 'confirm_timeout' }, at, SYSTEM_EXPIRY);
     return true;
   });
 }

@@ -1,7 +1,6 @@
 // What the use cases need from storage. The Postgres implementation is in infra/ and is
 // built in the composition root; the use cases see only this. Every method runs inside
 // the one transaction `inStore` opened for one store.
-import type { Tx } from '../../../kernel/db/index.ts';
 import type { NewEvent } from '../../../kernel/events/envelope.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { FulfilmentStatus, OrderAction, OrderStatus, PaymentStatus } from '../domain/machines.ts';
@@ -22,7 +21,7 @@ import type {
   TrackingView,
   Who,
 } from '../domain/types.ts';
-import type { Quote } from './checkout.ts';
+import type { HoldPort, Quote } from './checkout.ts';
 
 /** What the transaction stamps on every change it makes: who, when, and (for a move) what and why. */
 export interface WorkContext {
@@ -86,16 +85,17 @@ export interface TrackingLookup {
   readonly view?: TrackingView;
 }
 
-export interface OrdersTransaction {
-  /** The raw transaction, for the checkout contract that runs on it. */
-  readonly tx: Tx;
+/** The store's currency and the merchant's order settings. */
+export interface OrderSettingsPort {
   currency(): Promise<CurrencyCode>;
   settings(): Promise<OrderSettings>;
   saveSettings(patch: Partial<OrderSettings>): Promise<OrderSettings>;
+}
 
+/** What placing an order checks before it takes anything: its idempotency key, the abuse caps, the block list. */
+export interface PlacementGuards {
   claimKey(input: { session: string; key: string; hash: string; expiresAt: Date }): Promise<KeyClaim>;
   finishKey(session: string, key: string, orderId: string, response: PlacedOrder): Promise<void>;
-
   /** Takes the turns of the shopper's number and address, so two orders at once cannot both pass a cap. */
   lockShopper(phone: string, ip: string): Promise<void>;
   pendingFor(phone: string): Promise<number>;
@@ -103,34 +103,58 @@ export interface OrdersTransaction {
   placedTimes(ip: string, phone: string | undefined, since: Date): Promise<readonly Date[]>;
   isBlocked(phone: string): Promise<boolean>;
   phoneReturns(phone: string): Promise<number>;
+}
 
+/** The stock an order takes and gives back. */
+export interface StockPort {
   reserve(input: { orderId: string; variantIds: readonly string[]; quantities: readonly number[] }): Promise<void>;
   release(orderId: string, who: Who): Promise<void>;
+}
+
+/** The order itself: its number, its row (locked for a move), the move, and how a return ended. */
+export interface OrderStore {
   nextNumber(): Promise<number>;
   insertOrder(order: NewOrder): Promise<void>;
-
   /** The order, its row locked until this transaction ends: confirm and expire take turns here. */
   lockOrder(orderId: string): Promise<OrderView | undefined>;
   order(orderId: string): Promise<OrderView | undefined>;
   moveOrder(move: OrderMove): Promise<void>;
   /** Writes how a return ended, in the transaction of the move that returned the order. */
   recordReturn(input: NewReturn): Promise<void>;
+}
+
+/** What the merchant reads about orders. */
+export interface OrderReads {
   orders(filter: OrderFilter): Promise<{ readonly items: readonly OrderSummary[]; readonly total: number }>;
   history(orderId: string): Promise<readonly HistoryEntry[]>;
   collectionList(): Promise<CollectionList>;
+}
 
+/** The merchant's block list. */
+export interface BlockList {
   blocked(): Promise<readonly BlockedPhone[]>;
   block(input: { id: string; phone: string; reason: string }): Promise<BlockedPhone>;
   unblock(id: string): Promise<boolean>;
+}
+
+/** What concerns the shopper's own data: the tracking lookup and the erasure. */
+export interface ShopperPrivacy {
   /** Replaces the shopper's details in every order of this number, and records that it was done; answers how many orders. */
   eraseShopper(input: { phone: string; auditId: string; who: Who }): Promise<number>;
-
   /** Looks an order up for the tracking page. A miss is recorded, and too many misses from one source are `limited`. */
   track(input: { token: string } | { number: number; phone: string }, ip: string, limit: { readonly misses: number; readonly windowMs: number }): Promise<TrackingLookup>;
+}
 
-  /** Writes an event on this transaction: it commits or rolls back with the change it announces. */
+/** Writes an event on this transaction: it commits or rolls back with the change it announces. */
+export interface EventSink {
   announce(event: NewEvent): Promise<void>;
 }
+
+/** What a move of the order's machines needs: the order, the stock, the coupon, the events. */
+export type MoveTransaction = OrderStore & StockPort & HoldPort & EventSink;
+
+/** Everything a use case may ask inside the one transaction `inStore` opens; each use case names the part it uses. */
+export type OrdersTransaction = OrderSettingsPort & PlacementGuards & StockPort & HoldPort & OrderStore & OrderReads & BlockList & ShopperPrivacy & EventSink;
 
 export interface OrdersRepository {
   inStore<T>(storeId: string, context: WorkContext, fn: (tx: OrdersTransaction) => Promise<T>): Promise<T>;

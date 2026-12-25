@@ -22,7 +22,7 @@ const DELIVERY_MINOR = 500n;
 const COD_FEE_MINOR = 200n;
 const COUPON_DISCOUNT_MINOR = 1000n;
 
-export interface FakeHold extends CheckoutHold {
+export interface FakeHold extends CheckoutHold<Tx> {
   /** How many times orders called each function, by order id: the contract says release works however often, orders should call it once. */
   readonly releaseCalls: Map<string, number>;
   /** Makes the next `priceAndHold` wait, so a second request can arrive while the first is still in its transaction. */
@@ -49,7 +49,9 @@ export function createFakeHold(): FakeHold {
     releaseCalls,
     delayMs: 0,
     failWith: undefined,
-    async priceAndHold(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote> {
+    on: (tx, storeId) => ({ priceAndHold: (orderId, request) => price(tx, storeId, orderId, request), releaseHold: (orderId) => release(tx, storeId, orderId) }),
+  };
+  async function price(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote> {
       if (hold.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, hold.delayMs));
       if (hold.failWith !== undefined) throw hold.failWith;
       const ids = request.lines.map((l) => l.variantId);
@@ -91,12 +93,11 @@ export function createFakeHold(): FakeHold {
         zoneFeeMinor: deliveryMinor,
         couponId: coupon ? COUPON_ID : null,
       };
-    },
-    async releaseHold(tx: Tx, storeId: string, orderId: string): Promise<void> {
-      releaseCalls.set(orderId, (releaseCalls.get(orderId) ?? 0) + 1);
-      await sql`UPDATE fake_holds SET state = 'released' WHERE store_id = ${storeId} AND order_id = ${orderId} AND state = 'held'`.execute(tx);
-    },
-  };
+  }
+  async function release(tx: Tx, storeId: string, orderId: string): Promise<void> {
+    releaseCalls.set(orderId, (releaseCalls.get(orderId) ?? 0) + 1);
+    await sql`UPDATE fake_holds SET state = 'released' WHERE store_id = ${storeId} AND order_id = ${orderId} AND state = 'held'`.execute(tx);
+  }
   return hold;
 }
 
@@ -122,7 +123,7 @@ export async function createOrdersRig(): Promise<OrdersRig> {
   const shop = await makeShop(catalog);
   const hold = createFakeHold();
   const clock = catalog.stores.clock;
-  const orders = createOrdersService({ repository: createPostgresOrders(td.db, clock), checkout: hold, clock });
+  const orders = createOrdersService({ repository: createPostgresOrders(td.db, hold, clock), clock });
   return { catalog, shop, orders, hold, admin: td.admin, owner: shop.owner, now: () => clock.now(), advance: (ms) => clock.advance(ms) };
 }
 

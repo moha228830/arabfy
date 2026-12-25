@@ -13,11 +13,11 @@ import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { MAX_LINES, computeQuote, type CouponTerms, type PricedLine } from '../domain/totals.ts';
 import { isUuid, typedCouponCode } from '../domain/refs.ts';
-import type { CheckoutHold, Quote, QuoteRequest } from '../domain/quote.ts';
+import type { CheckoutHold, HoldPort, Quote, QuoteRequest } from '../domain/quote.ts';
 import type { CouponRecord, HoldData, HoldDataFactory, VariantFacts, ZoneRecord } from './ports.ts';
 
-export interface HoldDeps {
-  readonly data: HoldDataFactory;
+export interface HoldDeps<Scope> {
+  readonly data: HoldDataFactory<Scope>;
   readonly clock?: Clock;
 }
 
@@ -80,11 +80,16 @@ async function couponToHold(data: HoldData, typed: string | undefined, now: Date
   return coupon;
 }
 
-export function createCheckoutHold(deps: HoldDeps): CheckoutHold {
+export function createCheckoutHold<Scope>(deps: HoldDeps<Scope>): CheckoutHold<Scope> {
   const clock = deps.clock ?? systemClock;
   return {
-    async priceAndHold(tx, storeId, orderId, request): Promise<Quote> {
-      const data = deps.data(tx, storeId);
+    on: (scope, storeId) => holdOn(deps.data(scope, storeId), clock),
+  };
+}
+
+function holdOn(data: HoldData, clock: Clock): HoldPort {
+  return {
+    async priceAndHold(orderId, request): Promise<Quote> {
       checkLines(request);
       const lines = await pricedLines(data, request);
       const zone = await deliveryZone(data, request.zoneId);
@@ -109,8 +114,8 @@ export function createCheckoutHold(deps: HoldDeps): CheckoutHold {
       return quote;
     },
 
-    async releaseHold(tx, storeId, orderId): Promise<void> {
-      await deps.data(tx, storeId).releaseCoupon(orderId, clock.now());
+    async releaseHold(orderId): Promise<void> {
+      await data.releaseCoupon(orderId, clock.now());
     },
   };
 }

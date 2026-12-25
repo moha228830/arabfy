@@ -2,8 +2,6 @@
 // words. Every method runs on ONE store's transaction (the repository opens it, or
 // the order does and passes it to the hold); none commits. Postgres answers them
 // in infra/, and a test can answer them with anything.
-import type { Tx } from '../../../kernel/db/index.ts';
-
 export type CouponKind = 'percent' | 'fixed';
 
 /** A variant as the shopper's cart and a quote need it: its price now, and whether it can be bought. */
@@ -147,8 +145,8 @@ export interface CheckoutRepository {
   storesWithIdleCarts(before: Date): Promise<readonly string[]>;
 }
 
-/** Binds the data methods to a transaction somebody else opened (the order's). */
-export type HoldDataFactory = (tx: Tx, storeId: string) => HoldData;
+/** Binds the data methods to a transaction somebody else opened (the order's); `Scope` is that transaction as the driver calls it. */
+export type HoldDataFactory<Scope> = (scope: Scope, storeId: string) => HoldData;
 
 /** The store host's directory: the store a subdomain names, and its status. */
 export interface StoreDirectory {

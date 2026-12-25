@@ -60,7 +60,7 @@ export async function startPages(setup: { readonly trustProxy?: readonly string[
   const rig = await createCheckoutRig();
   const td = rig.catalog.stores.td;
   const clock = rig.clock;
-  const orders = createOrdersService({ repository: createPostgresOrders(td.db, clock), checkout: rig.hold, clock });
+  const orders = createOrdersService({ repository: createPostgresOrders(td.db, rig.hold, clock), clock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(td.db), stores: { resolve: (subdomain) => td.db.resolveStore(subdomain) }, orders, clock });
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES));
   const app = Fastify({ logger: false, ...(setup.trustProxy === undefined ? {} : { trustProxy: [...setup.trustProxy] }) });

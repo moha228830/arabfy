@@ -4,15 +4,17 @@
 // says which statement to run and turns the database's refusals into the module's errors.
 import { sql } from 'kysely';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
-import type { Database } from '../../../kernel/db/index.ts';
+import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
+import type { CheckoutHold } from '../application/checkout.ts';
 import type { OrdersRepository } from '../application/ports.ts';
 import { translate } from './errors.ts';
 import { orderMethods } from './orders-sql.ts';
 import { placeMethods } from './place-sql.ts';
 import { shopperMethods } from './shopper-sql.ts';
 
-export function createPostgresOrders(db: Database, clock: Clock = systemClock): OrdersRepository {
+/** `checkout` is the hold of the checkout module on this database's transaction: the only place the raw transaction meets it. */
+export function createPostgresOrders(db: Database, checkout: CheckoutHold<Tx>, clock: Clock = systemClock): OrdersRepository {
   return {
     async inStore(storeId, context, fn) {
       try {
@@ -21,8 +23,10 @@ export function createPostgresOrders(db: Database, clock: Clock = systemClock): 
           await sql`
             SELECT set_config('app.store_at', ${context.at.toISOString()}, true), set_config('app.order_actor_kind', ${context.who.kind}, true),
                    set_config('app.order_actor_id', ${context.who.id}, true)`.execute(tx);
+          const hold = checkout.on(tx, storeId);
           return fn({
-            tx,
+            priceAndHold: (orderId, request) => hold.priceAndHold(orderId, request),
+            releaseHold: (orderId) => hold.releaseHold(orderId),
             ...placeMethods(tx, storeId, context.who, context.at),
             ...orderMethods(tx, storeId, context.at),
             ...shopperMethods(tx, storeId, context.who, context.at),
