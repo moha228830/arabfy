@@ -8,7 +8,7 @@
 -- by either reserve, each once.
 ALTER TABLE inventory_movements DROP CONSTRAINT inventory_movements_reason_check;
 ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_reason_check
-  CHECK (reason IN ('set', 'reserve', 'release', 'untrack', 'adjust', 'reserve_late', 'release_late'));
+  CHECK (reason IN ('set', 'reserve', 'release', 'untrack', 'adjust', 'restock', 'reserve_late', 'release_late'));
 ALTER TABLE inventory_movements DROP CONSTRAINT inventory_movements_order_check;
 ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_order_check
   CHECK (order_id IS NOT NULL OR reason NOT IN ('reserve', 'release', 'reserve_late', 'release_late'));
@@ -67,7 +67,9 @@ BEGIN
 END
 $$;
 
--- Gives back everything an order took, to the place it took it, once for each way of taking it.
+-- Gives back everything an order took, to the place it took it, once for each way of taking it, less what refunds
+-- already put back (0066). What refunds put back came out of the order's live reservation: the late one when there is
+-- one, since the first was given back when its hold ran out.
 CREATE OR REPLACE FUNCTION stock_release(p_order uuid, p_actor_kind text, p_actor_id text, p_at timestamptz)
 RETURNS TABLE (out_variant uuid, out_location uuid, out_available integer, out_quantity integer)
 LANGUAGE plpgsql
@@ -81,7 +83,14 @@ DECLARE
   inserted integer;
 BEGIN
   FOR taken IN
-    SELECT m.variant_id AS vid, m.location_id AS lid, -m.delta AS qty,
+    SELECT m.variant_id AS vid, m.location_id AS lid,
+           -m.delta - CASE WHEN m.reason = 'reserve_late' OR NOT EXISTS (
+                        SELECT 1 FROM public.inventory_movements l
+                         WHERE l.store_id = m.store_id AND l.order_id = p_order AND l.variant_id = m.variant_id AND l.reason = 'reserve_late')
+                      THEN coalesce((SELECT sum(r.delta) FROM public.inventory_movements r
+                                       JOIN public.order_refunds f ON f.store_id = r.store_id AND f.id = r.refund_id
+                                      WHERE r.store_id = m.store_id AND r.reason = 'restock' AND f.order_id = p_order AND r.variant_id = m.variant_id), 0)
+                      ELSE 0 END::integer AS qty,
            CASE m.reason WHEN 'reserve' THEN 'release' ELSE 'release_late' END AS gives
       FROM public.inventory_movements m
      WHERE m.store_id = the_store AND m.order_id = p_order AND m.reason IN ('reserve', 'reserve_late')
@@ -94,6 +103,7 @@ BEGIN
     -- The variant stopped being tracked since: nothing to give back to.
     CONTINUE WHEN NOT FOUND;
 
+    -- All of it may already be back, by refunds: the row is still written, with a zero change, so a second call finds it.
     INSERT INTO public.inventory_movements
       (store_id, variant_id, location_id, delta, available_after, reason, order_id, actor_kind, actor_id, created_at)
     VALUES (the_store, taken.vid, taken.lid, taken.qty, current_level + taken.qty, taken.gives, p_order, p_actor_kind, p_actor_id, p_at)

@@ -34,7 +34,7 @@ export async function ordersTransactionOn(tx: Tx, storeId: string, context: Work
     ...orderMethods(tx, storeId, context.at),
     ...ledgerMethods(tx, storeId, context.at),
     ...shopperMethods(tx, storeId, context.who, context.at),
-    ...lateStockMethods(tx, context.at),
+    ...lateStockMethods(tx, storeId, context.at),
     async announce(event) {
       await appendEvent(tx, event, clock);
     },

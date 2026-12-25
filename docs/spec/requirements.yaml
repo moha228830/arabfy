@@ -1370,6 +1370,12 @@
 
 - id: PAY-9
   milestone: m19
-  text: "شاشة الدفع تضبط الطرق وحدودها ورسمها، وصفحة الطلب تعرض سجل المدفوعات وتسترد بالسطور"
+  text: "شاشة الدفع تضبط الطرق وحدودها ورسمها"
   tests:
     - test/panel/payments.browser.test.ts
+
+- id: PAY-10
+  milestone: m19
+  text: "صفحة الطلب تعرض سجل المدفوعات وتسترد بالسطور"
+  tests:
+    - test/panel/order-payments.browser.test.ts

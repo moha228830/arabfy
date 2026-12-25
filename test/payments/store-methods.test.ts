@@ -138,6 +138,18 @@ describe('PAY-1: a method that is not offered is refused', () => {
     expect((await kit.rig.priceAndHold(shop, randomUUID(), request)).totalMinor).toBe(5500n);
   });
 
+  it('holds a card order to the store\'s own switch and limits too, once its payment has started', async () => {
+    const shop = await kit.shop();
+    const request = { lines: [{ variantId: shop.variant.variantId, quantity: 1 }], zoneId: shop.zoneId, paymentMethod: 'card', shopper: true } as const;
+    await expect(kit.rig.priceAndHold(shop, randomUUID(), request)).rejects.toMatchObject({ code: 'checkout.method_not_offered' });
+    const cardRow = (max: string | null): Promise<unknown> =>
+      admin().query("INSERT INTO store_payment_methods (store_id, method, enabled, max_total_minor, version) VALUES ($1, 'card', true, $2, 1) ON CONFLICT (store_id, method) DO UPDATE SET enabled = true, max_total_minor = $2", [shop.storeId, max]);
+    await cardRow('5000');
+    await expect(kit.rig.priceAndHold(shop, randomUUID(), request)).rejects.toMatchObject({ code: 'checkout.method_not_offered' });
+    await cardRow(null);
+    expect((await kit.rig.priceAndHold(shop, randomUUID(), request)).totalMinor).toBe(5500n);
+  });
+
   it('does not let the card be switched on while no gateway is installed', async () => {
     const shop = await kit.shop();
     await expect(kit.rig.service.savePaymentMethods(shop.owner, { methods: [{ method: 'card', enabled: true, minTotalMinor: null, maxTotalMinor: null, feeMinor: '0' }] })).rejects.toMatchObject({ code: 'checkout.method_needs_gateway' });

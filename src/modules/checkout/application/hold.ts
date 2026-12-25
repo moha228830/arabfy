@@ -88,11 +88,13 @@ export function codTermsOf(setup: PaymentSetup): CodTerms {
 
 /**
  * A shopper's order is refused when the store does not offer its method for this total (the same decision the checkout page
- * made). A method paid online is checked when its payment starts, so it is not asked here; a merchant's own entry is not held to the page.
+ * made). A method paid online reaches a hold only after its payment started, which a gateway for it allows: its own switch
+ * and limits still decide. A merchant's own entry is not held to the page.
  */
 function requireOffered(setup: PaymentSetup, quote: Quote, request: QuoteRequest): void {
-  if (request.shopper !== true || paidOnline(request.paymentMethod)) return;
-  if (!methodsOffered(setup, quote.totalMinor - quote.codFeeMinor).includes(request.paymentMethod)) throw new AppError('invalid', 'checkout.method_not_offered');
+  if (request.shopper !== true) return;
+  const asked = paidOnline(request.paymentMethod) ? { ...setup, hasGateway: true } : setup;
+  if (!methodsOffered(asked, quote.totalMinor - quote.codFeeMinor).includes(request.paymentMethod)) throw new AppError('invalid', 'checkout.method_not_offered');
 }
 
 export function createCheckoutHold<Scope>(deps: HoldDeps<Scope>): CheckoutHold<Scope> {

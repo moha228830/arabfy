@@ -1,6 +1,7 @@
 // PAY-7: a notification heard twice, or for a hold that has ended, changes nothing; money that arrives after the time was
 // up makes the order when the stock is still there and goes back through the provider, with a line in the activity log,
 // when it is not.
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MINUTE_MS,
@@ -55,6 +56,12 @@ describe('PAY-7: a repeat changes nothing', () => {
     expect(await eventTypes(rig, started.orderId)).toEqual(events);
     expect(await countOf(rig, 'orders', 'id = $1', [started.orderId])).toBe(1);
     expect(await stockOf(rig, variantId)).toBe(2);
+    // The ledger has the one capture, under the gateway's reference and the event's key, for the whole total.
+    const ledger = await rig.admin.query<{ kind: string; amount: string; ref: string | null; key: string }>(
+      'SELECT kind, amount_minor::text AS amount, provider_ref AS ref, idempotency_key AS key FROM payment_transactions WHERE order_id = $1',
+      [started.orderId],
+    );
+    expect(ledger.rows).toEqual([{ kind: 'capture', amount: started.totalMinor.toString(), ref: started.providerRef, key: event.eventId }]);
   });
 
   it('a second capture with another event id, a failure or a late expiry after the payment, changes nothing', async () => {
@@ -121,6 +128,38 @@ describe('PAY-7: money that arrives after the time was up', () => {
     expect(await movements(rig, started.orderId, 'release_late')).toBe(1);
     await rig.orders.perform(rig.owner, started.orderId, { action: 'cancel', refundedToCustomer: true }).catch(() => undefined);
     expect(await stockOf(rig, variantId)).toBe(3);
+  });
+
+  it('a late order refunded by a line with its stock, then cancelled, gives back the rest only, from the late reservation', async () => {
+    const variantId = await makeVariant(rig, { stock: 3 });
+    const started = await startCard(rig, { variantId, quantity: 2 });
+    rig.advance(31 * MINUTE_MS);
+    await rig.payments.expireHold(rig.shop.storeId, started.orderId);
+    await deliver(rig, captured(started));
+    expect(await stockOf(rig, variantId)).toBe(1);
+
+    const line = (await rig.orders.getOrder(rig.owner, started.orderId)).lines[0];
+    if (line === undefined) throw new Error('no line');
+    await rig.orders.refundOrder(rig.owner, started.orderId, { lines: [{ lineId: line.id, quantity: 1, restock: true }] });
+    expect(await stockOf(rig, variantId)).toBe(2);
+    await rig.orders.perform(rig.owner, started.orderId, { action: 'cancel', refundedToCustomer: true });
+    expect(await stockOf(rig, variantId)).toBe(3);
+  });
+
+  it('counts the coupon of a late order again: the shopper paid its price, so the next shopper meets the limit', async () => {
+    const variantId = await makeVariant(rig, { stock: 3 });
+    const started = await startCard(rig, { variantId });
+    rig.advance(31 * MINUTE_MS);
+    await rig.payments.expireHold(rig.shop.storeId, started.orderId);
+    // What the real hold left behind when the time ran out: the order's use of the coupon, given back.
+    const couponId = randomUUID();
+    await rig.admin.query("INSERT INTO coupons (store_id, id, code, kind, amount, max_uses) VALUES ($1, $2, $3, 'fixed', 100, 1)", [rig.shop.storeId, couponId, `LATE${couponId.slice(0, 6)}`]);
+    await rig.admin.query('INSERT INTO coupon_redemptions (store_id, order_id, coupon_id, discount_amount, held_at, released_at) VALUES ($1, $2, $3, 100, now(), now())', [rig.shop.storeId, started.orderId, couponId]);
+
+    await deliver(rig, captured(started));
+
+    const held = await rig.admin.query<{ released: Date | null }>('SELECT released_at AS released FROM coupon_redemptions WHERE order_id = $1', [started.orderId]);
+    expect(held.rows).toEqual([{ released: null }]);
   });
 
   it('treats a capture that comes after the time but before the sweeper the same way', async () => {

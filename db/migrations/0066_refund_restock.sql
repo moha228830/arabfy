@@ -30,8 +30,10 @@ BEGIN
   END IF;
   PERFORM 1 FROM public.catalog_variants v WHERE v.store_id = the_store AND v.id = p_variant FOR NO KEY UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
+  -- The order's live reservation: the late one (0068) when its first was given back at the hold's end.
   SELECT m.location_id, -m.delta AS qty INTO taken FROM public.inventory_movements m
-   WHERE m.store_id = the_store AND m.order_id = p_order AND m.variant_id = p_variant AND m.reason = 'reserve';
+   WHERE m.store_id = the_store AND m.order_id = p_order AND m.variant_id = p_variant AND m.reason IN ('reserve', 'reserve_late')
+   ORDER BY (m.reason = 'reserve_late') DESC LIMIT 1;
   IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT il.available INTO current_level FROM public.inventory_levels il
    WHERE il.store_id = the_store AND il.variant_id = p_variant AND il.location_id = taken.location_id;

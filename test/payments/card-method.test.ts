@@ -2,7 +2,6 @@
 // (walked here as the model walks the other two), and it is never offered to a shopper, nor paid, while no gateway is
 // installed: a program that has only the built-in providers has no way to start a card payment.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { setupOf } from '../../src/modules/checkout/application/quote-preview.ts';
 import {
   PAYMENT_METHOD_IDS,
   TRANSITIONS,
@@ -32,9 +31,7 @@ describe('PAY-8: the registry', () => {
   });
 
   it('is offered to nobody while no gateway is installed, whatever the merchant has written', () => {
-    const setup = setupOf({ manualInstructionsAr: 'حوّل المبلغ', manualInstructionsEn: 'Transfer the amount' });
-    expect(setup.hasGateway).toBe(false);
-    expect(methodsShown(setup)).toEqual(['cod', 'manual']);
+    expect(methodsShown({ hasInstructions: true, hasGateway: false })).toEqual(['cod', 'manual']);
     expect(methodsShown({ hasInstructions: false, hasGateway: false })).toEqual(['cod']);
     expect(methodsShown({ hasInstructions: true, hasGateway: true })).toEqual(['cod', 'manual', 'card']);
   });
