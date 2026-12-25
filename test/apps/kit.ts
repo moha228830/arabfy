@@ -56,7 +56,8 @@ export function composeAgain(rig: AppsRig, keyring: Keyring): AppsComposition {
   return again;
 }
 
-export async function createAppsRig(options: { holdMinutes?: number } = {}): Promise<AppsRig> {
+/** `production`: only the providers a real program has (cash and transfer), so a card is payable only through an installed gateway. */
+export async function createAppsRig(options: { holdMinutes?: number; production?: boolean } = {}): Promise<AppsRig> {
   const keyring = ringOf('k1');
   // The payments rig needs the composition's providers, and the composition needs the rig's database: build the rig first with
   // late-bound handles, then compose.
@@ -66,6 +67,7 @@ export async function createAppsRig(options: { holdMinutes?: number } = {}): Pro
     return composition;
   };
   const rig = await createPaymentsRig({
+    ...(options.production === true ? { providers: 'builtin' as const } : {}),
     ...(options.holdMinutes === undefined ? {} : { holdMinutes: options.holdMinutes }),
     storeProviders: { providerFor: (storeId, method, purpose) => late().storeProviders.providerFor(storeId, method, purpose) },
     inbound: (storeId, method, raw) => late().inbound(storeId, method, raw),
