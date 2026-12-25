@@ -46,20 +46,21 @@ interface Case {
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-function fakeHarness(): Harness {
-  const fake = createFakeCardProvider();
-  const body = (what: Happening, type: 'captured' | 'failed') =>
+const fakeBody = (what: Happening, type: 'captured' | 'failed') =>
     type === 'captured'
       ? ({ type, eventId: what.eventId, providerRef: what.started.providerRef, orderId: what.orderId, amountMinor: what.amountMinor.toString(), currency: what.currency } as const)
       : ({ type, eventId: what.eventId, providerRef: what.started.providerRef, orderId: what.orderId, reason: 'declined' } as const);
+
+function fakeHarness(): Harness {
+  const fake = createFakeCardProvider();
   return {
     provider: fake,
     currency: 'SAR',
     freshStatus: 'pending',
-    captured: (what) => fake.notification(body(what, 'captured')),
-    failed: (what) => fake.notification(body(what, 'failed')),
+    captured: (what) => fake.notification(fakeBody(what, 'captured')),
+    failed: (what) => fake.notification(fakeBody(what, 'failed')),
     unrecognised: () => ({ body: bytes('{"type":"unheard"}'), headers: fake.signText('{"type":"unheard"}') }),
-    forged: (what) => fake.forged(body(what, 'captured')),
+    forged: (what) => fake.forged(fakeBody(what, 'captured')),
   };
 }
 
@@ -79,10 +80,11 @@ function moyasarHarness(): Harness {
   };
 }
 
+const order = (what: Happening): number => Number(what.started.providerRef);
+
 function paymobHarness(): Harness {
   const stub = paymobStub();
   const provider = paymob.create(paymobRuntime(stub));
-  const order = (what: Happening): number => Number(what.started.providerRef);
   return {
     provider,
     currency: 'EGP',
@@ -91,7 +93,7 @@ function paymobHarness(): Harness {
     captured: (what) => stub.callback(stub.pay(order(what))),
     failed: (what) => stub.callback(stub.decline(order(what))),
     unrecognised: () => {
-      const note = stub.callback({ ...stub.pay(Number([...stub.orders.keys()][0] ?? 0)), is_voided: true });
+      const note = stub.callback({ ...stub.pay([...stub.orders.keys()][0] ?? 0), is_voided: true });
       return note;
     },
     forged: (what) => stub.callback(stub.pay(order(what)), { hmac: 'f'.repeat(128) }),
@@ -115,6 +117,8 @@ const REQUEST: PaymentRequest = {
   idempotencyKey: 'form-1',
 };
 
+const requestOf = (h: Harness): PaymentRequest => ({ ...REQUEST, currency: h.currency });
+
 function harnessOf(made: Harness | PaymentProvider): Harness {
   if ('captured' in made) return made;
   throw new Error('an online provider has its harness');
@@ -125,7 +129,6 @@ describe.each(CASES)('PAY-6: $name', ({ make, online }) => {
     const made = make();
     return 'captured' in made ? made.provider : made;
   };
-  const requestOf = (h: Harness): PaymentRequest => ({ ...REQUEST, currency: h.currency });
 
   it('names the method it takes', () => {
     expect(isPaymentMethod(providerOf().method)).toBe(true);

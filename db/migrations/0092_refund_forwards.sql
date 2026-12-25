@@ -21,7 +21,7 @@ CREATE TABLE payment_refund_forwards (
   created_at timestamptz NOT NULL,
   settled_at timestamptz,
   PRIMARY KEY (store_id, ledger_id),
-  CONSTRAINT payment_refund_forwards_ledger_fkey FOREIGN KEY (store_id, ledger_id) REFERENCES payment_transactions (store_id, id),
+  -- No foreign key to the ledger: it would make TRUNCATE of the ledger fail on the key before the immutability guard speaks. The trigger below is the only writer.
   CONSTRAINT payment_refund_forwards_status_check CHECK (status IN ('pending', 'done', 'refused')),
   CONSTRAINT payment_refund_forwards_settled_check CHECK ((status = 'pending') = (settled_at IS NULL)),
   CONSTRAINT payment_refund_forwards_reason_check CHECK (char_length(reason) <= 200)

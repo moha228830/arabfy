@@ -1,6 +1,6 @@
 // Moyasar's server as its public documentation describes it (docs.moyasar.com): invoices with a hosted page, payments, refunds
 // by amount in halalas, basic auth with the secret key as the user, and webhooks carrying the merchant's secret token.
-import { stubServer, type StubAnswer, type StubRequest, type StubServer } from './stub-http.ts';
+import { asObject, stubServer, type StubAnswer, type StubRequest, type StubServer } from './stub-http.ts';
 import type { IncomingNotification } from '../../../src/modules/payments/index.ts';
 
 interface StubPayment {
@@ -53,7 +53,7 @@ export function moyasarStub(secretKey = 'sk_test_AbCdEfGh12345678', webhookToken
     if (request.headers['authorization'] !== bearer) return error(401, 'authentication_error', 'Invalid authorization credentials');
     const [path = '', query = ''] = request.path.split('?');
     if (request.method === 'POST' && path === '/v1/invoices') {
-      const body = request.json as Record<string, unknown>;
+      const body = asObject(request.json);
       if (typeof body['amount'] !== 'number' || !Number.isInteger(body['amount']) || body['amount'] < 100) return error(400, 'invalid_request_error', 'amount must be at least 100');
       if (typeof body['currency'] !== 'string' || typeof body['description'] !== 'string') return error(400, 'invalid_request_error', 'currency and description are required');
       const id = `inv-${String(invoices.size + 1).padStart(4, '0')}-0000-4000-8000-000000000000`;
@@ -64,7 +64,7 @@ export function moyasarStub(secretKey = 'sk_test_AbCdEfGh12345678', webhookToken
         currency: body['currency'],
         description: body['description'],
         url: `https://checkout.moyasar.com/invoices/${id}`,
-        metadata: typeof body['metadata'] === 'object' && body['metadata'] !== null ? (body['metadata'] as Record<string, string>) : {},
+        metadata: typeof body['metadata'] === 'object' && body['metadata'] !== null ? Object.fromEntries(Object.entries(asObject(body['metadata'])).map(([k, v]) => [k, String(v)])) : {},
         payments: [],
       };
       invoices.set(id, invoice);
@@ -85,7 +85,7 @@ export function moyasarStub(secretKey = 'sk_test_AbCdEfGh12345678', webhookToken
     if (request.method === 'POST' && refundMatch !== null) {
       const payment = payments.get(refundMatch[1] ?? '');
       if (payment === undefined) return error(404, 'api_error', 'Payment not found');
-      const amount = (request.json as Record<string, unknown> | undefined)?.['amount'];
+      const amount = asObject(request.json)['amount'];
       if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1) return error(400, 'invalid_request_error', 'amount is required');
       if (payment.status === 'failed' || payment.refunded + amount > payment.amount) return error(400, 'invalid_request_error', 'Refund amount exceeds the payment');
       payment.refunded += amount;

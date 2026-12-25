@@ -61,3 +61,9 @@ export function stubServer(handler: StubHandler): StubServer {
     http: (hosts, provider = 'stub') => createAppHttp({ fetch, calls: createProviderCalls() }, provider, hosts),
   };
 }
+
+/** Narrows a parsed JSON body to a plain object; anything else reads as empty. */
+export function asObject(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value));
+}

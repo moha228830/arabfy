@@ -2,7 +2,7 @@
 // (secret key in `Authorization: Token`), the processed callback signed by an HMAC-SHA512 in the query string over twenty fields in
 // a fixed order, the transaction inquiry and the refund by transaction id and amount in piasters.
 import { createHmac } from 'node:crypto';
-import { stubServer, type StubAnswer, type StubRequest, type StubServer } from './stub-http.ts';
+import { asObject, stubServer, type StubAnswer, type StubRequest, type StubServer } from './stub-http.ts';
 import type { IncomingNotification } from '../../../src/modules/payments/index.ts';
 
 interface StubTransaction {
@@ -70,7 +70,7 @@ export function paymobBody(t: StubTransaction): Record<string, unknown> {
 
 function at(obj: Record<string, unknown>, path: string): string {
   let value: unknown = obj;
-  for (const part of path.split('.')) value = (value as Record<string, unknown>)[part];
+  for (const part of path.split('.')) value = asObject(value)[part];
   return String(value);
 }
 
@@ -90,11 +90,11 @@ export function paymobStub(secretKey = 'egy_sk_test_0123456789abcdef', hmacSecre
   const handle = (request: StubRequest): StubAnswer => {
     if (request.host !== 'accept.paymob.com') return { status: 404 };
     if (request.headers['authorization'] !== `Token ${secretKey}`) return fail(401, 'Authentication credentials were not provided or are invalid.');
-    const body = (request.json ?? {}) as Record<string, unknown>;
+    const body = asObject(request.json);
     if (request.method === 'POST' && request.path === '/v1/intention/') {
       const items = body['items'];
       const sum = Array.isArray(items) ? items.reduce((total: number, item: { amount: number }) => total + item.amount, 0) : 0;
-      const billing = body['billing_data'] as Record<string, unknown> | undefined;
+      const billing = asObject(body['billing_data']);
       if (typeof body['amount'] !== 'number' || body['amount'] !== sum) return { status: 400, json: { amount: ['must equal the sum of items'] } };
       if (!Array.isArray(body['payment_methods']) || body['payment_methods'].length === 0) return { status: 400, json: { payment_methods: ['required'] } };
       if (billing?.['phone_number'] === undefined) return { status: 400, json: { billing_data: { phone_number: ['required'] } } };
