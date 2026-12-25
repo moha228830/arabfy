@@ -12,6 +12,8 @@ import { BULK } from '../strings/bulk.ts';
 import { STAFF } from '../strings/staff.ts';
 import { HOME } from '../strings/home.ts';
 import { M18 } from '../strings/m18.ts';
+import { M23 } from '../strings/m23.ts';
+import { M23_DISCOUNTS } from '../strings/m23-discounts.ts';
 import { PAY_METHODS } from '../strings/pay-methods.ts';
 import { NOTICES } from '../strings/notices.ts';
 import { PAYMENTS } from '../strings/payments.ts';
@@ -31,11 +33,11 @@ function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[])
   }
 }
 
-type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES & typeof ENTRY & typeof PLAN & typeof POLICIES & typeof NOTICES & typeof ERASURE & typeof HOME & typeof STAFF & typeof BULK & typeof CUSTOMIZE & typeof CUSTOMIZE_REVIEW & typeof M18 & typeof PAY_METHODS & typeof PAYMENTS;
+type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES & typeof ENTRY & typeof PLAN & typeof POLICIES & typeof NOTICES & typeof ERASURE & typeof HOME & typeof STAFF & typeof BULK & typeof CUSTOMIZE & typeof CUSTOMIZE_REVIEW & typeof M18 & typeof PAY_METHODS & typeof PAYMENTS & typeof M23 & typeof M23_DISCOUNTS;
 
 /** The two catalogues are typed apart and joined here, so `MessageKey` is every key of every screen. */
-export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES, ...ENTRY, ...PLAN, ...POLICIES, ...NOTICES, ...ERASURE, ...HOME, ...STAFF, ...BULK, ...CUSTOMIZE, ...CUSTOMIZE_REVIEW, ...M18, ...PAY_METHODS, ...PAYMENTS };
-assertDistinct(COMMON, CATALOG, CONTENT, SALES, ENTRY, PLAN, POLICIES, NOTICES, ERASURE, HOME, STAFF, BULK, CUSTOMIZE, CUSTOMIZE_REVIEW, M18, PAY_METHODS, PAYMENTS);
+export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES, ...ENTRY, ...PLAN, ...POLICIES, ...NOTICES, ...ERASURE, ...HOME, ...STAFF, ...BULK, ...CUSTOMIZE, ...CUSTOMIZE_REVIEW, ...M18, ...PAY_METHODS, ...PAYMENTS, ...M23, ...M23_DISCOUNTS };
+assertDistinct(COMMON, CATALOG, CONTENT, SALES, ENTRY, PLAN, POLICIES, NOTICES, ERASURE, HOME, STAFF, BULK, CUSTOMIZE, CUSTOMIZE_REVIEW, M18, PAY_METHODS, PAYMENTS, M23, M23_DISCOUNTS);
 
 export type MessageKey = keyof Catalogue;
 export type { Lang };

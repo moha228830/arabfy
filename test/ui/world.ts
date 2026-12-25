@@ -47,6 +47,8 @@ export interface World {
   readonly typeHandle: string;
   readonly entryId: string;
   readonly orderId: string;
+  /** The customer the seeded order made (spec 18.6). */
+  readonly customerId: string;
   readonly orderNumber: string;
   readonly trackingPath: string;
   readonly checkoutUrl: string;
@@ -280,6 +282,9 @@ export async function buildWorld(): Promise<World> {
     const order = await arabfy.admin.query<{ id: string; number: string; tracking_token: string }>('SELECT id, number::text, tracking_token FROM orders WHERE store_id = $1 ORDER BY created_at LIMIT 1', [base.id]);
     const orderRow = order.rows[0];
     if (orderRow === undefined) throw new Error('the seed made no order');
+    const customer = await arabfy.admin.query<{ customer_id: string }>('SELECT customer_id FROM orders WHERE id = $1', [orderRow.id]);
+    const customerId = customer.rows[0]?.customer_id;
+    if (customerId === undefined) throw new Error('the seeded order has no customer');
 
     // Shoppers: one context per store, a line in each cart; the base store's shopper also opens a checkout.
     const makeShopper = async (theme: ThemeId): Promise<Page> => {
@@ -353,6 +358,7 @@ export async function buildWorld(): Promise<World> {
       typeHandle: 'recipe',
       entryId: text(entry, 'id'),
       orderId: orderRow.id,
+      customerId,
       orderNumber: orderRow.number,
       trackingPath: `/o/${base.subdomain}/${orderRow.tracking_token}`,
       checkoutUrl,
