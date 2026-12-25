@@ -10,6 +10,7 @@ export type { CheckoutDeps } from './application/context.ts';
 export type { CheckoutRepository, CheckoutTx, HoldData, HoldDataFactory, StoreDirectory } from './application/ports.ts';
 export type { AddInput, CartLineView, CartNotice, CartRequest, CartResult, CartView, ChangeInput, UpdateInput } from './application/cart.ts';
 export type { CheckoutSettingsView, CouponView, Page, PageInput, SettingsInput, ZoneView } from './application/merchant.ts';
+export type { PaymentMethodInput, PaymentMethodsInput, PaymentMethodsView, PaymentMethodView } from './application/payment-methods.ts';
 export type { Swept } from './application/sweeper.ts';
 export { CART_IDLE_DAYS } from './application/sweeper.ts';
 export type { CouponInput, ZoneInput } from './domain/merchant-input.ts';

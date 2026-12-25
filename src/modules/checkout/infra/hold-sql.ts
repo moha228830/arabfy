@@ -6,6 +6,7 @@
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { HoldData } from '../application/ports.ts';
+import { paymentSetup } from './payment-sql.ts';
 import { couponOf, variantOf, zoneOf, type CouponRow, type VariantRow, type ZoneRow } from './rows.ts';
 
 const COUPON_COLUMNS = sql.raw('id, code, kind, percent::text AS percent, amount::text AS amount, max_uses, expires_at, created_at, updated_at');
@@ -44,12 +45,7 @@ export function holdMethods(tx: Tx, storeId: string): HoldData {
       return r.rows[0]?.n ?? 0;
     },
 
-    async codSettings() {
-      const r = await sql<{ enabled: boolean; fee: string }>`
-        SELECT cod_fee_enabled AS enabled, cod_fee_amount::text AS fee FROM checkout_settings WHERE store_id = ${storeId}`.execute(tx);
-      const row = r.rows[0];
-      return row === undefined ? { enabled: false, feeMinor: 0n } : { enabled: row.enabled, feeMinor: BigInt(row.fee) };
-    },
+    paymentSetup: () => paymentSetup(tx, storeId),
 
     async lockCouponByCode(code) {
       const r = await sql<CouponRow>`

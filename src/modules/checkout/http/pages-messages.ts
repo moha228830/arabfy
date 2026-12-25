@@ -8,6 +8,7 @@ export const PAGES_MESSAGES: Readonly<Record<Language, Dictionary>> = {
   ar: {
     'pages.key_missing': 'مفتاح منع التكرار (Idempotency-Key) مطلوب. أعد تحميل الصفحة وحاول من جديد.',
     'pages.manual_unavailable': 'الدفع اليدوي غير متاح في هذا المتجر',
+    'pages.method_unavailable': 'طريقة الدفع هذه غير متاحة لهذا الطلب. اختر طريقة أخرى',
     'pages.checkout_title': 'إتمام الطلب',
     'pages.order_summary': 'ملخص الطلب',
     'pages.subtotal': 'مجموع المنتجات',
@@ -88,6 +89,7 @@ export const PAGES_MESSAGES: Readonly<Record<Language, Dictionary>> = {
   en: {
     'pages.key_missing': 'The Idempotency-Key is required. Reload the page and try again.',
     'pages.manual_unavailable': 'Manual payment is not available in this store',
+    'pages.method_unavailable': 'This payment method is not available for this order. Pick another',
     'pages.checkout_title': 'Checkout',
     'pages.order_summary': 'Order summary',
     'pages.subtotal': 'Items',

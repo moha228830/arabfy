@@ -41,6 +41,12 @@ const ZONE = z.strictObject({
 });
 const SETTINGS = z.strictObject({ codFeeEnabled: z.boolean(), codFeeMinor: MINOR });
 
+const METHODS = z.strictObject({
+  methods: z
+    .array(z.strictObject({ method: z.string().max(20), enabled: z.boolean(), minTotalMinor: MINOR.nullable(), maxTotalMinor: MINOR.nullable(), feeMinor: MINOR }))
+    .max(10),
+});
+
 export function merchantRoutes({ checkout }: MerchantRoutesDeps): RoutePlugin {
   return (routes: RouteScope) => {
     routes.get(`${BASE}/coupons`, READ, ({ actor, request }) => checkout.listCoupons(actor, parseInput(PAGE, request.query)));
@@ -65,5 +71,7 @@ export function merchantRoutes({ checkout }: MerchantRoutesDeps): RoutePlugin {
 
     routes.get(`${BASE}/checkout-settings`, READ, ({ actor }) => checkout.getCheckoutSettings(actor));
     routes.put(`${BASE}/checkout-settings`, WRITE, ({ actor, request }) => checkout.saveCheckoutSettings(actor, parseInput(SETTINGS, request.body)));
+    routes.get(`${BASE}/payment-methods`, READ, ({ actor }) => checkout.listPaymentMethods(actor));
+    routes.put(`${BASE}/payment-methods`, WRITE, ({ actor, request }) => checkout.savePaymentMethods(actor, parseInput(METHODS, request.body)));
   };
 }
