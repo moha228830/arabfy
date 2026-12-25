@@ -27,7 +27,17 @@
     "quantity": "الكمية",
     "add_to_cart": "أضف إلى السلة",
     "regular_price": "السعر الأصلي",
-    "sale_price": "سعر التخفيض"
+    "sale_price": "سعر التخفيض",
+    "addon_required": "مطلوب",
+    "addon_optional": "اختياري",
+    "addon_choose_up_to": "اختر حتى {{ max }}",
+    "addon_pick": "اختر واحدًا",
+    "addon_none": "بدون",
+    "note": "ملاحظة للبائع",
+    "note_placeholder": "مثال: بدون بصل",
+    "preorder_notice": "طلب مسبق: يُشحن هذا المنتج عند وصوله.",
+    "preorder_expected": "الوصول المتوقع {{ date }}.",
+    "preorder_cta": "اطلبه مسبقًا"
   },
   "collection": {
     "products_count": "منتج",
@@ -46,7 +56,9 @@
     "notice_sold_out": "نفد «{{ title }}» من المخزون فأُزيل من سلتك.",
     "notice_quantity_capped": "أقصى كمية يمكن طلبها من «{{ title }}» هي {{ max }}، فخُفّضت كميتها في سلتك.",
     "notice_unavailable": "لم يعد «{{ title }}» متاحًا فأُزيل من سلتك.",
-    "checkout": "إتمام الطلب"
+    "checkout": "إتمام الطلب",
+    "note": "ملاحظة",
+    "notice_addons_changed": "تغيّرت إضافات «{{ title }}» فأُزيل من سلتك. أضِفه من جديد."
   },
   "search": {
     "title": "البحث",

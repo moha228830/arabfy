@@ -27,7 +27,17 @@
     "quantity": "Quantity",
     "add_to_cart": "Add to cart",
     "regular_price": "Regular price",
-    "sale_price": "Sale price"
+    "sale_price": "Sale price",
+    "addon_required": "Required",
+    "addon_optional": "Optional",
+    "addon_choose_up_to": "Choose up to {{ max }}",
+    "addon_pick": "Choose one",
+    "addon_none": "None",
+    "note": "Note for the seller",
+    "note_placeholder": "For example: no onions",
+    "preorder_notice": "Pre-order: this item ships once it arrives.",
+    "preorder_expected": "Expected {{ date }}.",
+    "preorder_cta": "Pre-order"
   },
   "collection": {
     "products_count": "products",
@@ -46,7 +56,9 @@
     "notice_sold_out": "“{{ title }}” sold out and was removed from your cart.",
     "notice_quantity_capped": "The most you can order of “{{ title }}” is {{ max }}, so its quantity in your cart was lowered.",
     "notice_unavailable": "“{{ title }}” is no longer available and was removed from your cart.",
-    "checkout": "Check out"
+    "checkout": "Check out",
+    "note": "Note",
+    "notice_addons_changed": "The add-ons of “{{ title }}” changed, so it was removed from your cart. Add it again."
   },
   "search": {
     "title": "Search",

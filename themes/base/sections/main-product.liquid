@@ -21,15 +21,18 @@
     {%- endif -%}
   </div>
   <div class="product__info">
+    {%- if product.brand != blank -%}<p class="product__brand">{{ product.brand }}</p>{%- endif -%}
     <h1 class="product__title">{{ product.title }}</h1>
     <p class="product__price" data-product-price>
       <span class="price__now" data-price-now>{{ current.price | money }}</span>
       <s class="price__compare" data-price-compare{% unless shown_percent > 0 %} hidden{% endunless %}>{% if shown_percent > 0 %}{{ current.compare_at_price | money }}{% endif %}</s>
       <span class="badge badge--sale" data-price-badge{% unless shown_percent > 0 %} hidden{% endunless %}>{% if shown_percent > 0 %}{{ 'product.sale_percent' | t: percent: shown_percent }}{% endif %}</span>
     </p>
-    {%- unless product.available -%}
+    {%- if product.preorder -%}
+      <p class="notice notice--preorder" role="status">{{ 'product.preorder_notice' | t }}{% if product.preorder_expected_on %} {{ 'product.preorder_expected' | t: date: product.preorder_expected_on }}{% endif %}</p>
+    {%- elsif product.available == false -%}
       <p class="notice" role="status">{{ 'product.sold_out' | t }}</p>
-    {%- endunless -%}
+    {%- endif -%}
     {% form 'cart_add', product %}
       {%- if product.variants.size > 1 -%}
         <fieldset class="chips" data-variants>
@@ -43,6 +46,7 @@
               <input type="radio" name="id" value="{{ variant.id }}"
                 data-price="{{ variant.price | money }}"
                 data-compare="{% if variant_percent > 0 %}{{ variant.compare_at_price | money }}{% endif %}"
+                data-image="{% if variant.image %}{{ variant.image | image_url: width: 1100 }}{% endif %}"
                 data-percent="{% if variant_percent > 0 %}{{ 'product.sale_percent' | t: percent: variant_percent }}{% endif %}"
                 {%- if variant.id == current.id %} checked{% endif -%}
                 {%- unless variant.available %} disabled{% endunless -%}>
@@ -53,19 +57,21 @@
       {%- else -%}
         <input type="hidden" name="id" value="{{ current.id }}">
       {%- endif -%}
+      {% render 'product-addons', product: product %}
       <div class="product__buy">
         {%- if product.available -%}
           <div class="field field--qty">
             <label class="visually-hidden" for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
             <div class="qty" data-qty>
               <button class="qty__btn" type="button" data-qty-step="-1" aria-label="{{ 'product.decrease' | t }}">{% render 'icon', name: 'minus' %}</button>
-              <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
+              <input id="quantity-{{ section.id }}" type="number" name="quantity" value="{{ product.min_quantity }}" min="{{ product.min_quantity }}" step="{{ product.quantity_step }}" max="{{ product.max_quantity | default: 99 }}" inputmode="numeric">
               <button class="qty__btn" type="button" data-qty-step="1" aria-label="{{ 'product.increase' | t }}">{% render 'icon', name: 'plus' %}</button>
             </div>
+            {%- if product.sold_by_weight -%}<p class="qty__unit">{{ product.unit }}</p>{%- endif -%}
           </div>
         {%- endif -%}
         <button class="button button--primary button--block product__add" type="submit" data-magnetic data-add-button{% unless current.available %} disabled{% endunless %}>
-          <span>{%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}</span>
+          <span>{%- if current.available and product.preorder -%}{{ 'product.preorder_cta' | t }}{%- elsif current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}</span>
         </button>
       </div>
     {% endform %}
@@ -76,6 +82,19 @@
         <h2 class="product__subtitle">{{ 'product.description' | t }}</h2>
         <div class="rte product__description">{{ product.description }}</div>
       </div>
+    {%- endif -%}
+    {%- if product.attributes.size > 0 -%}
+      <div class="product__section">
+        <h2 class="product__subtitle">{{ 'product.specs' | t }}</h2>
+        <dl class="specs">
+          {%- for attribute in product.attributes -%}
+            <div class="specs__row"><dt>{{ attribute.name }}</dt><dd>{{ attribute.value }}</dd></div>
+          {%- endfor -%}
+        </dl>
+      </div>
+    {%- endif -%}
+    {%- if product.tags.size > 0 -%}
+      <ul class="tags" role="list" aria-label="{{ 'product.tags' | t }}">{%- for tag in product.tags -%}<li class="tags__item">{{ tag }}</li>{%- endfor -%}</ul>
     {%- endif -%}
     <div class="product__details">
       <details class="faq__item">

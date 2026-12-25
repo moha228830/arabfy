@@ -16,7 +16,9 @@
               <div class="line__info">
                 <a class="line__name" href="{{ item.url }}">{{ item.title }}</a>
                 {%- if item.variant_title != blank -%}<p class="line__meta">{{ item.variant_title }}</p>{%- endif -%}
-                <p class="line__meta"><bdi>{{ item.quantity }}</bdi> &times; {{ item.price | money }}</p>
+                {%- for addon in item.addons -%}<p class="line__meta">{{ addon.name }}</p>{%- endfor -%}
+                {%- if item.note != blank -%}<p class="line__meta">{{ item.note }}</p>{%- endif -%}
+                <p class="line__meta"><bdi>{{ item.quantity }}</bdi>{% if item.unit != blank %} {{ item.unit }}{% endif %} &times; {{ item.price | money }}</p>
               </div>
               <p class="line__total">{{ item.line_price | money }}</p>
             </li>

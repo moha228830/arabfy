@@ -15,6 +15,7 @@ import type {
   VariantView,
 } from '../../domain/storefront-data.ts';
 import { pickList, pickText, safeText } from './locale-text.ts';
+import { createExtras } from './postgres-extras.ts';
 import { clampPage, emptyPage, paginated, type ClampedPage } from './page-request.ts';
 import type { FieldDecoder } from './postgres-fields.ts';
 import type { Profile, ProfileRow } from './postgres-profile.ts';
@@ -36,6 +37,16 @@ interface ProductRow {
   readonly fields: unknown;
   readonly in_stock: boolean;
   readonly suggested: boolean;
+  readonly brand: string;
+  readonly tags: string[];
+  readonly preorder: boolean;
+  readonly preorder_expected_on: string | null;
+  readonly sold_by_weight: boolean;
+  readonly unit_ar: string;
+  readonly unit_en: string;
+  readonly buy_step: number;
+  readonly buy_min: number;
+  readonly buy_max: number | null;
 }
 
 interface VariantRow {
@@ -50,9 +61,13 @@ interface VariantRow {
   readonly sku: string | null;
   readonly in_stock: boolean;
   readonly currency: string;
+  readonly barcode: string | null;
+  readonly weight_grams: number | null;
+  readonly image_id: string | null;
 }
 
 interface ImageRow {
+  readonly id: string;
   readonly product_id: string;
   readonly src: string;
   readonly alt_ar: string;
@@ -76,6 +91,7 @@ interface CollectionRow {
   readonly fields: unknown;
   readonly product_count: number;
   readonly suggested: boolean;
+  readonly parent_id: string | null;
 }
 
 interface IdRow {
@@ -87,10 +103,11 @@ interface IdRow {
 type ListSql = (limit: string, offset: string) => string;
 
 const PRODUCT_COLUMNS = `p.id, p.handle, p.title_ar, p.title_en, p.description_ar, p.description_en,
-  p.option_names_ar, p.option_names_en, p.fields, p.in_stock`;
+  p.option_names_ar, p.option_names_en, p.fields, p.in_stock, p.brand, p.tags, p.preorder,
+  to_char(p.preorder_expected_on, 'YYYY-MM-DD') AS preorder_expected_on, p.sold_by_weight, p.unit_ar, p.unit_en, p.buy_step, p.buy_min, p.buy_max`;
 
 const COLLECTION_COLUMNS = `c.id, c.handle, c.title_ar, c.title_en, c.description_ar, c.description_en,
-  c.image_src, c.image_alt_ar, c.image_alt_en, c.image_width, c.image_height, c.fields, c.product_count`;
+  c.image_src, c.image_alt_ar, c.image_alt_en, c.image_width, c.image_height, c.fields, c.product_count, c.parent_id`;
 
 function isLocale(value: string): value is Locale {
   return LOCALES.some((l) => l === value);
@@ -107,7 +124,7 @@ export interface Catalog {
   search(query: string, page: PageRequest): Promise<Paginated<ProductView>>;
   collection(handle: string): Promise<CollectionView | undefined>;
   collections(page: PageRequest): Promise<Paginated<CollectionView>>;
-  collectionProducts(handle: string, page: PageRequest): Promise<Paginated<ProductView>>;
+  collectionProducts(handle: string, page: PageRequest, filters?: Readonly<Record<string, string>>): Promise<Paginated<ProductView>>;
 }
 
 /** The logo of the profile as a picture on the media host (spec 4.2); none when the profile has none or the render knows no media host. */
@@ -120,34 +137,33 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
   // The columns of a product and of a collection, with the views' own `suggested` (a constant false on a store address).
   const productColumns = `${PRODUCT_COLUMNS}, ${views.suggested('p')}`;
   const collectionColumns = `${COLLECTION_COLUMNS}, ${views.suggested('c')}`;
+  const extras = createExtras(session, locale, views);
 
   async function toProducts(rows: readonly ProductRow[]): Promise<ProductView[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [variantRows, imageRows, decoded] = await Promise.all([
+    const [variantRows, imageRows, decoded, groups, attributes] = await Promise.all([
       session.query<VariantRow>(
         `SELECT id, product_id, title_ar, title_en, option_values_ar, option_values_en, price_amount,
-                compare_at_amount, sku, in_stock, currency
+                compare_at_amount, sku, in_stock, currency, barcode, weight_grams, image_id
            FROM ${views.variants} WHERE product_id = ANY($1::uuid[]) ORDER BY position, id`,
         [ids],
       ),
       session.query<ImageRow>(
-        `SELECT product_id, src, alt_ar, alt_en, width, height
+        `SELECT id, product_id, src, alt_ar, alt_en, width, height
            FROM ${views.images} WHERE product_id = ANY($1::uuid[]) ORDER BY position, id`,
         [ids],
       ),
       fields.decode(rows.map((r) => r.fields)),
+      extras.addonGroups(ids),
+      extras.attributes(ids),
     ]);
     const variantsOf = Map.groupBy(variantRows.rows, (v) => v.product_id);
     const imagesOf = Map.groupBy(imageRows.rows, (i) => i.product_id);
     return rows.map((row, index) => {
-      const variants = (variantsOf.get(row.id) ?? []).map((v) => toVariant(v, locale));
-      const images: ImageView[] = (imagesOf.get(row.id) ?? []).map((i) => ({
-        src: i.src,
-        alt: pickText(locale, i.alt_ar, i.alt_en),
-        width: i.width,
-        height: i.height,
-      }));
+      const imageRowsOf = imagesOf.get(row.id) ?? [];
+      const images: ImageView[] = imageRowsOf.map((i) => imageOf(i, locale));
+      const variants = (variantsOf.get(row.id) ?? []).map((v) => toVariant(v, locale, imageRowsOf.find((i) => i.id === v.image_id)));
       return {
         id: row.id,
         handle: row.handle,
@@ -160,12 +176,29 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
         ...priceRange(variants),
         suggested: row.suggested,
         fields: decoded[index] ?? {},
+        brand: row.brand,
+        tags: row.tags,
+        preorder: row.preorder,
+        ...(row.preorder_expected_on === null ? {} : { preorderExpectedOn: row.preorder_expected_on }),
+        soldByWeight: row.sold_by_weight,
+        unit: pickText(locale, row.unit_ar, row.unit_en),
+        buyStep: row.buy_step,
+        buyMin: row.buy_min,
+        ...(row.buy_max === null ? {} : { buyMax: row.buy_max }),
+        addonGroups: groups.get(row.id) ?? [],
+        attributes: attributes.get(row.id) ?? [],
       };
     });
   }
 
   async function toCollections(rows: readonly CollectionRow[]): Promise<CollectionView[]> {
     const decoded = await fields.decode(rows.map((r) => r.fields));
+    const ids = rows.map((r) => r.id);
+    const [parents, children, filters] = await Promise.all([
+      extras.parents(rows.flatMap((r) => (r.parent_id === null ? [] : [r.parent_id]))),
+      extras.children(ids),
+      Promise.all(ids.map((id) => extras.filters(id))),
+    ]);
     return rows.map((row, index) => ({
       id: row.id,
       handle: row.handle,
@@ -183,6 +216,9 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       productCount: row.product_count,
       suggested: row.suggested,
       fields: decoded[index] ?? {},
+      parent: row.parent_id === null ? undefined : parents.get(row.parent_id),
+      children: children.get(row.id) ?? [],
+      filters: filters[index] ?? [],
     }));
   }
 
@@ -297,24 +333,29 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
       return paginated(clamped, await toCollections(ids.flatMap((id) => byId.get(id) ?? [])), total);
     },
 
-    async collectionProducts(handle, request) {
+    async collectionProducts(handle, request, picked = {}) {
       const safe = safeText(handle, HANDLE_MAX);
       if (safe === undefined || safe === '') return emptyPage(request);
+      const filter = await extras.filterConditions(safe, picked, 2);
       // The link view already holds the published product and the active collection, with the
       // collection's handle and the product's age: the order is read from it alone.
       return productPage(
         request,
         (limit, offset) =>
           `SELECT cp.product_id AS id, count(*) OVER ()::int AS total FROM ${views.collectionProducts} cp
-            WHERE cp.collection_handle = $1
+            WHERE cp.collection_handle = $1${filter.sql}
             ORDER BY cp.position, cp.product_created_at DESC, cp.product_id DESC LIMIT ${limit} OFFSET ${offset}`,
-        [safe],
+        [safe, ...filter.values],
       );
     },
   };
 }
 
-function toVariant(row: VariantRow, locale: Locale): VariantView {
+function imageOf(i: ImageRow, locale: Locale): ImageView {
+  return { src: i.src, alt: pickText(locale, i.alt_ar, i.alt_en), width: i.width, height: i.height };
+}
+
+function toVariant(row: VariantRow, locale: Locale, image: ImageRow | undefined): VariantView {
   const options = pickList(locale, row.option_values_ar, row.option_values_en);
   const title = pickText(locale, row.title_ar, row.title_en);
   return {
@@ -325,6 +366,9 @@ function toVariant(row: VariantRow, locale: Locale): VariantView {
     compareAtPrice: row.compare_at_amount === null ? undefined : money(row.compare_at_amount, row.currency),
     sku: row.sku ?? undefined,
     available: row.in_stock,
+    image: image === undefined ? undefined : imageOf(image, locale),
+    barcode: row.barcode ?? undefined,
+    weightGrams: row.weight_grams ?? undefined,
   };
 }
 

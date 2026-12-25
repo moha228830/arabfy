@@ -3,6 +3,8 @@
 // method or a prototype worth reading; the only lazy parts are accessors that
 // return a memoized promise, so an unread field costs no load.
 import type {
+  AddonGroupView,
+  AttributeView,
   CollectionView,
   ContentEntryView,
   FieldValue,
@@ -30,7 +32,27 @@ function variantObject(variant: VariantView): Obj {
     compare_at_price: variant.compareAtPrice === undefined ? undefined : money(variant.compareAtPrice),
     sku: variant.sku,
     available: variant.available,
+    image: variant.image === undefined ? undefined : imageObject(variant.image),
+    barcode: variant.barcode,
+    weight: variant.weightGrams,
   };
+}
+
+function addonGroupObject(group: AddonGroupView): Obj {
+  return {
+    id: group.id,
+    name: group.name,
+    min: group.min,
+    max: group.max,
+    required: group.required,
+    // One field name for the group's inputs: a radio when only one may be chosen, a checkbox when more.
+    input_type: group.max === 1 ? 'radio' : 'checkbox',
+    options: group.options.map((o) => ({ id: o.id, name: o.name, price: money(o.price) })),
+  };
+}
+
+function attributeObject(attribute: AttributeView): Obj {
+  return { key: attribute.key, name: attribute.name, type: attribute.type, value: attribute.value, raw: attribute.raw };
 }
 
 /** A read-only accessor that runs `load` on each read (the load itself is memoized). */
@@ -47,8 +69,10 @@ function lazyRecord(keys: readonly string[], load: () => Promise<Obj | undefined
 const PRODUCT_KEYS = [
   'id', 'handle', 'title', 'description', 'url', 'images', 'featured_image', 'options', 'variants',
   'selected_or_first_available_variant', 'available', 'price', 'price_min', 'price_max', 'compare_at_price', 'suggested', 'fields',
+  'brand', 'tags', 'preorder', 'preorder_expected_on', 'sold_by_weight', 'unit', 'quantity_step', 'min_quantity', 'max_quantity',
+  'addon_groups', 'has_addons', 'attributes', 'attribute',
 ] as const;
-const COLLECTION_KEYS = ['id', 'handle', 'title', 'description', 'url', 'image', 'products', 'products_count', 'suggested', 'fields'] as const;
+const COLLECTION_KEYS = ['id', 'handle', 'title', 'description', 'url', 'image', 'products', 'products_count', 'suggested', 'fields', 'parent', 'children', 'filters'] as const;
 
 function fieldObject(env: RenderEnv, fields: Readonly<Record<string, FieldValue>>): Obj {
   const out: Obj = {};
@@ -96,7 +120,36 @@ export function productObject(env: RenderEnv, view: ProductView): Obj {
     price_max: money(view.priceMax),
     compare_at_price: cheapest?.compareAtPrice === undefined ? undefined : money(cheapest.compareAtPrice),
     fields: fieldObject(env, view.fields),
+    brand: view.brand ?? '',
+    tags: [...(view.tags ?? [])],
+    preorder: view.preorder === true,
+    preorder_expected_on: view.preorderExpectedOn,
+    sold_by_weight: view.soldByWeight === true,
+    unit: view.unit ?? '',
+    quantity_step: view.buyStep ?? 1,
+    min_quantity: view.buyMin ?? 1,
+    max_quantity: view.buyMax,
+    addon_groups: (view.addonGroups ?? []).map(addonGroupObject),
+    has_addons: (view.addonGroups ?? []).length > 0,
+    attributes: (view.attributes ?? []).map(attributeObject),
+    // The same fields by key, for a template that asks for one: `product.attribute.color.value`.
+    attribute: Object.fromEntries((view.attributes ?? []).map((a) => [a.key, attributeObject(a)])),
   };
+}
+
+function filterObjects(env: RenderEnv, view: CollectionView): Obj[] {
+  return (view.filters ?? []).map((f) => {
+    const picked = env.request.query[`filter.${f.key}`] ?? '';
+    return {
+      key: f.key,
+      name: f.name,
+      type: f.type,
+      // The name of the form field that carries the choice: a plain GET form of these fields filters the collection.
+      param: `filter.${f.key}`,
+      value: picked,
+      options: f.options.map((o) => ({ value: o.value, label: o.label, selected: o.value === picked })),
+    };
+  });
 }
 
 export function collectionObject(env: RenderEnv, view: CollectionView): Obj {
@@ -110,11 +163,20 @@ export function collectionObject(env: RenderEnv, view: CollectionView): Obj {
     image: view.image === undefined ? undefined : imageObject(view.image),
     products_count: view.productCount,
     fields: fieldObject(env, view.fields),
+    parent: view.parent === undefined ? undefined : { handle: view.parent.handle, title: view.parent.title, url: `/collections/${encodeURIComponent(view.parent.handle)}` },
+    children: (view.children ?? []).map((c) => ({ handle: c.handle, title: c.title, url: `/collections/${encodeURIComponent(c.handle)}` })),
+    filters: filterObjects(env, view),
   };
+  const picked = filtersOf(env.request.query);
   lazy(object, 'products', () =>
-    env.list(`col:${view.handle}`, (page) => env.data.collectionProducts(view.handle, page), (p) => productObject(env, p)),
+    env.list(`col:${view.handle}:${JSON.stringify(picked)}`, (page) => env.data.collectionProducts(view.handle, page, picked), (p) => productObject(env, p)),
   );
   return object;
+}
+
+/** The `filter.<key>` parameters of the request, by key. */
+function filtersOf(query: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+  return Object.fromEntries(Object.entries(query).flatMap(([name, value]) => (name.startsWith('filter.') ? [[name.slice('filter.'.length), value] as const] : [])));
 }
 
 /** `/collections/all`: every published product, which is not a stored collection. */

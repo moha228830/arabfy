@@ -1,0 +1,38 @@
+{%- comment -%}
+  Usage, inside a {% form 'cart_add', product %}: {% render 'product-addons', product: product %}
+  The add-on groups of the product and the shopper's note. A group that allows one choice is a select; one that allows more is a
+  list of checkboxes. The price shown beside an option is its difference: the cart and the order charge what the server reads.
+{%- endcomment -%}
+{%- for group in product.addon_groups -%}
+  {%- assign hint_id = 'addon-hint-' | append: section.id | append: '-' | append: forloop.index -%}
+  <fieldset class="addons" data-addon-group data-max="{{ group.max }}">
+    <legend class="field__label">{{ group.name }}{% if group.required %} <span class="addons__flag">{{ 'product.addon_required' | t }}</span>{% else %} <span class="addons__flag addons__flag--optional">{{ 'product.addon_optional' | t }}</span>{% endif %}</legend>
+    {%- if group.input_type == 'checkbox' -%}
+      <p class="addons__hint" id="{{ hint_id }}">{{ 'product.addon_choose_up_to' | t: max: group.max }}</p>
+      <ul class="addons__list" role="list">
+        {%- for option in group.options -%}
+          <li>
+            <label class="addon">
+              <input type="checkbox" name="addons[]" value="{{ option.id }}" aria-describedby="{{ hint_id }}">
+              <span class="addon__name">{{ option.name }}</span>
+              {%- if option.price > 0 -%}<span class="addon__price">+ {{ option.price | money }}</span>{%- endif -%}
+            </label>
+          </li>
+        {%- endfor -%}
+      </ul>
+    {%- else -%}
+      <select name="addons[]" aria-label="{{ group.name }}"{% if group.required %} required{% endif %}>
+        <option value="">{% if group.required %}{{ 'product.addon_pick' | t }}{% else %}{{ 'product.addon_none' | t }}{% endif %}</option>
+        {%- for option in group.options -%}
+          <option value="{{ option.id }}">{{ option.name }}{% if option.price > 0 %} (+ {{ option.price | money }}){% endif %}</option>
+        {%- endfor -%}
+      </select>
+    {%- endif -%}
+  </fieldset>
+{%- endfor -%}
+{%- if product.has_addons -%}
+  <div class="field">
+    <label for="note-{{ section.id }}">{{ 'product.note' | t }}</label>
+    <textarea id="note-{{ section.id }}" name="note" rows="2" maxlength="200" placeholder="{{ 'product.note_placeholder' | t }}"></textarea>
+  </div>
+{%- endif -%}

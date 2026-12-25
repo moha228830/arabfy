@@ -8,6 +8,14 @@
 
 export const CONTRACT_VERSION = 1;
 
+/**
+ * The additions inside version 1 (§11.2), counted. 1 = the catalog of spec 18.5: a product's brand, tags, add-on groups, custom fields
+ * (`attributes`), pre-order, weight unit and quantity limits; a variant's own picture, barcode and weight; a collection's parent,
+ * children and filters (`filter.<key>` in the query); a cart line's key, note, add-ons and limits; the `addons[]` and `note` fields of
+ * the `cart_add` form. A theme written before it keeps working: it reads none of these.
+ */
+export const CONTRACT_MINOR = 1;
+
 /** Top-level folders and the extensions allowed in each (§11.1). SVG is banned. */
 export const THEME_FOLDERS: Readonly<Record<string, readonly string[]>> = {
   layout: ['.liquid'],

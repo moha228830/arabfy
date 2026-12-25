@@ -16,7 +16,7 @@ SELECT p.store_id, p.id, p.handle, p.title_ar, p.title_en, p.description_ar, p.d
        ), false) AS in_stock,
        p.seo_title_ar, p.seo_title_en, p.seo_description_ar, p.seo_description_en,
        p.brand, p.tags, p.preorder, p.preorder_expected_on, p.sold_by_weight, p.unit_ar, p.unit_en,
-       p.quantity_step, p.min_quantity, p.max_quantity
+       p.quantity_step AS buy_step, p.min_quantity AS buy_min, p.max_quantity AS buy_max
 FROM catalog_products p
 WHERE p.published AND catalog_live(p.publish_at, p.unpublish_at);
 
@@ -58,8 +58,9 @@ WHERE c.status = 'active';
 
 -- Add-ons, custom fields: the published product's own.
 CREATE VIEW pub_catalog_addon_groups WITH (security_barrier = true) AS
-SELECT g.store_id, g.id, g.product_id, g.position, g.name_ar, g.name_en, g.min_choices, g.max_choices, g.required
+SELECT g.store_id, g.id, g.product_id, g.position, g.name_ar, g.name_en, g.min_choices, g.max_choices, g.required, s.currency
 FROM catalog_addon_groups g
+JOIN store_profile s ON s.store_id = g.store_id
 JOIN catalog_products p ON p.store_id = g.store_id AND p.id = g.product_id AND p.published AND catalog_live(p.publish_at, p.unpublish_at);
 
 CREATE VIEW pub_catalog_addon_options WITH (security_barrier = true) AS
@@ -90,7 +91,7 @@ SELECT p.store_id, p.id, p.handle, p.title_ar, p.title_en, p.description_ar, p.d
        p.seo_title_ar, p.seo_title_en, p.seo_description_ar, p.seo_description_en,
        NOT p.published AS suggested,
        p.brand, p.tags, p.preorder, p.preorder_expected_on, p.sold_by_weight, p.unit_ar, p.unit_en,
-       p.quantity_step, p.min_quantity, p.max_quantity
+       p.quantity_step AS buy_step, p.min_quantity AS buy_min, p.max_quantity AS buy_max
 FROM catalog_products p
 WHERE (p.published AND catalog_live(p.publish_at, p.unpublish_at)) OR (p.created_by_job IS NOT NULL AND p.status = 'draft' AND p.variant_count > 0);
 
@@ -137,8 +138,9 @@ FROM catalog_collections c
 WHERE c.status = 'active' OR (c.created_by_job IS NOT NULL AND c.status = 'draft');
 
 CREATE VIEW prev_catalog_addon_groups WITH (security_barrier = true) AS
-SELECT g.store_id, g.id, g.product_id, g.position, g.name_ar, g.name_en, g.min_choices, g.max_choices, g.required
+SELECT g.store_id, g.id, g.product_id, g.position, g.name_ar, g.name_en, g.min_choices, g.max_choices, g.required, s.currency
 FROM catalog_addon_groups g
+JOIN store_profile s ON s.store_id = g.store_id
 JOIN catalog_products p ON p.store_id = g.store_id AND p.id = g.product_id
   AND ((p.published AND catalog_live(p.publish_at, p.unpublish_at)) OR (p.created_by_job IS NOT NULL AND p.status = 'draft' AND p.variant_count > 0));
 

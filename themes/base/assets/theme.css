@@ -646,3 +646,27 @@ html[lang="en"] .footer__heading { text-transform: uppercase; letter-spacing: 0.
 [data-radius="0"] .card__title { justify-self: stretch; font-weight: 500; }
 [data-radius="0"] .hero__title { max-inline-size: 14ch; }
 html[lang="en"] [data-radius="0"] .button:not([lang="ar"]) { font-size: var(--t-small); letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* Catalog: add-ons, details, brand, pre-order notice and weight units */
+.product__brand, .card__brand { color: var(--c-muted); font-size: var(--t-small); font-weight: 600; }
+.addons { display: grid; gap: var(--s-3); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.addons legend { margin-block-end: var(--s-2); padding: 0; }
+.addons__flag { margin-inline-start: var(--s-2); padding: 0.1rem 0.6rem; border-radius: var(--radius-pill); background: var(--c-primary); color: var(--c-on-primary); font-size: var(--t-small); font-weight: 600; }
+.addons__flag--optional { background: transparent; color: var(--c-muted); border: 1px solid var(--c-border); }
+.addons__hint { color: var(--c-muted); font-size: var(--t-small); }
+.addons__list { display: grid; gap: var(--s-2); }
+.addon { display: flex; align-items: center; gap: var(--s-3); min-block-size: 2.75rem; padding: 0.5rem var(--s-4); border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); font-weight: 500; cursor: pointer; }
+.addon input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--c-primary); }
+.addon__name { flex: 1 1 auto; }
+.addon__price { color: var(--c-muted); font-size: var(--t-small); }
+.addon:has(input:checked) { border-color: var(--c-primary); }
+.addon:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+.notice--preorder { border-inline-start-color: var(--c-primary); }
+.qty__unit { align-self: center; color: var(--c-muted); font-size: var(--t-small); }
+.specs { display: grid; gap: var(--s-2); margin: 0; }
+.specs__row { display: flex; justify-content: space-between; gap: var(--s-4); padding-block: var(--s-2); border-block-end: 1px solid var(--c-border); }
+.specs dt { color: var(--c-muted); }
+.specs dd { margin: 0; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.tags__item { padding: 0.2rem 0.8rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--c-text) 7%, transparent); font-size: var(--t-small); }
+.cart__addon, .cart__note { font-size: var(--t-small); }

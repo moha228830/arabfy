@@ -60,7 +60,20 @@
     "add_selected": "إضافة",
     "view_details": "عرض التفاصيل",
     "close_options": "إغلاق الخيارات",
-    "suggested_title": "قد يعجبك أيضًا"
+    "suggested_title": "قد يعجبك أيضًا",
+    "addon_required": "مطلوب",
+    "addon_optional": "اختياري",
+    "addon_choose_up_to": "اختر حتى {{ max }}",
+    "addon_pick": "اختر واحدًا",
+    "addon_none": "بدون",
+    "note": "ملاحظة للبائع",
+    "note_placeholder": "مثال: بدون بصل",
+    "preorder_notice": "طلب مسبق: يُشحن هذا المنتج عند وصوله.",
+    "preorder_expected": "الوصول المتوقع {{ date }}.",
+    "preorder_cta": "اطلبه مسبقًا",
+    "preorder_badge": "طلب مسبق",
+    "specs": "التفاصيل",
+    "tags": "الوسوم"
   },
   "collection": {
     "products_count": "منتج",
@@ -91,7 +104,10 @@
     "items_count": "{{ count }} في السلة",
     "added": "أُضيف إلى سلتك",
     "line_total": "إجمالي السطر",
-    "also_like": "قد يعجبك أيضًا"
+    "also_like": "قد يعجبك أيضًا",
+    "note": "ملاحظة",
+    "preorder": "طلب مسبق.",
+    "notice_addons_changed": "تغيّرت إضافات «{{ title }}» فأُزيل من سلتك. أضِفه من جديد."
   },
   "search": {
     "title": "البحث",

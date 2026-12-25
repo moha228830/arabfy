@@ -47,6 +47,39 @@ export interface VariantView {
   readonly compareAtPrice: MoneyView | undefined;
   readonly sku: string | undefined;
   readonly available: boolean;
+  /** The picture of this variant, one of the product's own; undefined when the merchant set none. */
+  readonly image?: ImageView | undefined;
+  readonly barcode?: string | undefined;
+  /** Grams; undefined when the merchant set none. The cost is never part of a variant a theme reads. */
+  readonly weightGrams?: number | undefined;
+}
+
+/** An add-on a shopper may choose (spec 18.5): the price difference is shown, and charged by the server, never by the page. */
+export interface AddonOptionView {
+  readonly id: string;
+  readonly name: string;
+  /** Minor units as a decimal string; zero for an option that costs nothing extra. */
+  readonly price: MoneyView;
+}
+
+export interface AddonGroupView {
+  readonly id: string;
+  readonly name: string;
+  readonly min: number;
+  readonly max: number;
+  readonly required: boolean;
+  readonly options: readonly AddonOptionView[];
+}
+
+/** A custom field of a product as a theme shows it (spec 18.5, CAT-21): a name, a type and the value as text to print. */
+export interface AttributeView {
+  readonly key: string;
+  readonly name: string;
+  readonly type: 'text' | 'number' | 'boolean' | 'choice' | 'date';
+  /** The value as it is printed (the choice's label, a number as written, a date as YYYY-MM-DD, yes/no for a boolean). */
+  readonly value: string;
+  /** The value as the filter takes it: the choice's own value, the number, `true`/`false`, the date. */
+  readonly raw: string;
 }
 
 export interface ProductView {
@@ -63,6 +96,36 @@ export interface ProductView {
   /** True for something the AI suggested and the merchant has not approved: only a preview address is ever given one (spec 11.4.1). */
   readonly suggested?: boolean;
   readonly fields: Readonly<Record<string, FieldValue>>;
+  /** The fields below are the catalog of spec 18.5; an implementation that has none leaves them out, and a theme sees the empty value. */
+  readonly brand?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly preorder?: boolean | undefined;
+  /** YYYY-MM-DD; undefined when no date was given. */
+  readonly preorderExpectedOn?: string | undefined;
+  readonly soldByWeight?: boolean | undefined;
+  /** The unit of a product sold by weight, in the language asked for; '' for a piece. */
+  readonly unit?: string | undefined;
+  readonly buyStep?: number | undefined;
+  readonly buyMin?: number | undefined;
+  /** undefined when the product sets no limit of its own. */
+  readonly buyMax?: number | undefined;
+  readonly addonGroups?: readonly AddonGroupView[] | undefined;
+  readonly attributes?: readonly AttributeView[] | undefined;
+}
+
+/** A collection a visitor can go to from another: its parent or one of its children. */
+export interface CollectionLink {
+  readonly handle: string;
+  readonly title: string;
+}
+
+/** A filter a collection offers (spec 18.5): a custom field the merchant marked filterable, with what a shopper may pick. */
+export interface FilterView {
+  readonly key: string;
+  readonly name: string;
+  readonly type: AttributeView['type'];
+  /** For a choice: the options; for a boolean: yes and no; empty for text, number and date. */
+  readonly options: readonly { readonly value: string; readonly label: string }[];
 }
 
 export interface CollectionView {
@@ -75,6 +138,9 @@ export interface CollectionView {
   /** True for something the AI suggested and the merchant has not approved: only a preview address is ever given one (spec 11.4.1). */
   readonly suggested?: boolean;
   readonly fields: Readonly<Record<string, FieldValue>>;
+  readonly parent?: CollectionLink | undefined;
+  readonly children?: readonly CollectionLink[] | undefined;
+  readonly filters?: readonly FilterView[] | undefined;
 }
 
 /** A custom-content field value (§9.4). References resolve to published items only, else undefined. */
@@ -126,7 +192,8 @@ export interface StorefrontData {
   product(handle: string): Promise<ProductView | undefined>;
   collection(handle: string): Promise<CollectionView | undefined>;
   collections(page: PageRequest): Promise<Paginated<CollectionView>>;
-  collectionProducts(handle: string, page: PageRequest): Promise<Paginated<ProductView>>;
+  /** `filters`: the values a visitor picked, by field key (`color`), a number's range as `price.min` and `price.max`; one that is not a filter of the collection is ignored. */
+  collectionProducts(handle: string, page: PageRequest, filters?: Readonly<Record<string, string>>): Promise<Paginated<ProductView>>;
   allProducts(page: PageRequest): Promise<Paginated<ProductView>>;
   contentEntries(type: string, page: PageRequest): Promise<Paginated<ContentEntryView>>;
   page(handle: string): Promise<PageView | undefined>;
