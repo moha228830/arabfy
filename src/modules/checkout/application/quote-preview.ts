@@ -69,7 +69,8 @@ export interface QuotePreview {
 
 /** Manual payment is offered when the merchant wrote instructions in either language. */
 export function setupOf(facts: { readonly manualInstructionsAr: string; readonly manualInstructionsEn: string }): PaymentSetup {
-  return { hasInstructions: facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '' };
+  // No gateway can be installed before m20: a method paid online is not offered yet.
+  return { hasInstructions: facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '', hasGateway: false };
 }
 
 export async function previewQuote(reads: PreviewReads, sessionLines: readonly SessionLine[], selection: Selection, now: Date): Promise<QuotePreview> {

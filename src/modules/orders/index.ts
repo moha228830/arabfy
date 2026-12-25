@@ -27,7 +27,7 @@ export {
   transitionFor,
 } from './domain/machines.ts';
 export type { FulfilmentStatus, OrderAction, OrderState, OrderStatus, PaymentMethod, PaymentStatus, Transition } from './domain/machines.ts';
-export { DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_IDS, PAYMENT_METHOD_RULES, isPaymentMethod, methodsCollecting, methodsShown, paymentMethodRule, showsInstructions } from './domain/payment-methods.ts';
+export { DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_IDS, PAYMENT_METHOD_RULES, isPaymentMethod, methodsCollecting, methodsShown, paidOnline, paymentMethodRule, showsInstructions } from './domain/payment-methods.ts';
 export type { Collect, PaymentMethodRule, PaymentSetup, Shown } from './domain/payment-methods.ts';
 export { CHANNELS } from './domain/types.ts';
 export type {

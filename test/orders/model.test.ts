@@ -24,6 +24,7 @@ import {
   type OrderState,
 } from '../../src/modules/orders/domain/machines.ts';
 import { closeRig, createOrdersRig, type OrdersRig } from './kit.ts';
+import { PAYMENT_METHOD_IDS } from '../../src/modules/orders/domain/payment-methods.ts';
 
 const MODEL = fileURLToPath(new URL('../../docs/spec/order-model.py', import.meta.url));
 
@@ -47,7 +48,7 @@ function edgesOf(s: OrderState): readonly Edge[] {
 
 function explore(): Map<string, { state: OrderState; edges: readonly Edge[] }> {
   const seen = new Map<string, { state: OrderState; edges: readonly Edge[] }>();
-  const queue: OrderState[] = [initial('cod'), initial('manual')];
+  const queue: OrderState[] = PAYMENT_METHOD_IDS.map(initial);
   for (let s = queue.shift(); s !== undefined; s = queue.shift()) {
     if (seen.has(key(s))) continue;
     const edges = edgesOf(s);
@@ -68,6 +69,7 @@ describe('ORD-22: every state the table can reach', () => {
     const states = [...REACHABLE.values()].map((v) => v.state);
     expect(states.some((s) => s.method === 'cod')).toBe(true);
     expect(states.some((s) => s.method === 'manual')).toBe(true);
+    expect(states.some((s) => s.method === 'card')).toBe(true);
     // The spec says "75 states with both methods"; the number is the model's own (checked against it below).
     expect(REACHABLE.size).toBeGreaterThan(40);
   });

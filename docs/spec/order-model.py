@@ -23,11 +23,11 @@ def actions(s):
         if F=='failed':
             if att<3: out.append(('retry',(O,'out',P,m,att+1,late)))
             out.append(('back',(O,'returned_to_merchant',P,m,att,late)))
-        if P=='pending' and (m=='manual' or F=='delivered'): out.append(('collect',(O,F,'collected',m,att,late)))
+        if P=='pending' and (m in('manual','card') or F=='delivered'): out.append(('collect',(O,F,'collected',m,att,late)))
     if O in('confirmed','completed') and not late:
         if P=='collected': 
             out.append(('fix_uncollect',(O,F,'pending',m,att,late)))
-        if F=='delivered' and (m=='manual' or P=='pending'): out.append(('fix_undeliver',(O,'out',P,m,att,late)))
+        if F=='delivered' and (m in('manual','card') or P=='pending'): out.append(('fix_undeliver',(O,'out',P,m,att,late)))
     if O=='completed':
         out.append(('return_after',('returned',F,'refunded',m,att,late)))
         if not late: out.append(('age7d',(O,F,P,m,att,True)))
@@ -42,7 +42,7 @@ def inv(s):
     if att>3: e.append('more than 3 attempts')
     return e
 bad=[];dead=[];seen=set()
-for m in('cod','manual'):
+for m in('cod','manual','card'):
     q=deque([('pending','unfulfilled','pending',m,0,False)])
     while q:
         s=q.popleft()
