@@ -80,7 +80,7 @@ export function paymobHmac(obj: Record<string, unknown>, secret: string): string
 
 const fail = (status: number, detail: string): StubAnswer => ({ status, json: { detail } });
 
-export function paymobStub(secretKey = 'egy_sk_test_0123456789abcdef', hmacSecret = 'ABCDEF0123456789ABCDEF0123456789'): PaymobStub {
+export function paymobStub(secretKey = 'egy_sk_test_0123456789abcdef', hmacSecret = 'ABCDEF0123456789ABCDEF0123456789', now: () => Date = () => new Date('2030-01-01T00:00:00.000Z')): PaymobStub {
   const orders = new Map<number, StubOrder>();
   const byTransaction = new Map<number, StubOrder>();
   let refunds = 0;
@@ -137,7 +137,7 @@ export function paymobStub(secretKey = 'egy_sk_test_0123456789abcdef', hmacSecre
       is_voided: false,
       is_auth: false,
       refunded_amount_cents: 0,
-      created_at: '2030-01-01T00:00:00.000000',
+      created_at: now().toISOString(),
     };
     order.transaction = transaction;
     byTransaction.set(transaction.id, order);

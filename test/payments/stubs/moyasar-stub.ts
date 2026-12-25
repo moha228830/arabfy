@@ -40,7 +40,7 @@ export interface MoyasarStub extends StubServer {
 
 const error = (status: number, type: string, message: string): StubAnswer => ({ status, json: { type, message, errors: null } });
 
-export function moyasarStub(secretKey = 'sk_test_AbCdEfGh12345678', webhookToken = 'whsec-test-token-0001'): MoyasarStub {
+export function moyasarStub(secretKey = 'sk_test_AbCdEfGh12345678', webhookToken = 'whsec-test-token-0001', now: () => Date = () => new Date()): MoyasarStub {
   const invoices = new Map<string, StubInvoice>();
   const payments = new Map<string, StubPayment>();
   let refunds = 0;
@@ -122,7 +122,7 @@ export function moyasarStub(secretKey = 'sk_test_AbCdEfGh12345678', webhookToken
       const body = JSON.stringify({
         id: options.id ?? `evt-${String(events).padStart(6, '0')}`,
         type,
-        created_at: options.createdAt ?? new Date().toISOString(),
+        created_at: options.createdAt ?? now().toISOString(),
         secret_token: options.token ?? webhookToken,
         account_name: 'Test account',
         live: false,

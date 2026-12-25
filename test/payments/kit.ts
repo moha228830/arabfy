@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { createPostgresPayments } from '../../src/modules/payments/infra/postgres-payments.ts';
 import { createFakeCardProvider, type FakeCardProvider, type FakeNotification } from '../../src/modules/payments/infra/fake-card-provider.ts';
-import { createPaymentsService, type PaymentStarted, type PaymentsService } from '../../src/modules/payments/index.ts';
+import { createPaymentsService, type InboundHandoff, type PaymentStarted, type PaymentsService, type StoreProviders } from '../../src/modules/payments/index.ts';
 import { translate } from '../../src/modules/orders/infra/errors.ts';
 import { ordersTransactionOn } from '../../src/modules/orders/infra/postgres-orders.ts';
 import { BUILTIN_PROVIDERS } from '../../src/modules/payments/infra/builtin-providers.ts';
@@ -16,7 +16,7 @@ export interface PaymentsRig extends OrdersRig {
   readonly provider: FakeCardProvider;
 }
 
-export async function createPaymentsRig(options: { holdMinutes?: number; providers?: 'builtin' } = {}): Promise<PaymentsRig> {
+export async function createPaymentsRig(options: { holdMinutes?: number; providers?: 'builtin'; storeProviders?: StoreProviders; inbound?: InboundHandoff } = {}): Promise<PaymentsRig> {
   const rig = await createOrdersRig();
   const provider = createFakeCardProvider();
   const td = rig.catalog.stores.td;
@@ -26,6 +26,8 @@ export async function createPaymentsRig(options: { holdMinutes?: number; provide
     repository,
     providers: options.providers === 'builtin' ? BUILTIN_PROVIDERS : [...BUILTIN_PROVIDERS, provider],
     clock,
+    ...(options.storeProviders === undefined ? {} : { storeProviders: options.storeProviders }),
+    ...(options.inbound === undefined ? {} : { inbound: options.inbound }),
     ...(options.holdMinutes === undefined ? {} : { holdMinutes: options.holdMinutes }),
   });
   return Object.assign(rig, { payments, provider });
