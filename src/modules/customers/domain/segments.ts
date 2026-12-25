@@ -75,7 +75,7 @@ function word(value: unknown): string | undefined {
 /** The rule from what was stored or sent; anything that is not the shape above is refused. */
 export function parseRules(raw: unknown): SegmentRules {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad();
-  const given = raw as Readonly<Record<string, unknown>>;
+  const given: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(raw));
   for (const key of Object.keys(given)) if (!KEYS.has(key)) throw bad();
   const rules: { -readonly [K in keyof SegmentRules]: SegmentRules[K] } = {};
   const ordersMin = count(given['ordersMin']);

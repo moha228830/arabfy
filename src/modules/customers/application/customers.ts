@@ -113,7 +113,7 @@ export function customerOfOrder(ctx: CustomersContext, actor: Actor | undefined,
     const subject = await tx.orderSubject(knownId(orderId, 'customers.order_not_found'));
     if (subject === undefined) throw new AppError('not_found', 'customers.order_not_found');
     const row = subject.customerId === null ? undefined : await tx.get(subject.customerId);
-    const risk = subject.paymentMethod === 'cod' ? scoreCodRisk(await tx.riskFacts(subject), subject) : null;
+    const risk = subject.cashOnDelivery ? scoreCodRisk(await tx.riskFacts(subject), subject) : null;
     return { customer: row === undefined ? null : summaryOf(row), risk };
   });
 }

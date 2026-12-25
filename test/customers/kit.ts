@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { InjectOptions } from 'fastify';
+import type { z } from 'zod';
 import type { Actor } from '../../src/kernel/actor.ts';
 import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
 import { createHttpServer, type HttpServer } from '../../src/kernel/http/server.ts';
@@ -58,7 +59,7 @@ export interface CustomersKit {
   newShop(): Promise<Shop>;
   place(shop: Shop, options?: OrderOptions): Promise<PlacedOrder>;
   /** Moves an order with the merchant's buttons, in order. */
-  drive(shop: Shop, orderId: string, steps: readonly { readonly action: string }[]): Promise<void>;
+  drive(shop: Shop, orderId: string, steps: readonly Parameters<OrdersService['perform']>[2][]): Promise<void>;
   panel(token: string | undefined, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: object): Promise<Reply>;
   close(): Promise<void>;
 }
@@ -116,7 +117,7 @@ export async function createCustomersKit(): Promise<CustomersKit> {
       });
     },
     async drive(shop, orderId, steps) {
-      for (const step of steps) await orders.perform(shop.merchant.actor, orderId, step as Parameters<OrdersService['perform']>[2]);
+      for (const step of steps) await orders.perform(shop.merchant.actor, orderId, step);
     },
     async panel(token, method, url, body) {
       const request: InjectOptions = { method, url, headers: token === undefined ? {} : { authorization: `Bearer ${token}` }, ...(body === undefined ? {} : { payload: body }) };
@@ -131,6 +132,9 @@ export async function createCustomersKit(): Promise<CustomersKit> {
     },
   };
 }
+
+/** Reads a reply body through a schema, so a test says what it expects of the shape. */
+export const bodyAs = <S extends z.ZodType>(schema: S, body: unknown): z.infer<S> => schema.parse(body);
 
 export const token = (shop: Shop): string => shop.merchant.owner.sessionToken;
 

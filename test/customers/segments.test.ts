@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { matchesSegment, parseRules, type SegmentRules } from '../../src/modules/customers/index.ts';
 import { customersMethods } from '../../src/modules/customers/infra/customers-sql.ts';
-import { createCustomersKit, sales, token, type CustomersKit, type Shop } from './kit.ts';
+import { z } from 'zod';
+import { AppError } from '../../src/kernel/errors.ts';
+import { bodyAs, createCustomersKit, sales, token, type CustomersKit, type Shop } from './kit.ts';
 
 let kit: CustomersKit;
 let shop: Shop;
@@ -89,7 +91,13 @@ describe('CUS-4: segments', () => {
 
   it('refuses a rule that is not one', () => {
     for (const bad of [[], 'x', { colour: 'red' }, { ordersMin: -1 }, { ordersMin: 5, ordersMax: 2 }, { spentMinMinor: '1.5' }, { lastOrderBefore: 'yesterday' }, { tag: '' }, { lastOrderAfter: '2030-01-02', lastOrderBefore: '2030-01-01' }]) {
-      expect(() => parseRules(bad), JSON.stringify(bad)).toThrow(expect.objectContaining({ code: 'customers.segment_rules_invalid' }) as Error);
+      let code = 'accepted';
+      try {
+        parseRules(bad);
+      } catch (error) {
+        code = error instanceof AppError ? error.code : 'other';
+      }
+      expect(code, JSON.stringify(bad)).toBe('customers.segment_rules_invalid');
     }
   });
 
@@ -98,7 +106,7 @@ describe('CUS-4: segments', () => {
     await kit.admin.query("UPDATE sessions SET expires_at = now() + interval '3650 days'");
     const make = await kit.panel(token(shop), 'POST', `${sales(shop)}/segments`, { name: 'الأوفياء', rules: { ordersMin: 3 } });
     expect(make.status, JSON.stringify(make.body)).toBe(201);
-    const segment = make.body as { id: string; members: number };
+    const segment = bodyAs(z.object({ id: z.string(), members: z.number() }), make.body);
     expect(segment.members).toBe(1);
     const listed = await kit.customers.listCustomers(shop.merchant.actor, { segmentId: segment.id });
     expect(listed.items.map((c) => c.id)).toEqual([ids['A']]);
@@ -107,7 +115,7 @@ describe('CUS-4: segments', () => {
     expect((await kit.customers.getCustomer(shop.merchant.actor, ids['B'] ?? '')).segments).toEqual([]);
 
     const renamed = await kit.panel(token(shop), 'PUT', `${sales(shop)}/segments/${segment.id}`, { name: 'الأوفياء', rules: { ordersMin: 1 } });
-    expect((renamed.body as { members: number }).members).toBe(3);
+    expect(bodyAs(z.object({ members: z.number() }), renamed.body).members).toBe(3);
     const taken = await kit.panel(token(shop), 'POST', `${sales(shop)}/segments`, { name: 'الأوفياء', rules: {} });
     expect(taken.status).toBe(409);
     expect(taken.body).toMatchObject({ code: 'customers.segment_name_taken' });

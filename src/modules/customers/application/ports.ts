@@ -33,7 +33,8 @@ export interface SegmentRow {
 export interface OrderSubject extends RiskSubject {
   readonly orderId: string;
   readonly customerId: string | null;
-  readonly paymentMethod: string;
+  /** True when the order is paid in cash on delivery: the only kind the risk reading is for. */
+  readonly cashOnDelivery: boolean;
   readonly createdAt: Date;
 }
 

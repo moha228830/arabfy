@@ -20,6 +20,11 @@ export interface CustomerPatch {
   readonly consent?: { readonly value: Consent; readonly source: ConsentSource | null };
 }
 
+/** A control character or a comma cannot be in a tag (tags travel as a comma-free list). */
+const hasControlOrComma = (text: string): boolean => {
+  for (let i = 0; i < text.length; i += 1) if (text[i] === ',' || text.charCodeAt(i) < 32) return true;
+  return false;
+};
 const invalid = (code: string): AppError => new AppError('invalid', code);
 
 /** Tags are trimmed, kept once each (without regard to case), in the order written. */
@@ -28,7 +33,7 @@ export function cleanTags(tags: readonly string[]): readonly string[] {
   const kept: string[] = [];
   for (const raw of tags) {
     const tag = raw.trim();
-    if (tag === '' || tag.length > TAG_MAX || /[\u0000-\u001f,]/u.test(tag)) throw invalid('customers.tag_invalid');
+    if (tag === '' || tag.length > TAG_MAX || hasControlOrComma(tag)) throw invalid('customers.tag_invalid');
     const key = tag.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -52,8 +57,9 @@ export function parsePatch(input: CustomerPatchInput): CustomerPatch {
       patch.consent = { value, source: null };
     } else {
       const source = input.consentSource ?? 'merchant';
-      if (!(CONSENT_SOURCES as readonly string[]).includes(source)) throw invalid('customers.consent_source_invalid');
-      patch.consent = { value, source: source as ConsentSource };
+      const known = CONSENT_SOURCES.find((s) => s === source);
+      if (known === undefined) throw invalid('customers.consent_source_invalid');
+      patch.consent = { value, source: known };
     }
   } else if (input.consentSource !== undefined) {
     throw invalid('customers.consent_invalid');

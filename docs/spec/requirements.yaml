@@ -1379,3 +1379,141 @@
   text: "صفحة الطلب تعرض سجل المدفوعات وتسترد بالسطور"
   tests:
     - test/panel/order-payments.browser.test.ts
+
+- id: CUS-1
+  milestone: m23
+  text: "طلبان بجوال واحد بصيغتين مختلفتين يصنعان عميلًا واحدًا، والجوال نفسه في متجر آخر عميل آخر، وطلبان متزامنان لا يصنعان عميلين"
+  tests:
+    - test/customers/match.test.ts
+
+- id: CUS-2
+  milestone: m23
+  text: "صفحة العميل تعرض عناوينه (كل عنوان مرة)، وقائمة طلباته، وعدد الطلبات والإنفاق وآخر طلب محسوبة من الطلبات"
+  tests:
+    - test/customers/profile.test.ts
+
+- id: CUS-3
+  milestone: m23
+  text: "الملاحظات والوسوم تُحفظ، والموافقة `unknown` ما لم يسجّلها التاجر، وتسجيلها يحفظ وقتها ومصدرها"
+  tests:
+    - test/customers/consent.test.ts
+
+- id: CUS-4
+  milestone: m23
+  text: "الشريحة بقاعدة (عدد الطلبات، الإنفاق، آخر طلب، وسم، مدينة) تعطي الأعضاء أنفسهم في الدالة النقية وفي قائمة SQL"
+  tests:
+    - test/customers/segments.test.ts
+
+- id: CUS-5
+  milestone: m23
+  text: "ترحيل ربط الطلبات القديمة بعملائها يعمل مرتين بالنتيجة نفسها ولا يمس نسخة الطلب ولا وقت تحديثه"
+  tests:
+    - test/customers/backfill.test.ts
+
+- id: CUS-6
+  milestone: m23
+  text: "مسح المتسوّق يمسح اسم العميل وجواله وبريده وعناوينه وملاحظاته ووسومه وموافقته ويُبقي مجاميع الطلبات والفواتير"
+  tests:
+    - test/customers/erasure.test.ts
+
+- id: CUS-7
+  milestone: m23
+  text: "مسارات العملاء والشرائح تطلب `read_customers` و`write_customers`، ولا ترى متجرًا آخر"
+  tests:
+    - test/customers/routes.test.ts
+
+- id: CUS-8
+  milestone: m23
+  text: "درجة الخطر وأسبابها لعميل له تسليم رُفض ومرتجعات، والعميل الجديد محايد، والدرجة لا تغيّر الطلب ولا تمنعه، ولا درجة لطلب غير الدفع عند الاستلام"
+  tests:
+    - test/customers/risk.test.ts
+
+- id: CUS-9
+  milestone: m23
+  text: "شاشة العملاء وصفحة العميل وبطاقته في صفحة الطلب تعمل بالعربية والإنجليزية والفاتح والداكن"
+  tests:
+    - test/panel/customers.browser.test.ts
+
+- id: DSC-1
+  milestone: m23
+  text: "كل كوبون نسبة أو مبلغ موجود يعطي الخصم نفسه بالمحرك الجديد وبالحساب القديم على آلاف السلال العشوائية"
+  tests:
+    - test/checkout/discount-compat.test.ts
+
+- id: DSC-2
+  milestone: m23
+  text: "النسبة والمبلغ والتوصيل المجاني واشترِ س خذ ص تعطي المبلغ الصحيح مقرَّبًا للنصف الأعلى، والخصم لا يتجاوز ما ينطبق عليه"
+  tests:
+    - test/checkout/discount-kinds.test.ts
+
+- id: DSC-3
+  milestone: m23
+  text: "الشروط (الحد الأدنى للمجموع والكمية، وأول طلب، وشريحة العملاء، والتواريخ) تقبل وترفض بالكود الصحيح"
+  tests:
+    - test/checkout/discount-conditions.test.ts
+
+- id: DSC-4
+  milestone: m23
+  text: "خصم بنطاق تصنيفات أو منتجات يحسب على سطور النطاق وحدها"
+  tests:
+    - test/checkout/discount-scope.test.ts
+
+- id: DSC-5
+  milestone: m23
+  text: "الخصم التلقائي، وقاعدة الجمع (يُجمعون معًا، وغيرهم أفضلهم وحده)، والنتيجة حتمية"
+  tests:
+    - test/checkout/discount-combine.test.ts
+
+- id: DSC-6
+  milestone: m23
+  text: "حد الاستخدام الكلي وحد العميل الواحد يصمدان تحت طلبات متوازية، ولا قراءة تقفل صف الكوبون"
+  tests:
+    - test/checkout/discount-usage.test.ts
+
+- id: DSC-7
+  milestone: m23
+  text: "إلغاء الطلب يعيد الاستخدام مرة واحدة مهما تكرر الإلغاء، والدفع المتأخر يعيده، وإعادة الاحتساب تتبع الصفوف"
+  tests:
+    - test/orders/discount-release.test.ts
+
+- id: DSC-8
+  milestone: m23
+  text: "مسارات التاجر تنشئ كل أنواع الخصم وتعدّلها وتردّ المدخل الخاطئ بكود واضح، والكوبونات القديمة تُقرأ كما كانت"
+  tests:
+    - test/checkout/discount-merchant.test.ts
+
+- id: DSC-9
+  milestone: m23
+  text: "شاشة الخصومات تنشئ وتعدّل كل الأنواع والشروط بالعربية والإنجليزية"
+  tests:
+    - test/panel/discounts.browser.test.ts
+
+- id: ABN-1
+  milestone: m23
+  text: "باب جهة الاتصال يحفظ جوال السلة (موحَّدًا) أو بريدها، ويرفض الخاطئ، ولا يقبل من موقع آخر"
+  tests:
+    - test/checkout/cart-contact.test.ts
+
+- id: ABN-2
+  milestone: m23
+  text: "الكشف دفعات لكل متجر بالدور، لا يعرض سلة صارت طلبًا ولا سلة بلا اتصال أو بلا سطور، ولا يؤخر متجرٌ كبير متجرًا صغيرًا"
+  tests:
+    - test/checkout/abandoned-detect.test.ts
+
+- id: ABN-3
+  milestone: m23
+  text: "رابط الاسترداد يعيد السطور إلى سلة المتسوّق، ولا يعمل بعد انتهاء السلة أو برمز خاطئ"
+  tests:
+    - test/checkout/abandoned-recover.test.ts
+
+- id: ABN-4
+  milestone: m23
+  text: "الطلب الذي يأتي من سلة مستردة يُعدّ، والتاجر يرى القائمة وعدد المستردة"
+  tests:
+    - test/checkout/abandoned-count.test.ts
+
+- id: ABN-5
+  milestone: m23
+  text: "شاشة السلال المتروكة تعرض السطور والقيمة والرابط بالعربية والإنجليزية"
+  tests:
+    - test/panel/abandoned.browser.test.ts

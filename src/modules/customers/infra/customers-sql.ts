@@ -33,7 +33,7 @@ export function customersMethods(tx: Tx, storeId: string): CustomersTx {
         const like = likeOf(filter.search);
         conditions.push(
           digits.length >= 3
-            ? sql`(c.name ILIKE ${like} OR c.email ILIKE ${like} OR c.phone LIKE ${likeOf(digits)})`
+            ? sql`(c.name ILIKE ${like} OR c.email ILIKE ${like} OR c.phone LIKE ${likeOf(digits)} OR c.phone LIKE ${likeOf(digits.replace(/^0+/u, ''))})`
             : sql`(c.name ILIKE ${like} OR c.email ILIKE ${like})`,
         );
       }
@@ -143,7 +143,7 @@ export function customersMethods(tx: Tx, storeId: string): CustomersTx {
          WHERE o.store_id = ${storeId} AND o.id = ${orderId}::uuid`.execute(tx);
       const row = r.rows[0];
       if (row === undefined) return undefined;
-      return { orderId: row.id, customerId: row.customer_id, paymentMethod: row.payment_method, phone: row.phone, createdAt: row.created_at, city: row.city ?? '', line1: row.line1 ?? '' };
+      return { orderId: row.id, customerId: row.customer_id, cashOnDelivery: row.payment_method === 'cod', phone: row.phone, createdAt: row.created_at, city: row.city ?? '', line1: row.line1 ?? '' };
     },
 
     async riskFacts(subject): Promise<RiskFacts> {
