@@ -7,9 +7,9 @@ import type { OrdersTransaction } from '../application/ports.ts';
 import { CONFIRM_LATE_HOURS } from '../domain/machines.ts';
 import { methodsCollecting } from '../domain/payment-methods.ts';
 import type { HistoryEntry } from '../domain/types.ts';
-import { orderOf, summaryOf, type LineRow, type OrderRow, type SummaryRow } from './rows.ts';
+import { orderOf, summaryOf, type LineRow, type OrderRow, type ReturnRow, type SummaryRow } from './rows.ts';
 
-type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'orders' | 'history' | 'collectionList'>;
+type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'recordReturn' | 'orders' | 'history' | 'collectionList'>;
 
 
 function orderSelect(storeId: string): RawBuilder<unknown> {
@@ -34,7 +34,9 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
       SELECT id, variant_id, product_id, quantity, unit_price_minor::text AS unit_price_minor, line_total_minor::text AS line_total_minor,
              title_ar, title_en, variant_title_ar, variant_title_en, sku
         FROM order_lines WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY position`.execute(tx);
-    return orderOf(row, lines.rows);
+    const returned = await sql<ReturnRow>`
+      SELECT kind, restocked, refund_minor::text AS refund_minor, reason, created_at FROM order_returns WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid`.execute(tx);
+    return orderOf(row, lines.rows, returned.rows[0]);
   }
 
   return {
@@ -58,6 +60,12 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
       // A stray update after this one names no action, and the database refuses it.
       await sql`SELECT set_config('app.order_action', '', true), set_config('app.order_reason', '', true)`.execute(tx);
       if (updated.numAffectedRows !== 1n) throw new Error('the order to move was not found');
+    },
+
+    async recordReturn(input) {
+      await sql`
+        INSERT INTO order_returns (store_id, id, order_id, kind, restocked, refund_minor, reason, created_at)
+        VALUES (${storeId}, ${input.id}::uuid, ${input.orderId}::uuid, ${input.kind}, ${input.restocked}, ${input.refundMinor}::bigint, ${input.reason}, ${at}::timestamptz)`.execute(tx);
     },
 
     async orders(filter) {

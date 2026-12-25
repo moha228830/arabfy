@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
 import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
-import { isChannel, type Channel, type Language, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder } from '../domain/types.ts';
+import { isChannel, type Channel, type Language, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
   return new AppError('internal', 'orders.unreadable_row', { details: { what } });
@@ -100,7 +100,20 @@ export function lineOf(row: LineRow): OrderLineView {
   };
 }
 
-export function orderOf(row: OrderRow, lines: readonly LineRow[]): OrderView {
+export interface ReturnRow {
+  readonly kind: string;
+  readonly restocked: boolean;
+  readonly refund_minor: string;
+  readonly reason: string;
+  readonly created_at: Date;
+}
+
+function returnOf(row: ReturnRow | undefined): ReturnOutcome | null {
+  if (row === undefined) return null;
+  return { kind: pick(['undelivered', 'after_delivery'] as const, row.kind, 'return_kind'), restocked: row.restocked, refundMinor: row.refund_minor, reason: row.reason, at: row.created_at };
+}
+
+export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined): OrderView {
   return {
     id: row.id,
     number: Number(row.number),
@@ -131,6 +144,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[]): OrderView {
     completedAt: row.completed_at,
     refund: row.refund_minor === null || row.refunded_at === null ? null : { amountMinor: row.refund_minor, at: row.refunded_at },
     restocked: row.restocked,
+    returnOutcome: returnOf(returned),
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

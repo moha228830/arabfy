@@ -18,6 +18,7 @@ import type {
   OrderView,
   PaymentMethod,
   PlacedOrder,
+  ReturnOutcome,
   TrackingView,
   Who,
 } from '../domain/types.ts';
@@ -70,6 +71,16 @@ export interface OrderMove {
   readonly courier: { readonly name: string; readonly trackingNumber: string } | null;
 }
 
+/** The outcome row of a return (ORD-28), written with the move that returns the order. */
+export interface NewReturn {
+  readonly id: string;
+  readonly orderId: string;
+  readonly kind: ReturnOutcome['kind'];
+  readonly restocked: boolean;
+  readonly refundMinor: string;
+  readonly reason: string;
+}
+
 export interface TrackingLookup {
   readonly kind: 'found' | 'miss' | 'limited';
   readonly view?: TrackingView;
@@ -102,6 +113,8 @@ export interface OrdersTransaction {
   lockOrder(orderId: string): Promise<OrderView | undefined>;
   order(orderId: string): Promise<OrderView | undefined>;
   moveOrder(move: OrderMove): Promise<void>;
+  /** Writes how a return ended, in the transaction of the move that returned the order. */
+  recordReturn(input: NewReturn): Promise<void>;
   orders(filter: OrderFilter): Promise<{ readonly items: readonly OrderSummary[]; readonly total: number }>;
   history(orderId: string): Promise<readonly HistoryEntry[]>;
   collectionList(): Promise<CollectionList>;

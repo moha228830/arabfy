@@ -3,11 +3,10 @@
 // the words come from the server (`notAnInvoice`), in the language of the panel.
 import type { ReactElement } from 'react';
 import type { OrderSheet } from '../api/sales-schemas.ts';
-import { named } from '../lib/i18n.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
-import { Fact, LinesTable, Pills, Totals } from './order-parts.tsx';
+import { Fact, LinesTable, Pills, Totals, methodName, zoneText } from './order-parts.tsx';
 
 export function SheetView({ sheet }: { readonly sheet: OrderSheet }): ReactElement {
   const { lang, tr } = usePanel();
@@ -21,7 +20,8 @@ export function SheetView({ sheet }: { readonly sheet: OrderSheet }): ReactEleme
       <dl className="facts">
         <Fact label={tr('orders.col.number')}>{`#${String(order.number)}`}</Fact>
         <Fact label={tr('order.placed')}>{placed}</Fact>
-        <Fact label={tr('order.method')}>{named(lang, 'omethod.', order.paymentMethod)}</Fact>
+        <Fact label={tr('order.method')}>{methodName(order, lang)}</Fact>
+        <Fact label={tr('order.zone')}>{zoneText(order, lang)}</Fact>
         <Fact label={tr('order.customer.name')}>{order.customer.name}</Fact>
         <Fact label={tr('order.customer.phone')} ltr>{order.customer.phone}</Fact>
         <Fact label={tr('order.address.city')}>{order.address.city}</Fact>

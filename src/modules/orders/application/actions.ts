@@ -138,6 +138,16 @@ export async function applyAction(
   // What the order took goes back once (the database's log makes a second call a no-op), in the order of the spec's locks.
   if (transition.stock === 'release' || (transition.stock === 'optional' && restock)) await tx.release(order.id, who);
   if (transition.coupon) await ctx.checkout.releaseHold(tx.tx, storeId, order.id);
+  if (next.status === 'returned') {
+    await tx.recordReturn({
+      id: ctx.newId(),
+      orderId: order.id,
+      kind: action === 'return_after' ? 'after_delivery' : 'undelivered',
+      restocked: transition.stock === 'release' || restock,
+      refundMinor: transition.refund === 'required' ? order.totalMinor : '0',
+      reason,
+    });
+  }
 
   const after = await tx.order(order.id);
   if (after === undefined) throw new AppError('internal', 'orders.vanished');

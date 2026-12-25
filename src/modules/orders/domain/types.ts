@@ -47,6 +47,15 @@ export interface OrderLineView {
   readonly sku: string | null;
 }
 
+/** How an order's return ended (ORD-28): before delivery or after it, whether the stock went back, and what was paid back. */
+export interface ReturnOutcome {
+  readonly kind: 'undelivered' | 'after_delivery';
+  readonly restocked: boolean;
+  readonly refundMinor: string;
+  readonly reason: string;
+  readonly at: Date;
+}
+
 export interface OrderView {
   readonly id: string;
   readonly number: number;
@@ -78,6 +87,8 @@ export interface OrderView {
   readonly completedAt: Date | null;
   readonly refund: { readonly amountMinor: string; readonly at: Date } | null;
   readonly restocked: boolean;
+  /** Null until the order is returned. */
+  readonly returnOutcome: ReturnOutcome | null;
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;

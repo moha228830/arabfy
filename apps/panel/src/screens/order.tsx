@@ -9,7 +9,7 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
 import { OrderActions } from './order-actions.tsx';
-import { Fact, LinesTable, Pills, Totals, statusWord } from './order-parts.tsx';
+import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, methodName, statusWord, zoneText } from './order-parts.tsx';
 
 export function OrderScreen({ orderId }: { readonly orderId: string }): ReactElement {
   const { api } = usePanel();
@@ -83,10 +83,12 @@ export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactEle
         <h2>{tr('order.summary')}</h2>
         <dl className="facts">
           <Fact label={tr('order.placed')}>{placed}</Fact>
-          <Fact label={tr('order.method')}>{named(lang, 'omethod.', order.paymentMethod)}</Fact>
+          <Fact label={tr('order.method')}>{methodName(order, lang)}</Fact>
+          <Fact label={tr('order.zone')}>{zoneText(order, lang)}</Fact>
           <Fact label={tr('order.attempts')}>{order.deliveryAttempts === 0 ? '' : String(order.deliveryAttempts)}</Fact>
           <Fact label={tr('order.courier')}>{[order.courier.name, order.courier.trackingNumber].filter((part) => part !== '').join(' · ')}</Fact>
         </dl>
+        <ReturnOutcomeNote order={order} />
         {order.refund === null ? null : (
           <p>
             <strong dir="ltr">{tr('order.refunded', { amount: formatMinor(order.refund.amountMinor, order.currency, lang) })}</strong>

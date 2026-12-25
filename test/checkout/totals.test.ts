@@ -21,7 +21,7 @@ const COUPON = randomUUID();
 function input(overrides: Partial<QuoteInput> & { readonly lines: QuoteInput['lines'] }): QuoteInput {
   return {
     currency: 'SAR',
-    zone: { id: ZONE, feeMinor: 5000n, freeThresholdMinor: null },
+    zone: { id: ZONE, nameAr: 'منطقة', nameEn: 'Zone', feeMinor: 5000n, freeThresholdMinor: null },
     coupon: undefined,
     paymentMethod: 'cod',
     cod: { enabled: true, feeMinor: 1000n },
@@ -78,17 +78,17 @@ describe('ORD-19: the free threshold and the oversized coupon', () => {
 
   it('compares the threshold with the subtotal AFTER the discount', () => {
     // 450 before the discount reaches 420; after the 10% coupon it is 405 and does not.
-    const charged = computeQuote(input({ lines, coupon: tenPercent, zone: { id: ZONE, feeMinor: 5000n, freeThresholdMinor: 42000n } }));
+    const charged = computeQuote(input({ lines, coupon: tenPercent, zone: { id: ZONE, nameAr: 'منطقة', nameEn: 'Zone', feeMinor: 5000n, freeThresholdMinor: 42000n } }));
     expect(charged.deliveryMinor).toBe(5000n);
     // Without the coupon the same cart reaches the threshold and delivery is free.
-    const free = computeQuote(input({ lines, zone: { id: ZONE, feeMinor: 5000n, freeThresholdMinor: 42000n } }));
+    const free = computeQuote(input({ lines, zone: { id: ZONE, nameAr: 'منطقة', nameEn: 'Zone', feeMinor: 5000n, freeThresholdMinor: 42000n } }));
     expect(free.deliveryMinor).toBe(0n);
   });
 
   it('is free exactly when the discounted subtotal reaches the threshold', () => {
-    const at = computeQuote(input({ lines, coupon: tenPercent, zone: { id: ZONE, feeMinor: 5000n, freeThresholdMinor: 40500n } }));
+    const at = computeQuote(input({ lines, coupon: tenPercent, zone: { id: ZONE, nameAr: 'منطقة', nameEn: 'Zone', feeMinor: 5000n, freeThresholdMinor: 40500n } }));
     expect(at.deliveryMinor).toBe(0n);
-    const above = computeQuote(input({ lines, coupon: tenPercent, zone: { id: ZONE, feeMinor: 5000n, freeThresholdMinor: 40501n } }));
+    const above = computeQuote(input({ lines, coupon: tenPercent, zone: { id: ZONE, nameAr: 'منطقة', nameEn: 'Zone', feeMinor: 5000n, freeThresholdMinor: 40501n } }));
     expect(above.deliveryMinor).toBe(5000n);
   });
 
@@ -135,7 +135,7 @@ describe('rounding, half up, to the currency\'s minor unit', () => {
   });
 
   it('prints a three-decimal total with three decimals', () => {
-    const quote = computeQuote(input({ currency: 'BHD', lines: [line(1500n, 2)], zone: { id: ZONE, feeMinor: 500n, freeThresholdMinor: null }, cod: { enabled: false, feeMinor: 0n } }));
+    const quote = computeQuote(input({ currency: 'BHD', lines: [line(1500n, 2)], zone: { id: ZONE, nameAr: 'منطقة', nameEn: 'Zone', feeMinor: 500n, freeThresholdMinor: null }, cod: { enabled: false, feeMinor: 0n } }));
     expect(formatMoney({ minor: quote.totalMinor, currency: 'BHD' })).toBe('3.500');
   });
 });
