@@ -20,6 +20,7 @@ export const APPS_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'apps.field_invalid': 'قيمة هذا الحقل ليست بالشكل المطلوب',
     'apps.notification_rejected': 'الإشعار غير مقبول',
     'apps.notification_stale': 'الإشعار قديم أو تاريخه غير معقول',
+    'apps.vault_unavailable': 'خزنة المفاتيح غير مفعّلة في هذا النظام، تواصل مع الدعم',
   },
   en: {
     'apps.not_found': 'This app does not exist',
@@ -39,5 +40,6 @@ export const APPS_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'apps.field_invalid': 'The value of this field is not in the required shape',
     'apps.notification_rejected': 'The notification was not accepted',
     'apps.notification_stale': 'The notification is too old or its date is not believable',
+    'apps.vault_unavailable': 'The keys vault is not set up on this system, contact support',
   },
 };
