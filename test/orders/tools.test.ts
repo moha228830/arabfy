@@ -24,16 +24,18 @@ describe('reading orders', () => {
     await perform(rig, second.orderId, { action: 'confirm' });
     const all = await rig.orders.listOrders(rig.owner, { phone, limit: 10 });
     expect(all.items.map((o) => o.id)).toEqual([second.orderId, first.orderId]);
-    expect(all.total).toBe(2);
+    expect(all.next).toBeUndefined();
     expect((await rig.orders.listOrders(rig.owner, { phone, status: 'confirmed' })).items.map((o) => o.id)).toEqual([second.orderId]);
     expect((await rig.orders.listOrders(rig.owner, { number: first.number })).items.map((o) => o.id)).toEqual([first.orderId]);
-    expect((await rig.orders.listOrders(rig.owner, { phone: `+966${phone.slice(1)}`, limit: 1, offset: 1 })).items.map((o) => o.id)).toEqual([first.orderId]);
+    const newest = await rig.orders.listOrders(rig.owner, { phone: `+966${phone.slice(1)}`, limit: 1 });
+    expect(newest.items.map((o) => o.id)).toEqual([second.orderId]);
+    expect((await rig.orders.listOrders(rig.owner, { phone: `+966${phone.slice(1)}`, limit: 1, after: newest.next })).items.map((o) => o.id)).toEqual([first.orderId]);
     expect((await rig.orders.listOrders(rig.owner, { phone, paymentStatus: 'collected' })).items).toEqual([]);
-    expect((await rig.orders.listOrders(rig.owner, { phone, fulfilmentStatus: 'unfulfilled' })).total).toBe(2);
+    expect((await rig.orders.listOrders(rig.owner, { phone, fulfilmentStatus: 'unfulfilled' })).items).toHaveLength(2);
   });
 
   it('refuses a page that is not a page', async () => {
-    for (const input of [{ limit: 0 }, { limit: 101 }, { limit: 1.5 }, { offset: -1 }]) {
+    for (const input of [{ limit: 0 }, { limit: 101 }, { limit: 1.5 }, { after: 'x' }]) {
       await expect(rig.orders.listOrders(rig.owner, input), JSON.stringify(input)).rejects.toMatchObject({ code: 'orders.page_invalid' });
     }
   });

@@ -10,6 +10,7 @@
 import { AppError } from '../../../kernel/errors.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { money, percentOfMoney } from '../../../kernel/money/money.ts';
+import { paymentMethodRule } from '../../orders/index.ts';
 import type { PaymentMethod, Quote, QuotedLine } from './quote.ts';
 
 /** The most of one variant a cart or an order line may hold. */
@@ -26,6 +27,8 @@ export type CouponTerms =
 
 export interface ZoneTerms {
   readonly id: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
   readonly feeMinor: bigint;
   /** Delivery is free once the subtotal after the discount reaches this; null means it never is. */
   readonly freeThresholdMinor: bigint | null;
@@ -70,7 +73,7 @@ export function computeQuote(input: QuoteInput): Quote {
   const afterDiscount = subtotalMinor - discountMinor;
   const threshold = input.zone.freeThresholdMinor;
   const deliveryMinor = threshold !== null && afterDiscount >= threshold ? 0n : input.zone.feeMinor;
-  const codFeeMinor = input.paymentMethod === 'cod' && input.cod.enabled ? input.cod.feeMinor : 0n;
+  const codFeeMinor = paymentMethodRule(input.paymentMethod).carriesCodFee && input.cod.enabled ? input.cod.feeMinor : 0n;
   const totalMinor = afterDiscount + deliveryMinor + codFeeMinor;
   return {
     currency: input.currency,
@@ -81,6 +84,9 @@ export function computeQuote(input: QuoteInput): Quote {
     codFeeMinor,
     totalMinor,
     zoneId: input.zone.id,
+    zoneNameAr: input.zone.nameAr,
+    zoneNameEn: input.zone.nameEn,
+    zoneFeeMinor: input.zone.feeMinor,
     couponId: input.coupon?.id ?? null,
   };
 }

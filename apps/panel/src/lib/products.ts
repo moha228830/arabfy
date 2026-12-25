@@ -10,11 +10,13 @@ export const MOST_PRODUCTS = 1000;
 export async function loadProducts(api: Api, storeId: string): Promise<{ readonly items: readonly ProductSummary[]; readonly total: number }> {
   const items: ProductSummary[] = [];
   let total = 0;
+  let after: string | undefined;
   while (items.length < MOST_PRODUCTS) {
-    const page = await api.products.list(storeId, { limit: PAGE, offset: items.length });
+    const page = await api.products.list(storeId, { limit: PAGE, ...(after === undefined ? {} : { after }) });
     items.push(...page.items);
     total = page.total;
-    if (page.items.length === 0 || items.length >= total) break;
+    if (page.next === null) break;
+    after = page.next;
   }
   return { items, total };
 }

@@ -133,7 +133,7 @@ describe('ORD-18: two orders racing for the last use', () => {
     await seedCoupon(rig, shop, { code: 'WAIT', kind: 'percent', percent: '10', maxUses: 1 });
     let second: Promise<string> | undefined;
     const first = rig.inTransaction(shop, async (tx) => {
-      await rig.hold.priceAndHold(tx, shop.storeId, randomUUID(), request('WAIT'));
+      await rig.hold.on(tx, shop.storeId).priceAndHold(randomUUID(), request('WAIT'));
       // The first order has not committed: the second one starts now on its own connection.
       second = refusedWith(rig.priceAndHold(shop, randomUUID(), request('WAIT')));
       await new Promise((resolve) => setTimeout(resolve, 150));

@@ -76,6 +76,8 @@ export interface HeadFacts {
     readonly name: LocalizedText;
     readonly primaryLocale: Locale;
     readonly locales: readonly Locale[];
+    /** The owner paused the store: visitors are shown the paused page and nothing of the theme (spec 17). */
+    readonly paused: boolean;
   };
   readonly subject: SubjectFacts;
   /** The store's published theme version, when it was asked for (`publishedVersion`) and the store has one. */

@@ -33,6 +33,7 @@ const RAISED: readonly (readonly [string, AppError['kind'], string])[] = [
   ['catalog.variant_not_found', 'not_found', 'catalog.variant_not_found'],
   ['catalog.location_not_found', 'not_found', 'catalog.location_not_found'],
   ['catalog.stock_invalid', 'invalid', 'catalog.stock_invalid'],
+  ['catalog.stock_stale', 'conflict', 'catalog.stock_stale'],
   ['catalog.variant_cap', 'invalid', 'catalog.variant_cap'],
 ];
 

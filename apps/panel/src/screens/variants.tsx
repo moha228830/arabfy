@@ -38,6 +38,7 @@ export function VariantsPanel({ product, onSaved }: { readonly product: Product;
   const [pricesInvalid, setPricesInvalid] = useState(false);
   const generate = useAction();
   const save = useAction();
+  const switching = useAction();
   const gaps = { currency: product.currency };
 
   async function generateAll(): Promise<void> {
@@ -87,6 +88,14 @@ export function VariantsPanel({ product, onSaved }: { readonly product: Product;
     onSaved(saved);
   }
 
+  /** Takes one combination off sale, or puts it back: at once, since it is a choice and not a figure to review. */
+  async function switchOn(variant: Variant, on: boolean): Promise<void> {
+    const saved = await switching.run(() => api.products.updateVariant(store.id, product.id, variant.id, { disabled: !on }));
+    if (saved === undefined) return;
+    notify(tr(on ? 'variants.switched.on' : 'variants.switched.off'));
+    onSaved(saved);
+  }
+
   const edit = (id: string, change: Partial<Row>): void => {
     setPricesInvalid(false);
     setRows((was) => {
@@ -119,6 +128,7 @@ export function VariantsPanel({ product, onSaved }: { readonly product: Product;
                   <th scope="col">{tr('variants.col.price', gaps)}</th>
                   <th scope="col">{tr('variants.col.compare', gaps)}</th>
                   <th scope="col">{tr('variants.col.sku')}</th>
+                  <th scope="col">{tr('variants.col.on')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -137,6 +147,9 @@ export function VariantsPanel({ product, onSaved }: { readonly product: Product;
                       <td>
                         <input aria-label={tr('variants.sku', { name })} dir="ltr" value={row.sku} onChange={(event) => edit(variant.id, { sku: event.target.value })} />
                       </td>
+                      <td>
+                        <input type="checkbox" aria-label={tr('variants.on', { name })} checked={!variant.disabled} disabled={switching.busy} onChange={(event) => void switchOn(variant, event.target.checked)} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -149,6 +162,7 @@ export function VariantsPanel({ product, onSaved }: { readonly product: Product;
             </p>
           ) : null}
           <ErrorNotice error={save.error} />
+          <ErrorNotice error={switching.error} />
           <div className="row">
             <button type="button" className="primary" disabled={save.busy} onClick={() => void savePrices()}>
               {tr('variants.save')}

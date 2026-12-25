@@ -6,7 +6,7 @@ import type { Member, StoreProfile, StoreSummary } from '../domain/store.ts';
 import { actorIn } from './actor-resolver.ts';
 import { contextOf, type StoresDeps } from './context.ts';
 import { createStore, type CreateStoreInput } from './create-store.ts';
-import { approveStore, closeStore, deleteClosedStores, reopenStore, suspendStore, unsuspendStore } from './lifecycle.ts';
+import { approveStore, closeStore, deleteClosedStores, pauseStore, reopenStore, resumeStore, suspendStore, unsuspendStore } from './lifecycle.ts';
 import { listMyStores } from './list-stores.ts';
 import { changeGroups, inviteStaff, listMembers, removeMember } from './members.ts';
 import { changeSubdomain, renameStore, starStore, updateProfile, type ProfileInput } from './profile.ts';
@@ -25,6 +25,9 @@ export interface StoresService extends StoreActorResolver {
   /** The general settings in one save: names, descriptions, languages and logo (the settings group's right to write). */
   saveProfile(actor: Actor | undefined, input: SaveProfileInput): Promise<void>;
   starStore(actor: Actor, input: { readonly starred: boolean }): Promise<StoreSummary>;
+  /** The owner pauses the store for a while (visitors read «closed for now», checkout is refused), or resumes it. Not a close: nothing is deleted later. */
+  pauseStore(actor: Actor): Promise<StoreSummary>;
+  resumeStore(actor: Actor): Promise<StoreSummary>;
   changeSubdomain(actor: Actor, input: { readonly subdomain: string }): Promise<StoreSummary>;
   closeStore(actor: Actor): Promise<StoreSummary>;
   reopenStore(actor: Actor): Promise<StoreSummary>;
@@ -53,6 +56,8 @@ export function createStoresService(deps: StoresDeps): StoresService {
     getProfile: (actor) => getProfile(ctx, actor),
     saveProfile: (actor, input) => saveProfile(ctx, actor, input),
     starStore: (actor, input) => starStore(ctx, actor, input),
+    pauseStore: (actor) => pauseStore(ctx, actor),
+    resumeStore: (actor) => resumeStore(ctx, actor),
     changeSubdomain: (actor, input) => changeSubdomain(ctx, actor, input),
     closeStore: (actor) => closeStore(ctx, actor),
     reopenStore: (actor) => reopenStore(ctx, actor),

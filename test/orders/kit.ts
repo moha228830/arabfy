@@ -22,7 +22,7 @@ const DELIVERY_MINOR = 500n;
 const COD_FEE_MINOR = 200n;
 const COUPON_DISCOUNT_MINOR = 1000n;
 
-export interface FakeHold extends CheckoutHold {
+export interface FakeHold extends CheckoutHold<Tx> {
   /** How many times orders called each function, by order id: the contract says release works however often, orders should call it once. */
   readonly releaseCalls: Map<string, number>;
   /** Makes the next `priceAndHold` wait, so a second request can arrive while the first is still in its transaction. */
@@ -49,7 +49,9 @@ export function createFakeHold(): FakeHold {
     releaseCalls,
     delayMs: 0,
     failWith: undefined,
-    async priceAndHold(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote> {
+    on: (tx, storeId) => ({ priceAndHold: (orderId, request) => price(tx, storeId, orderId, request), releaseHold: (orderId) => release(tx, storeId, orderId) }),
+  };
+  async function price(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote> {
       if (hold.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, hold.delayMs));
       if (hold.failWith !== undefined) throw hold.failWith;
       const ids = request.lines.map((l) => l.variantId);
@@ -72,24 +74,30 @@ export function createFakeHold(): FakeHold {
       if (coupon) {
         await sql`INSERT INTO fake_holds (store_id, order_id, state) VALUES (${storeId}, ${orderId}, 'held')`.execute(tx);
       }
+      const zoneRow = await sql<{ name_ar: string; name_en: string; fee_amount: string }>`
+        SELECT name_ar, name_en, fee_amount::text AS fee_amount FROM delivery_zones WHERE store_id = ${storeId} AND id = ${request.zoneId}::uuid`.execute(tx);
+      const zone = zoneRow.rows[0];
+      const deliveryMinor = zone === undefined ? DELIVERY_MINOR : BigInt(zone.fee_amount);
       const cur = await sql<{ currency: string }>`SELECT currency FROM current_store()`.execute(tx);
       return {
         currency: currencyOf(cur.rows[0]?.currency),
         lines,
         subtotalMinor: subtotal,
         discountMinor: discount,
-        deliveryMinor: DELIVERY_MINOR,
+        deliveryMinor,
         codFeeMinor: codFee,
-        totalMinor: subtotal - discount + DELIVERY_MINOR + codFee,
+        totalMinor: subtotal - discount + deliveryMinor + codFee,
         zoneId: request.zoneId,
+        zoneNameAr: zone?.name_ar ?? 'منطقة',
+        zoneNameEn: zone?.name_en ?? 'Zone',
+        zoneFeeMinor: deliveryMinor,
         couponId: coupon ? COUPON_ID : null,
       };
-    },
-    async releaseHold(tx: Tx, storeId: string, orderId: string): Promise<void> {
-      releaseCalls.set(orderId, (releaseCalls.get(orderId) ?? 0) + 1);
-      await sql`UPDATE fake_holds SET state = 'released' WHERE store_id = ${storeId} AND order_id = ${orderId} AND state = 'held'`.execute(tx);
-    },
-  };
+  }
+  async function release(tx: Tx, storeId: string, orderId: string): Promise<void> {
+    releaseCalls.set(orderId, (releaseCalls.get(orderId) ?? 0) + 1);
+    await sql`UPDATE fake_holds SET state = 'released' WHERE store_id = ${storeId} AND order_id = ${orderId} AND state = 'held'`.execute(tx);
+  }
   return hold;
 }
 
@@ -115,7 +123,7 @@ export async function createOrdersRig(): Promise<OrdersRig> {
   const shop = await makeShop(catalog);
   const hold = createFakeHold();
   const clock = catalog.stores.clock;
-  const orders = createOrdersService({ repository: createPostgresOrders(td.db, clock), checkout: hold, clock });
+  const orders = createOrdersService({ repository: createPostgresOrders(td.db, hold, clock), clock });
   return { catalog, shop, orders, hold, admin: td.admin, owner: shop.owner, now: () => clock.now(), advance: (ms) => clock.advance(ms) };
 }
 
@@ -179,6 +187,7 @@ export interface PlaceOptions {
   readonly method?: 'cod' | 'manual';
   readonly coupon?: string;
   readonly storeId?: string;
+  readonly zoneId?: string;
   readonly channel?: string;
   readonly name?: string;
 }
@@ -193,7 +202,7 @@ export function placeInput(rig: OrdersRig, o: PlaceOptions): PlaceOrderInput {
     language: 'ar',
     customer: { name: o.name ?? 'سعد', phone: o.phone ?? freshPhone() },
     address: { city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4' },
-    request: { lines: [{ variantId: o.variantId, quantity: o.quantity ?? 1 }], zoneId: ZONE_ID, paymentMethod: o.method ?? 'cod', ...(o.coupon === undefined ? {} : { couponCode: o.coupon }) },
+    request: { lines: [{ variantId: o.variantId, quantity: o.quantity ?? 1 }], zoneId: o.zoneId ?? ZONE_ID, paymentMethod: o.method ?? 'cod', ...(o.coupon === undefined ? {} : { couponCode: o.coupon }) },
   };
 }
 

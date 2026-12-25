@@ -38,10 +38,10 @@ function setup() {
 describe('catalog calls', () => {
   it('lists products with a status and a page', async () => {
     const { double, api } = setup();
-    double.answer(200, { items: [{ id: 'p1', handle: 'tee', status: 'active', titleAr: 'ت', titleEn: '', variantCount: 1, version: 1, createdAt: '2030-01-01T00:00:00.000Z' }], total: 41, limit: 20, offset: 40 });
-    const page = await api.products.list(S, { status: 'active', limit: 20, offset: 40 });
-    expect(double.sent[0]).toMatchObject({ method: 'GET', url: `/v1/stores/${S}/catalog/products?status=active&limit=20&offset=40` });
-    expect(page).toMatchObject({ total: 41, limit: 20, offset: 40 });
+    double.answer(200, { items: [{ id: 'p1', handle: 'tee', status: 'active', titleAr: 'ت', titleEn: '', variantCount: 1, version: 1, createdAt: '2030-01-01T00:00:00.000Z' }], total: 41, limit: 20, next: 'c2' });
+    const page = await api.products.list(S, { status: 'active', limit: 20, after: 'c1' });
+    expect(double.sent[0]).toMatchObject({ method: 'GET', url: `/v1/stores/${S}/catalog/products?status=active&limit=20&after=c1` });
+    expect(page).toMatchObject({ total: 41, limit: 20, next: 'c2' });
     expect(page.items).toHaveLength(1);
   });
 
@@ -136,20 +136,24 @@ describe('stock calls', () => {
   it('lists locations, reads and sets a variant stock, and untracks it', async () => {
     const { double, api } = setup();
     double.answer(200, [{ id: 'l1', name: 'main', isDefault: true }]);
-    double.answer(200, { variantId: V, total: 3, levels: [{ locationId: 'l1', available: 3, lowThreshold: 0 }] });
-    double.answer(200, { variantId: V, total: 7, levels: [{ locationId: 'l1', available: 7, lowThreshold: 2 }] });
+    double.answer(200, { variantId: V, total: 3, levels: [{ locationId: 'l1', version: 1, available: 3, lowThreshold: 0 }] });
+    double.answer(200, { variantId: V, total: 7, levels: [{ locationId: 'l1', version: 2, available: 7, lowThreshold: 2 }] });
+    double.answer(200, { variantId: V, total: 9, levels: [{ locationId: 'l1', version: 3, available: 9, lowThreshold: 2 }] });
     double.answer(200, { variantId: V, total: null, levels: [] });
     await api.stock.locations(S);
     await api.stock.get(S, V);
     await api.stock.set(S, V, { locationId: 'l1', available: 7, lowThreshold: 2 });
+    await api.stock.adjust(S, V, { locationId: 'l1', delta: 2, expectedVersion: 2 });
     await api.stock.untrack(S, V);
     expect(double.sent.map((r) => `${r.method} ${r.url.replace(S, ':s').replace(V, ':v')}`)).toEqual([
       'GET /v1/stores/:s/inventory/locations',
       'GET /v1/stores/:s/inventory/variants/:v',
       'PUT /v1/stores/:s/inventory/variants/:v/levels',
+      'POST /v1/stores/:s/inventory/variants/:v/levels/adjust',
       'DELETE /v1/stores/:s/inventory/variants/:v/levels',
     ]);
     expect(double.sent[2]?.body).toEqual({ locationId: 'l1', available: 7, lowThreshold: 2 });
+    expect(double.sent[3]?.body).toEqual({ locationId: 'l1', delta: 2, expectedVersion: 2 });
   });
 });
 
@@ -243,7 +247,7 @@ describe('account and stores', () => {
   it('reads the account and the stores', async () => {
     const { double, api } = setup();
     double.answer(200, { accountId: 'a', email: 'x@y.co', emailConfirmed: true, isPlatformAdmin: false, createdAt: '2030-01-01T00:00:00.000Z' });
-    double.answer(200, [{ id: S, name: 'متجري', subdomain: 'mine', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', scopes: [], createdAt: '2030-01-01T00:00:00.000Z' }]);
+    double.answer(200, [{ id: S, name: 'متجري', subdomain: 'mine', status: 'active', starred: false, paused: false, currency: 'SAR', locale: 'ar', role: 'owner', scopes: [], createdAt: '2030-01-01T00:00:00.000Z' }]);
     expect((await api.account.me()).email).toBe('x@y.co');
     expect((await api.stores.list())[0]?.currency).toBe('SAR');
     expect(double.sent.map((r) => r.url)).toEqual(['/v1/account', '/v1/stores']);

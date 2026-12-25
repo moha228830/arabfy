@@ -27,6 +27,8 @@ export interface StoreSummary {
   readonly subdomain: string;
   readonly status: StoreStatus;
   readonly starred: boolean;
+  /** The owner paused the store: it stays active, and visitors read that it is closed for now. */
+  readonly paused: boolean;
   readonly currency: CurrencyCode;
   readonly locale: StoreLocale;
   readonly role: StoreRole;

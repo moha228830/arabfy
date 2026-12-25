@@ -1,0 +1,20 @@
+[
+  {
+    "file": "src/modules/catalog/application/ports.ts",
+    "interface": "CatalogTransaction",
+    "methods": 43,
+    "reason": "one transaction for products, variants, collections and stock since m2; split by caller in a later milestone, never grown"
+  },
+  {
+    "file": "src/modules/content/application/ports.ts",
+    "interface": "ContentTransaction",
+    "methods": 30,
+    "reason": "pages, menus, blog and redirects share one transaction since m6; split by caller in a later milestone, never grown"
+  },
+  {
+    "file": "src/modules/identity/application/ports.ts",
+    "interface": "IdentityTx",
+    "methods": 36,
+    "reason": "accounts, sessions, MFA and recovery share one transaction since m1; split by caller in a later milestone, never grown"
+  }
+]

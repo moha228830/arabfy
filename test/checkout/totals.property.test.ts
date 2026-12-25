@@ -58,7 +58,7 @@ function cartOf(random: Random, currency: CurrencyCode): QuoteInput {
   return {
     currency,
     lines,
-    zone: { id: 'zone', feeMinor: big(random, 100_000), freeThresholdMinor: random() < 0.5 ? null : big(random, Number(subtotal > 3_000_000n ? 3_000_000n : subtotal) + 1000) },
+    zone: { id: 'zone', nameAr: 'منطقة', nameEn: 'Zone', feeMinor: big(random, 100_000), freeThresholdMinor: random() < 0.5 ? null : big(random, Number(subtotal > 3_000_000n ? 3_000_000n : subtotal) + 1000) },
     coupon: coupon === undefined ? undefined : { id: 'coupon', terms: coupon },
     paymentMethod: random() < 0.5 ? 'cod' : 'manual',
     cod: { enabled: random() < 0.6, feeMinor: big(random, 50_000) },

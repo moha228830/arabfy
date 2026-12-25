@@ -50,12 +50,12 @@ describe('ORD-13: a return after delivery', () => {
     expect(await stockOf(rig, variantId)).toBe(5);
   });
 
-  it('does not give the coupon back (the goods were delivered)', async () => {
+  it('gives the coupon back once (ORD-25 reversed the old rule)', async () => {
     const variantId = await makeVariant(rig, { stock: 5 });
     const placed = await place(rig, { variantId, coupon: 'SAVE' });
     await drive(rig, placed.orderId, [{ action: 'confirm' }, { action: 'ship' }, { action: 'deliver' }, { action: 'collect' }]);
     await rig.orders.perform(rig.owner, placed.orderId, { action: 'return_after', refundedToCustomer: true, restock: true });
-    expect(rig.hold.releaseCalls.get(placed.orderId)).toBeUndefined();
+    expect(rig.hold.releaseCalls.get(placed.orderId)).toBe(1);
   });
 
   it('is possible only from a completed order', async () => {

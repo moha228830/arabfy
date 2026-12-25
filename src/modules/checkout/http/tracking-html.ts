@@ -2,24 +2,19 @@
 // address, never the phone. Also the page every refusal of these hosts shows when there is no form to go back to.
 import type { Language } from '../../../kernel/http/messages.ts';
 import { textIn } from '../../../kernel/localized-text.ts';
+import { shopperLead, shopperStage } from '../../orders/index.ts';
 import type { TrackedPage } from '../application/tracking.ts';
 import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
 
 /** The sentence under the order number: what the order is now (a state the shopper reads, not the greeting of the moment it was placed). */
 export function leadCodeOf(view: Pick<TrackedPage['view'], 'status' | 'fulfilmentStatus'>): string {
-  const { status, fulfilmentStatus } = view;
-  if (status === 'rejected' || status === 'expired' || status === 'cancelled' || status === 'returned') return `pages.lead.${status}`;
-  if (status === 'completed' || fulfilmentStatus === 'delivered') return 'pages.lead.delivered';
-  if (fulfilmentStatus === 'out_for_delivery') return 'pages.lead.out_for_delivery';
-  if (fulfilmentStatus === 'delivery_failed') return 'pages.lead.delivery_failed';
-  if (fulfilmentStatus === 'returned_to_merchant') return 'pages.lead.returned_to_merchant';
-  return status === 'confirmed' ? 'pages.lead.confirmed' : 'pages.thanks';
+  const lead = shopperLead(view.status, view.fulfilmentStatus);
+  return lead === undefined ? 'pages.thanks' : `pages.lead.${lead}`;
 }
 
 /** The title of the card: what the order is now. A confirmed order is only «confirmed» until the store moves it on; then the title is where its delivery stands. */
 export function cardCodeOf(view: Pick<TrackedPage['view'], 'status' | 'fulfilmentStatus'>): string {
-  if (view.status !== 'confirmed' || view.fulfilmentStatus === 'unfulfilled') return `pages.status.${view.status}`;
-  return `pages.status.${view.fulfilmentStatus}`;
+  return `pages.status.${shopperStage(view.status, view.fulfilmentStatus)}`;
 }
 
 export function trackingPageHtml(page: TrackedPage, language: Language, say: Say): string {

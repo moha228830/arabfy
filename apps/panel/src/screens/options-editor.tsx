@@ -13,6 +13,8 @@ const MOST_OPTIONS = 3;
 interface Value {
   readonly ar: string;
   readonly en: string;
+  /** The value's id as read; null for one added here. Sent back, it keeps the variants made of this value when it is renamed. */
+  readonly id: string | null;
 }
 interface Draft {
   readonly nameAr: string;
@@ -20,9 +22,9 @@ interface Draft {
   readonly values: readonly Value[];
 }
 
-const blank = (): Draft => ({ nameAr: '', nameEn: '', values: [{ ar: '', en: '' }] });
+const blank = (): Draft => ({ nameAr: '', nameEn: '', values: [{ ar: '', en: '', id: null }] });
 const draftsOf = (options: readonly OptionDef[]): readonly Draft[] =>
-  options.map((o) => ({ nameAr: o.nameAr, nameEn: o.nameEn, values: o.valuesAr.map((ar, index) => ({ ar, en: o.valuesEn[index] ?? '' })) }));
+  options.map((o) => ({ nameAr: o.nameAr, nameEn: o.nameEn, values: o.valuesAr.map((ar, index) => ({ ar, en: o.valuesEn[index] ?? '', id: o.valueIds?.[index] ?? null })) }));
 
 function both(ar: string, en: string): readonly [string, string] | undefined {
   const [a, e] = [ar.trim(), en.trim()];
@@ -34,10 +36,12 @@ export function optionsOf(drafts: readonly Draft[]): readonly OptionDef[] | unde
   const out: OptionDef[] = [];
   for (const draft of drafts) {
     const name = both(draft.nameAr, draft.nameEn);
-    const values = draft.values.map((v) => both(v.ar, v.en));
-    if (name === undefined || values.length === 0 || values.some((v) => v === undefined)) return undefined;
-    const pairs = values.filter((v) => v !== undefined);
-    out.push({ nameAr: name[0], nameEn: name[1], valuesAr: pairs.map((p) => p[0]), valuesEn: pairs.map((p) => p[1]) });
+    const values = draft.values.flatMap((v) => {
+      const pair = both(v.ar, v.en);
+      return pair === undefined ? [] : [{ pair, id: v.id }];
+    });
+    if (name === undefined || values.length === 0 || values.length !== draft.values.length) return undefined;
+    out.push({ nameAr: name[0], nameEn: name[1], valuesAr: values.map((v) => v.pair[0]), valuesEn: values.map((v) => v.pair[1]), valueIds: values.map((v) => v.id) });
   }
   return out;
 }
@@ -96,7 +100,7 @@ export function OptionsEditor({ product, onSaved }: { readonly product: Product;
               </fieldset>
             ))}
             <div className="row">
-              <button type="button" className="bordered" onClick={() => change(index, { ...draft, values: [...draft.values, { ar: '', en: '' }] })}>
+              <button type="button" className="bordered" onClick={() => change(index, { ...draft, values: [...draft.values, { ar: '', en: '', id: null }] })}>
                 {tr('options.value.add')}
               </button>
               <button type="button" className="bordered danger" onClick={() => { setInvalid(false); setDrafts((was) => was.filter((_, at) => at !== index)); }}>

@@ -8,7 +8,7 @@
 import type { Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { LocationView, StockLine, StockView } from '../domain/model.ts';
-import { crossedLow, isUuid, requireCount, requireLines } from '../domain/stock.ts';
+import { crossedLow, isUuid, requireCount, requireDelta, requireLines } from '../domain/stock.ts';
 import { asActor, type CatalogContext } from './context.ts';
 import type { CatalogTransaction, LevelChange } from './ports.ts';
 
@@ -63,6 +63,31 @@ export async function setStock(ctx: CatalogContext, actor: Actor | undefined, in
     const variantId = knownId(input.variantId, 'catalog.variant_not_found');
     const locationId = optionalId(input.locationId, 'catalog.location_not_found');
     const change = await tx.setStock({ variantId, locationId, available, lowThreshold, who, at });
+    await announceLow(tx, change);
+    const levels = await tx.levels(variantId);
+    return { variantId, total: levels.reduce((sum, l) => sum + l.available, 0), levels };
+  });
+}
+
+export interface AdjustStockInput {
+  readonly variantId: string;
+  /** The default location when none is named. */
+  readonly locationId?: string | undefined;
+  /** What to add to the count (negative to take away): the difference the person made, not the number they typed. */
+  readonly delta: number;
+  /** The version of the count the person was looking at; a count changed since is refused with `catalog.stock_stale`. */
+  readonly expectedVersion: number;
+}
+
+/** Changes a count by a difference, so a sale made while the page was open stays (spec 18.2, CAT-10). */
+export async function adjustStock(ctx: CatalogContext, actor: Actor | undefined, input: AdjustStockInput): Promise<StockView> {
+  const delta = requireDelta(input.delta);
+  if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 1) throw new AppError('invalid', 'catalog.stock_invalid');
+  const at = ctx.clock.now();
+  return asActor(ctx, actor, 'write_inventory', async (tx, who) => {
+    const variantId = knownId(input.variantId, 'catalog.variant_not_found');
+    const locationId = optionalId(input.locationId, 'catalog.location_not_found');
+    const change = await tx.adjustStock({ variantId, locationId, delta, expectedVersion: input.expectedVersion, who, at });
     await announceLow(tx, change);
     const levels = await tx.levels(variantId);
     return { variantId, total: levels.reduce((sum, l) => sum + l.available, 0), levels };

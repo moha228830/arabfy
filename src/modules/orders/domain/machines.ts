@@ -6,8 +6,9 @@
 // This table is written once. The migration (0017_orders.sql) holds a copy that the
 // database enforces, and test/orders/model.test.ts fails if the two differ, or if
 // either differs from docs/spec/order-model.py, the exhaustive model of the machines.
-/** How the shopper pays. */
-export type PaymentMethod = 'cod' | 'manual';
+import { PAYMENT_METHOD_IDS, methodsCollecting, paymentMethodRule, type PaymentMethod } from './payment-methods.ts';
+
+export type { PaymentMethod };
 
 export const ORDER_STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -15,10 +16,33 @@ export const FULFILMENT_STATUSES = ['unfulfilled', 'preparing', 'out_for_deliver
 export type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number];
 export const PAYMENT_STATUSES = ['pending', 'collected', 'voided', 'refunded'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
-export const PAYMENT_METHODS: readonly PaymentMethod[] = ['cod', 'manual'];
 
 /** The orders that ended: nothing more happens to them (spec 10.3: the model's TERMINAL set). */
 export const ENDED_STATUSES: readonly OrderStatus[] = ['rejected', 'expired', 'cancelled', 'returned'];
+/** The order waits for the merchant to confirm or reject it. */
+export const awaitsConfirmation = (status: OrderStatus): boolean => status === 'pending_confirmation';
+/** The money for the order is in the merchant's hands. */
+export const isCollected = (payment: PaymentStatus): boolean => payment === 'collected';
+
+/**
+ * Where the order stands for the shopper: its own status, or, once it is confirmed and on its way, where its delivery
+ * stands. This is the title of the tracking card.
+ */
+export function shopperStage(status: OrderStatus, fulfilment: FulfilmentStatus): OrderStatus | FulfilmentStatus {
+  return status !== 'confirmed' || fulfilment === 'unfulfilled' ? status : fulfilment;
+}
+
+/**
+ * The sentence the shopper reads under the order number: an ended order says how it ended, a completed or delivered one
+ * that it arrived, one out on the road where the road stands, a confirmed one that it is confirmed. A new order has no
+ * stage of its own yet (undefined): the page thanks the shopper instead.
+ */
+export function shopperLead(status: OrderStatus, fulfilment: FulfilmentStatus): OrderStatus | FulfilmentStatus | undefined {
+  if (ENDED_STATUSES.includes(status)) return status;
+  if (status === 'completed' || fulfilment === 'delivered') return 'delivered';
+  if (fulfilment === 'out_for_delivery' || fulfilment === 'delivery_failed' || fulfilment === 'returned_to_merchant') return fulfilment;
+  return status === 'confirmed' ? 'confirmed' : undefined;
+}
 export const MAX_DELIVERY_ATTEMPTS = 3;
 /** How long after completion the merchant may still correct a mistake (ORD-24). */
 export const CORRECTION_DAYS = 7;
@@ -81,7 +105,7 @@ export interface Transition {
   readonly coupon: boolean;
 }
 
-const BOTH: readonly PaymentMethod[] = ['cod', 'manual'];
+const BOTH = PAYMENT_METHOD_IDS;
 const LIVE_PAYMENT: readonly PaymentStatus[] = ['pending', 'collected'];
 const MOVING: readonly FulfilmentStatus[] = ['unfulfilled', 'preparing', 'out_for_delivery', 'delivery_failed', 'delivered'];
 
@@ -105,6 +129,27 @@ function row(r: Partial<Transition> & Pick<Transition, 'action' | 'fromStatus' |
 const WAITING: readonly OrderStatus[] = ['pending_confirmation'];
 const CONFIRMED: readonly OrderStatus[] = ['confirmed'];
 
+/** Money is collected once delivered for a method that is paid on delivery, and any time after confirmation otherwise. */
+function collectRow(method: PaymentMethod): Transition {
+  const anyTime = paymentMethodRule(method).collect === 'any_time';
+  return row({ action: 'collect', variant: method, fromStatus: CONFIRMED, fromFulfilment: anyTime ? MOVING : ['delivered'], fromPayment: ['pending'], methods: [method], toPayment: 'collected' });
+}
+
+/** Taking back "delivered" is only possible while the money stands in a state the earlier machine allowed: a method collected only once delivered has none yet. */
+function undeliverRow(method: PaymentMethod): Transition {
+  const anyTime = paymentMethodRule(method).collect === 'any_time';
+  return row({
+    action: 'fix_undeliver',
+    variant: method,
+    fromStatus: ['confirmed', 'completed'],
+    fromFulfilment: ['delivered'],
+    fromPayment: anyTime ? LIVE_PAYMENT : ['pending'],
+    methods: [method],
+    notLate: true,
+    toFulfilment: 'out_for_delivery',
+  });
+}
+
 export const TRANSITIONS: readonly Transition[] = [
   row({ action: 'confirm', fromStatus: WAITING, fromFulfilment: ['unfulfilled'], fromPayment: ['pending'], toStatus: 'confirmed' }),
   row({ action: 'reject', fromStatus: WAITING, fromFulfilment: ['unfulfilled'], fromPayment: ['pending'], toStatus: 'rejected', toPayment: 'voided', stock: 'release', coupon: true }),
@@ -116,14 +161,12 @@ export const TRANSITIONS: readonly Transition[] = [
   row({ action: 'deliver', fromStatus: CONFIRMED, fromFulfilment: ['out_for_delivery'], fromPayment: LIVE_PAYMENT, toFulfilment: 'delivered' }),
   row({ action: 'fail', fromStatus: CONFIRMED, fromFulfilment: ['out_for_delivery'], fromPayment: LIVE_PAYMENT, toFulfilment: 'delivery_failed' }),
   row({ action: 'retry', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: LIVE_PAYMENT, attemptsBelow: MAX_DELIVERY_ATTEMPTS, toFulfilment: 'out_for_delivery', attemptsDelta: 1 }),
-  row({ action: 'back', variant: 'void', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['pending'], toFulfilment: 'returned_to_merchant', stock: 'release' }),
-  row({ action: 'back', variant: 'refund', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['collected'], toFulfilment: 'returned_to_merchant', refund: 'required', stock: 'release' }),
-  row({ action: 'collect', variant: 'manual', fromStatus: CONFIRMED, fromFulfilment: MOVING, fromPayment: ['pending'], methods: ['manual'], toPayment: 'collected' }),
-  row({ action: 'collect', variant: 'cod', fromStatus: CONFIRMED, fromFulfilment: ['delivered'], fromPayment: ['pending'], methods: ['cod'], toPayment: 'collected' }),
+  row({ action: 'back', variant: 'void', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['pending'], toFulfilment: 'returned_to_merchant', stock: 'release', coupon: true }),
+  row({ action: 'back', variant: 'refund', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['collected'], toFulfilment: 'returned_to_merchant', refund: 'required', stock: 'release', coupon: true }),
+  ...PAYMENT_METHOD_IDS.map(collectRow),
   row({ action: 'fix_uncollect', fromStatus: ['confirmed', 'completed'], fromFulfilment: MOVING, fromPayment: ['collected'], notLate: true, toPayment: 'pending' }),
-  row({ action: 'fix_undeliver', variant: 'manual', fromStatus: ['confirmed', 'completed'], fromFulfilment: ['delivered'], fromPayment: LIVE_PAYMENT, methods: ['manual'], notLate: true, toFulfilment: 'out_for_delivery' }),
-  row({ action: 'fix_undeliver', variant: 'cod', fromStatus: ['confirmed', 'completed'], fromFulfilment: ['delivered'], fromPayment: ['pending'], methods: ['cod'], notLate: true, toFulfilment: 'out_for_delivery' }),
-  row({ action: 'return_after', fromStatus: ['completed'], fromFulfilment: ['delivered'], fromPayment: ['collected'], toStatus: 'returned', toPayment: 'refunded', refund: 'required', stock: 'optional' }),
+  ...PAYMENT_METHOD_IDS.map(undeliverRow),
+  row({ action: 'return_after', fromStatus: ['completed'], fromFulfilment: ['delivered'], fromPayment: ['collected'], toStatus: 'returned', toPayment: 'refunded', refund: 'required', stock: 'optional', coupon: true }),
 ];
 
 /** The derived rule (spec 10.3): the order status after an action is computed, never set by hand. */
@@ -172,7 +215,7 @@ export function invariantProblems(s: OrderState): readonly string[] {
   if (ENDED_STATUSES.includes(s.status) && s.payment !== 'voided' && s.payment !== 'refunded') problems.push('an order that ended has a live payment');
   const done = s.fulfilment === 'delivered' && s.payment === 'collected' && (s.status === 'confirmed' || s.status === 'completed');
   if ((s.status === 'completed') !== done) problems.push('completed does not match delivered plus collected');
-  if (s.method === 'cod' && s.payment === 'collected' && s.fulfilment !== 'delivered') problems.push('cash on delivery collected before delivery');
+  if (methodsCollecting('once_delivered').includes(s.method) && s.payment === 'collected' && s.fulfilment !== 'delivered') problems.push('cash on delivery collected before delivery');
   if (s.status === 'pending_confirmation' && (s.fulfilment !== 'unfulfilled' || s.payment !== 'pending')) problems.push('an order waiting for confirmation has moved');
   if (s.attempts > MAX_DELIVERY_ATTEMPTS) problems.push('more than three delivery attempts');
   return problems;

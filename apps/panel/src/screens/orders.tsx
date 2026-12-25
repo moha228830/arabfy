@@ -1,5 +1,6 @@
 // The list of orders (spec 10.5): the newest first, filtered by the status of the order and of its payment, by the
-// late ones and by a phone number, paged by the server's total; and the second view, the cash still to collect.
+// late ones, by a phone number, by a customer's name and by a range of days, paged by the cursor the server hands
+// back (never by a count of rows); and the second view, the cash still to collect.
 // Each order shows its three statuses (the machines of spec 10.3) and a mark when it has waited too long.
 import { useState, type ReactElement } from 'react';
 import type { OrderSummary } from '../api/sales-schemas.ts';
@@ -12,6 +13,7 @@ import { useLoad } from '../ui/use-load.ts';
 import { Pills } from './order-parts.tsx';
 
 const PAGE = 50;
+const DAY_MS = 86_400_000;
 /** The hour after which an order waiting for confirmation is late: the last reminder (spec 14). The server holds the same number. */
 const LATE_HOURS = 12;
 const ORDER_STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'rejected', 'expired', 'cancelled', 'returned'] as const;
@@ -80,6 +82,19 @@ function startOf(preset: OrderPreset | undefined): { readonly status: string; re
   return { status: preset === 'pending' ? 'pending_confirmation' : '', payment: preset === 'collected' ? 'collected' : '', late: preset === 'late' };
 }
 
+/** The start of a day typed in the date field, as the instant it begins in the merchant's own clock. */
+const dayStart = (day: string): Date => new Date(`${day}T00:00:00`);
+
+/** The range of days as the instants the server filters on: from the start of the first day to the start of the day after the last. */
+function rangeOf(from: string, to: string): { readonly createdFrom?: string; readonly createdBefore?: string } {
+  const first = from === '' ? undefined : dayStart(from);
+  const last = to === '' ? undefined : dayStart(to);
+  return {
+    ...(first === undefined || Number.isNaN(first.getTime()) ? {} : { createdFrom: first.toISOString() }),
+    ...(last === undefined || Number.isNaN(last.getTime()) ? {} : { createdBefore: new Date(last.getTime() + DAY_MS).toISOString() }),
+  };
+}
+
 export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undefined }): ReactElement {
   const { api, tr } = usePanel();
   const store = useStore();
@@ -89,11 +104,16 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
   const [lateConfirm, setLateConfirm] = useState(start.late);
   const [overdue, setOverdue] = useState(false);
   const [phone, setPhone] = useState('');
-  const [pageNo, setPageNo] = useState(0);
-  const filtered = status !== '' || payment !== '' || overdue || lateConfirm || phone.trim() !== '';
+  const [name, setName] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  // The cursors of the pages already passed: the last one is the page in view, and going back drops it.
+  const [trail, setTrail] = useState<readonly string[]>([]);
+  const after = trail.at(-1);
+  const filtered = status !== '' || payment !== '' || overdue || lateConfirm || phone.trim() !== '' || name.trim() !== '' || from !== '' || to !== '';
   const reset = (change: () => void): void => {
     change();
-    setPageNo(0);
+    setTrail([]);
   };
 
   const shown = useLoad(
@@ -102,12 +122,14 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
         ...(status === '' ? {} : { status }),
         ...(payment === '' ? {} : { paymentStatus: payment }),
         ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
+        ...(name.trim() === '' ? {} : { name: name.trim() }),
+        ...rangeOf(from, to),
         ...(overdue ? { overdue: true } : {}),
         ...(lateConfirm ? { lateConfirm: true } : {}),
+        ...(after === undefined ? {} : { after }),
         limit: PAGE,
-        offset: pageNo * PAGE,
       }),
-    `${store.id}|${status}|${payment}|${String(overdue)}|${String(lateConfirm)}|${phone.trim()}|${String(pageNo)}`,
+    `${store.id}|${status}|${payment}|${String(overdue)}|${String(lateConfirm)}|${phone.trim()}|${name.trim()}|${from}|${to}|${trail.join(',')}`,
   );
 
   return (
@@ -138,15 +160,27 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
           </select>
         </div>
         <div className="field">
+          <label htmlFor="order-name">{tr('orders.filter.name')}</label>
+          <input id="order-name" type="search" value={name} onChange={(event) => reset(() => setName(event.target.value))} />
+        </div>
+        <div className="field">
           <label htmlFor="order-phone">{tr('orders.filter.phone')}</label>
           <input id="order-phone" type="search" dir="ltr" inputMode="tel" value={phone} onChange={(event) => reset(() => setPhone(event.target.value))} />
+        </div>
+        <div className="field">
+          <label htmlFor="order-from">{tr('orders.filter.from')}</label>
+          <input id="order-from" type="date" dir="ltr" value={from} max={to === '' ? undefined : to} onChange={(event) => reset(() => setFrom(event.target.value))} />
+        </div>
+        <div className="field">
+          <label htmlFor="order-to">{tr('orders.filter.to')}</label>
+          <input id="order-to" type="date" dir="ltr" value={to} min={from === '' ? undefined : from} onChange={(event) => reset(() => setTo(event.target.value))} />
         </div>
         <CheckField label={tr('orders.filter.overdue')} checked={overdue} onChange={(checked) => reset(() => setOverdue(checked))} />
         <CheckField label={tr('orders.filter.late', { hours: LATE_HOURS })} checked={lateConfirm} onChange={(checked) => reset(() => setLateConfirm(checked))} />
       </div>
       <Loaded loader={shown}>
         {(page) =>
-          page.total === 0 ? (
+          page.items.length === 0 && trail.length === 0 ? (
             filtered ? (
               <Empty title={tr('orders.noresults')} />
             ) : (
@@ -156,13 +190,13 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
             <>
               <OrdersTable storeId={store.id} orders={page.items} />
               <nav className="row" aria-label={tr('orders.pager')}>
-                <button type="button" className="bordered" disabled={pageNo === 0} onClick={() => setPageNo((n) => Math.max(0, n - 1))}>
+                <button type="button" className="bordered" disabled={trail.length === 0} onClick={() => setTrail((was) => was.slice(0, -1))}>
                   {tr('page.prev')}
                 </button>
                 <span role="status" aria-live="polite">
-                  {tr('orders.range', { from: pageNo * PAGE + (page.items.length === 0 ? 0 : 1), to: pageNo * PAGE + page.items.length, total: page.total })}
+                  {tr('orders.page', { page: trail.length + 1 })}
                 </span>
-                <button type="button" className="bordered" disabled={(pageNo + 1) * PAGE >= page.total} onClick={() => setPageNo((n) => n + 1)}>
+                <button type="button" className="bordered" disabled={page.next === undefined} onClick={() => setTrail((was) => (page.next === undefined ? was : [...was, page.next]))}>
                   {tr('page.next')}
                 </button>
               </nav>

@@ -17,6 +17,8 @@ export type ProductApi = Pick<
   | 'updateProduct'
   | 'publishProduct'
   | 'archiveProduct'
+  | 'deleteProduct'
+  | 'duplicateProduct'
   | 'changeHandle'
   | 'getProduct'
   | 'listProducts'
@@ -56,15 +58,15 @@ const named = (v: { titleAr?: string | undefined; titleEn?: string | undefined }
 const CREATE_PRODUCT = z.strictObject({ ...PRODUCT, handle: TEXT.optional() }).refine(named);
 const UPDATE_PRODUCT = z.strictObject(PRODUCT);
 const HANDLE = z.strictObject({ handle: TEXT });
-const OPTION = z.strictObject({ nameAr: TEXT, nameEn: TEXT, valuesAr: z.array(TEXT).max(101), valuesEn: z.array(TEXT).max(101) });
+const OPTION = z.strictObject({ nameAr: TEXT, nameEn: TEXT, valuesAr: z.array(TEXT).max(101), valuesEn: z.array(TEXT).max(101), valueIds: z.array(ID.nullable()).max(101).optional() });
 const OPTIONS = z.strictObject({ options: z.array(OPTION).max(4) });
 const GENERATE = z.strictObject({ priceMinor: MINOR, compareAtMinor: MINOR.optional() });
-const VARIANT = z.strictObject({ priceMinor: MINOR.optional(), compareAtMinor: MINOR.nullable().optional(), sku: TEXT.nullable().optional(), titleAr: TEXT.optional(), titleEn: TEXT.optional() });
+const VARIANT = z.strictObject({ priceMinor: MINOR.optional(), compareAtMinor: MINOR.nullable().optional(), sku: TEXT.nullable().optional(), titleAr: TEXT.optional(), titleEn: TEXT.optional(), disabled: z.boolean().optional() });
 const COLLECTION_FIELDS = { titleAr: TEXT.optional(), titleEn: TEXT.optional(), descriptionAr: LONG.optional(), descriptionEn: LONG.optional(), handle: TEXT.optional(), status: STATUS.optional() };
 const CREATE_COLLECTION = z.strictObject(COLLECTION_FIELDS).refine(named);
 const COLLECTION = z.strictObject(COLLECTION_FIELDS);
 const COLLECTION_PRODUCTS = z.strictObject({ productIds: z.array(ID).max(5000) });
-const LIST = z.object({ status: STATUS.optional(), limit: z.coerce.number().int().optional(), offset: z.coerce.number().int().optional() });
+const LIST = z.object({ status: STATUS.optional(), limit: z.coerce.number().int().optional(), after: z.string().max(200).optional() });
 const SEARCH = z.object({ q: z.string().max(400), limit: z.coerce.number().int().optional() });
 const PRODUCT_PARAMS = z.object({ productId: ID });
 const VARIANT_PARAMS = z.object({ productId: ID, variantId: ID });
@@ -96,6 +98,11 @@ export function productRoutes({ catalog }: { readonly catalog: ProductApi }): Ro
     );
     routes.post(`${BASE}/products/:productId/publish`, WRITE, ({ actor, request }) => catalog.publishProduct(actor, parseInput(PRODUCT_PARAMS, request.params).productId));
     routes.post(`${BASE}/products/:productId/archive`, WRITE, ({ actor, request }) => catalog.archiveProduct(actor, parseInput(PRODUCT_PARAMS, request.params).productId));
+    routes.delete(`${BASE}/products/:productId`, WRITE, ({ actor, request }) => catalog.deleteProduct(actor, parseInput(PRODUCT_PARAMS, request.params).productId));
+    routes.post(`${BASE}/products/:productId/duplicate`, WRITE, async ({ actor, request, reply }) => {
+      const copy = await catalog.duplicateProduct(actor, parseInput(PRODUCT_PARAMS, request.params).productId);
+      return reply.code(201).send(copy);
+    });
     routes.put(`${BASE}/products/:productId/options`, WRITE, ({ actor, request }) =>
       catalog.setOptions(actor, parseInput(PRODUCT_PARAMS, request.params).productId, parseInput(OPTIONS, request.body).options),
     );

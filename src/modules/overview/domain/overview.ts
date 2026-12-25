@@ -1,4 +1,4 @@
-// What the panel home shows (spec 13.4): four numbers of one store, and the rules that make them mean something.
+// What the panel home shows (spec 13.4): the numbers of one store, and the rules that make them mean something.
 // Pure code: the shapes, the store's day, and the two thresholds.
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 
@@ -10,6 +10,9 @@ export const LOW_STOCK_DEFAULT = 3;
 export const LOW_STOCK_LISTED = 20;
 /** Sales of "the week" are the store's day today and the six before it. */
 export const WEEK_DAYS = 7;
+
+/** An order that ended without a sale is not among the orders the home counts. */
+export const NOT_A_SALE: readonly string[] = ['rejected', 'expired', 'cancelled'];
 
 /** The time zone of a store's day. A store has no zone of its own, so its currency, which is its country, gives it. */
 const ZONES: Readonly<Record<CurrencyCode, string>> = {
@@ -33,6 +36,15 @@ export interface Takings {
   readonly orders: number;
 }
 
+/** What a new store still has to do before it sells: each is true once done. The panel home turns them into its «start here» list. */
+export interface Setup {
+  readonly product: boolean;
+  readonly zone: boolean;
+  /** A payment arrangement beyond the built-in cash on delivery: the words of a manual payment, or a saved cash fee. */
+  readonly payment: boolean;
+  readonly published: boolean;
+}
+
 export interface LowStockItem {
   readonly variantId: string;
   readonly productId: string;
@@ -49,6 +61,9 @@ export interface Overview {
   readonly timeZone: string;
   readonly lateAfterHours: number;
   readonly awaiting: { readonly count: number; readonly late: number };
+  /** The orders made (not the ones that ended without a sale), apart from the money collected in `sales`. */
+  readonly orders: { readonly today: Takings; readonly week: Takings };
   readonly sales: { readonly today: Takings; readonly week: Takings };
+  readonly setup: Setup;
   readonly lowStock: { readonly count: number; readonly items: readonly LowStockItem[] };
 }

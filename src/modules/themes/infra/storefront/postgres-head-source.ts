@@ -24,6 +24,7 @@ interface ProfileRow {
   readonly primary_locale: string;
   readonly published_version_id: string | null;
   readonly revision: string;
+  readonly paused: boolean;
 }
 
 function shopFacts(row: ProfileRow): HeadFacts['shop'] {
@@ -32,6 +33,7 @@ function shopFacts(row: ProfileRow): HeadFacts['shop'] {
     name: { ar: row.name_ar, en: row.name_en },
     primaryLocale: isLocale(row.primary_locale) ? row.primary_locale : (locales[0] ?? 'ar'),
     locales,
+    paused: row.paused,
   };
 }
 
@@ -49,12 +51,12 @@ export function createPostgresHeadSource(db: Database): HeadSource {
         // The published version rides on the profile query: one round trip answers all three.
         const profile = options.publishedVersion
           ? await sql<ProfileRow>`
-              SELECT name_ar, name_en, locales, primary_locale,
+              SELECT name_ar, name_en, locales, primary_locale, (SELECT paused_at IS NOT NULL FROM current_store()) AS paused,
                      COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision,
                      (SELECT id FROM theme_versions WHERE store_id = ${storeId} AND status = 'published') AS published_version_id
               FROM pub_stores_profile`.execute(tx)
           : await sql<ProfileRow>`
-              SELECT name_ar, name_en, locales, primary_locale,
+              SELECT name_ar, name_en, locales, primary_locale, (SELECT paused_at IS NOT NULL FROM current_store()) AS paused,
                      COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision,
                      NULL::uuid AS published_version_id
               FROM pub_stores_profile`.execute(tx);

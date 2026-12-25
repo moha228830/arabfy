@@ -35,7 +35,9 @@ const FULL = {
   timeZone: 'Asia/Riyadh',
   lateAfterHours: 12,
   awaiting: { count: 3, late: 1 },
+  orders: { today: { minor: '9000', orders: 2 }, week: { minor: '31000', orders: 6 } },
   sales: { today: { minor: '4500', orders: 1 }, week: { minor: '23750', orders: 4 } },
+  setup: { product: true, zone: true, payment: true, published: true },
   lowStock: {
     count: 2,
     items: [
@@ -65,7 +67,7 @@ beforeAll(async () => {
   // The panel rig has no orders routes: the list a card opens is answered here, and the query it asked is kept.
   await page.route('**/v1/stores/*/sales/orders?*', (route) => {
     orderQueries.push(new URL(route.request().url()).search);
-    return json(route, 200, { items: [], total: 0, limit: 50, offset: 0 });
+    return json(route, 200, { items: [], limit: 50 });
   });
 });
 
@@ -124,7 +126,7 @@ describe('set-up', () => {
 });
 
 describe('the home with numbers', () => {
-  it('shows the five numbers, the money the way the storefront writes it', async () => {
+  it('shows the seven numbers, the money the way the storefront writes it', async () => {
     overview.status = 200;
     overview.body = FULL;
     await openPanel('');
@@ -196,7 +198,7 @@ describe('the home with numbers', () => {
   });
 
   it('says so when nothing runs low, and when the store has no number yet', async () => {
-    overview.body = { ...FULL, awaiting: { count: 0, late: 0 }, sales: { today: { minor: '0', orders: 0 }, week: { minor: '0', orders: 0 } }, lowStock: { count: 0, items: [] } };
+    overview.body = { ...FULL, awaiting: { count: 0, late: 0 }, orders: { today: { minor: '0', orders: 0 }, week: { minor: '0', orders: 0 } }, sales: { today: { minor: '0', orders: 0 }, week: { minor: '0', orders: 0 } }, lowStock: { count: 0, items: [] } };
     await openPanel('low-stock');
     await page.getByText('لا منتج قارب النفاد').waitFor();
     await openPanel('');
@@ -236,7 +238,7 @@ describe('the home with numbers', () => {
     await direct.close();
     expect(answer.status).toBe(200);
     expect(answer.cache).toBe('no-store');
-    expect(answer.body).toMatchObject({ currency: expect.any(String), awaiting: { count: 0, late: 0 }, sales: { today: { minor: '0' }, week: { minor: '0' } }, lowStock: { count: 0 } });
+    expect(answer.body).toMatchObject({ currency: expect.any(String), awaiting: { count: 0, late: 0 }, orders: { today: { minor: '0', orders: 0 }, week: { minor: '0', orders: 0 } }, sales: { today: { minor: '0' }, week: { minor: '0' } }, setup: { product: false, zone: false, payment: false, published: false }, lowStock: { count: 0 } });
   });
 });
 

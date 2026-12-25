@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { Collection, EntryPage, MediaPage, Product, ProductPage, StoreSummary } from '../../apps/panel/src/api/schemas.ts';
+import { Collection, EntryPage, MediaPage, Product, ProductPage, StockView as StockViewShape, StoreSummary } from '../../apps/panel/src/api/schemas.ts';
 import { picture } from '../media/real.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
 
@@ -193,6 +193,34 @@ describe('the product, with its sizes, colours and stock (CAT-1, PLT-7)', () => 
     expect(product.variants.map((v) => v.priceMinor)).toEqual(['14999', '14999', '14999', '14999']);
     expect(product.variants.map((v) => v.optionValuesEn.join('/')).toSorted()).toEqual(['L/Blue', 'L/Red', 'S/Blue', 'S/Red']);
     expect(product.variants.map((v) => v.stock).toSorted((a, b) => (a ?? 0) - (b ?? 0))).toEqual([10, 11, 12, 13]);
+  });
+
+  it('does not undo a sale made while the stock page was open, and asks again with the new numbers (CAT-10)', async () => {
+    const [summary] = (await api('/catalog/products', ProductPage)).items;
+    const product = await api(`/catalog/products/${summary?.id ?? ''}`, Product);
+    const first = product.variants[0];
+    if (first === undefined) throw new Error('no variant');
+    await openPanel(`products/${product.id}`);
+    const box = page.getByRole('table', { name: 'المخزون' }).locator('tbody tr').first().locator('input');
+    await box.waitFor();
+    const opened = Number(await box.inputValue());
+    // Someone else takes one unit while this page is open.
+    await page.evaluate(async ([url, version, delta]) => {
+      await fetch(url ?? '', { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('nobel.session') ?? ''}`, 'content-type': 'application/json' }, body: JSON.stringify({ delta, expectedVersion: version }) });
+    }, [`/v1/stores/${storeId}/inventory/variants/${first.id}/levels/adjust`, (await api(`/inventory/variants/${first.id}`, StockViewShape)).levels[0]?.version ?? 0, -1] as const);
+
+    await box.fill(String(opened + 5));
+    await page.getByRole('button', { name: 'احفظ المخزون' }).click();
+    await page.getByText('تغيّر المخزون منذ فتحت الصفحة').waitFor();
+    await expect.poll(() => box.inputValue()).toBe(String(opened - 1));
+    expect(refused.filter((line) => line.startsWith('409 POST /v1/stores/'))).toHaveLength(1);
+    refused.length = 0;
+    expect((await api(`/inventory/variants/${first.id}`, StockViewShape)).total).toBe(opened - 1);
+
+    await box.fill(String(opened + 5));
+    await page.getByRole('button', { name: 'احفظ المخزون' }).click();
+    await page.getByText('حُفظ المخزون').waitFor();
+    expect((await api(`/inventory/variants/${first.id}`, StockViewShape)).total).toBe(opened + 5);
   });
 
   it('lists the product, published, with its four variants', async () => {
@@ -429,7 +457,7 @@ describe('the whole run', () => {
   it('logged no console error, no page error and no policy violation, and no request failed that the test did not mean', async () => {
     const reported: unknown = await page.evaluate(() => Reflect.get(window, '__violations'));
     expect(reported ?? []).toEqual([]);
-    expect(problems.filter((p) => !/status of 400/u.test(p))).toEqual([]);
+    expect(problems.filter((p) => !/status of (400|409)/u.test(p))).toEqual([]);
     expect(refused).toEqual([]);
   });
 });

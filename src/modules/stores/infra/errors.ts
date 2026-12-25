@@ -38,6 +38,7 @@ export function translate(error: unknown): unknown {
   if (limit !== null && planCode !== undefined) return new AppError('limit', planCode, { cause: error, details: { limit: Number(limit[2]) } });
   if (message.startsWith('stores.subdomain_held')) return new AppError('conflict', 'store.subdomain_held', { cause: error });
   if (message.startsWith('stores.transition')) return new AppError('conflict', 'store.transition_invalid', { cause: error });
+  if (message.startsWith('stores.pause')) return new AppError('conflict', 'store.transition_invalid', { cause: error });
   if (message.startsWith('stores.window')) return new AppError('conflict', 'store.retention_over', { cause: error });
   if (message.startsWith('store_members.owner_protected') || message.startsWith('store_members.immutable')) {
     return new AppError('conflict', 'store.owner_protected', { cause: error });

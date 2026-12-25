@@ -2,8 +2,6 @@
 // words. Every method runs on ONE store's transaction (the repository opens it, or
 // the order does and passes it to the hold); none commits. Postgres answers them
 // in infra/, and a test can answer them with anything.
-import type { Tx } from '../../../kernel/db/index.ts';
-
 export type CouponKind = 'percent' | 'fixed';
 
 /** A variant as the shopper's cart and a quote need it: its price now, and whether it can be bought. */
@@ -11,7 +9,7 @@ export interface VariantFacts {
   readonly variantId: string;
   readonly productId: string;
   readonly productHandle: string;
-  /** Active, with at least one variant: the product the storefront shows (spec 9.1). */
+  /** Can be bought: the product is active with a variant (spec 9.1), and this variant is neither archived nor switched off (spec 18.2). */
   readonly published: boolean;
   readonly titleAr: string;
   readonly titleEn: string;
@@ -31,6 +29,8 @@ export interface ZoneRecord {
   readonly feeMinor: bigint;
   readonly freeThresholdMinor: bigint | null;
   readonly active: boolean;
+  /** Removed by the merchant: the row stays for the orders that name it, and nothing else reads it. */
+  readonly archived: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -130,7 +130,8 @@ export interface MerchantData {
   activeZones(): Promise<readonly ZoneRecord[]>;
   insertZone(id: string, fields: ZoneFields, at: Date): Promise<void>;
   updateZone(id: string, fields: ZoneFields, at: Date): Promise<boolean>;
-  deleteZone(id: string): Promise<boolean>;
+  /** Archives the zone: it is no longer offered or listed, and its row stays. False when there is none, or it was already archived. */
+  archiveZone(id: string, at: Date): Promise<boolean>;
 
   saveCodSettings(settings: CodSettings, at: Date): Promise<void>;
 }
@@ -144,8 +145,8 @@ export interface CheckoutRepository {
   storesWithIdleCarts(before: Date): Promise<readonly string[]>;
 }
 
-/** Binds the data methods to a transaction somebody else opened (the order's). */
-export type HoldDataFactory = (tx: Tx, storeId: string) => HoldData;
+/** Binds the data methods to a transaction somebody else opened (the order's); `Scope` is that transaction as the driver calls it. */
+export type HoldDataFactory<Scope> = (scope: Scope, storeId: string) => HoldData;
 
 /** The store host's directory: the store a subdomain names, and its status. */
 export interface StoreDirectory {

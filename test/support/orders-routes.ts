@@ -25,6 +25,9 @@ const ORDER: OrderDetail = {
   codFeeMinor: '0',
   totalMinor: '0',
   zoneId: null,
+  zoneName: { ar: '', en: '' },
+  zoneFeeMinor: null,
+  paymentMethodName: { ar: 'الدفع عند الاستلام', en: 'Cash on delivery' },
   couponId: null,
   customer: { name: 'double', phone: '+966500000000', email: '' },
   language: 'ar',
@@ -36,6 +39,7 @@ const ORDER: OrderDetail = {
   completedAt: null,
   refund: null,
   restocked: false,
+  returnOutcome: null,
   version: 1,
   createdAt: WHEN,
   updatedAt: WHEN,
@@ -44,7 +48,7 @@ const ORDER: OrderDetail = {
   correctionsClosed: false,
   overdue: false,
 };
-const PAGE: OrderPage = { items: [], total: 0, limit: 50, offset: 0 };
+const PAGE: OrderPage = { items: [], next: undefined, limit: 50 };
 const SETTINGS: OrderSettings = { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: '', manualPaymentInstructionsEn: '', whatsappButton: false, whatsappNumber: '' };
 const BLOCKED: BlockedPhone = { id: ID, phone: '+966500000000', reason: '', createdAt: WHEN };
 

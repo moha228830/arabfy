@@ -4,7 +4,8 @@
 import { AppError } from '../../../kernel/errors.ts';
 import { money } from '../../../kernel/money/money.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
-import type { OptionDef } from './model.ts';
+import type { OptionDef, ProductOption } from './model.ts';
+import { isUuid } from './stock.ts';
 
 export const MAX_OPTIONS = 3;
 export const MAX_VARIANTS = 100;
@@ -27,6 +28,7 @@ export function validateOptions(options: readonly OptionDef[]): readonly OptionD
   // The cap first: the number is what the merchant needs to hear.
   const count = options.reduce((n, o) => n * Math.max(o.valuesEn.length, 1), 1);
   if (count > MAX_VARIANTS) throw new AppError('invalid', 'catalog.variant_cap', { details: { count, max: MAX_VARIANTS } });
+  const claimed = new Set<string>();
   return options.map((option) => {
     const nameAr = requireWord(option.nameAr);
     const nameEn = requireWord(option.nameEn);
@@ -42,35 +44,77 @@ export function validateOptions(options: readonly OptionDef[]): readonly OptionD
       if (seen.has(key)) throw new AppError('invalid', 'catalog.option_value_duplicate');
       seen.add(key);
     });
-    return { nameAr, nameEn, valuesAr, valuesEn };
+    const valueIds = checkedIds(option.valueIds, valuesEn.length, claimed);
+    return { nameAr, nameEn, valuesAr, valuesEn, ...(valueIds === undefined ? {} : { valueIds }) };
+  });
+}
+
+/** The ids sent with an option's values: one per value, each a uuid or null (a new value), none used twice in the product. */
+function checkedIds(ids: OptionDef['valueIds'], count: number, claimed: Set<string>): readonly (string | null)[] | undefined {
+  if (ids === undefined) return undefined;
+  if (ids.length !== count) throw new AppError('invalid', 'catalog.option_invalid');
+  for (const id of ids) {
+    if (id === null) continue;
+    if (!isUuid(id) || claimed.has(id)) throw new AppError('invalid', 'catalog.option_invalid');
+    claimed.add(id);
+  }
+  return ids;
+}
+
+/**
+ * The options with an id on every value. A value that came with an id the product has keeps it; one without is the
+ * value of the same option that has the same names, when there is one not already spoken for, and otherwise a new one.
+ * An id the product does not have is refused.
+ */
+export function resolveValueIds(current: readonly ProductOption[], options: readonly OptionDef[], newId: () => string): readonly ProductOption[] {
+  const known = new Set(current.flatMap((o) => o.valueIds));
+  const sent = new Set(options.flatMap((o) => o.valueIds ?? []).filter((id) => id !== null));
+  if ([...sent].some((id) => !known.has(id))) throw new AppError('invalid', 'catalog.option_invalid');
+  return options.map((option, index) => {
+    const had = current[index];
+    const valueIds = option.valuesEn.map((en, i) => {
+      const given = option.valueIds?.[i] ?? null;
+      if (given !== null) return given;
+      const same = had?.valueIds.find((id, j) => !sent.has(id) && had.valuesEn[j] === en && had.valuesAr[j] === option.valuesAr[i]);
+      if (same !== undefined) sent.add(same);
+      return same ?? newId();
+    });
+    return { nameAr: option.nameAr, nameEn: option.nameEn, valuesAr: option.valuesAr, valuesEn: option.valuesEn, valueIds };
   });
 }
 
 export interface Combination {
+  readonly valueIds: readonly string[];
   readonly valuesAr: readonly string[];
   readonly valuesEn: readonly string[];
   readonly titleAr: string;
   readonly titleEn: string;
-  /** Equal for the same values, whatever else about the variant changed. */
+  /** Equal for the same values, whatever they are called and whatever else about the variant changed. */
   readonly key: string;
 }
 
-export function combinationKey(valuesAr: readonly string[], valuesEn: readonly string[]): string {
-  return `${valuesAr.join('\u0001')}\u0002${valuesEn.join('\u0001')}`;
+/** A variant is known by the ids of its values: renaming a value does not make it another variant. */
+export function combinationKey(valueIds: readonly string[]): string {
+  return valueIds.join('\u0001');
 }
 
 /** Every combination, the first option varying slowest: S/Red, S/Blue, M/Red, M/Blue. One empty combination without options. */
-export function combinationsOf(options: readonly OptionDef[]): readonly Combination[] {
-  let partial: { ar: string[]; en: string[] }[] = [{ ar: [], en: [] }];
+export function combinationsOf(options: readonly ProductOption[]): readonly Combination[] {
+  let partial: { id: string[]; ar: string[]; en: string[] }[] = [{ id: [], ar: [], en: [] }];
   for (const option of options) {
-    partial = partial.flatMap((p) => option.valuesEn.map((en, i) => ({ ar: [...p.ar, option.valuesAr[i] ?? ''], en: [...p.en, en] })));
+    partial = partial.flatMap((p) => option.valuesEn.map((en, i) => ({
+      id: [...p.id, option.valueIds[i] ?? ''],
+      ar: [...p.ar, option.valuesAr[i] ?? ''],
+      en: [...p.en, en],
+    })));
   }
   return partial.map((p) => ({
+    valueIds: p.id,
     valuesAr: p.ar,
     valuesEn: p.en,
     titleAr: p.ar.join(' / '),
     titleEn: p.en.join(' / '),
-    key: combinationKey(p.ar, p.en),
+    key: combinationKey(p.id),
   }));
 }
 

@@ -1,6 +1,6 @@
 // What the overview use case needs from the outside, implemented in infra/postgres-overview.ts.
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
-import type { LowStockItem, Takings } from '../domain/overview.ts';
+import type { LowStockItem, Setup, Takings } from '../domain/overview.ts';
 
 export interface OverviewQuery {
   readonly now: Date;
@@ -10,13 +10,17 @@ export interface OverviewQuery {
   readonly weekDays: number;
   readonly lowStockDefault: number;
   readonly lowStockListed: number;
+  /** Order statuses that do not count as an order made. */
+  readonly notASale: readonly string[];
 }
 
 export interface OverviewFacts {
   readonly currency: CurrencyCode;
   readonly awaiting: { readonly count: number; readonly late: number };
+  readonly orders: { readonly today: Takings; readonly week: Takings };
   readonly today: Takings;
   readonly week: Takings;
+  readonly setup: Setup;
   readonly lowStock: { readonly count: number; readonly items: readonly LowStockItem[] };
 }
 

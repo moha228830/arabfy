@@ -5,7 +5,7 @@ import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { CatalogTransaction, LevelChange, ReleasedLine, ReservedLine } from '../application/ports.ts';
 
-type StockMethods = Pick<CatalogTransaction, 'locations' | 'variantExists' | 'levels' | 'setStock' | 'untrackStock' | 'reserve' | 'release'>;
+type StockMethods = Pick<CatalogTransaction, 'locations' | 'variantExists' | 'levels' | 'setStock' | 'adjustStock' | 'untrackStock' | 'reserve' | 'release'>;
 
 interface LevelRow {
   readonly out_level: string;
@@ -47,10 +47,10 @@ export function stockMethods(tx: Tx, storeId: string): StockMethods {
     },
 
     async levels(variantId) {
-      const r = await sql<{ location_id: string; available: number; low_threshold: number }>`
-        SELECT location_id, available, low_threshold FROM inventory_levels
+      const r = await sql<{ location_id: string; version: number; available: number; low_threshold: number }>`
+        SELECT location_id, version, available, low_threshold FROM inventory_levels
         WHERE store_id = ${storeId} AND variant_id = ${variantId} ORDER BY location_id`.execute(tx);
-      return r.rows.map((row) => ({ locationId: row.location_id, available: row.available, lowThreshold: row.low_threshold }));
+      return r.rows.map((row) => ({ locationId: row.location_id, version: row.version, available: row.available, lowThreshold: row.low_threshold }));
     },
 
     async setStock(input): Promise<LevelChange> {
@@ -59,6 +59,15 @@ export function stockMethods(tx: Tx, storeId: string): StockMethods {
                                 ${input.lowThreshold ?? null}::integer, ${input.who.kind}, ${input.who.id}, ${input.at}::timestamptz)`.execute(tx);
       const row = r.rows[0];
       if (row === undefined) throw new Error('stock_set returned no row');
+      return { variantId: input.variantId, locationId: row.out_location, levelId: row.out_level, version: row.out_version, before: row.out_before, available: row.out_available, threshold: row.out_threshold };
+    },
+
+    async adjustStock(input): Promise<LevelChange> {
+      const r = await sql<LevelRow>`
+        SELECT * FROM stock_adjust(${input.variantId}::uuid, ${input.locationId ?? null}::uuid, ${input.delta}::integer, ${input.expectedVersion}::integer,
+                                   ${input.who.kind}, ${input.who.id}, ${input.at}::timestamptz)`.execute(tx);
+      const row = r.rows[0];
+      if (row === undefined) throw new Error('stock_adjust returned no row');
       return { variantId: input.variantId, locationId: row.out_location, levelId: row.out_level, version: row.out_version, before: row.out_before, available: row.out_available, threshold: row.out_threshold };
     },
 

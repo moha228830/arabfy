@@ -35,7 +35,7 @@ afterAll(async () => {
 
 const option = (n: string) => ({ nameEn: n, nameAr: n, valuesEn: ['1', '2', '3', '4', '5'], valuesAr: ['1', '2', '3', '4', '5'] });
 const Product = z.object({ id: z.string(), handle: z.string(), status: z.string(), variants: z.array(z.object({ id: z.string(), priceMinor: z.string() })) });
-const ProductPage = z.object({ items: z.array(z.object({ id: z.string() })), total: z.number(), limit: z.number(), offset: z.number() });
+const ProductPage = z.object({ items: z.array(z.object({ id: z.string() })), total: z.number(), limit: z.number(), next: z.string().nullable() });
 
 async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object, headers: Record<string, string> = {}, as = token, store = shop.storeId) {
   const response = await fx.server.app.inject({
@@ -60,7 +60,7 @@ describe('the product flow over HTTP', () => {
     expect((await call('GET', '/catalog/handles/tee')).body).toEqual({ kind: 'redirect', handle: 'tee-2', status: 301 });
     expect((await call('GET', `/catalog/search?q=${encodeURIComponent('تيشيرت')}`)).body).toMatchObject([{ id }]);
     const active = ProductPage.parse((await call('GET', '/catalog/products?status=active&limit=1')).body);
-    expect(active).toMatchObject({ limit: 1, offset: 0 });
+    expect(active).toMatchObject({ limit: 1 });
     expect(active.total).toBeGreaterThanOrEqual(1);
     expect(active.items.map((p) => p.id)).toContain(id);
   });

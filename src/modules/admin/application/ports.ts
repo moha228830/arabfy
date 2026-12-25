@@ -124,6 +124,8 @@ export interface StoreDetail extends StoreRow {
   readonly approvedAt: Date | undefined;
   readonly suspendedAt: Date | undefined;
   readonly closedAt: Date | undefined;
+  /** When the owner paused it, while it is paused (the store stays active). */
+  readonly pausedAt: Date | undefined;
   readonly ownerEmailConfirmed: boolean;
   readonly currency: CurrencyCode;
   readonly locale: StoreLocale;

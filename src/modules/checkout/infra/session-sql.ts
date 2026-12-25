@@ -66,6 +66,11 @@ export function sessionMethods(tx: Tx, storeId: string): SessionData {
       return r.rows[0]?.content;
     },
 
+    async storePaused() {
+      const r = await sql<{ paused: boolean }>`SELECT paused_at IS NOT NULL AS paused FROM current_store()`.execute(tx);
+      return r.rows[0]?.paused === true;
+    },
+
     async shopFacts() {
       const profile = await sql<{ name_ar: string; name_en: string; currency: string; whatsapp: string | null }>`SELECT name_ar, name_en, currency, whatsapp FROM store_profile WHERE store_id = ${storeId}`.execute(tx);
       const settings = await sql<{ manual_payment_instructions: string; manual_payment_instructions_en: string; whatsapp_number: string }>`SELECT manual_payment_instructions, manual_payment_instructions_en, whatsapp_number FROM order_settings WHERE store_id = ${storeId}`.execute(tx);

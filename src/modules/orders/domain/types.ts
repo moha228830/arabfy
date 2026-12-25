@@ -47,6 +47,15 @@ export interface OrderLineView {
   readonly sku: string | null;
 }
 
+/** How an order's return ended (ORD-28): before delivery or after it, whether the stock went back, and what was paid back. */
+export interface ReturnOutcome {
+  readonly kind: 'undelivered' | 'after_delivery';
+  readonly restocked: boolean;
+  readonly refundMinor: string;
+  readonly reason: string;
+  readonly at: Date;
+}
+
 export interface OrderView {
   readonly id: string;
   readonly number: number;
@@ -63,6 +72,10 @@ export interface OrderView {
   readonly codFeeMinor: string;
   readonly totalMinor: string;
   readonly zoneId: string | null;
+  /** The zone and the method as they were named and priced the day the order was placed (ORD-27). */
+  readonly zoneName: { readonly ar: string; readonly en: string };
+  readonly zoneFeeMinor: string | null;
+  readonly paymentMethodName: { readonly ar: string; readonly en: string };
   readonly couponId: string | null;
   readonly customer: { readonly name: string; readonly phone: string; readonly email: string };
   readonly language: Language;
@@ -74,6 +87,8 @@ export interface OrderView {
   readonly completedAt: Date | null;
   readonly refund: { readonly amountMinor: string; readonly at: Date } | null;
   readonly restocked: boolean;
+  /** Null until the order is returned. */
+  readonly returnOutcome: ReturnOutcome | null;
   readonly version: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -115,15 +130,34 @@ export interface OrderFilter {
   readonly overdue?: boolean | undefined;
   /** Only the orders still waiting for confirmation after CONFIRM_LATE_HOURS (the panel home's "late" card). */
   readonly lateConfirm?: boolean | undefined;
+  /** Part of the customer's name, in any case; Arabic is matched with or without hamza and marks. */
+  readonly name?: string | undefined;
+  /** Orders made from this instant (included). */
+  readonly createdFrom?: Date | undefined;
+  /** Orders made before this instant (not included). */
+  readonly createdBefore?: Date | undefined;
+  /** The page after this order: the list is newest first, so only orders older than it. */
+  readonly after?: OrderPosition | undefined;
   readonly limit: number;
-  readonly offset: number;
+}
+
+/** Where an order stands in the list: its instant at microsecond precision, as ISO text, and its id. */
+export interface OrderPosition {
+  readonly at: string;
+  readonly id: string;
+}
+
+/** One page as the database gives it: `last` is set only when an older order is left, and is the position the next page starts after. */
+export interface OrderRows {
+  readonly items: readonly OrderSummary[];
+  readonly last: OrderPosition | undefined;
 }
 
 export interface OrderPage {
   readonly items: readonly OrderSummary[];
-  readonly total: number;
+  /** The cursor that asks for the next page; absent on the last page. */
+  readonly next: string | undefined;
   readonly limit: number;
-  readonly offset: number;
 }
 
 export interface HistoryEntry {
@@ -194,6 +228,7 @@ export interface TrackingView {
   readonly currency: string;
   readonly totalMinor: string;
   readonly zoneId: string | null;
+  readonly zoneName: { readonly ar: string; readonly en: string };
   readonly createdAt: Date;
   /** What the merchant typed when handing the order to a courier; empty when nothing was typed. */
   readonly courierName: string;

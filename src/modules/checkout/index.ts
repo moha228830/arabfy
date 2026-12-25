@@ -15,7 +15,7 @@ export { CART_IDLE_DAYS } from './application/sweeper.ts';
 export type { CouponInput, ZoneInput } from './domain/merchant-input.ts';
 export { MAX_LINES, MAX_LINE_QUANTITY, computeQuote } from './domain/totals.ts';
 export type { CouponTerms, QuoteInput } from './domain/totals.ts';
-export type { CheckoutHold, PaymentMethod, Quote, QuotedLine, QuoteRequest, RequestedLine } from './domain/quote.ts';
+export type { CheckoutHold, HoldPort, PaymentMethod, Quote, QuotedLine, QuoteRequest, RequestedLine } from './domain/quote.ts';
 export { createCheckoutPages } from './application/checkout-pages.ts';
 export type { CheckoutPages, CheckoutPagesDeps } from './application/checkout-pages.ts';
 export type { SessionRepository } from './application/session-ports.ts';

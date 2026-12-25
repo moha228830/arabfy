@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react';
 import type { Product } from '../api/schemas.ts';
 import { pick } from '../lib/i18n.ts';
 import { hashOf } from '../lib/router.ts';
+import { useConfirm } from '../ui/confirm.tsx';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice, Loaded, PageHead, StatusPill } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
@@ -45,7 +46,9 @@ function Body({ product, back, onChange }: { readonly product: Product; readonly
   const store = useStore();
   const [version, setVersion] = useState(0);
   const action = useAction();
+  const confirm = useConfirm();
   const title = pick(lang, product.titleAr, product.titleEn);
+  const toList = (): void => { globalThis.location.hash = hashOf({ screen: 'products', storeId: store.id }); };
 
   async function move(kind: 'publish' | 'archive'): Promise<void> {
     const moved = await action.run(() => (kind === 'publish' ? api.products.publish(store.id, product.id) : api.products.archive(store.id, product.id)));
@@ -54,8 +57,30 @@ function Body({ product, back, onChange }: { readonly product: Product; readonly
     onChange(moved);
   }
 
+  async function copy(): Promise<void> {
+    const made = await action.run(() => api.products.duplicate(store.id, product.id));
+    if (made === undefined) return;
+    notify(tr('product.copied'));
+    globalThis.location.hash = hashOf({ screen: 'product', storeId: store.id, productId: made.id });
+  }
+
+  async function remove(): Promise<void> {
+    if (!(await confirm.ask(tr('product.delete.confirm'), tr('product.delete')))) return;
+    const done = await action.run(() => api.products.remove(store.id, product.id));
+    if (done === undefined) return;
+    if (done.outcome === 'deleted') {
+      notify(tr('product.deleted'));
+      toList();
+      return;
+    }
+    // An order names it: it was archived instead, and stays here to be read.
+    notify(tr('product.delete.archived'));
+    onChange(await api.products.get(store.id, product.id));
+  }
+
   return (
     <>
+      {confirm.dialog}
       <PageHead title={title}>
         <StatusPill status={product.status} />
         {product.status === 'active' ? null : (
@@ -68,6 +93,12 @@ function Body({ product, back, onChange }: { readonly product: Product; readonly
             {tr('product.archive')}
           </button>
         )}
+        <button type="button" className="bordered" disabled={action.busy} onClick={() => void copy()}>
+          {tr('product.copy')}
+        </button>
+        <button type="button" className="bordered danger" disabled={action.busy} onClick={() => void remove()}>
+          {tr('product.delete')}
+        </button>
         {back}
       </PageHead>
       <ErrorNotice error={action.error} />

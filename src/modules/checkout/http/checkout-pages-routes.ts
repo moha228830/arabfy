@@ -99,6 +99,8 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
         return reply.code(303).header('location', started === undefined ? withLanguage('/cart', language) : withLanguage(`${origin}/c/${started.token}`, language)).send();
       } catch (error) {
         if (isAppError(error) && error.kind === 'not_found') return plain(reply, 404, 'Not found');
+        // A paused store takes no checkout: the cart page the shopper is sent to says why.
+        if (isAppError(error) && error.code === 'checkout.store_paused') return reply.code(303).header('location', '/cart').send();
         request.log.error({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.unhandled');
         return plain(reply, 500, 'Internal error');
       }

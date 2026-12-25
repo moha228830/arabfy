@@ -123,6 +123,7 @@ export async function currentEntry(ctx: AdminContext, principal: Principal | und
     subdomain: found.subdomain,
     status: found.status,
     starred: false,
+    paused: found.pausedAt !== undefined,
     currency: found.currency,
     locale: found.locale,
     role: 'platform_admin',

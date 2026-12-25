@@ -5,7 +5,7 @@ import type { Sentence } from './common.ts';
 
 export const SALES = {
   'home.orders.desc': { ar: 'تابع طلبات متجرك وأكّدها وجهّزها وسلّمها.', en: 'Follow your store orders: confirm, prepare and deliver them.' },
-  'home.settings.desc': { ar: 'إعدادات الطلبات والتوصيل والكوبونات.', en: 'Order settings, delivery and coupons.' },
+  'home.settings.desc': { ar: 'مهلة تأكيد الطلب وواتساب وقائمة الأرقام المحظورة.', en: 'Time to confirm, WhatsApp and the list of blocked numbers.' },
 
   'orders.title': { ar: 'الطلبات', en: 'Orders' },
   'orders.table': { ar: 'قائمة الطلبات', en: 'Order list' },
@@ -29,7 +29,6 @@ export const SALES = {
   'orders.col.total': { ar: 'الإجمالي', en: 'Total' },
   'orders.col.date': { ar: 'التاريخ', en: 'Date' },
   'orders.overdue': { ar: 'متأخر', en: 'Late' },
-  'orders.range': { ar: 'عرض {from} إلى {to} من {total} طلبًا', en: 'Showing {from} to {to} of {total} orders' },
   'orders.pager': { ar: 'التنقل بين صفحات الطلبات', en: 'Order pages' },
 
   'collect.title': { ar: 'المبالغ المطلوب تحصيلها', en: 'Cash to collect' },
@@ -89,6 +88,13 @@ export const SALES = {
   'order.address.city': { ar: 'المدينة', en: 'City' },
   'order.address.line': { ar: 'العنوان', en: 'Address' },
   'order.address.notes': { ar: 'ملاحظات', en: 'Notes' },
+  'order.zone': { ar: 'منطقة التوصيل', en: 'Delivery zone' },
+  'order.return': { ar: 'نتيجة الإرجاع', en: 'Return outcome' },
+  'order.return.undelivered': { ar: 'عاد الطرد إلى المتجر قبل التسليم', en: 'The package came back before delivery' },
+  'order.return.after_delivery': { ar: 'أُرجع الطلب بعد التسليم', en: 'Returned after delivery' },
+  'order.return.stock.yes': { ar: 'عاد المخزون', en: 'Stock went back' },
+  'order.return.stock.no': { ar: 'لم يعد المخزون', en: 'Stock did not go back' },
+  'order.return.refund': { ar: 'المردود: {amount}', en: 'Paid back: {amount}' },
   'order.courier': { ar: 'شركة التوصيل', en: 'Courier' },
   'order.courier.name': { ar: 'اسم شركة التوصيل', en: 'Courier name' },
   'order.courier.tracking': { ar: 'رقم التتبع', en: 'Tracking number' },

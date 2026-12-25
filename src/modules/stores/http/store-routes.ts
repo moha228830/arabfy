@@ -22,6 +22,8 @@ export type StoreApi = Pick<
   | 'renameStore'
   | 'starStore'
   | 'changeSubdomain'
+  | 'pauseStore'
+  | 'resumeStore'
   | 'closeStore'
   | 'reopenStore'
   | 'listMembers'
@@ -60,6 +62,8 @@ export function storeRoutes({ stores }: StoreRoutesDeps): RoutePlugin {
     routes.patch('/v1/stores/:storeId', OWNER, ({ actor, request }) => stores.renameStore(actor, parseInput(RENAME, request.body)));
     routes.put('/v1/stores/:storeId/starred', OWNER, ({ actor, request }) => stores.starStore(actor, parseInput(STAR, request.body)));
     routes.put('/v1/stores/:storeId/subdomain', OWNER, ({ actor, request }) => stores.changeSubdomain(actor, parseInput(SUBDOMAIN, request.body)));
+    routes.post('/v1/stores/:storeId/pause', OWNER, ({ actor }) => stores.pauseStore(actor));
+    routes.post('/v1/stores/:storeId/resume', OWNER, ({ actor }) => stores.resumeStore(actor));
     routes.post('/v1/stores/:storeId/close', OWNER, ({ actor }) => stores.closeStore(actor));
     routes.post('/v1/stores/:storeId/reopen', OWNER, ({ actor }) => stores.reopenStore(actor));
 

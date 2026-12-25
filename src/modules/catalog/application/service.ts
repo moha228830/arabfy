@@ -31,15 +31,18 @@ import {
   type ListProductsInput,
   type UpdateProductInput,
 } from './products.ts';
+import { deleteProduct, duplicateProduct, type DeleteOutcome } from './product-copy.ts';
 import { attachImage, detachImage, reorderImages, updateImage, type AttachImageInput, type UpdateImageInput } from './images.ts';
 import { searchProducts } from './search.ts';
 import {
+  adjustStock,
   getStock,
   listLocations,
   releaseStock,
   reserveStock,
   setStock,
   untrackStock,
+  type AdjustStockInput,
   type ReserveInput,
   type SetStockInput,
   type Taken,
@@ -52,6 +55,10 @@ export interface CatalogService {
   updateProduct(actor: Actor | undefined, productId: string, input: UpdateProductInput): Promise<ProductView>;
   publishProduct(actor: Actor | undefined, productId: string): Promise<ProductView>;
   archiveProduct(actor: Actor | undefined, productId: string): Promise<ProductView>;
+  /** Deletes a product no order names; archives one an order names (its lines point at its variants). */
+  deleteProduct(actor: Actor | undefined, productId: string): Promise<DeleteOutcome>;
+  /** An unpublished draft with the product's texts, options and prices, a new handle and title, and no stock. */
+  duplicateProduct(actor: Actor | undefined, productId: string): Promise<ProductView>;
   changeHandle(actor: Actor | undefined, productId: string, handle: string): Promise<ProductView>;
   getProduct(actor: Actor | undefined, productId: string): Promise<ProductView>;
   listProducts(actor: Actor | undefined, input: ListProductsInput): Promise<ProductPage>;
@@ -71,6 +78,7 @@ export interface CatalogService {
   listLocations(actor: Actor | undefined): Promise<readonly LocationView[]>;
   getStock(actor: Actor | undefined, variantId: string): Promise<StockView>;
   setStock(actor: Actor | undefined, input: SetStockInput): Promise<StockView>;
+  adjustStock(actor: Actor | undefined, input: AdjustStockInput): Promise<StockView>;
   untrackStock(actor: Actor | undefined, variantId: string): Promise<StockView>;
   reserveStock(actor: Actor | undefined, input: ReserveInput): Promise<readonly Taken[]>;
   releaseStock(actor: Actor | undefined, input: { readonly orderId: string }): Promise<readonly Taken[]>;
@@ -93,6 +101,8 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     updateProduct: (actor, productId, input) => updateProduct(ctx, actor, productId, input),
     publishProduct: (actor, productId) => publishProduct(ctx, actor, productId),
     archiveProduct: (actor, productId) => archiveProduct(ctx, actor, productId),
+    deleteProduct: (actor, productId) => deleteProduct(ctx, actor, productId),
+    duplicateProduct: (actor, productId) => duplicateProduct(ctx, actor, productId),
     changeHandle: (actor, productId, handle) => changeHandle(ctx, actor, productId, handle),
     getProduct: (actor, productId) => getProduct(ctx, actor, productId),
     listProducts: (actor, input) => listProducts(ctx, actor, input),
@@ -112,6 +122,7 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     listLocations: (actor) => listLocations(ctx, actor),
     getStock: (actor, variantId) => getStock(ctx, actor, variantId),
     setStock: (actor, input) => setStock(ctx, actor, input),
+    adjustStock: (actor, input) => adjustStock(ctx, actor, input),
     untrackStock: (actor, variantId) => untrackStock(ctx, actor, variantId),
     reserveStock: (actor, input) => reserveStock(ctx, actor, input),
     releaseStock: (actor, input) => releaseStock(ctx, actor, input),

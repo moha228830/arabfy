@@ -19,6 +19,18 @@ function consecutive(numbers: readonly number[]): boolean {
   return sorted.every((n, i) => i === 0 || n === (sorted[i - 1] ?? 0) + 1);
 }
 
+// A copy of an order, written by hand: the order is chosen by its number, never by the table's own order, which a new
+// index may change.
+const copy = (pick: 'ASC' | 'DESC') =>
+  rig.admin.query(
+    `INSERT INTO orders (store_id, id, number, channel, status, fulfilment_status, payment_status, payment_method, currency, subtotal_minor, discount_minor, delivery_minor,
+                         cod_fee_minor, total_minor, phone, contact_name, language, placed_ip, tracking_token, confirm_deadline, created_at, updated_at)
+     SELECT store_id, gen_random_uuid(), number, channel, 'pending_confirmation', 'unfulfilled', 'pending', payment_method, currency, subtotal_minor, discount_minor, delivery_minor,
+            cod_fee_minor, total_minor, phone, contact_name, language, placed_ip, 'other-token-' || number, confirm_deadline, created_at, updated_at
+       FROM orders WHERE store_id = $1 ORDER BY number ${pick} LIMIT 1`,
+    [rig.shop.storeId],
+  );
+
 describe('ORD-17: the order number', () => {
   it('gives one hundred simultaneous orders unique, consecutive numbers with no gap', async () => {
     const variantId = await makeVariant(rig);
@@ -70,13 +82,9 @@ describe('ORD-17: the order number', () => {
   });
 
   it('cannot be used twice, by the same store, even by hand', async () => {
-    const dup = rig.admin.query(
-      `INSERT INTO orders (store_id, id, number, channel, status, fulfilment_status, payment_status, payment_method, currency, subtotal_minor, discount_minor, delivery_minor,
-                           cod_fee_minor, total_minor, phone, contact_name, language, placed_ip, tracking_token, confirm_deadline, created_at, updated_at)
-       SELECT store_id, gen_random_uuid(), number, channel, 'pending_confirmation', 'unfulfilled', 'pending', payment_method, currency, subtotal_minor, discount_minor, delivery_minor,
-              cod_fee_minor, total_minor, phone, contact_name, language, placed_ip, 'other-token', confirm_deadline, created_at, updated_at FROM orders WHERE store_id = $1 LIMIT 1`,
-      [rig.shop.storeId],
-    );
-    await expect(dup).rejects.toMatchObject({ message: expect.stringContaining('orders.number_invalid') });
+    // An older number is not the counter's.
+    await expect(copy('ASC')).rejects.toMatchObject({ message: expect.stringContaining('orders.number_invalid') });
+    // The newest number is the counter's, and the store already has it.
+    await expect(copy('DESC')).rejects.toMatchObject({ constraint: 'orders_number_key' });
   });
 });

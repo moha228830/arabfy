@@ -11,7 +11,8 @@ export type { DropReport } from './application/drop-drafts.ts';
 export type { AttachImageInput, UpdateImageInput } from './application/images.ts';
 export { MAX_IMAGES } from './application/images.ts';
 export type { CreateProductInput, ListProductsInput, UpdateProductInput } from './application/products.ts';
-export type { ReserveInput, SetStockInput, Taken } from './application/stock.ts';
+export type { DeleteOutcome } from './application/product-copy.ts';
+export type { AdjustStockInput, ReserveInput, SetStockInput, Taken } from './application/stock.ts';
 export type { GenerateInput, VariantInput } from './application/variants.ts';
 export { MAX_OPTIONS, MAX_VARIANTS } from './domain/variants.ts';
 export type {
@@ -20,6 +21,7 @@ export type {
   LocationView,
   OptionDef,
   ProductImage,
+  ProductOption,
   ProductPage,
   ProductStatus,
   ProductSummary,

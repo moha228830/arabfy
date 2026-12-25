@@ -9,6 +9,8 @@ import {
   CORRECTION_DAYS,
   actionsFrom,
   applyTransition,
+  awaitsConfirmation,
+  isCollected,
   transitionFor,
   type OrderAction,
   type OrderState,
@@ -16,7 +18,7 @@ import {
 import type { OrderDetail, OrderView, Who } from '../domain/types.ts';
 import { asActor, knownOrderId, type OrdersContext } from './context.ts';
 import type { Actor } from '../../../kernel/actor.ts';
-import type { OrdersTransaction } from './ports.ts';
+import type { MoveTransaction } from './ports.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,6 +31,8 @@ export interface ActionInput {
   readonly restock?: boolean | undefined;
   readonly courierName?: string | undefined;
   readonly trackingNumber?: string | undefined;
+  /** Wipes the saved courier before the fields sent with it are written (ORD-26: leaving a field empty keeps it). */
+  readonly clearCourier?: boolean | undefined;
 }
 
 /** The actions a merchant may take through the panel (the system's `expire` has its own door). */
@@ -60,7 +64,13 @@ function words(text: string | undefined, max: number): string {
   return value;
 }
 
-async function announceMove(tx: OrdersTransaction, before: OrderView, after: OrderView, action: OrderAction): Promise<void> {
+/** The courier the order carries after a ship or retry: what was saved, with only the fields that were sent changed. */
+function courierAfter(order: OrderView, input: ActionInput): { readonly name: string; readonly trackingNumber: string } {
+  const kept = input.clearCourier === true ? { name: '', trackingNumber: '' } : order.courier;
+  return { name: words(input.courierName, 120) || kept.name, trackingNumber: words(input.trackingNumber, 120) || kept.trackingNumber };
+}
+
+async function announceMove(tx: Pick<MoveTransaction, 'announce'>, before: OrderView, after: OrderView, action: OrderAction): Promise<void> {
   if (after.status !== before.status) {
     const total = Number(after.totalMinor);
     await tx.announce({
@@ -74,13 +84,13 @@ async function announceMove(tx: OrdersTransaction, before: OrderView, after: Ord
         fulfilmentStatus: after.fulfilmentStatus,
         paymentStatus: after.paymentStatus,
         action,
-        paid: after.paymentStatus === 'collected',
+        paid: isCollected(after.paymentStatus),
         itemIds: after.lines.map((l) => l.id).slice(0, 100),
         ...(Number.isSafeInteger(total) ? { total } : {}),
       },
     });
   }
-  if (after.status === 'confirmed' && before.status === 'pending_confirmation') {
+  if (after.status === 'confirmed' && awaitsConfirmation(before.status)) {
     await tx.announce({ type: 'order.confirmed', entityType: 'order', entityId: after.id, entityVersion: after.version, payload: { channel: after.channel } });
   }
 }
@@ -91,9 +101,8 @@ async function announceMove(tx: OrdersTransaction, before: OrderView, after: Ord
  * needs a tick or a reason the caller did not give. Nothing changes in either case.
  */
 export async function applyAction(
-  ctx: OrdersContext,
-  tx: OrdersTransaction,
-  storeId: string,
+  ctx: Pick<OrdersContext, 'newId'>,
+  tx: MoveTransaction,
   order: OrderView,
   action: OrderAction,
   input: ActionInput,
@@ -110,8 +119,6 @@ export async function applyAction(
   const reason = words(input.reason, 500);
   if (NEEDS_REASON.includes(action) && reason === '') throw new AppError('invalid', 'orders.reason_required');
   if (transition.refund === 'required' && input.refundedToCustomer !== true) throw new AppError('invalid', 'orders.refund_required');
-  const courierName = words(input.courierName, 120);
-  const trackingNumber = words(input.trackingNumber, 120);
   const next = applyTransition(state, transition);
   const restock = action === 'return_after' ? input.restock === true : order.restocked;
 
@@ -126,12 +133,22 @@ export async function applyAction(
     attempts: next.attempts,
     refundedAt: transition.refund === 'required' ? at : null,
     restocked: restock,
-    courier: action === 'ship' || action === 'retry' ? { name: courierName, trackingNumber } : null,
+    courier: action === 'ship' || action === 'retry' ? courierAfter(order, input) : null,
   });
 
   // What the order took goes back once (the database's log makes a second call a no-op), in the order of the spec's locks.
   if (transition.stock === 'release' || (transition.stock === 'optional' && restock)) await tx.release(order.id, who);
-  if (transition.coupon) await ctx.checkout.releaseHold(tx.tx, storeId, order.id);
+  if (transition.coupon) await tx.releaseHold(order.id);
+  if (next.status === 'returned') {
+    await tx.recordReturn({
+      id: ctx.newId(),
+      orderId: order.id,
+      kind: action === 'return_after' ? 'after_delivery' : 'undelivered',
+      restocked: transition.stock === 'release' || restock,
+      refundMinor: transition.refund === 'required' ? order.totalMinor : '0',
+      reason,
+    });
+  }
 
   const after = await tx.order(order.id);
   if (after === undefined) throw new AppError('internal', 'orders.vanished');
@@ -149,7 +166,7 @@ export async function perform(ctx: OrdersContext, actor: Actor | undefined, orde
     if (OWNER_ONLY.includes(action) && who.kind !== 'owner') throw new AppError('forbidden', 'orders.owner_only');
     const order = await tx.lockOrder(knownOrderId(orderId));
     if (order === undefined) throw new AppError('not_found', 'orders.not_found');
-    return detailOf(await applyAction(ctx, tx, who.storeId, order, action, request, at, { kind: who.kind, id: who.id }), at);
+    return detailOf(await applyAction(ctx, tx, order, action, request, at, { kind: who.kind, id: who.id }), at);
   });
 }
 
@@ -163,8 +180,8 @@ export async function expireOrder(ctx: OrdersContext, storeId: string, orderId: 
   const at = ctx.clock.now();
   return ctx.repository.inStore(storeId, { who: SYSTEM_EXPIRY, at }, async (tx) => {
     const order = await tx.lockOrder(orderId);
-    if (order === undefined || order.status !== 'pending_confirmation' || order.confirmDeadline.getTime() > at.getTime()) return false;
-    await applyAction(ctx, tx, storeId, order, 'expire', { reason: 'confirm_timeout' }, at, SYSTEM_EXPIRY);
+    if (order === undefined || !awaitsConfirmation(order.status) || order.confirmDeadline.getTime() > at.getTime()) return false;
+    await applyAction(ctx, tx, order, 'expire', { reason: 'confirm_timeout' }, at, SYSTEM_EXPIRY);
     return true;
   });
 }
