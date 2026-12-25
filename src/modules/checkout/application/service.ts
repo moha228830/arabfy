@@ -26,6 +26,7 @@ import {
   type SettingsInput,
   type ZoneView,
 } from './merchant.ts';
+import { getPaymentMethods, savePaymentMethods, type PaymentMethodsInput, type PaymentMethodsView } from './payment-methods.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { sweepIdleCarts, type Swept } from './sweeper.ts';
 
@@ -43,6 +44,8 @@ export interface MerchantCheckout {
   deleteZone(actor: Actor | undefined, id: string): Promise<void>;
   getCheckoutSettings(actor: Actor | undefined): Promise<CheckoutSettingsView>;
   saveCheckoutSettings(actor: Actor | undefined, input: SettingsInput): Promise<CheckoutSettingsView>;
+  listPaymentMethods(actor: Actor | undefined): Promise<PaymentMethodsView>;
+  savePaymentMethods(actor: Actor | undefined, input: PaymentMethodsInput): Promise<PaymentMethodsView>;
 }
 
 /** The storefront's door: a visitor of one store, no actor. */
@@ -75,6 +78,8 @@ export function createCheckoutService(deps: CheckoutDeps): CheckoutService {
     deleteZone: (actor, id) => deleteZone(ctx, actor, id),
     getCheckoutSettings: (actor) => getCheckoutSettings(ctx, actor),
     saveCheckoutSettings: (actor, input) => saveCheckoutSettings(ctx, actor, input),
+    listPaymentMethods: (actor) => getPaymentMethods(ctx, actor),
+    savePaymentMethods: (actor, input) => savePaymentMethods(ctx, actor, input),
     addToCart: (input) => addToCart(ctx, input),
     changeCart: (input) => changeCart(ctx, input),
     updateCart: (input) => updateCart(ctx, input),

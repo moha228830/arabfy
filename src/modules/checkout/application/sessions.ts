@@ -7,10 +7,10 @@ import type { Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { PlaceOrderInput, PlacedOrder } from '../../orders/index.ts';
-import { isPaymentMethod, methodsShown } from '../../orders/index.ts';
+import { isPaymentMethod, showsInstructions } from '../../orders/index.ts';
 import type { PaymentMethod } from '../domain/quote.ts';
 import { hashToken, viewOf, type CartNotice } from './cart.ts';
-import { previewQuote, setupOf, type PageLine, type PageTotals, type PageZone, type Selection } from './quote-preview.ts';
+import { previewQuote, type PageLine, type PageTotals, type PageZone, type Selection } from './quote-preview.ts';
 import type { ErrorKind } from '../../../kernel/errors.ts';
 import type { SessionRepository, SessionRecord, SessionTx } from './session-ports.ts';
 import type { StoreDirectory } from './ports.ts';
@@ -182,9 +182,9 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     if (!used) {
       if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
       if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
-      if (!methodsShown(setupOf(await tx.shopFacts())).includes(method)) throw new AppError('invalid', 'pages.manual_unavailable');
-      // What the shopper saw is what they pay: the same quote, now. A total they saw that is not this one stops the order.
+      // What the shopper saw is what they pay: the same quote, now. A method the store does not offer for this total is refused; a total they saw that is not this one stops the order.
       const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon }, now);
+      if (!quote.methods.includes(method)) throw new AppError('invalid', showsInstructions(method) ? 'pages.manual_unavailable' : 'pages.method_unavailable');
       if (form.seenTotal !== '' && quote.couponError === undefined && quote.zoneId === form.zoneId.toLowerCase() && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {
         throw new AppError('conflict', 'pages.total_changed');
       }

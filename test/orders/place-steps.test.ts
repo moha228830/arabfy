@@ -97,6 +97,8 @@ function transaction(over: Partial<OrdersTransaction> = {}): OrdersTransaction {
     blocked: nope('blocked'), block: nope('block'), unblock: nope('unblock'),
     eraseShopper: nope('eraseShopper'), track: nope('track'),
     announce: nope('announce'),
+    appendLedger: nope('appendLedger'), ledgerEntries: nope('ledgerEntries'), ledgerKeyOrder: nope('ledgerKeyOrder'),
+    addRefund: nope('addRefund'), refundsOf: nope('refundsOf'), restockLine: nope('restockLine'),
     ...over,
   };
 }
@@ -171,7 +173,8 @@ describe('ORD-31: each step of placing an order', () => {
     const asked: unknown[] = [];
     const hold = { priceAndHold: (orderId: string, req: QuoteRequest) => (asked.push([orderId, req]), Promise.resolve(quote)), releaseHold: () => Promise.resolve() };
     expect(await priceAndHold(hold, placement, 'SAR')).toBe(quote);
-    expect(asked).toEqual([[ORDER, request]]);
+    // An order placed on the storefront is the shopper's own: checkout holds it to what the store offers.
+    expect(asked).toEqual([[ORDER, { ...request, shopper: true }]]);
     const lying = { ...hold, priceAndHold: () => Promise.resolve({ ...quote, totalMinor: 1n }) };
     expect(await refusal(() => priceAndHold(lying, placement, 'SAR'))).toBe('orders.quote_invalid');
   });

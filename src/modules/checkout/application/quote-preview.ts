@@ -4,8 +4,9 @@
 // The order itself is priced again by `CheckoutHold` inside the order's transaction (hold.ts): this is the preview.
 import { AppError, type ErrorKind } from '../../../kernel/errors.ts';
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
-import { DEFAULT_PAYMENT_METHOD, methodsShown, type PaymentSetup } from '../../orders/index.ts';
-import type { PaymentMethod } from '../domain/quote.ts';
+import { DEFAULT_PAYMENT_METHOD, methodsOffered } from '../../orders/index.ts';
+import type { PaymentMethod, Quote } from '../domain/quote.ts';
+import { codTermsOf } from './hold.ts';
 import { computeQuote, type PricedLine } from '../domain/totals.ts';
 import type { CartNotice } from './cart.ts';
 import { previewCoupon } from './coupon-preview.ts';
@@ -47,7 +48,7 @@ export interface Selection {
 }
 
 /** The questions the preview asks of storage: the same few the page's own transaction answers. */
-export type PreviewReads = Pick<CheckoutTx, 'variants' | 'activeZones' | 'codSettings' | 'couponByCode' | 'heldUses'> & Pick<SessionData, 'shopFacts'>;
+export type PreviewReads = Pick<CheckoutTx, 'variants' | 'activeZones' | 'paymentSetup' | 'couponByCode' | 'heldUses'> & Pick<SessionData, 'shopFacts'>;
 
 export interface QuotePreview {
   /** The shop's names, read with the rest of its facts. */
@@ -65,11 +66,6 @@ export interface QuotePreview {
   readonly whatsapp: string;
   /** Why the typed coupon does not apply (the totals are then without it); absent when none was typed or it applies. */
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
-}
-
-/** Manual payment is offered when the merchant wrote instructions in either language. */
-export function setupOf(facts: { readonly manualInstructionsAr: string; readonly manualInstructionsEn: string }): PaymentSetup {
-  return { hasInstructions: facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '' };
 }
 
 export async function previewQuote(reads: PreviewReads, sessionLines: readonly SessionLine[], selection: Selection, now: Date): Promise<QuotePreview> {
@@ -101,11 +97,10 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
     }
   }
   const zoneRecords = await reads.activeZones();
-  const methods = methodsShown(setupOf(facts));
+  const setup = await reads.paymentSetup();
   const zoneRecord = zoneRecords.find((z) => z.id === selection.zoneId?.toLowerCase()) ?? zoneRecords[0];
-  const method = methods.find((m) => m === selection.method) ?? DEFAULT_PAYMENT_METHOD;
   const coupon = await previewCoupon(reads, selection.coupon, now);
-  const quote =
+  const quoteFor = (paymentMethod: PaymentMethod): Quote | undefined =>
     zoneRecord === undefined || priced.length === 0
       ? undefined
       : computeQuote({
@@ -113,9 +108,14 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
           lines: priced,
           zone: { id: zoneRecord.id, nameAr: zoneRecord.nameAr, nameEn: zoneRecord.nameEn, feeMinor: zoneRecord.feeMinor, freeThresholdMinor: zoneRecord.freeThresholdMinor },
           coupon: coupon.kind === 'applied' ? coupon.coupon : undefined,
-          paymentMethod: method,
-          cod: await reads.codSettings(),
+          paymentMethod,
+          cod: codTermsOf(setup),
         });
+  // The limits read the total before the method's own fee, which no method changes: so what is offered is known before the pick.
+  const base = quoteFor(DEFAULT_PAYMENT_METHOD);
+  const methods = methodsOffered(setup, base === undefined ? undefined : base.totalMinor - base.codFeeMinor);
+  const method = methods.find((m) => m === selection.method) ?? methods[0] ?? DEFAULT_PAYMENT_METHOD;
+  const quote = quoteFor(method);
   const zones = zoneRecords.map((z) => ({ id: z.id, nameAr: z.nameAr, nameEn: z.nameEn, feeMinor: z.feeMinor.toString() }));
   return {
     shop: { nameAr: facts.nameAr, nameEn: facts.nameEn },

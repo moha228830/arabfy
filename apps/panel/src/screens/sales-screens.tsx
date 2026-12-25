@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react';
 import { usePanel } from '../ui/context.tsx';
 import { PageHead } from '../ui/parts.tsx';
-import { CodFeeSection } from './cod-fee.tsx';
+import { PaymentMethodsSection } from './payment-methods.tsx';
 import { CouponsSection } from './coupons.tsx';
 import { OrderSettingsSection } from './order-settings.tsx';
 import { ZonesSection } from './zones.tsx';
@@ -34,7 +34,7 @@ export function PaymentScreen(): ReactElement {
     <>
       <PageHead title={tr('payment.title')} />
       <OrderSettingsSection part="payment" />
-      <CodFeeSection />
+      <PaymentMethodsSection />
     </>
   );
 }

@@ -15,6 +15,11 @@ export interface QuoteRequest {
   readonly zoneId: string;
   readonly paymentMethod: PaymentMethod;
   readonly couponCode?: string;
+  /**
+   * The order is the shopper's own, placed on the storefront: the method must be one the store offers (on, inside its limits).
+   * A merchant's own entry (the panel, the till) is not held to what the storefront offers.
+   */
+  readonly shopper?: boolean;
 }
 
 export interface QuotedLine {

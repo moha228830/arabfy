@@ -11,7 +11,8 @@
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
-import { MAX_LINES, computeQuote, type CouponTerms, type PricedLine } from '../domain/totals.ts';
+import { COD_METHOD, methodsOffered, paidOnline, termsFor, type PaymentSetup } from '../../orders/index.ts';
+import { MAX_LINES, computeQuote, type CodTerms, type CouponTerms, type PricedLine } from '../domain/totals.ts';
 import { isUuid, typedCouponCode } from '../domain/refs.ts';
 import type { CheckoutHold, HoldPort, Quote, QuoteRequest } from '../domain/quote.ts';
 import type { CouponRecord, HoldData, HoldDataFactory, VariantFacts, ZoneRecord } from './ports.ts';
@@ -80,6 +81,22 @@ async function couponToHold(data: HoldData, typed: string | undefined, now: Date
   return coupon;
 }
 
+/** The fee of cash on delivery is the cod row's: the row being there at all is what charges it. */
+export function codTermsOf(setup: PaymentSetup): CodTerms {
+  return { enabled: true, feeMinor: termsFor(setup, COD_METHOD).feeMinor };
+}
+
+/**
+ * A shopper's order is refused when the store does not offer its method for this total (the same decision the checkout page
+ * made). A method paid online reaches a hold only after its payment started, which a gateway for it allows: its own switch
+ * and limits still decide. A merchant's own entry is not held to the page.
+ */
+function requireOffered(setup: PaymentSetup, quote: Quote, request: QuoteRequest): void {
+  if (request.shopper !== true) return;
+  const asked = paidOnline(request.paymentMethod) ? { ...setup, hasGateway: true } : setup;
+  if (!methodsOffered(asked, quote.totalMinor - quote.codFeeMinor).includes(request.paymentMethod)) throw new AppError('invalid', 'checkout.method_not_offered');
+}
+
 export function createCheckoutHold<Scope>(deps: HoldDeps<Scope>): CheckoutHold<Scope> {
   const clock = deps.clock ?? systemClock;
   return {
@@ -95,7 +112,7 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
       const zone = await deliveryZone(data, request.zoneId);
       const currency = await data.currency();
       if (currency === undefined || !isCurrencyCode(currency)) throw new AppError('internal', 'checkout.store_currency_missing');
-      const cod = await data.codSettings();
+      const setup = await data.paymentSetup();
       const now = clock.now();
       const coupon = await couponToHold(data, request.couponCode, now);
 
@@ -105,8 +122,9 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
         zone: { id: zone.id, nameAr: zone.nameAr, nameEn: zone.nameEn, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor },
         coupon: coupon === undefined ? undefined : { id: coupon.id, terms: termsOf(coupon) },
         paymentMethod: request.paymentMethod,
-        cod,
+        cod: codTermsOf(setup),
       });
+      requireOffered(setup, quote, request);
       if (coupon !== undefined) {
         const held = await data.holdCoupon({ couponId: coupon.id, orderId, discountMinor: quote.discountMinor, at: now });
         if (!held) throw new AppError('conflict', 'checkout.coupon_already_held');

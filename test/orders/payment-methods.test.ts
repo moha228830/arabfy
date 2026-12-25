@@ -31,8 +31,9 @@ describe('ORD-30: the registry', () => {
   });
 
   it('offers a method that needs instructions only once the merchant wrote them', () => {
-    expect(methodsShown({ hasInstructions: false })).toEqual(['cod']);
-    expect(methodsShown({ hasInstructions: true })).toEqual([...PAYMENT_METHOD_IDS]);
+    expect(methodsShown({ hasInstructions: false, hasGateway: false })).toEqual(['cod']);
+    expect(methodsShown({ hasInstructions: true, hasGateway: false })).toEqual(['cod', 'manual']);
+    expect(methodsShown({ hasInstructions: true, hasGateway: true })).toEqual([...PAYMENT_METHOD_IDS]);
   });
 
   it('charges the cash-on-delivery fee only to the method that carries it', () => {
@@ -68,7 +69,7 @@ describe('ORD-30: the model of the machines holds the same methods', () => {
     const text = await readFile(fileURLToPath(new URL('../../docs/spec/order-model.py', import.meta.url)), 'utf8');
     const walked = /for m in\s*\(([^)]*)\)/u.exec(text)?.[1] ?? '';
     expect(sorted(quoted(walked))).toEqual(sorted(PAYMENT_METHOD_IDS));
-    const early = [...text.matchAll(/m=='([a-z_]+)'\s+or\s+F=='delivered'/gu)].map((m) => m[1] ?? '');
+    const early = [...text.matchAll(/m in\s*\(([^)]*)\)\s+or\s+F=='delivered'/gu)].flatMap((m) => quoted(m[1] ?? ''));
     expect(sorted(early)).toEqual(sorted(methodsCollecting('any_time')));
   });
 });
@@ -81,7 +82,8 @@ describe('ORD-30: nothing else spells a method', () => {
       for (const file of await listFiles(`${root}/${module}`, ['.ts'])) {
         if (file.endsWith('payment-methods.ts')) continue;
         const text = await readFile(file, 'utf8');
-        if (PAYMENT_METHOD_IDS.some((id) => new RegExp(`['"\\x60]${id}['"\\x60]`, 'u').test(text))) found.push(file.slice(root.length));
+        // A method id written as code: a single-quoted literal (HTML attributes, in double quotes, are not code).
+        if (PAYMENT_METHOD_IDS.some((id) => new RegExp(`'${id}'`, 'u').test(text))) found.push(file.slice(root.length));
       }
     }
     expect(found).toEqual([]);

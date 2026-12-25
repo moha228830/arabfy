@@ -26,6 +26,8 @@ const CHECKOUT_DOUBLE: MerchantApi = {
   deleteZone: () => Promise.resolve(),
   getCheckoutSettings: () => Promise.resolve(SETTINGS),
   saveCheckoutSettings: () => Promise.resolve(SETTINGS),
+  listPaymentMethods: () => Promise.resolve({ methods: [] }),
+  savePaymentMethods: () => Promise.resolve({ methods: [] }),
 };
 
 export const CHECKOUT_ROUTE_PLUGINS: readonly RoutePlugin[] = [merchantRoutes({ checkout: CHECKOUT_DOUBLE })];

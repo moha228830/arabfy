@@ -18,6 +18,7 @@ import {
 import type { OrderDetail, OrderView, Who } from '../domain/types.ts';
 import { asActor, knownOrderId, type OrdersContext } from './context.ts';
 import type { Actor } from '../../../kernel/actor.ts';
+import { captureAlreadyTaken, planMoney, writeMoney } from './ledger.ts';
 import type { MoveTransaction } from './ports.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +34,11 @@ export interface ActionInput {
   readonly trackingNumber?: string | undefined;
   /** Wipes the saved courier before the fields sent with it are written (ORD-26: leaving a field empty keeps it). */
   readonly clearCourier?: boolean | undefined;
+  /**
+   * For `collect` from a payment gateway (spec 18.3): its reference for the payment, and the key that makes a second
+   * notification of the same capture write nothing. Without it the capture is the merchant's own, keyed by the order.
+   */
+  readonly payment?: { readonly providerRef: string; readonly idempotencyKey: string } | undefined;
 }
 
 /** The actions a merchant may take through the panel (the system's `expire` has its own door). */
@@ -109,6 +115,8 @@ export async function applyAction(
   at: Date,
   who: Who,
 ): Promise<OrderView> {
+  // The same payment notification again is the same capture: nothing is written and the order does not move twice.
+  if (action === 'collect' && input.payment !== undefined && (await captureAlreadyTaken(tx, order, input.payment.idempotencyKey))) return order;
   const state = stateOf(order, at);
   const transition = transitionFor(state, action);
   if (transition === undefined) {
@@ -121,6 +129,9 @@ export async function applyAction(
   if (transition.refund === 'required' && input.refundedToCustomer !== true) throw new AppError('invalid', 'orders.refund_required');
   const next = applyTransition(state, transition);
   const restock = action === 'return_after' ? input.restock === true : order.restocked;
+  // Read before the move: the rows as they are decide the amount, and a correction after a refund is refused before anything changes.
+  const movesMoney = action === 'collect' || action === 'fix_uncollect' || transition.refund === 'required';
+  const money = movesMoney ? planMoney(order, action, transition, await tx.ledgerEntries(order.id), input.payment) : undefined;
 
   await tx.moveOrder({
     orderId: order.id,
@@ -135,6 +146,8 @@ export async function applyAction(
     restocked: restock,
     courier: action === 'ship' || action === 'retry' ? courierAfter(order, input) : null,
   });
+
+  if (money !== undefined) await writeMoney(tx, order, money, ctx.newId, who);
 
   // What the order took goes back once (the database's log makes a second call a no-op), in the order of the spec's locks.
   if (transition.stock === 'release' || (transition.stock === 'optional' && restock)) await tx.release(order.id, who);

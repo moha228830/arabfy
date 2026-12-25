@@ -82,3 +82,16 @@ export function sheetOf(over: Record<string, unknown> = {}): Record<string, unkn
   const { allowedActions: _actions, correctionsClosed: _closed, overdue: _overdue, ...order } = detail(over);
   return { order, notAnInvoice: { ar: 'ليست فاتورة ضريبية', en: 'Not a tax invoice' } };
 }
+
+/** What the payment methods route answers for a store that set nothing: cash on delivery and the transfer on, the card waiting for a gateway. */
+export interface MethodsAnswer {
+  readonly methods: readonly { readonly method: string; readonly enabled: boolean; readonly minTotalMinor: string | null; readonly maxTotalMinor: string | null; readonly feeMinor: string; readonly needsGateway: boolean; readonly version: number }[];
+}
+
+export const METHODS: MethodsAnswer = {
+  methods: [
+    { method: 'cod', enabled: true, minTotalMinor: null, maxTotalMinor: null, feeMinor: '0', needsGateway: false, version: 0 },
+    { method: 'manual', enabled: true, minTotalMinor: null, maxTotalMinor: null, feeMinor: '0', needsGateway: false, version: 0 },
+    { method: 'card', enabled: false, minTotalMinor: null, maxTotalMinor: null, feeMinor: '0', needsGateway: true, version: 0 },
+  ],
+};

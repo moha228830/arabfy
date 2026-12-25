@@ -4,11 +4,20 @@
 export { createOrdersService } from './application/service.ts';
 export type { OrdersService } from './application/service.ts';
 export type { OrdersDeps } from './application/context.ts';
+export { isUuid } from './application/context.ts';
 export type { OrdersRepository, OrdersTransaction } from './application/ports.ts';
 export type { CheckoutHold, HoldPort, Quote, QuoteRequest, QuotedLine, RequestedLine } from './application/checkout.ts';
+export { holdPrepared, prepareOnline, createPaidOrder, reserveAgain } from './application/online.ts';
+export type { HeldOrder, OnlineContext, PreparedOnline } from './application/online.ts';
+export type { LateStock, OnlineTransaction } from './application/online-ports.ts';
+export { parseSnapshot } from './application/online-snapshot.ts';
+export type { OrderSnapshot } from './application/online-snapshot.ts';
+export type { WorkContext } from './application/ports.ts';
 export type { PlaceOrderInput } from './application/place.ts';
+export { MAX_ORDERS_PER_IP_PER_HOUR, MAX_PENDING_PER_PHONE } from './application/place.ts';
 export type { ActionInput, ActionRequest } from './application/actions.ts';
 export { MERCHANT_ACTIONS } from './application/actions.ts';
+export type { LedgerEntryView, PaymentLedgerView, RefundInput, RefundLineView, RefundResult, RefundView } from './domain/refunds.ts';
 export type { ListOrdersInput } from './application/queries.ts';
 export type { SettingsPatch } from './application/settings.ts';
 export type { TrackOrderInput } from './application/shopper.ts';
@@ -27,8 +36,8 @@ export {
   transitionFor,
 } from './domain/machines.ts';
 export type { FulfilmentStatus, OrderAction, OrderState, OrderStatus, PaymentMethod, PaymentStatus, Transition } from './domain/machines.ts';
-export { DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_IDS, PAYMENT_METHOD_RULES, isPaymentMethod, methodsCollecting, methodsShown, paymentMethodRule, showsInstructions } from './domain/payment-methods.ts';
-export type { Collect, PaymentMethodRule, PaymentSetup, Shown } from './domain/payment-methods.ts';
+export { COD_METHOD, DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_IDS, PAYMENT_METHOD_RULES, isPaymentMethod, defaultTerms, methodsCollecting, methodsOffered, methodsShown, termsFor, paidOnline, paymentMethodRule, showsInstructions } from './domain/payment-methods.ts';
+export type { Collect, MethodTerms, PaymentMethodRule, PaymentSetup, Shown } from './domain/payment-methods.ts';
 export { CHANNELS } from './domain/types.ts';
 export type {
   BlockedPhone,
@@ -44,4 +53,5 @@ export type {
   PlacedOrder,
   TrackingView,
   WhatsappLink,
+  Who,
 } from './domain/types.ts';

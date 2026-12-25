@@ -8,6 +8,7 @@ export const PAGES_MESSAGES: Readonly<Record<Language, Dictionary>> = {
   ar: {
     'pages.key_missing': 'مفتاح منع التكرار (Idempotency-Key) مطلوب. أعد تحميل الصفحة وحاول من جديد.',
     'pages.manual_unavailable': 'الدفع اليدوي غير متاح في هذا المتجر',
+    'pages.method_unavailable': 'طريقة الدفع هذه غير متاحة لهذا الطلب. اختر طريقة أخرى',
     'pages.checkout_title': 'إتمام الطلب',
     'pages.order_summary': 'ملخص الطلب',
     'pages.subtotal': 'مجموع المنتجات',
@@ -30,6 +31,7 @@ export const PAGES_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'pages.payment': 'طريقة الدفع',
     'pages.pay_cod': 'الدفع عند الاستلام',
     'pages.pay_manual': 'تحويل أو دفع يدوي (تصلك التعليمات بعد الطلب)',
+    'pages.pay_card': 'بطاقة (تُدفع في صفحة آمنة لدى بوابة الدفع)',
     'pages.coupon': 'كود الخصم (اختياري)',
     'pages.place_order': 'تأكيد الطلب',
     'pages.no_zones_notice': 'هذا المتجر لم يحدّد مناطق توصيل بعد، فلا يستقبل طلبات الآن.',
@@ -87,6 +89,7 @@ export const PAGES_MESSAGES: Readonly<Record<Language, Dictionary>> = {
   en: {
     'pages.key_missing': 'The Idempotency-Key is required. Reload the page and try again.',
     'pages.manual_unavailable': 'Manual payment is not available in this store',
+    'pages.method_unavailable': 'This payment method is not available for this order. Pick another',
     'pages.checkout_title': 'Checkout',
     'pages.order_summary': 'Order summary',
     'pages.subtotal': 'Items',
@@ -109,6 +112,7 @@ export const PAGES_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'pages.payment': 'Payment',
     'pages.pay_cod': 'Cash on delivery',
     'pages.pay_manual': 'Transfer or manual payment (you get the instructions after ordering)',
+    'pages.pay_card': 'Card (paid on the payment gateway’s secure page)',
     'pages.coupon': 'Discount code (optional)',
     'pages.place_order': 'Place order',
     'pages.no_zones_notice': 'This store has not set delivery zones yet, so it takes no orders now.',

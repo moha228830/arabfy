@@ -12,16 +12,16 @@ import { listFilesRecursive } from '../support/list-files.ts';
 const ROOT = fileURLToPath(new URL('../../src/modules/orders/', import.meta.url));
 // Raised and answered as a 500 (the words of an internal error never leave the server), or raised by the
 // database and turned into one of the codes above by infra/errors.ts, or a code another module words.
-const INTERNAL = new Set(['orders.unreadable_row', 'orders.vanished', 'orders.quote_invalid', 'orders.transition_mismatch']);
+const INTERNAL = new Set(['orders.unreadable_row', 'orders.vanished', 'orders.quote_invalid', 'orders.transition_mismatch', 'payments.refund_not_written']);
 
 async function codes(): Promise<string[]> {
   const found = new Set<string>();
   for (const file of (await listFilesRecursive(ROOT)).filter((f) => f.endsWith('.ts') && !f.includes(join('http', 'messages')))) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/AppError\('[a-z_]+',\s*'(orders\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
-    for (const match of readFileSync(file, 'utf8').matchAll(/invalid\('(orders\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/AppError\('[a-z_]+',\s*'((?:orders|payments)\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/invalid\('((?:orders|payments)\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
     // The table of what the database raises, in infra/errors.ts: its answers.
-    for (const match of readFileSync(file, 'utf8').matchAll(/\['[a-z_.]+', '[a-z_]+', '(orders\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
-    for (const match of readFileSync(file, 'utf8').matchAll(/\['conflict', '(orders\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/\['[a-z_.]+', '[a-z_]+', '((?:orders|payments)\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/\['conflict', '((?:orders|payments)\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
   }
   return [...found].filter((c) => !INTERNAL.has(c) && !Object.hasOwn(KERNEL_MESSAGES.en, c)).toSorted();
 }

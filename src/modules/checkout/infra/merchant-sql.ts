@@ -3,6 +3,8 @@
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { MerchantData } from '../application/ports.ts';
+import { COD_METHOD } from '../../orders/index.ts';
+import { methodRows, saveMethodRow, writeOlderFee } from './payment-sql.ts';
 import { listedCouponOf, zoneOf, type ListedCouponRow, type ZoneRow } from './rows.ts';
 
 const COUPON_LISTED = sql.raw(`c.id, c.code, c.kind, c.percent::text AS percent, c.amount::text AS amount, c.max_uses, c.expires_at, c.created_at, c.updated_at,
@@ -81,11 +83,26 @@ export function merchantMethods(tx: Tx, storeId: string): MerchantData {
       return r.rows.length > 0;
     },
 
+    paymentMethodRows: () => methodRows(tx, storeId),
+
+    async codSettings() {
+      const r = await sql<{ enabled: boolean; fee: string }>`SELECT cod_fee_enabled AS enabled, cod_fee_amount::text AS fee FROM checkout_settings WHERE store_id = ${storeId}`.execute(tx);
+      const row = r.rows[0];
+      return row === undefined ? { enabled: false, feeMinor: 0n } : { enabled: row.enabled, feeMinor: BigInt(row.fee) };
+    },
+
+    async savePaymentMethods(rows, at) {
+      for (const row of rows) await saveMethodRow(tx, storeId, row, at);
+      // A version still running reads the fee from the older columns: they follow the cod row (on while it is above nothing).
+      const cod = rows.find((r) => r.method === COD_METHOD);
+      if (cod !== undefined) await writeOlderFee(tx, storeId, { enabled: cod.feeMinor > 0n, feeMinor: cod.feeMinor }, at);
+    },
+
     async saveCodSettings(settings, at) {
-      await sql`
-        INSERT INTO checkout_settings (store_id, cod_fee_enabled, cod_fee_amount, updated_at)
-        VALUES (${storeId}, ${settings.enabled}, ${settings.feeMinor.toString()}::bigint, ${at}::timestamptz)
-        ON CONFLICT (store_id) DO UPDATE SET cod_fee_enabled = EXCLUDED.cod_fee_enabled, cod_fee_amount = EXCLUDED.cod_fee_amount, updated_at = EXCLUDED.updated_at`.execute(tx);
+      await writeOlderFee(tx, storeId, settings, at);
+      // The cod row keeps its switch and its limits; its fee is what the store was charging (nothing while the older switch is off).
+      const cod = (await methodRows(tx, storeId)).find((m) => m.method === COD_METHOD);
+      await saveMethodRow(tx, storeId, { method: COD_METHOD, enabled: cod?.enabled ?? true, minTotalMinor: cod?.minTotalMinor ?? null, maxTotalMinor: cod?.maxTotalMinor ?? null, feeMinor: settings.enabled ? settings.feeMinor : 0n }, at);
     },
   };
 }

@@ -1,6 +1,6 @@
 // Spec 18.2 (PLT-8): what an order's status means is decided in one file,
-// src/modules/orders/domain/machines.ts (and which payment method is which, in
-// payment-methods.ts next to it). Elsewhere in the modules, code asks those files
+// src/modules/orders/domain/machines.ts (which payment method is which, in
+// payment-methods.ts next to it, and how the payment status follows the ledger, in ledger.ts). Elsewhere in the modules, code asks those files
 // (`awaitsConfirmation`, `shopperStage`, …) instead of comparing a status to a
 // literal of its own. Flagged: `===`, `!==` or `case` against a value that only
 // the order machines use. Words other machines share (`cancelled`, `completed`,
@@ -28,7 +28,12 @@ export const ORDER_ONLY: ReadonlySet<string> = new Set([
   'manual',
 ]);
 
-const OWNERS: ReadonlySet<string> = new Set(['src/modules/orders/domain/machines.ts', 'src/modules/orders/domain/payment-methods.ts']);
+const OWNERS: ReadonlySet<string> = new Set([
+  'src/modules/orders/domain/machines.ts',
+  'src/modules/orders/domain/payment-methods.ts',
+  // How the payment status follows the ledger (spec 18.3), mirrored by the database.
+  'src/modules/orders/domain/ledger.ts',
+]);
 
 export async function check(rootDir: string): Promise<string[]> {
   const problems: string[] = [];

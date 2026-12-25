@@ -9,32 +9,44 @@ import { appendEvent } from '../../../kernel/events/append.ts';
 import type { CheckoutHold } from '../application/checkout.ts';
 import type { OrdersRepository } from '../application/ports.ts';
 import { translate } from './errors.ts';
+import { ledgerMethods } from './ledger-sql.ts';
 import { orderMethods } from './orders-sql.ts';
 import { placeMethods } from './place-sql.ts';
 import { shopperMethods } from './shopper-sql.ts';
+import { lateStockMethods } from './online-sql.ts';
+import type { OnlineTransaction } from '../application/online-ports.ts';
+import type { WorkContext } from '../application/ports.ts';
+
+/**
+ * The orders transaction on a transaction somebody else opened (the payments module's, which makes a hold and an order in
+ * one): the actor and the time stamped, checkout's hold and every statement of the module on it.
+ */
+export async function ordersTransactionOn(tx: Tx, storeId: string, context: WorkContext, checkout: CheckoutHold<Tx>, clock: Clock): Promise<OnlineTransaction> {
+  // The transaction's own time and the actor: what the history and the deadlines are stamped with.
+  await sql`
+    SELECT set_config('app.store_at', ${context.at.toISOString()}, true), set_config('app.order_actor_kind', ${context.who.kind}, true),
+           set_config('app.order_actor_id', ${context.who.id}, true)`.execute(tx);
+  const hold = checkout.on(tx, storeId);
+  return {
+    priceAndHold: (orderId, request) => hold.priceAndHold(orderId, request),
+    releaseHold: (orderId) => hold.releaseHold(orderId),
+    ...placeMethods(tx, storeId, context.who, context.at),
+    ...orderMethods(tx, storeId, context.at),
+    ...ledgerMethods(tx, storeId, context.at),
+    ...shopperMethods(tx, storeId, context.who, context.at),
+    ...lateStockMethods(tx, storeId, context.at),
+    async announce(event) {
+      await appendEvent(tx, event, clock);
+    },
+  };
+}
 
 /** `checkout` is the hold of the checkout module on this database's transaction: the only place the raw transaction meets it. */
 export function createPostgresOrders(db: Database, checkout: CheckoutHold<Tx>, clock: Clock = systemClock): OrdersRepository {
   return {
     async inStore(storeId, context, fn) {
       try {
-        return await db.withStore(storeId, async (tx) => {
-          // The transaction's own time and the actor: what the history and the deadlines are stamped with.
-          await sql`
-            SELECT set_config('app.store_at', ${context.at.toISOString()}, true), set_config('app.order_actor_kind', ${context.who.kind}, true),
-                   set_config('app.order_actor_id', ${context.who.id}, true)`.execute(tx);
-          const hold = checkout.on(tx, storeId);
-          return fn({
-            priceAndHold: (orderId, request) => hold.priceAndHold(orderId, request),
-            releaseHold: (orderId) => hold.releaseHold(orderId),
-            ...placeMethods(tx, storeId, context.who, context.at),
-            ...orderMethods(tx, storeId, context.at),
-            ...shopperMethods(tx, storeId, context.who, context.at),
-            async announce(event) {
-              await appendEvent(tx, event, clock);
-            },
-          });
-        });
+        return await db.withStore(storeId, async (tx) => fn(await ordersTransactionOn(tx, storeId, context, checkout, clock)));
       } catch (error) {
         throw translate(error);
       }

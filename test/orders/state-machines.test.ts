@@ -35,6 +35,8 @@ async function seed(id: string, s: OrderState, now: Date): Promise<boolean> {
     await client.query("SET LOCAL session_replication_role = 'replica'");
     // The order is rewound many times: its return outcome (ORD-28) goes with each rewind.
     await client.query('DELETE FROM order_returns WHERE order_id = $1', [id]);
+    // So is its ledger (PAY-3): the rows are written again to say what the seeded payment status says.
+    await client.query('DELETE FROM payment_transactions WHERE order_id = $1', [id]);
     const refunded = s.payment === 'refunded';
     const completedAt = s.status === 'completed' ? new Date(now.getTime() - (s.late ? 8 : 1) * DAY) : null;
     try {
@@ -51,6 +53,13 @@ async function seed(id: string, s: OrderState, now: Date): Promise<boolean> {
       }
       throw e;
     }
+    await client.query(
+      `INSERT INTO payment_transactions (store_id, id, order_id, kind, amount_minor, currency, provider, idempotency_key, actor_kind, actor_id, at)
+       SELECT store_id, gen_random_uuid(), id, k.kind, total_minor, currency, payment_method, 'seed:' || k.kind || ':' || id::text, 'system', 'seed', $2::timestamptz
+         FROM orders, (VALUES ('capture', 1), ('refund', 2)) AS k (kind, rank)
+        WHERE id = $1 AND total_minor > 0 AND (($3 IN ('collected', 'refunded') AND k.kind = 'capture') OR ($3 = 'refunded' AND k.kind = 'refund'))`,
+      [id, now, s.payment],
+    );
     await client.query('COMMIT');
     return true;
   } catch (e: unknown) {

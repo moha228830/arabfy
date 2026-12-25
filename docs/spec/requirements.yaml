@@ -1319,3 +1319,63 @@
   text: "فحوص تمنع أدوات HTTP في طبقة التطبيق، وقيم حالات الطلب والدفع خارج ملفها، والمنافذ فوق حدّ الدوال، وقوائم استثنائها لا تكبر"
   tests:
     - test/gates/m18-gates.test.ts
+
+- id: PAY-1
+  milestone: m19
+  text: "صفحة الدفع تعرض الطرق المفعّلة التي يقع مجموع الطلب في حدودها فقط وبرسمها، ورسم الدفع عند الاستلام ومفتاحه ينتقلان إلى الجدول بلا خسارة"
+  tests:
+    - test/payments/store-methods.test.ts
+
+- id: PAY-2
+  milestone: m19
+  text: "سجل المدفوعات يرفض التعديل والحذف من قاعدة البيانات، وكل حركة مال تكتب صفًّا وسطر نشاط في معاملتها"
+  tests:
+    - test/payments/ledger.test.ts
+
+- id: PAY-3
+  milestone: m19
+  text: "قاعدة البيانات ترفض طلبًا لا تطابق حالة دفعه سجلّه، أو صافيًا فوق المجموع، أو استردادًا فوق المحصَّل، والطلبات الحالية تُرحَّل بسجل يطابقها"
+  tests:
+    - test/payments/ledger-derive.test.ts
+
+- id: PAY-4
+  milestone: m19
+  text: "الاسترداد الجزئي بالسطور لا يتجاوز كمية السطر ولا المحصَّل ولا يوصل الصافي إلى صفر، وإعادة المخزون لكل سطر، واستردادان متزامنان للباقي ينجح أحدهما"
+  tests:
+    - test/payments/refunds.test.ts
+
+- id: PAY-5
+  milestone: m19
+  text: "طريقة البوابة تحجز المخزون والكوبون بمهلة، والنجاح ينشئ طلبًا مؤكّدًا محصَّلًا، والفشل والمهلة يعيدانهما مرة واحدة"
+  tests:
+    - test/payments/awaiting.test.ts
+
+- id: PAY-6
+  milestone: m19
+  text: "كل مزوّد (الاستلام، التحويل، الوهمي) يمر باختبار عقد واحد للبدء والإشعار والاسترداد والحالة"
+  tests:
+    - test/payments/provider-contract.test.ts
+
+- id: PAY-7
+  milestone: m19
+  text: "الإشعار المكرر والتحصيل المكرر لا يغيّران شيئًا، والنجاح بعد المهلة ينشئ الطلب أو يسترد المال"
+  tests:
+    - test/payments/idempotency.test.ts
+
+- id: PAY-8
+  milestone: m19
+  text: "طريقة البطاقة في السجل وفي قيود قاعدة البيانات ونموذج الطلب، ولا تُعرض للمشتري بلا بوابة مثبّتة"
+  tests:
+    - test/payments/card-method.test.ts
+
+- id: PAY-9
+  milestone: m19
+  text: "شاشة الدفع تضبط الطرق وحدودها ورسمها"
+  tests:
+    - test/panel/payments.browser.test.ts
+
+- id: PAY-10
+  milestone: m19
+  text: "صفحة الطلب تعرض سجل المدفوعات وتسترد بالسطور"
+  tests:
+    - test/panel/order-payments.browser.test.ts
