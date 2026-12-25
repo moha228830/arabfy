@@ -40,6 +40,11 @@ export const OrderLine = z.object({
   variantTitleAr: z.string(),
   variantTitleEn: z.string(),
   sku: z.string().nullable(),
+  /** What the shopper chose and wrote on the line, as the order kept it (spec 18.5). */
+  addons: z.array(z.object({ groupNameAr: z.string(), groupNameEn: z.string(), nameAr: z.string(), nameEn: z.string(), deltaMinor: MONEY })).default([]),
+  note: z.string().default(''),
+  unitAr: z.string().default(''),
+  unitEn: z.string().default(''),
 });
 export type OrderLine = z.infer<typeof OrderLine>;
 

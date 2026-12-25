@@ -28,6 +28,7 @@ import { SheetScreen } from './screens/order-sheet.tsx';
 import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
 import { ProductScreen } from './screens/product.tsx';
 import { ProductsScreen } from './screens/products.tsx';
+import { StockHistoryScreen } from './screens/stock-history.tsx';
 import { SalesSettingsScreen } from './screens/sales-settings.tsx';
 import { DiscountsScreen, PaymentScreen, ShippingScreen } from './screens/sales-screens.tsx';
 import { InviteScreen, InviteSignIn } from './screens/invite.tsx';
@@ -53,6 +54,8 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <ProductScreen productId={undefined} />;
     case 'product':
       return <ProductScreen key={route.productId} productId={route.productId} />;
+    case 'stock-history':
+      return <StockHistoryScreen key={route.variantId} productId={route.productId} variantId={route.variantId} />;
     case 'collections':
       return <CollectionsScreen />;
     case 'content':

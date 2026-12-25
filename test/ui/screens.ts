@@ -57,6 +57,7 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   products: { hash: (w) => inStore(w, '/products') },
   'product-new': { hash: (w) => inStore(w, '/products/new') },
   product: { hash: (w) => inStore(w, `/products/${w.stores.base.productId}`), extra: { missing: (w) => inStore(w, `/products/${MISSING}`) } },
+  'stock-history': { hash: (w) => inStore(w, `/products/${w.stores.base.productId}/stock/${MISSING}`) },
   collections: { hash: (w) => inStore(w, '/collections') },
   content: { hash: (w) => inStore(w, '/content') },
   'type-new': { hash: (w) => inStore(w, '/content/_new') },

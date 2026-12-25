@@ -48,6 +48,11 @@ export const Variant = z.object({
   compareAtMinor: z.string().nullable(),
   sku: z.string().nullable(),
   stock: z.number().nullable(),
+  /** What the variant costs the merchant: the panel is the only place it is read. */
+  costMinor: z.string().nullable().default(null),
+  barcode: z.string().default(''),
+  weightGrams: z.number().nullable().default(null),
+  imageId: z.string().nullable().default(null),
 });
 export type Variant = z.infer<typeof Variant>;
 
@@ -82,6 +87,19 @@ export const Product = z.object({
   version: z.number(),
   createdAt: DATE,
   updatedAt: DATE,
+  brand: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  /** ISO times (UTC); null is no limit on that side. */
+  publishAt: z.string().nullable().default(null),
+  unpublishAt: z.string().nullable().default(null),
+  preorder: z.boolean().default(false),
+  preorderExpectedOn: z.string().nullable().default(null),
+  soldByWeight: z.boolean().default(false),
+  unitAr: z.string().default(''),
+  unitEn: z.string().default(''),
+  quantityStep: z.number().default(1),
+  minQuantity: z.number().default(1),
+  maxQuantity: z.number().nullable().default(null),
 });
 export type Product = z.infer<typeof Product>;
 
@@ -108,6 +126,9 @@ export const Collection = z.object({
   descriptionAr: z.string(),
   descriptionEn: z.string(),
   productIds: z.array(z.string()),
+  parentId: z.string().nullable().default(null),
+  kind: z.enum(['manual', 'smart']).default('manual'),
+  conditions: z.object({ match: z.enum(['all', 'any']), rules: z.array(z.record(z.string(), z.unknown())) }).nullable().default(null),
 });
 export type Collection = z.infer<typeof Collection>;
 

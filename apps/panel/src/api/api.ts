@@ -5,6 +5,7 @@ import './zod-setup.ts';
 import { z } from 'zod';
 import { createAccountApi } from './account-api.ts';
 import { createBulkApi } from './bulk-api.ts';
+import { createCatalogApi } from './catalog-api.ts';
 import { createStaffApi } from './staff-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
@@ -26,6 +27,18 @@ export interface ProductText {
   readonly seoTitleEn?: string;
   readonly seoDescriptionAr?: string;
   readonly seoDescriptionEn?: string;
+  readonly brand?: string;
+  readonly tags?: readonly string[];
+  readonly publishAt?: string | null;
+  readonly unpublishAt?: string | null;
+  readonly preorder?: boolean;
+  readonly preorderExpectedOn?: string | null;
+  readonly soldByWeight?: boolean;
+  readonly unitAr?: string;
+  readonly unitEn?: string;
+  readonly quantityStep?: number;
+  readonly minQuantity?: number;
+  readonly maxQuantity?: number | null;
 }
 export interface NewProduct extends ProductText {
   readonly handle?: string;
@@ -37,6 +50,10 @@ export interface VariantChange {
   readonly titleAr?: string;
   readonly titleEn?: string;
   readonly disabled?: boolean;
+  readonly costMinor?: string | null;
+  readonly barcode?: string;
+  readonly weightGrams?: number | null;
+  readonly imageId?: string | null;
 }
 export interface ImageAlt {
   readonly altAr?: string;
@@ -52,6 +69,9 @@ export interface CollectionText {
   readonly descriptionEn?: string;
   readonly handle?: string;
   readonly status?: string;
+  readonly parentId?: string | null;
+  readonly kind?: 'manual' | 'smart';
+  readonly conditions?: { readonly match: 'all' | 'any'; readonly rules: readonly Readonly<Record<string, unknown>>[] };
 }
 export interface StockChange {
   readonly locationId?: string;
@@ -181,6 +201,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     ...createAccountApi(http),
     ...createStaffApi(http),
     ...createBulkApi(http),
+    ...createCatalogApi(http),
     themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),
     ...createPaymentsApi(http),

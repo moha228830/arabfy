@@ -49,9 +49,20 @@ export function LinesTable({ order }: { readonly order: OrderBase }): ReactEleme
               <td>
                 <div>{pick(lang, line.titleAr, line.titleEn)}</div>
                 <div className="hint">{pick(lang, line.variantTitleAr, line.variantTitleEn)}</div>
+                {line.addons.map((a, i) => (
+                  <div className="hint" key={`${String(i)}-${a.nameEn}`} data-addon>
+                    {`${pick(lang, a.groupNameAr, a.groupNameEn)}: ${pick(lang, a.nameAr, a.nameEn)}`}
+                    {a.deltaMinor === '0' ? '' : ` (+${formatMinor(a.deltaMinor, order.currency, lang)})`}
+                  </div>
+                ))}
+                {line.note === '' ? null : (
+                  <div className="hint" data-note>
+                    {`${tr('orderline.note')}: ${line.note}`}
+                  </div>
+                )}
               </td>
               <td dir="ltr">{line.sku ?? '—'}</td>
-              <td>{line.quantity}</td>
+              <td>{line.unitAr === '' && line.unitEn === '' ? line.quantity : `${String(line.quantity)} ${pick(lang, line.unitAr, line.unitEn)}`}</td>
               <td dir="ltr">{formatMinor(line.unitPriceMinor, order.currency, lang)}</td>
               <td dir="ltr">{formatMinor(line.lineTotalMinor, order.currency, lang)}</td>
             </tr>

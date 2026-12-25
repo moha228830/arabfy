@@ -17,6 +17,7 @@ export type Route =
   | { readonly screen: 'products'; readonly storeId: string }
   | { readonly screen: 'product-new'; readonly storeId: string }
   | { readonly screen: 'product'; readonly storeId: string; readonly productId: string }
+  | { readonly screen: 'stock-history'; readonly storeId: string; readonly productId: string; readonly variantId: string }
   | { readonly screen: 'collections'; readonly storeId: string }
   | { readonly screen: 'content'; readonly storeId: string }
   | { readonly screen: 'type-new'; readonly storeId: string }
@@ -58,7 +59,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === undefined) return first === undefined ? { screen: 'home', storeId } : NOT_FOUND;
   if (area === 'products') {
     if (first === undefined) return { screen: 'products', storeId };
-    if (second !== undefined) return NOT_FOUND;
+    if (second !== undefined) return second === 'stock' && third !== undefined && ID.test(first) && ID.test(third) ? { screen: 'stock-history', storeId, productId: first, variantId: third } : NOT_FOUND;
     if (first === 'new') return { screen: 'product-new', storeId };
     return ID.test(first) ? { screen: 'product', storeId, productId: first } : NOT_FOUND;
   }
@@ -133,6 +134,8 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/products/new`;
     case 'product':
       return `#/stores/${route.storeId}/products/${route.productId}`;
+    case 'stock-history':
+      return `#/stores/${route.storeId}/products/${route.productId}/stock/${route.variantId}`;
     case 'collections':
       return `#/stores/${route.storeId}/collections`;
     case 'content':

@@ -17,8 +17,8 @@ interface Common {
   readonly inputMode?: 'decimal' | 'numeric' | 'text' | undefined;
   readonly placeholder?: string | undefined;
   readonly maxLength?: number | undefined;
-  /** `date` for a day picker; the value is then `YYYY-MM-DD`. */
-  readonly type?: 'text' | 'date' | undefined;
+  /** `date` for a day picker (the value is then `YYYY-MM-DD`), `datetime-local` for a day and time (`YYYY-MM-DDTHH:MM`). */
+  readonly type?: 'text' | 'date' | 'datetime-local' | undefined;
 }
 
 function ids(base: string, error: string | undefined, hint: string | undefined): { readonly error: string; readonly hint: string; readonly describedBy: string | undefined } {

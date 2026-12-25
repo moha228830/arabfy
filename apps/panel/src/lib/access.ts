@@ -17,6 +17,8 @@ export function needOf(screen: Screen): Need {
     case 'invite':
     case 'home':
       return 'any';
+    case 'stock-history':
+      return 'read_inventory';
     case 'products':
     case 'product-new':
     case 'product':

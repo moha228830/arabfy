@@ -24,7 +24,7 @@ interface NavItem {
 
 const NAV: readonly NavItem[] = [
   { label: 'nav.home', route: (storeId) => ({ screen: 'home', storeId }), screens: ['home', 'low-stock'] },
-  { label: 'nav.products', route: (storeId) => ({ screen: 'products', storeId }), screens: ['products', 'product', 'product-new'] },
+  { label: 'nav.products', route: (storeId) => ({ screen: 'products', storeId }), screens: ['products', 'product', 'product-new', 'stock-history'] },
   { label: 'nav.collections', route: (storeId) => ({ screen: 'collections', storeId }), screens: ['collections'] },
   { label: 'nav.content', route: (storeId) => ({ screen: 'content', storeId }), screens: ['content', 'type-new', 'type-edit', 'entries', 'entry-new', 'entry'] },
   { label: 'nav.submissions', route: (storeId) => ({ screen: 'submissions', storeId }), screens: ['submissions'] },
