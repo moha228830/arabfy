@@ -1,0 +1,41 @@
+// What a person reads for each refusal of the customers module (spec 15, 18.6). The codes are stable English for machines.
+import type { Dictionary, Language } from '../../../kernel/http/messages.ts';
+
+export const CUSTOMERS_MESSAGES: Readonly<Record<Language, Dictionary>> = {
+  ar: {
+    'customers.not_found': 'العميل غير موجود',
+    'customers.order_not_found': 'الطلب غير موجود',
+    'customers.segment_not_found': 'الشريحة غير موجودة',
+    'customers.segment_name_taken': 'اسم الشريحة مستعمل من قبل',
+    'customers.segment_name_invalid': 'اكتب اسمًا للشريحة، حتى 80 حرفًا',
+    'customers.segment_rules_invalid': 'قاعدة الشريحة غير صالحة',
+    'customers.segment_in_use': 'خصم يستعمل هذه الشريحة، عدّل الخصم أولًا',
+    'customers.tag_invalid': 'الوسم نص قصير بلا فواصل، حتى 40 حرفًا',
+    'customers.tags_too_many': 'الحد الأقصى 30 وسمًا للعميل',
+    'customers.notes_too_long': 'الملاحظات أطول من 4000 حرف',
+    'customers.consent_invalid': 'الموافقة نعم أو لا أو غير معروفة',
+    'customers.consent_source_invalid': 'مصدر الموافقة غير معروف',
+    'customers.cursor_invalid': 'مؤشر الصفحة غير صالح',
+    'customers.limit_invalid': 'حجم الصفحة من 1 إلى 100',
+    'customers.search_invalid': 'نص البحث أطول من 100 حرف',
+    'customers.erased': 'بيانات هذا العميل مُسحت، ولا يمكن تعديله',
+  },
+  en: {
+    'customers.not_found': 'The customer does not exist',
+    'customers.order_not_found': 'The order does not exist',
+    'customers.segment_not_found': 'The segment does not exist',
+    'customers.segment_name_taken': 'That segment name is already used',
+    'customers.segment_name_invalid': 'Write a name for the segment, up to 80 characters',
+    'customers.segment_rules_invalid': 'The segment rule is not valid',
+    'customers.segment_in_use': 'A discount uses this segment; change the discount first',
+    'customers.tag_invalid': 'A tag is a short text without commas, up to 40 characters',
+    'customers.tags_too_many': 'A customer can have at most 30 tags',
+    'customers.notes_too_long': 'The notes are longer than 4000 characters',
+    'customers.consent_invalid': 'Consent is yes, no or unknown',
+    'customers.consent_source_invalid': 'The consent source is not known',
+    'customers.cursor_invalid': 'The page cursor is not valid',
+    'customers.limit_invalid': 'The page size is from 1 to 100',
+    'customers.search_invalid': 'The search text is longer than 100 characters',
+    'customers.erased': 'This customer\'s data was erased and cannot be changed',
+  },
+};

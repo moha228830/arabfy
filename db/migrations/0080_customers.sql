@@ -109,6 +109,8 @@ AS $$
   SELECT md5(lower(regexp_replace(btrim(p_city), '\s+', ' ', 'g')) || '|' || lower(regexp_replace(btrim(p_line1), '\s+', ' ', 'g')) || '|' || lower(regexp_replace(btrim(p_line2), '\s+', ' ', 'g')))
 $$;
 GRANT EXECUTE ON FUNCTION m23_address_key(text, text, text) TO arabfy_app, arabfy_platform;
+-- What "the same address" is looked up by (the risk of an address shared with returned orders, CUS-8).
+CREATE INDEX order_addresses_key_idx ON order_addresses (store_id, m23_address_key(city, line1, line2));
 
 -- ---------------------------------------------------------------------------
 -- An order is born with its customer: found by phone, or made. The same statement serves two orders that
