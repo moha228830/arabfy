@@ -25,17 +25,19 @@ const open = async (pool: RenderPool): Promise<RenderPool> => {
  * without the cooperative limit, as the shopper's pool below renders it: checking that limit slows a render, so a loop
  * timed with it on can finish under the shopper's 2 s once the check is off, and the test would prove nothing.
  */
-async function loopTakingAbout(ms: number): Promise<{ readonly body: string; readonly took: number } | undefined> {
+async function loopTakingAbout(ms: number): Promise<{ readonly body: string; readonly took: number }> {
   const probe = await open(createRenderPool({ size: 1, dataModule: FAKE, renderTimeoutMs: 20_000, liquidLimits: NO_COOPERATIVE_LIMITS }));
-  for (let n = 20_000; n <= 20_000_000; n *= 2) {
-    const body = `{% for i in (1..${String(n)}) %}{% endfor %}`;
+  // The work grows in the outer loop and the inner range stays 20,000 long: a range is built in memory, so one flat
+  // loop long enough for a fast machine runs the worker out of memory before it runs past the time asked.
+  for (let outer = 1; outer <= 1 << 16; outer *= 2) {
+    const body = `{% for i in (1..${String(outer)}) %}{% for j in (1..20000) %}{% endfor %}{% endfor %}`;
     const started = performance.now();
     const result = await probe.render(renderRequest(themeWithSection(body)));
     const took = performance.now() - started;
-    if (!result.ok) return undefined;
+    if (!result.ok) throw new Error(`the probe render failed at ${String(outer)} × 20,000 after ${String(Math.round(took))} ms: ${JSON.stringify(result.failure)}`);
     if (took >= ms) return { body, took };
   }
-  return undefined;
+  throw new Error(`this machine never rendered a loop past ${String(ms)} ms`);
 }
 
 describe('the gate\'s render limits', () => {
@@ -47,7 +49,6 @@ describe('the gate\'s render limits', () => {
 
   it('a render that is slow but valid (past the shopper\'s 2 s) passes in the gate\'s pool and is killed in the shopper\'s', async () => {
     const slow = await loopTakingAbout(LIMITS.renderTimeoutMs + 300);
-    if (slow === undefined) throw new Error('this machine never rendered a loop past 2 s in 20 s');
     expect(slow.took).toBeLessThan(GATE_RENDER_LIMITS.renderTimeoutMs - 1000);
     const request = renderRequest(themeWithSection(slow.body));
     const gate = await open(createGateRenderPool({ dataModule: FAKE }));

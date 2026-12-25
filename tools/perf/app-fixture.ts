@@ -65,14 +65,21 @@ export function startServer(options: StartOptions): Promise<Running> {
       env: { ...process.env, ARABFY_PERF_DB: options.database, ...(options.instance === undefined ? {} : { ARABFY_INSTANCE: options.instance }) },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
-    let buffer = '';
-    child.stdout.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('utf8');
+    // Only the text before the announcement is kept. After it the program writes one log line per request; keeping and
+    // splitting those would make this process, the generator, slower by the minute and measure its own slowness.
+    let pending = '';
+    const read = (chunk: Buffer): void => {
       if (process.env['PERF_DEBUG'] !== undefined) process.stderr.write(chunk);
-      const line = buffer.split('\n').find((l) => l.startsWith('PERF app '));
+      const lines = (pending + chunk.toString('utf8')).split('\n');
+      pending = lines.pop() ?? '';
+      const line = lines.find((l) => l.startsWith('PERF app '));
       if (line === undefined) return;
+      child.stdout.off('data', read);
+      if (process.env['PERF_DEBUG'] === undefined) child.stdout.resume();
+      else child.stdout.pipe(process.stderr);
       resolve({ child, ...Announced.parse(JSON.parse(line.slice('PERF app '.length))) });
-    });
+    };
+    child.stdout.on('data', read);
     child.once('exit', (code) => reject(new Error(`the program ended early with code ${String(code)}`)));
   });
 }

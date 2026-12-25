@@ -33,4 +33,11 @@ export async function searchHighest(steps: readonly number[], measure: (rate: nu
   return { highest, tried };
 }
 
+/** Every distinct address a mix asks for, in its own order: the pages to put in the cache before measuring "cached pages". */
+export function distinctPaths(paths: (n: number) => { readonly path: string }, upTo: number): string[] {
+  const seen = new Set<string>();
+  for (let n = 0; n < upTo; n += 1) seen.add(paths(n).path);
+  return [...seen];
+}
+
 export const ratio = (one: number, two: number): number => (one === 0 ? 0 : Math.round((two / one) * 100) / 100);
