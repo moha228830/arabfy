@@ -112,8 +112,9 @@ async function run(agent: http.Agent, target: Target, rate: number, seconds: num
   let lagMaxMs = 0;
   for (let i = 0; i < total; i += 1) {
     const intendedAt = start + i * intervalMs;
-    const wait = intendedAt - performance.now();
-    if (wait > 1) await sleep(wait - 1);
+    // Never early: a request sent before its time would show a latency below the true one (even below zero).
+    // A timer that fires late is fine, since the lateness is counted from the intended time.
+    for (let wait = intendedAt - performance.now(); wait > 0; wait = intendedAt - performance.now()) await sleep(wait);
     lagMaxMs = Math.max(lagMaxMs, performance.now() - intendedAt);
     pending.push(fire(agent, target, firstN + i, intendedAt, timeoutMs));
   }
