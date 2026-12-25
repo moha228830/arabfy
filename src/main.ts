@@ -21,6 +21,9 @@ import { composeM7 } from './compose/m7.ts';
 import { composeMail } from './compose/mail.ts';
 import { createPostgresIdempotency } from './kernel/http/postgres-idempotency.ts';
 import { composeObservability } from './compose/observability.ts';
+import { composePayments } from './compose/payments.ts';
+import { installNotificationBody } from './modules/payments/http/notify-routes.ts';
+import type { PaymentProvider } from './modules/payments/index.ts';
 import { composePanelHome } from './compose/panel-home.ts';
 import { composeThemeEditor } from './compose/theme-editor.ts';
 import { THEME_EDITOR_MESSAGES } from './modules/themes/http/theme-editor-messages.ts';
@@ -105,6 +108,10 @@ export interface ApplicationOptions {
   readonly studio?: StudioOptions;
   /** How often the outbox dispatcher, the notifications worker and the retention pass run; a test gives short waits. */
   readonly background?: Partial<BackgroundIntervals>;
+  /** Card gateways, beyond the built-in providers. The program passes none until a gateway is installed (m20); a test gives a fake. */
+  readonly paymentGateways?: readonly PaymentProvider[];
+  /** How long a shopper has to pay before the hold on the stock ends (spec 18.3); the default is thirty minutes. */
+  readonly paymentHoldMinutes?: number;
 }
 
 export interface Application {
@@ -141,6 +148,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
   // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
   const orders = createOrdersService({ repository: createPostgresOrders(db, checkoutHold, systemClock), clock: systemClock });
+  const payments = composePayments({ db, checkoutHold, clock: systemClock, gateways: options.paymentGateways, holdMinutes: options.paymentHoldMinutes });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
   // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
   // It lives in a table, so any instance may build and any may show it (SCL-7).
@@ -149,7 +157,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
   // The answers of requests that carried an Idempotency-Key (SCL-16); the background sweeps what has expired.
   const idempotency = createPostgresIdempotency({ db, clock: systemClock });
-  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
+  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, payments: payments.payments, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const mediaStorage = createMediaStorage(config.media);
   const media = createMediaService({
@@ -177,14 +185,14 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
     notFoundPage: platformNotFound(config.urls),
     telemetry: observe.telemetry,
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, payments.messages, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...payments.plugins, ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
@@ -196,6 +204,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   ];
   // Uploads arrive as raw bytes: the parser is in place before any route is.
   installMediaBody(server.app);
+  installNotificationBody(server.app);
   installAttachmentBody(server.app);
   installServiceUploadBody(server.app);
   for (const plugin of plugins) await server.register(plugin);

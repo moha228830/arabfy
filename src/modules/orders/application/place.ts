@@ -6,9 +6,10 @@
 // This file cleans what the shopper sent and runs the steps; the rules are the steps'.
 import { createHash } from 'node:crypto';
 import { AppError } from '../../../kernel/errors.ts';
-import { isPaymentMethod } from '../domain/payment-methods.ts';
+import { isPaymentMethod, paidOnline } from '../domain/payment-methods.ts';
 import type { PlacedOrder, Who } from '../domain/types.ts';
 import type { QuoteRequest } from './checkout.ts';
+import { canonical } from './canonical.ts';
 import { isUuid, type OrdersContext } from './context.ts';
 import { cleanAddress, cleanCustomer, mergeLines, requireChannel, requireIp, requireKey, requireLanguage } from './input.ts';
 import type { AddressInput, CustomerInput } from '../domain/types.ts';
@@ -32,16 +33,6 @@ export interface PlaceOrderInput {
 
 const SHOPPER: Who = { kind: 'shopper', id: 'checkout' };
 
-/** The same request, written one way: sorted keys, so the hash does not depend on how the caller built the object. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value).filter(([, v]) => v !== undefined).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
 function trackingToken(random: (size: number) => Uint8Array): string {
   return Buffer.from(random(16)).toString('base64url');
 }
@@ -54,6 +45,8 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
   const lines = mergeLines(input.request.lines);
   if (!isUuid(input.request.zoneId)) throw new AppError('invalid', 'orders.zone_invalid');
   if (!isPaymentMethod(input.request.paymentMethod)) throw new AppError('invalid', 'orders.payment_method_invalid');
+  // Money taken through a gateway makes its order only once it arrives: that is the payments module's hold (spec 18.3).
+  if (paidOnline(input.request.paymentMethod)) throw new AppError('invalid', 'orders.payment_method_invalid');
   const at = ctx.clock.now();
 
   return ctx.repository.inStore(input.storeId, { who: SHOPPER, at }, async (tx) => {

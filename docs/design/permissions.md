@@ -250,6 +250,7 @@
 | `POST /v1/admin/stores/:storeId/suspend` | مدير المنصة من لوحة المدير |
 | `POST /v1/invites/accept` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/invites/preview` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /v1/payments/:storeId/:method/notify` | أي أحد بلا جلسة |
 | `POST /v1/stores` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `PUT /api/projects/:id/launch` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `PUT /api/projects/:id/tier` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
