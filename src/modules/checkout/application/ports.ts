@@ -11,7 +11,7 @@ export interface VariantFacts {
   readonly variantId: string;
   readonly productId: string;
   readonly productHandle: string;
-  /** Active, with at least one variant: the product the storefront shows (spec 9.1). */
+  /** Can be bought: the product is active with a variant (spec 9.1), and this variant is neither archived nor switched off (spec 18.2). */
   readonly published: boolean;
   readonly titleAr: string;
   readonly titleEn: string;

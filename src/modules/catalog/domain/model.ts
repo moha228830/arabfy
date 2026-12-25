@@ -16,6 +16,16 @@ export interface OptionDef {
   readonly nameEn: string;
   readonly valuesAr: readonly string[];
   readonly valuesEn: readonly string[];
+  /**
+   * The id of each value, in the order of the values. A value sent with no id (or null) is a new one; one sent with the id
+   * it was read with is the same value, renamed or not (spec 18.2).
+   */
+  readonly valueIds?: readonly (string | null)[] | undefined;
+}
+
+/** An option as stored: every value has its id. */
+export interface ProductOption extends Omit<OptionDef, 'valueIds'> {
+  readonly valueIds: readonly string[];
 }
 
 export interface VariantView {
@@ -25,6 +35,10 @@ export interface VariantView {
   readonly titleEn: string;
   readonly optionValuesAr: readonly string[];
   readonly optionValuesEn: readonly string[];
+  /** The ids of the values this variant is the combination of: what names it, whatever the values are called. */
+  readonly optionValueIds: readonly string[];
+  /** Switched off by the merchant: not shown in the store and not sold, with its price and stock kept. */
+  readonly disabled: boolean;
   readonly priceMinor: string;
   readonly compareAtMinor: string | null;
   readonly sku: string | null;
@@ -57,7 +71,7 @@ export interface ProductView {
   readonly seoTitleEn: string;
   readonly seoDescriptionAr: string;
   readonly seoDescriptionEn: string;
-  readonly options: readonly OptionDef[];
+  readonly options: readonly ProductOption[];
   readonly variants: readonly VariantView[];
   /** In the order the storefront shows them. */
   readonly images: readonly ProductImage[];
@@ -81,12 +95,15 @@ export interface ProductSummary {
   readonly createdAt: Date;
 }
 
-/** A page of the product list: the count of every product the filter matches, whatever the page holds. */
+/**
+ * A page of the product list: the count of every product the filter matches, whatever the page holds, and the cursor
+ * of the page after it (null at the end). The cursor is opaque: it is passed back as `after`.
+ */
 export interface ProductPage {
   readonly items: readonly ProductSummary[];
   readonly total: number;
   readonly limit: number;
-  readonly offset: number;
+  readonly next: string | null;
 }
 
 export type HandleResolution =
@@ -114,6 +131,8 @@ export interface LocationView {
 
 export interface StockLevel {
   readonly locationId: string;
+  /** Raised by every change of this count: what a panel sends back so a change made since is not overwritten. */
+  readonly version: number;
   readonly available: number;
   readonly lowThreshold: number;
 }

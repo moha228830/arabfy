@@ -74,7 +74,7 @@ export function createPostgresExport(db: Pick<Database, 'withStore'>): ExportRep
                    (SELECT currency FROM current_store()) AS currency,
                    v.price_amount::text AS price, v.compare_at_amount::text AS compare_at, v.available, p.created_at
               FROM catalog_products p
-              LEFT JOIN catalog_variants v ON v.store_id = p.store_id AND v.product_id = p.id
+              LEFT JOIN catalog_variants v ON v.store_id = p.store_id AND v.product_id = p.id AND v.archived_at IS NULL
              WHERE p.store_id = ${storeId}
              ORDER BY p.created_at, p.id, v.position, v.id`.execute(tx);
           return r.rows.map((x): Cell[] => [x.handle, x.status, x.title_ar, x.title_en, x.variant_ar, x.variant_en, x.sku, x.currency, amount(x.price, x.currency), amount(x.compare_at, x.currency), x.available, x.created_at]);

@@ -194,8 +194,9 @@ async function write(ctx: CatalogContext, tx: CatalogTransaction, who: Who, grou
     return;
   }
   const several = group.rows.length > 1;
+  const valueIds = group.rows.map(() => ctx.newId());
   if (several) {
-    await tx.replaceOptions(id, [{ nameAr: 'الخيار', nameEn: 'Option', valuesAr: group.rows.map((r) => r.variantAr), valuesEn: group.rows.map((r) => r.variantEn) }]);
+    await tx.replaceOptions(id, [{ nameAr: 'الخيار', nameEn: 'Option', valuesAr: group.rows.map((r) => r.variantAr), valuesEn: group.rows.map((r) => r.variantEn), valueIds }], at);
   }
   const variants = group.rows.map((row, position) => ({
     id: ctx.newId(),
@@ -204,6 +205,7 @@ async function write(ctx: CatalogContext, tx: CatalogTransaction, who: Who, grou
     titleEn: several ? row.variantEn : '',
     optionValuesAr: several ? [row.variantAr] : [],
     optionValuesEn: several ? [row.variantEn] : [],
+    optionValueIds: several ? [valueIds[position] ?? ''] : [],
     priceMinor: priceOf(row.price, currency),
     compareAtMinor: row.compareAt === undefined ? null : priceOf(row.compareAt, currency),
   }));

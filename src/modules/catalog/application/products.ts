@@ -5,6 +5,7 @@ import { markerOf, requireOwnDraft, type Actor } from '../../../kernel/actor.ts'
 import { AppError } from '../../../kernel/errors.ts';
 import type { HandleResolution, ProductPage, ProductStatus, ProductView } from '../domain/model.ts';
 import { isProductStatus } from '../domain/model.ts';
+import { decodeCursor, encodeCursor } from '../domain/cursor.ts';
 import { requireHandle, requireLength, requireTitles, slugOf } from '../domain/text.ts';
 import { combinationKey, combinationsOf } from '../domain/variants.ts';
 import { announceProduct, asActor, productOf, type CatalogContext } from './context.ts';
@@ -113,7 +114,7 @@ async function moveStatus(ctx: CatalogContext, actor: Actor | undefined, product
 export function assertSellable(product: ProductView): void {
   if (product.variants.length === 0) throw new AppError('conflict', 'catalog.product_needs_variant');
   const wanted = new Set(combinationsOf(product.options).map((c) => c.key));
-  const have = new Set(product.variants.map((v) => combinationKey(v.optionValuesAr, v.optionValuesEn)));
+  const have = new Set(product.variants.map((v) => combinationKey(v.optionValueIds)));
   if (wanted.size !== have.size || [...wanted].some((key) => !have.has(key))) throw new AppError('conflict', 'catalog.variants_stale');
 }
 
@@ -141,7 +142,8 @@ export function getProduct(ctx: CatalogContext, actor: Actor | undefined, produc
 export interface ListProductsInput {
   readonly status?: string | undefined;
   readonly limit?: number | undefined;
-  readonly offset?: number | undefined;
+  /** The `next` of the page before: the list continues after it. */
+  readonly after?: string | undefined;
 }
 
 const DEFAULT_LIMIT = 50;
@@ -151,10 +153,10 @@ export async function listProducts(ctx: CatalogContext, actor: Actor | undefined
   if (input.status !== undefined && !isProductStatus(input.status)) throw new AppError('invalid', 'catalog.status_invalid');
   const status = input.status;
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
-  const offset = Math.max(Math.trunc(input.offset ?? 0), 0);
+  const after = input.after === undefined ? undefined : decodeCursor(input.after);
   return asActor(ctx, actor, 'read_products', async (tx) => {
-    const page = await tx.products({ ...(status === undefined ? {} : { status }), limit, offset });
-    return { items: page.items, total: page.total, limit, offset };
+    const page = await tx.products({ ...(status === undefined ? {} : { status }), limit, ...(after === undefined ? {} : { after }) });
+    return { items: page.items, total: page.total, limit, next: page.next === null ? null : encodeCursor(page.next) };
   });
 }
 

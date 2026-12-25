@@ -8,12 +8,13 @@ import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
 import type { CatalogService } from '../application/service.ts';
 
 /** What the stock routes use of the catalog module. */
-export type StockApi = Pick<CatalogService, 'listLocations' | 'getStock' | 'setStock' | 'untrackStock' | 'reserveStock' | 'releaseStock'>;
+export type StockApi = Pick<CatalogService, 'listLocations' | 'getStock' | 'setStock' | 'adjustStock' | 'untrackStock' | 'reserveStock' | 'releaseStock'>;
 
 const ID = z.string().max(64);
 const VARIANT_PARAMS = z.object({ variantId: ID });
 const ORDER_PARAMS = z.object({ orderId: ID });
 const LEVEL = z.strictObject({ locationId: ID.optional(), available: z.number(), lowThreshold: z.number().optional() });
+const ADJUST = z.strictObject({ locationId: ID.optional(), delta: z.number(), expectedVersion: z.number() });
 const RESERVE = z.strictObject({
   orderId: ID,
   locationId: ID.optional(),
@@ -37,6 +38,12 @@ export function stockRoutes({ catalog }: { readonly catalog: StockApi }): RouteP
         ...(locationId === undefined ? {} : { locationId }),
         ...(lowThreshold === undefined ? {} : { lowThreshold }),
       });
+    });
+    // The panel's way to change a count it has already read: the difference, and the version it saw (409 when it is old).
+    routes.post(`${BASE}/variants/:variantId/levels/adjust`, WRITE, ({ actor, request }) => {
+      const { variantId } = parseInput(VARIANT_PARAMS, request.params);
+      const { locationId, delta, expectedVersion } = parseInput(ADJUST, request.body);
+      return catalog.adjustStock(actor, { variantId, delta, expectedVersion, ...(locationId === undefined ? {} : { locationId }) });
     });
     routes.delete(`${BASE}/variants/:variantId/levels`, WRITE, ({ actor, request }) => catalog.untrackStock(actor, parseInput(VARIANT_PARAMS, request.params).variantId));
 

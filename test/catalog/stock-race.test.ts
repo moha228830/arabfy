@@ -154,3 +154,58 @@ describe('inventory.low', () => {
     expect(event.rows[0]?.payload).toMatchObject({ variantId, available: 2, threshold: 2, locationId: await defaultLocationId(rig, shop) });
   });
 });
+
+async function seen(variantId: string): Promise<{ version: number; available: number }> {
+  const level = (await rig.catalog.getStock(shop.owner, variantId)).levels[0];
+  if (level === undefined) throw new Error('no level');
+  return { version: level.version, available: level.available };
+}
+
+describe('CAT-10: adjusting by a difference and the version the panel saw', () => {
+  it('refuses a stale version with 409 and keeps the sale that happened in between', async () => {
+    const variantId = await variantWithStock(50);
+    const opened = await seen(variantId);
+    await rig.catalog.reserveStock(shop.owner, { orderId: randomUUID(), lines: [{ variantId, quantity: 1 }] });
+
+    const attempt = rig.catalog.adjustStock(shop.owner, { variantId, delta: 5, expectedVersion: opened.version });
+    await expect(attempt).rejects.toMatchObject({ kind: 'conflict', code: 'catalog.stock_stale' });
+    expect(await levelOf(rig, variantId)).toBe(49);
+  });
+
+  it('adds a difference to a current version: the sale and the delivery both count', async () => {
+    const variantId = await variantWithStock(50);
+    const opened = await seen(variantId);
+    await rig.catalog.reserveStock(shop.owner, { orderId: randomUUID(), lines: [{ variantId, quantity: 1 }] });
+    const reloaded = await seen(variantId);
+    expect(reloaded.available).toBe(49);
+
+    const view = await rig.catalog.adjustStock(shop.owner, { variantId, delta: 5, expectedVersion: reloaded.version });
+    expect(view.total).toBe(54);
+    expect(await levelOf(rig, variantId)).toBe(54);
+    expect(opened.version).toBeLessThan(reloaded.version);
+    const moves = await rig.stores.td.admin.query<{ reason: string; delta: number }>("SELECT reason, delta FROM inventory_movements WHERE variant_id = $1 AND reason = 'adjust'", [variantId]);
+    expect(moves.rows).toEqual([{ reason: 'adjust', delta: 5 }]);
+  });
+
+  it('lets only one of two panels that saw the same version win', async () => {
+    const variantId = await variantWithStock(10);
+    const { version } = await seen(variantId);
+    const results = await Promise.allSettled([
+      rig.catalog.adjustStock(shop.owner, { variantId, delta: 3, expectedVersion: version }),
+      rig.catalog.adjustStock(shop.owner, { variantId, delta: 3, expectedVersion: version }),
+    ]);
+    expect(results.map((r) => r.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect(await levelOf(rig, variantId)).toBe(13);
+  });
+
+  it('never takes the count below zero, and refuses a variant with no count yet', async () => {
+    const variantId = await variantWithStock(2);
+    const { version } = await seen(variantId);
+    await expect(rig.catalog.adjustStock(shop.owner, { variantId, delta: -3, expectedVersion: version })).rejects.toMatchObject({ code: 'catalog.stock_invalid' });
+    expect(await levelOf(rig, variantId)).toBe(2);
+
+    const product = await productWithVariants(rig, shop, [{ nameEn: 'Size', valuesEn: ['Fresh'] }]);
+    const fresh = product.variants[0]?.id ?? '';
+    await expect(rig.catalog.adjustStock(shop.owner, { variantId: fresh, delta: 1, expectedVersion: 1 })).rejects.toMatchObject({ code: 'catalog.stock_stale' });
+  });
+});

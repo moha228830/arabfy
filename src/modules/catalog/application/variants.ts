@@ -4,18 +4,23 @@
 import { requireOwnDraft, type Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { OptionDef, ProductView } from '../domain/model.ts';
-import { combinationKey, combinationsOf, MAX_VARIANTS, parsePriceMinor, requireSku, validateOptions, variantCountOf } from '../domain/variants.ts';
+import { combinationKey, combinationsOf, MAX_VARIANTS, parsePriceMinor, requireSku, resolveValueIds, validateOptions, variantCountOf } from '../domain/variants.ts';
 import { requireLength } from '../domain/text.ts';
 import { announceProduct, asActor, productOf, type CatalogContext } from './context.ts';
 import type { VariantPatch } from './ports.ts';
 
-/** Replaces the options. Variants are not touched: generating them is the next step, and publishing waits for it. */
+/**
+ * Replaces the options. A value sent with its id stays the same value, whatever it is now called; one with none is
+ * new unless it is named like a value the option already had. Variants are not touched: generating them is the next
+ * step, and publishing waits for it.
+ */
 export async function setOptions(ctx: CatalogContext, actor: Actor | undefined, productId: string, options: readonly OptionDef[]): Promise<ProductView> {
   const valid = validateOptions(options);
   const at = ctx.clock.now();
   return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
-    requireOwnDraft(by, await productOf(tx, productId));
-    await tx.replaceOptions(productId, valid);
+    const current = await productOf(tx, productId);
+    requireOwnDraft(by, current);
+    await tx.replaceOptions(productId, resolveValueIds(current.options, valid, ctx.newId), at);
     await tx.updateProduct(productId, {}, at);
     const updated = await productOf(tx, productId);
     await announceProduct(tx, updated, 'updated');
@@ -32,7 +37,7 @@ export interface GenerateInput {
 /**
  * Makes the variants the options call for. A combination that already has a
  * variant keeps it (its price, SKU, stock); one that is no longer wanted is
- * deleted; the rest are created at the given price.
+ * deleted, or archived when an order names it; the rest are created at the given price.
  */
 export async function generateVariants(ctx: CatalogContext, actor: Actor | undefined, productId: string, input: GenerateInput): Promise<ProductView> {
   const at = ctx.clock.now();
@@ -46,16 +51,16 @@ export async function generateVariants(ctx: CatalogContext, actor: Actor | undef
     if (count > MAX_VARIANTS) throw new AppError('invalid', 'catalog.variant_cap', { details: { count, max: MAX_VARIANTS } });
 
     const wanted = combinationsOf(product.options);
-    const have = new Map(product.variants.map((v) => [combinationKey(v.optionValuesAr, v.optionValuesEn), v]));
+    const have = new Map(product.variants.map((v) => [combinationKey(v.optionValueIds), v]));
     const keys = new Set(wanted.map((c) => c.key));
-    await tx.deleteVariants(product.variants.filter((v) => !keys.has(combinationKey(v.optionValuesAr, v.optionValuesEn))).map((v) => v.id));
+    await tx.retireVariants(product.variants.filter((v) => !keys.has(combinationKey(v.optionValueIds))).map((v) => v.id), at);
     await tx.positionVariants(wanted.flatMap((c, position) => {
       const kept = have.get(c.key);
       return kept === undefined ? [] : [{ id: kept.id, position }];
     }));
     await tx.insertVariants(productId, wanted.flatMap((c, position) => (have.has(c.key)
       ? []
-      : [{ id: ctx.newId(), position, titleAr: c.titleAr, titleEn: c.titleEn, optionValuesAr: c.valuesAr, optionValuesEn: c.valuesEn, priceMinor: price, compareAtMinor: compareAt }])));
+      : [{ id: ctx.newId(), position, titleAr: c.titleAr, titleEn: c.titleEn, optionValuesAr: c.valuesAr, optionValuesEn: c.valuesEn, optionValueIds: c.valueIds, priceMinor: price, compareAtMinor: compareAt }])));
 
     await tx.updateProduct(productId, {}, at);
     const updated = await productOf(tx, productId);
@@ -72,6 +77,8 @@ export interface VariantInput {
   readonly sku?: string | null | undefined;
   readonly titleAr?: string | undefined;
   readonly titleEn?: string | undefined;
+  /** Switches the combination off (or on): off, it is not in the store and cannot be bought. */
+  readonly disabled?: boolean | undefined;
 }
 
 export async function updateVariant(ctx: CatalogContext, actor: Actor | undefined, productId: string, variantId: string, input: VariantInput): Promise<ProductView> {
@@ -87,6 +94,7 @@ export async function updateVariant(ctx: CatalogContext, actor: Actor | undefine
       ...(input.sku === undefined ? {} : { sku: input.sku === null ? null : requireSku(input.sku) }),
       ...(input.titleAr === undefined ? {} : { titleAr: requireLength(input.titleAr, 200) }),
       ...(input.titleEn === undefined ? {} : { titleEn: requireLength(input.titleEn, 200) }),
+      ...(input.disabled === undefined ? {} : { disabled: input.disabled }),
     };
     await tx.updateVariant(variantId, patch);
     await tx.updateProduct(productId, {}, at);

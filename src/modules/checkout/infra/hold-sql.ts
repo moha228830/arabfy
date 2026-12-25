@@ -21,7 +21,7 @@ export function holdMethods(tx: Tx, storeId: string): HoldData {
     async variants(ids) {
       if (ids.length === 0) return [];
       const r = await sql<VariantRow>`
-        SELECT v.id, v.product_id, p.handle, p.published, p.title_ar, p.title_en,
+        SELECT v.id, v.product_id, p.handle, (p.published AND v.archived_at IS NULL AND NOT v.disabled) AS published, p.title_ar, p.title_en,
                v.title_ar AS variant_title_ar, v.title_en AS variant_title_en, v.sku,
                v.price_amount::text AS price_amount, v.available,
                (SELECT i.src FROM catalog_product_images i

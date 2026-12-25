@@ -11,6 +11,7 @@ import { collectionMethods } from './collections-sql.ts';
 import { draftMethods } from './drafts-sql.ts';
 import { translate } from './errors.ts';
 import { imageMethods } from './images-sql.ts';
+import { optionMethods } from './options-sql.ts';
 import { productMethods } from './products-sql.ts';
 import { stockMethods } from './stock-sql.ts';
 
@@ -24,6 +25,7 @@ export function createPostgresCatalog(db: Database, clock: Clock = systemClock):
             ...collectionMethods(tx, storeId),
             ...draftMethods(tx, storeId),
             ...imageMethods(tx, storeId),
+            ...optionMethods(tx, storeId),
             ...stockMethods(tx, storeId),
             async announce(event) {
               await appendEvent(tx, event, clock);

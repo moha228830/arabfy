@@ -135,3 +135,35 @@ export async function viewRows<T extends Record<string, unknown>>(rig: CatalogRi
     client.release();
   }
 }
+
+/** An order of the shop with one line for the variant: what makes a variant one that has been sold. */
+export async function orderFor(rig: CatalogRig, shop: Shop, productId: string, variantId: string): Promise<string> {
+  const orderId = randomUUID();
+  const admin = await rig.stores.td.admin.connect();
+  try {
+    await admin.query('BEGIN');
+    await admin.query("SELECT set_config('app.order_actor_kind', 'staff', true), set_config('app.order_actor_id', 'test', true), set_config('app.store_id', $1, true)", [shop.storeId]);
+    const counter = await admin.query<{ last_number: string }>(
+      'INSERT INTO order_counters (store_id, last_number) VALUES ($1, 1001) ON CONFLICT (store_id) DO UPDATE SET last_number = order_counters.last_number + 1 RETURNING last_number',
+      [shop.storeId],
+    );
+    await admin.query(
+      `INSERT INTO orders (store_id, id, number, channel, status, fulfilment_status, payment_status, payment_method, currency, subtotal_minor, discount_minor, delivery_minor,
+                           cod_fee_minor, total_minor, phone, contact_name, language, placed_ip, tracking_token, confirm_deadline, created_at, updated_at)
+       VALUES ($1, $2, $3, 'online_store', 'pending_confirmation', 'unfulfilled', 'pending', 'cod', 'SAR', 100, 0, 0, 0, 100, '+966500000000', 'Buyer', 'en', '1.1.1.1', $4, now() + interval '1 day', now(), now())`,
+      [shop.storeId, orderId, counter.rows[0]?.last_number, `t-${orderId}`],
+    );
+    await admin.query(
+      `INSERT INTO order_lines (store_id, id, order_id, position, variant_id, product_id, quantity, unit_price_minor, line_total_minor, title_ar, title_en, variant_title_ar, variant_title_en)
+       VALUES ($1, $2, $3, 0, $4, $5, 1, 100, 100, 'x', 'x', 'x', 'x')`,
+      [shop.storeId, randomUUID(), orderId, variantId, productId],
+    );
+    await admin.query('COMMIT');
+  } catch (error) {
+    await admin.query('ROLLBACK');
+    throw error;
+  } finally {
+    admin.release();
+  }
+  return orderId;
+}

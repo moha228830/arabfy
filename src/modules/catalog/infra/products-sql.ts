@@ -4,7 +4,8 @@
 import { sql, type RawBuilder } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
-import type { OptionDef, ProductView } from '../domain/model.ts';
+import type { ProductView } from '../domain/model.ts';
+import type { Cursor } from '../domain/cursor.ts';
 import { isUuid } from '../domain/stock.ts';
 import type { CatalogTransaction, HandleLookup, ProductFilter, ProductPatch, VariantPatch } from '../application/ports.ts';
 import { toCurrency, toProduct, toSummary, type ImageRow, type OptionRow, type ProductRow, type SummaryRow, type VariantRow } from './rows.ts';
@@ -23,11 +24,9 @@ type ProductMethods = Pick<
   | 'lookupHandle'
   | 'insertProduct'
   | 'updateProduct'
-  | 'replaceOptions'
   | 'insertVariants'
   | 'positionVariants'
   | 'updateVariant'
-  | 'deleteVariants'
 >;
 
 const PRODUCT_COLUMNS = sql`id, handle, status, title_ar, title_en, description_ar, description_en,
@@ -55,6 +54,7 @@ function variantClauses(patch: VariantPatch): RawBuilder<unknown>[] {
   if (patch.priceMinor !== undefined) set.push(sql`price_amount = ${patch.priceMinor.toString()}::bigint`);
   if (patch.compareAtMinor !== undefined) set.push(sql`compare_at_amount = ${patch.compareAtMinor === null ? null : patch.compareAtMinor.toString()}::bigint`);
   if (patch.sku !== undefined) set.push(sql`sku = ${patch.sku}`);
+  if (patch.disabled !== undefined) set.push(sql`disabled = ${patch.disabled}`);
   return set;
 }
 
@@ -77,11 +77,15 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
       const row = found.rows[0];
       if (row === undefined) return undefined;
       const options = await sql<OptionRow>`
-        SELECT name_ar, name_en, values_ar, values_en FROM catalog_product_options
-        WHERE store_id = ${storeId} AND product_id = ${id} ORDER BY position`.execute(tx);
+        SELECT o.name_ar, o.name_en, o.values_ar, o.values_en,
+               ARRAY(SELECT ov.id FROM catalog_option_values ov
+                      WHERE ov.store_id = o.store_id AND ov.product_id = o.product_id AND ov.option_position = o.position AND ov.archived_at IS NULL
+                      ORDER BY ov.position) AS value_ids
+          FROM catalog_product_options o
+         WHERE o.store_id = ${storeId} AND o.product_id = ${id} ORDER BY o.position`.execute(tx);
       const variants = await sql<VariantRow>`
-        SELECT id, position, title_ar, title_en, option_values_ar, option_values_en, price_amount, compare_at_amount, sku, available
-        FROM catalog_variants WHERE store_id = ${storeId} AND product_id = ${id} ORDER BY position, id`.execute(tx);
+        SELECT id, position, title_ar, title_en, option_values_ar, option_values_en, option_value_ids, disabled, price_amount, compare_at_amount, sku, available
+        FROM catalog_variants WHERE store_id = ${storeId} AND product_id = ${id} AND archived_at IS NULL ORDER BY position, id`.execute(tx);
       const images = await sql<ImageRow>`
         SELECT id, media_id, position, src, alt_ar, alt_en, width, height
         FROM catalog_product_images WHERE store_id = ${storeId} AND product_id = ${id} ORDER BY position, id`.execute(tx);
@@ -90,12 +94,19 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
 
     async products(filter: ProductFilter) {
       const where = sql`store_id = ${storeId} ${filter.status === undefined ? sql`` : sql`AND status = ${filter.status}`}`;
+      const after = filter.after === undefined ? sql`` : sql`AND (created_at, id) < (${filter.after.at}::timestamptz, ${filter.after.id}::uuid)`;
+      // One row more than the page: its presence is what says there is a next page.
       const rows = await sql<SummaryRow>`
-        SELECT id, handle, status, title_ar, title_en, variant_count, version, created_at FROM catalog_products
-        WHERE ${where}
-        ORDER BY created_at DESC, id DESC LIMIT ${filter.limit} OFFSET ${filter.offset}`.execute(tx);
+        SELECT id, handle, status, title_ar, title_en, variant_count, version, created_at,
+               to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+          FROM catalog_products
+         WHERE ${where} ${after}
+         ORDER BY created_at DESC, id DESC LIMIT ${filter.limit + 1}`.execute(tx);
       const counted = await sql<{ n: number }>`SELECT count(*)::int AS n FROM catalog_products WHERE ${where}`.execute(tx);
-      return { items: rows.rows.map(toSummary), total: counted.rows[0]?.n ?? 0 };
+      const page = rows.rows.slice(0, filter.limit);
+      const last = page.at(-1);
+      const next: Cursor | null = rows.rows.length > filter.limit && last !== undefined ? { at: last.cursor_at, id: last.id } : null;
+      return { items: page.map(toSummary), total: counted.rows[0]?.n ?? 0, next };
     },
 
     async handleInUse(handle) {
@@ -160,18 +171,6 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
       return r.rows[0]?.version ?? 0;
     },
 
-    async replaceOptions(productId, options: readonly OptionDef[]) {
-      await sql`DELETE FROM catalog_product_options WHERE store_id = ${storeId} AND product_id = ${productId}`.execute(tx);
-      for (const [position, option] of options.entries()) {
-        await sql`
-          INSERT INTO catalog_product_options (store_id, product_id, position, name_ar, name_en, values_ar, values_en)
-          VALUES (${storeId}, ${productId}, ${position}, ${option.nameAr}, ${option.nameEn}, ${[...option.valuesAr]}::text[], ${[...option.valuesEn]}::text[])`.execute(tx);
-      }
-      await sql`
-        UPDATE catalog_products SET option_names_ar = ${options.map((o) => o.nameAr)}::text[], option_names_en = ${options.map((o) => o.nameEn)}::text[]
-        WHERE store_id = ${storeId} AND id = ${productId}`.execute(tx);
-    },
-
     async insertVariants(productId, variants) {
       if (variants.length === 0) return;
       const wire = JSON.stringify(variants.map((v) => ({
@@ -181,13 +180,15 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
         titleEn: v.titleEn,
         valuesAr: v.optionValuesAr,
         valuesEn: v.optionValuesEn,
+        valueIds: v.optionValueIds,
         price: v.priceMinor.toString(),
         compareAt: v.compareAtMinor === null ? null : v.compareAtMinor.toString(),
       })));
       await sql`
-        INSERT INTO catalog_variants (store_id, id, product_id, position, title_ar, title_en, option_values_ar, option_values_en, price_amount, compare_at_amount)
+        INSERT INTO catalog_variants (store_id, id, product_id, position, title_ar, title_en, option_values_ar, option_values_en, option_value_ids, price_amount, compare_at_amount)
         SELECT ${storeId}, (t.v->>'id')::uuid, ${productId}, (t.v->>'position')::integer, t.v->>'titleAr', t.v->>'titleEn',
                ARRAY(SELECT jsonb_array_elements_text(t.v->'valuesAr')), ARRAY(SELECT jsonb_array_elements_text(t.v->'valuesEn')),
+               ARRAY(SELECT jsonb_array_elements_text(t.v->'valueIds')::uuid),
                (t.v->>'price')::bigint, (t.v->>'compareAt')::bigint
         FROM jsonb_array_elements(${wire}::jsonb) WITH ORDINALITY AS t (v, n)
         ORDER BY t.n`.execute(tx);
@@ -205,11 +206,6 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
       const set = variantClauses(patch);
       if (set.length === 0) return;
       await sql`UPDATE catalog_variants SET ${sql.join(set)} WHERE store_id = ${storeId} AND id = ${variantId}`.execute(tx);
-    },
-
-    async deleteVariants(variantIds) {
-      if (variantIds.length === 0) return;
-      await sql`DELETE FROM catalog_variants WHERE store_id = ${storeId} AND id = ANY(${[...variantIds]}::uuid[])`.execute(tx);
     },
   };
 }

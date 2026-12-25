@@ -1,12 +1,13 @@
 // What the use cases need from storage. The Postgres implementation is in
 // infra/ and is built in the composition root; the use cases see only this.
 // Every method runs inside the one transaction `inStore` opened for one store.
+import type { Cursor } from '../domain/cursor.ts';
 import type { NewEvent } from '../../../kernel/events/envelope.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type {
   CollectionView,
   LocationView,
-  OptionDef,
+  ProductOption,
   ProductStatus,
   ProductSummary,
   ProductView,
@@ -47,7 +48,8 @@ export interface ProductPatch {
 export interface ProductFilter {
   readonly status?: ProductStatus;
   readonly limit: number;
-  readonly offset: number;
+  /** The rows after this place in the list (newest first); the first page when left out. */
+  readonly after?: Cursor;
 }
 
 export interface NewVariant {
@@ -57,6 +59,7 @@ export interface NewVariant {
   readonly titleEn: string;
   readonly optionValuesAr: readonly string[];
   readonly optionValuesEn: readonly string[];
+  readonly optionValueIds: readonly string[];
   readonly priceMinor: bigint;
   readonly compareAtMinor: bigint | null;
 }
@@ -67,6 +70,7 @@ export interface VariantPatch {
   readonly priceMinor?: bigint;
   readonly compareAtMinor?: bigint | null;
   readonly sku?: string | null;
+  readonly disabled?: boolean;
 }
 
 export type HandleLookup =
@@ -149,8 +153,8 @@ export interface CatalogTransaction {
   currency(): Promise<CurrencyCode>;
 
   product(id: string): Promise<ProductView | undefined>;
-  /** One page, and how many products the filter matches in all. */
-  products(filter: ProductFilter): Promise<{ readonly items: readonly ProductSummary[]; readonly total: number }>;
+  /** One page, how many products the filter matches in all, and where the page after it starts (null at the end). */
+  products(filter: ProductFilter): Promise<{ readonly items: readonly ProductSummary[]; readonly total: number; readonly next: Cursor | null }>;
   handleInUse(handle: string): Promise<boolean>;
   /** Which of these handles a product of the store already has (the import's check, one query for the file). */
   handlesInUse(handles: readonly string[]): Promise<ReadonlySet<string>>;
@@ -166,12 +170,19 @@ export interface CatalogTransaction {
   insertProduct(product: NewProduct): Promise<void>;
   /** Applies the patch, raises the version by one, returns the new version. */
   updateProduct(id: string, patch: ProductPatch, at: Date): Promise<number>;
-  replaceOptions(productId: string, options: readonly OptionDef[]): Promise<void>;
+  /**
+   * Writes the options and the id of each value. A value the product had and no longer has is deleted, or kept archived
+   * when a variant that was sold names it. Variants that name a renamed value read its new name.
+   */
+  replaceOptions(productId: string, options: readonly ProductOption[], at: Date): Promise<void>;
   insertVariants(productId: string, variants: readonly NewVariant[]): Promise<void>;
   /** Moves kept variants to their place in the new order. */
   positionVariants(positions: readonly { readonly id: string; readonly position: number }[]): Promise<void>;
   updateVariant(variantId: string, patch: VariantPatch): Promise<void>;
-  deleteVariants(variantIds: readonly string[]): Promise<void>;
+  /** A variant that an order names is archived (kept, off sale); any other is deleted with its stock. */
+  retireVariants(variantIds: readonly string[], at: Date): Promise<void>;
+  /** Whether any order names a variant of the product. */
+  productHasOrders(productId: string): Promise<boolean>;
 
   insertImage(productId: string, image: NewImage): Promise<void>;
   updateImage(imageId: string, patch: ImagePatch): Promise<void>;
@@ -193,6 +204,8 @@ export interface CatalogTransaction {
   variantExists(variantId: string): Promise<boolean>;
   levels(variantId: string): Promise<readonly StockLevel[]>;
   setStock(input: { variantId: string; locationId: string | undefined; available: number; lowThreshold: number | undefined; who: Who; at: Date }): Promise<LevelChange>;
+  /** Adds `delta` to the count if the level is still at `expectedVersion`; refuses with catalog.stock_stale when it is not. */
+  adjustStock(input: { variantId: string; locationId: string | undefined; delta: number; expectedVersion: number; who: Who; at: Date }): Promise<LevelChange>;
   untrackStock(variantId: string, who: Who, at: Date): Promise<void>;
   reserve(input: { orderId: string; locationId: string | undefined; variantIds: readonly string[]; quantities: readonly number[]; who: Who; at: Date }): Promise<readonly ReservedLine[]>;
   release(input: { orderId: string; who: Who; at: Date }): Promise<readonly ReleasedLine[]>;
