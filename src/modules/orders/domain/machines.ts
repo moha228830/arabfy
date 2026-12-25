@@ -116,14 +116,14 @@ export const TRANSITIONS: readonly Transition[] = [
   row({ action: 'deliver', fromStatus: CONFIRMED, fromFulfilment: ['out_for_delivery'], fromPayment: LIVE_PAYMENT, toFulfilment: 'delivered' }),
   row({ action: 'fail', fromStatus: CONFIRMED, fromFulfilment: ['out_for_delivery'], fromPayment: LIVE_PAYMENT, toFulfilment: 'delivery_failed' }),
   row({ action: 'retry', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: LIVE_PAYMENT, attemptsBelow: MAX_DELIVERY_ATTEMPTS, toFulfilment: 'out_for_delivery', attemptsDelta: 1 }),
-  row({ action: 'back', variant: 'void', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['pending'], toFulfilment: 'returned_to_merchant', stock: 'release' }),
-  row({ action: 'back', variant: 'refund', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['collected'], toFulfilment: 'returned_to_merchant', refund: 'required', stock: 'release' }),
+  row({ action: 'back', variant: 'void', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['pending'], toFulfilment: 'returned_to_merchant', stock: 'release', coupon: true }),
+  row({ action: 'back', variant: 'refund', fromStatus: CONFIRMED, fromFulfilment: ['delivery_failed'], fromPayment: ['collected'], toFulfilment: 'returned_to_merchant', refund: 'required', stock: 'release', coupon: true }),
   row({ action: 'collect', variant: 'manual', fromStatus: CONFIRMED, fromFulfilment: MOVING, fromPayment: ['pending'], methods: ['manual'], toPayment: 'collected' }),
   row({ action: 'collect', variant: 'cod', fromStatus: CONFIRMED, fromFulfilment: ['delivered'], fromPayment: ['pending'], methods: ['cod'], toPayment: 'collected' }),
   row({ action: 'fix_uncollect', fromStatus: ['confirmed', 'completed'], fromFulfilment: MOVING, fromPayment: ['collected'], notLate: true, toPayment: 'pending' }),
   row({ action: 'fix_undeliver', variant: 'manual', fromStatus: ['confirmed', 'completed'], fromFulfilment: ['delivered'], fromPayment: LIVE_PAYMENT, methods: ['manual'], notLate: true, toFulfilment: 'out_for_delivery' }),
   row({ action: 'fix_undeliver', variant: 'cod', fromStatus: ['confirmed', 'completed'], fromFulfilment: ['delivered'], fromPayment: ['pending'], methods: ['cod'], notLate: true, toFulfilment: 'out_for_delivery' }),
-  row({ action: 'return_after', fromStatus: ['completed'], fromFulfilment: ['delivered'], fromPayment: ['collected'], toStatus: 'returned', toPayment: 'refunded', refund: 'required', stock: 'optional' }),
+  row({ action: 'return_after', fromStatus: ['completed'], fromFulfilment: ['delivered'], fromPayment: ['collected'], toStatus: 'returned', toPayment: 'refunded', refund: 'required', stock: 'optional', coupon: true }),
 ];
 
 /** The derived rule (spec 10.3): the order status after an action is computed, never set by hand. */
