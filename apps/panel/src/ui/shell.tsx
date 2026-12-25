@@ -7,6 +7,7 @@ import { hashOf, type Route } from '../lib/router.ts';
 import { canOpen } from '../lib/access.ts';
 import { usePanel } from './context.tsx';
 import { EntryBanner } from './entry-banner.tsx';
+import { StoreLinks } from './store-links.tsx';
 import { MobileNav, type NavEntry } from './mobile-nav.tsx';
 
 const LANGUAGE_NAMES = { ar: 'العربية', en: 'English' } as const;
@@ -32,6 +33,9 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.notifications', route: (storeId) => ({ screen: 'notifications', storeId }), screens: ['notifications'], badge: true },
   { label: 'nav.customize', route: (storeId) => ({ screen: 'customize', storeId }), screens: ['customize'] },
   { label: 'nav.general', route: (storeId) => ({ screen: 'store-settings', storeId }), screens: ['store-settings'] },
+  { label: 'nav.discounts', route: (storeId) => ({ screen: 'discounts', storeId }), screens: ['discounts'] },
+  { label: 'nav.shipping', route: (storeId) => ({ screen: 'shipping', storeId }), screens: ['shipping'] },
+  { label: 'nav.payment', route: (storeId) => ({ screen: 'payment', storeId }), screens: ['payment'] },
   { label: 'nav.settings', route: (storeId) => ({ screen: 'sales-settings', storeId }), screens: ['sales-settings'] },
   { label: 'nav.policies', route: (storeId) => ({ screen: 'policies', storeId }), screens: ['policies'] },
   { label: 'nav.plan', route: (storeId) => ({ screen: 'plan', storeId }), screens: ['plan'] },
@@ -73,6 +77,7 @@ export function Shell({ route, store, email, toast, unread, children }: { readon
           <small>{tr('brand.panel')}</small>
         </a>
         <div className="spacer" />
+        {store === undefined ? null : <StoreLinks storeId={store.id} />}
         {email === undefined ? null : <span className="account">{tr('top.account', { email })}</span>}
         <button type="button" className="bordered" aria-label={tr('top.language')} lang={other} data-language-name onClick={() => setLang(other)}>
           {LANGUAGE_NAMES[other]}

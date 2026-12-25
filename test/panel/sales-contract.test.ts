@@ -183,11 +183,14 @@ describe('orders placed through the real use case and moved by the panel\'s acti
 describe('every read the order screens make', () => {
   it('lists with each filter the panel sends (and the ones the server offers), and reads one order everywhere', async () => {
     const all = await seen('list', api.orders.list(kit.storeId, {}));
-    expect(all.total).toBeGreaterThan(6);
-    const paged = await seen('list page', api.orders.list(kit.storeId, { limit: 2, offset: 2 }));
-    expect(paged).toMatchObject({ limit: 2, offset: 2 });
-    for (const status of ORDER_STATUSES) await seen(`status ${status}`, api.orders.list(kit.storeId, { status, limit: 50, offset: 0 }));
-    for (const paymentStatus of PAYMENT_STATUSES) await seen(`payment ${paymentStatus}`, api.orders.list(kit.storeId, { paymentStatus, limit: 50, offset: 0 }));
+    expect(all.items.length).toBeGreaterThan(6);
+    const paged = await seen('list page', api.orders.list(kit.storeId, { limit: 2 }));
+    expect(paged).toMatchObject({ limit: 2 });
+    expect(paged.next).toBeDefined();
+    const second = await seen('list after', api.orders.list(kit.storeId, { limit: 2, ...(paged.next === undefined ? {} : { after: paged.next }) }));
+    expect(second.items.map((o) => o.id)).not.toContain(paged.items[0]?.id);
+    for (const status of ORDER_STATUSES) await seen(`status ${status}`, api.orders.list(kit.storeId, { status, limit: 50 }));
+    for (const paymentStatus of PAYMENT_STATUSES) await seen(`payment ${paymentStatus}`, api.orders.list(kit.storeId, { paymentStatus, limit: 50 }));
     for (const fulfilmentStatus of FULFILMENT_STATUSES) await seen(`fulfilment ${fulfilmentStatus}`, api.orders.list(kit.storeId, { fulfilmentStatus }));
     await seen('overdue true', api.orders.list(kit.storeId, { overdue: true }));
     await seen('overdue false', api.orders.list(kit.storeId, { overdue: false }));

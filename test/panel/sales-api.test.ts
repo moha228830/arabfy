@@ -17,12 +17,12 @@ function setup() {
 }
 
 describe('order reads', () => {
-  it('lists with the filters the server knows, as a page by offset', async () => {
+  it('lists with the filters the server knows, as a page after a cursor', async () => {
     const { double, api } = setup();
-    double.answer(200, { items: [summary()], total: 61, limit: 50, offset: 50 });
-    const page = await api.orders.list(S, { status: 'confirmed', paymentStatus: 'pending', overdue: true, phone: '0500000001', limit: 50, offset: 50 });
-    expect(double.sent[0]).toMatchObject({ method: 'GET', url: `${SALES}/orders?status=confirmed&paymentStatus=pending&phone=0500000001&overdue=true&limit=50&offset=50` });
-    expect(page).toMatchObject({ total: 61, offset: 50 });
+    double.answer(200, { items: [summary()], next: 'cursor-3', limit: 50 });
+    const page = await api.orders.list(S, { status: 'confirmed', paymentStatus: 'pending', overdue: true, phone: '0500000001', name: 'سارة', after: 'cursor-2', limit: 50 });
+    expect(double.sent[0]).toMatchObject({ method: 'GET', url: `${SALES}/orders?status=confirmed&paymentStatus=pending&phone=0500000001&overdue=true&name=${encodeURIComponent('سارة')}&limit=50&after=cursor-2` });
+    expect(page).toMatchObject({ next: 'cursor-3', limit: 50 });
     expect(page.items[0]?.customerName).toBe('سارة العلي');
   });
 

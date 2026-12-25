@@ -29,6 +29,7 @@ import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
 import { ProductScreen } from './screens/product.tsx';
 import { ProductsScreen } from './screens/products.tsx';
 import { SalesSettingsScreen } from './screens/sales-settings.tsx';
+import { DiscountsScreen, PaymentScreen, ShippingScreen } from './screens/sales-screens.tsx';
 import { InviteScreen, InviteSignIn } from './screens/invite.tsx';
 import { StaffScreen } from './screens/staff.tsx';
 import { StoreSettingsScreen } from './screens/store-settings.tsx';
@@ -78,6 +79,12 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <OrderScreen key={route.orderId} orderId={route.orderId} />;
     case 'order-sheet':
       return <SheetScreen key={route.orderId} orderId={route.orderId} />;
+    case 'discounts':
+      return <DiscountsScreen />;
+    case 'shipping':
+      return <ShippingScreen />;
+    case 'payment':
+      return <PaymentScreen />;
     case 'sales-settings':
       return <SalesSettingsScreen />;
     case 'store-settings':

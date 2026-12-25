@@ -18,7 +18,7 @@ import { PanelContext, StoreContext } from '../../apps/panel/src/ui/context.tsx'
 import { fetchDouble } from './fetch-double.ts';
 import { detail, sheetOf, summary } from './sales-fixtures.ts';
 
-const STORE: StoreSummary = { id: 's1', name: 'متجر', subdomain: 'shop', status: 'active', starred: false, currency: 'SAR', locale: 'ar', role: 'owner', scopes: [], createdAt: '2030-01-01T00:00:00.000Z' };
+const STORE: StoreSummary = { id: 's1', name: 'متجر', subdomain: 'shop', status: 'active', starred: false, paused: false, currency: 'SAR', locale: 'ar', role: 'owner', scopes: [], createdAt: '2030-01-01T00:00:00.000Z' };
 const api = createApi(createHttp({ fetch: fetchDouble().fetch, token: () => 'tok', language: () => 'ar' }));
 
 function draw(node: ReactElement, lang: Lang = 'ar'): string {
@@ -33,9 +33,7 @@ describe('the list of orders', () => {
       summary(),
       summary({ id: 'o2', number: 1002, status: 'confirmed', fulfilmentStatus: 'delivery_failed', paymentStatus: 'collected', paymentMethod: 'manual', overdue: true, customerName: 'Omar' }),
     ],
-    total: 2,
     limit: 50,
-    offset: 0,
   });
 
   it('shows each order with the three machines, its server total and a link to it', () => {

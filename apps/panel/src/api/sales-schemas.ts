@@ -24,7 +24,8 @@ export const OrderSummary = z.object({
 });
 export type OrderSummary = z.infer<typeof OrderSummary>;
 
-export const OrderPage = z.object({ items: z.array(OrderSummary), total: z.number(), limit: z.number(), offset: z.number() });
+/** A page of the orders list: `next` is the cursor of the page after it, absent on the last. */
+export const OrderPage = z.object({ items: z.array(OrderSummary), next: z.string().optional(), limit: z.number() });
 export type OrderPage = z.infer<typeof OrderPage>;
 
 export const OrderLine = z.object({

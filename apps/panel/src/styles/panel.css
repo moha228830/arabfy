@@ -133,8 +133,9 @@ td input, td select { min-inline-size: 6rem; }
 @media (max-width: 40rem) {
   .field-pair { grid-template-columns: minmax(0, 1fr); }
   .account { display: none; }
-  .brand small { display: none; }
-  .topbar { padding-inline: var(--s3); gap: var(--s2); }
+  .brand small, .brand span:not(.brand-mark) { display: none; }
+  .topbar .btn { padding-inline: var(--s2); }
+  .topbar { padding-inline: var(--s3); gap: var(--s2); flex-wrap: wrap; }
   .card { padding: var(--s4); }
   main { padding-block-start: var(--s4); }
 }

@@ -40,6 +40,9 @@ export function needOf(screen: Screen): Need {
     case 'notifications':
       return 'read_orders';
     case 'sales-settings':
+    case 'discounts':
+    case 'shipping':
+    case 'payment':
     case 'store-settings':
     case 'policies':
     case 'plan':

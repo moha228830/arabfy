@@ -33,7 +33,7 @@ const calls: Call[] = [];
 /** What the in-test server holds; each test sets the part it needs. */
 const world = {
   orders: [summary(), summary({ id: 'o2', number: 1002, status: 'confirmed', fulfilmentStatus: 'delivery_failed', paymentStatus: 'collected', paymentMethod: 'manual', overdue: true })] as Record<string, unknown>[],
-  total: 2,
+  more: false,
   order: detail(),
   /** Set for one call: the status and body the next POST of an action gets back. */
   refuse: undefined as { readonly status: number; readonly body: unknown } | undefined,
@@ -55,7 +55,7 @@ async function serve(route: Route): Promise<void> {
   const body: unknown = raw === null ? undefined : JSON.parse(raw);
   calls.push({ method: request.method(), path, query: url.search, body });
   const verb = request.method();
-  if (path === '/sales/orders' && verb === 'GET') return json(route, 200, { items: world.orders, total: world.total, limit: 50, offset: Number(url.searchParams.get('offset') ?? '0') });
+  if (path === '/sales/orders' && verb === 'GET') return json(route, 200, { items: world.orders, ...(world.more && !url.searchParams.has('after') ? { next: 'cursor-2' } : {}), limit: 50 });
   if (path === '/sales/orders/to-collect') return json(route, 200, { currency: 'SAR', totalDueMinor: '30000', orders: [{ id: 'o1', number: 1001, customerName: 'سارة العلي', phone: '+966500000001', dueMinor: '15000', currency: 'SAR' }, { id: 'o3', number: 1003, customerName: 'منى', phone: '+966500000003', dueMinor: '15000', currency: 'SAR' }] });
   if (/^\/sales\/orders\/[^/]+$/u.test(path)) return json(route, 200, world.order);
   if (path.endsWith('/history')) return json(route, 200, HISTORY);
@@ -184,16 +184,16 @@ describe('the list of orders', () => {
     await expect.poll(() => lastCall('GET', '/sales/orders')?.query).toContain('overdue=true');
     await page.getByLabel(ar('orders.filter.phone')).fill('0500000001');
     await expect.poll(() => lastCall('GET', '/sales/orders')?.query).toContain('phone=0500000001');
-    expect(lastCall('GET', '/sales/orders')?.query).toContain('offset=0');
+    expect(lastCall('GET', '/sales/orders')?.query).not.toContain('after=');
   });
 
-  it('pages by the server’s total', async () => {
-    world.total = 120;
+  it('pages by the cursor the server hands back', async () => {
+    world.more = true;
     await open('orders');
     await page.getByRole('table', { name: ar('orders.table') }).locator('tbody tr').nth(1).waitFor();
     await page.getByRole('button', { name: ar('page.next') }).click();
-    await expect.poll(() => lastCall('GET', '/sales/orders')?.query).toContain('offset=50');
-    world.total = 2;
+    await expect.poll(() => lastCall('GET', '/sales/orders')?.query).toContain('after=cursor-2');
+    world.more = false;
   });
 
   it('shows the cash to collect, with the server’s total, in the second tab', async () => {
@@ -268,7 +268,7 @@ describe('one order', () => {
 describe('the settings', () => {
   it('warns that a store with no active delivery zone cannot take orders, until one is added', async () => {
     world.activeZones = 0;
-    await open('settings');
+    await open('shipping');
     await page.getByRole('heading', { name: ar('zones.title') }).waitFor();
     await page.getByText(ar('zones.none')).waitFor();
     await page.screenshot({ path: `${SHOTS}settings.ar.png`, fullPage: true });
@@ -286,7 +286,7 @@ describe('the settings', () => {
   });
 
   it('refuses a bad coupon in the form, and sends a good one in minor units', async () => {
-    await open('settings');
+    await open('discounts');
     const form = page.getByRole('form', { name: ar('coupons.new') });
     await form.getByLabel(ar('coupons.code')).fill('two words');
     await form.getByLabel(ar('coupons.percent')).fill('150');
@@ -305,7 +305,7 @@ describe('the settings', () => {
 
   it('shows «10%» for a percent coupon (the server keeps «10.0000») and the money for a fixed one, and edits the percent as 10', async () => {
     world.coupons = [{ ...COUPON, percent: '10.0000' }, { ...COUPON, id: 'c2', code: 'FIVE', kind: 'fixed', percent: null, amountMinor: '500' }];
-    await open('settings');
+    await open('discounts');
     const table = page.getByRole('table', { name: ar('coupons.table') });
     const ten = table.getByRole('row').filter({ hasText: 'WELCOME10' });
     await ten.waitFor();
@@ -323,7 +323,7 @@ describe('the settings', () => {
 
   it('asks for the end day as written text in the panel\'s own words, in both languages, not a picker in the browser\'s', async () => {
     for (const lang of ['ar', 'en'] as const) {
-      await open('settings', lang);
+      await open('discounts', lang);
       const form = page.getByRole('form', { name: t(lang, 'coupons.new') });
       const day = form.getByLabel(t(lang, 'coupons.expires'));
       expect(await day.getAttribute('type')).toBe('text');
@@ -363,7 +363,7 @@ describe('the settings', () => {
 });
 
 describe('both languages, both widths', () => {
-  const AREAS = ['orders', 'orders/to-collect', 'orders/o1', 'settings'];
+  const AREAS = ['orders', 'orders/to-collect', 'orders/o1', 'settings', 'discounts', 'shipping', 'payment'];
 
   it('draws every sales screen in English with no Arabic of the panel’s own, and no sideways scroll at 375 and 1280', async () => {
     world.order = detail({ phoneReturns: 1 });

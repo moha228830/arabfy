@@ -95,8 +95,14 @@ export interface OrderQuery {
   readonly overdue?: boolean;
   /** Only the orders still waiting for confirmation after the last reminder. */
   readonly lateConfirm?: boolean;
+  /** Part of the customer's name. */
+  readonly name?: string;
+  /** Orders made from this instant (included) to that one (not included), as ISO text. */
+  readonly createdFrom?: string;
+  readonly createdBefore?: string;
   readonly limit?: number;
-  readonly offset?: number;
+  /** The `next` of the page before. */
+  readonly after?: string;
 }
 /** What an order action may carry: only the fields of the route it is sent to (the server refuses any other). */
 export interface ActionBody {
@@ -177,6 +183,8 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     },
     stores: {
       list: () => http.json('GET', '/v1/stores', { schema: List(StoreSummary) }),
+      pause: (storeId: string) => http.json('POST', `/v1/stores/${e(storeId)}/pause`, { schema: StoreSummary }),
+      resume: (storeId: string) => http.json('POST', `/v1/stores/${e(storeId)}/resume`, { schema: StoreSummary }),
     },
     products: {
       list: (storeId: string, query: { readonly status?: string; readonly limit?: number; readonly offset?: number }) =>
@@ -233,7 +241,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     orders: {
       list: (storeId: string, query: OrderQuery) =>
         http.json('GET', `${sales(storeId)}/orders`, {
-          query: { status: query.status, fulfilmentStatus: query.fulfilmentStatus, paymentStatus: query.paymentStatus, phone: query.phone, number: query.number, overdue: query.overdue === undefined ? undefined : String(query.overdue), lateConfirm: query.lateConfirm === true ? 'true' : undefined, limit: query.limit, offset: query.offset },
+          query: { status: query.status, fulfilmentStatus: query.fulfilmentStatus, paymentStatus: query.paymentStatus, phone: query.phone, number: query.number, overdue: query.overdue === undefined ? undefined : String(query.overdue), lateConfirm: query.lateConfirm === true ? 'true' : undefined, name: query.name, createdFrom: query.createdFrom, createdBefore: query.createdBefore, limit: query.limit, after: query.after },
           schema: OrderPage,
         }),
       toCollect: (storeId: string) => http.json('GET', `${sales(storeId)}/orders/to-collect`, { schema: CollectionList }),

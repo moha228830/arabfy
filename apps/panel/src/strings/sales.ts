@@ -5,7 +5,7 @@ import type { Sentence } from './common.ts';
 
 export const SALES = {
   'home.orders.desc': { ar: 'تابع طلبات متجرك وأكّدها وجهّزها وسلّمها.', en: 'Follow your store orders: confirm, prepare and deliver them.' },
-  'home.settings.desc': { ar: 'إعدادات الطلبات والتوصيل والكوبونات.', en: 'Order settings, delivery and coupons.' },
+  'home.settings.desc': { ar: 'مهلة تأكيد الطلب وواتساب وقائمة الأرقام المحظورة.', en: 'Time to confirm, WhatsApp and the list of blocked numbers.' },
 
   'orders.title': { ar: 'الطلبات', en: 'Orders' },
   'orders.table': { ar: 'قائمة الطلبات', en: 'Order list' },
@@ -29,7 +29,6 @@ export const SALES = {
   'orders.col.total': { ar: 'الإجمالي', en: 'Total' },
   'orders.col.date': { ar: 'التاريخ', en: 'Date' },
   'orders.overdue': { ar: 'متأخر', en: 'Late' },
-  'orders.range': { ar: 'عرض {from} إلى {to} من {total} طلبًا', en: 'Showing {from} to {to} of {total} orders' },
   'orders.pager': { ar: 'التنقل بين صفحات الطلبات', en: 'Order pages' },
 
   'collect.title': { ar: 'المبالغ المطلوب تحصيلها', en: 'Cash to collect' },

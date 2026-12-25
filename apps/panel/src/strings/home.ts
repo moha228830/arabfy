@@ -15,8 +15,6 @@ export const HOME = {
   'home.card.pending.hint': { ar: 'أجب كل طلب قبل أن ينتهي وقته.', en: 'Answer each one before its time runs out.' },
   'home.card.late': { ar: 'طلبات متأخرة عن التأكيد', en: 'Orders late for confirmation' },
   'home.card.late.hint': { ar: 'مرّت عليها أكثر من {hours} ساعة بلا ردّ.', en: 'Waiting more than {hours} hours without an answer.' },
-  'home.card.today': { ar: 'مبيعات اليوم', en: 'Sales today' },
-  'home.card.week': { ar: 'مبيعات آخر 7 أيام', en: 'Sales, last 7 days' },
   'home.card.sales.hint': { ar: 'المبالغ المحصّلة فعلًا: {count} طلبًا.', en: 'Money actually collected: {count} orders.' },
   'home.card.low': { ar: 'منتجات قاربت النفاد', en: 'Products running low' },
   'home.card.low.hint': { ar: 'وصل مخزونها إلى حد التنبيه أو أقل.', en: 'Their stock reached the alert level or less.' },
