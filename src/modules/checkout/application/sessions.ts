@@ -8,6 +8,7 @@ import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { PlaceOrderInput, PlacedOrder } from '../../orders/index.ts';
 import { computeQuote, type PricedLine } from '../domain/totals.ts';
+import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, methodsShown, type PaymentSetup } from '../../orders/index.ts';
 import type { PaymentMethod } from '../domain/quote.ts';
 import { hashToken, viewOf, type CartNotice } from './cart.ts';
 import { previewCoupon } from './coupon-preview.ts';
@@ -164,9 +165,9 @@ function isOpen(session: SessionRecord | undefined, now: Date): session is Sessi
   return session !== undefined && session.consumedAt === null && session.expiresAt.getTime() > now.getTime();
 }
 
-/** Manual payment is offered when the merchant wrote instructions in either language. */
-function manualUnavailable(facts: Pick<ShopFacts, 'manualInstructionsAr' | 'manualInstructionsEn'>): boolean {
-  return facts.manualInstructionsAr.trim() === '' && facts.manualInstructionsEn.trim() === '';
+/** The merchant's side of what the methods' rules ask: whether instructions were written in either language. */
+function setupOf(facts: Pick<ShopFacts, 'manualInstructionsAr' | 'manualInstructionsEn'>): PaymentSetup {
+  return { hasInstructions: facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '' };
 }
 
 async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string, selection: Selection, now: Date): Promise<CheckoutView> {
@@ -198,9 +199,9 @@ async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string,
     }
   }
   const zones = await tx.activeZones();
-  const methods: PaymentMethod[] = manualUnavailable(facts) ? ['cod'] : ['cod', 'manual'];
+  const methods = methodsShown(setupOf(facts));
   const zone = zones.find((z) => z.id === selection.zoneId?.toLowerCase()) ?? zones[0];
-  const method = methods.find((m) => m === selection.method) ?? 'cod';
+  const method = methods.find((m) => m === selection.method) ?? DEFAULT_PAYMENT_METHOD;
   const coupon = await previewCoupon(tx, selection.coupon, now);
   const totals =
     zone === undefined || priced.length === 0
@@ -251,11 +252,11 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     if (session === undefined) throw notFound();
     const used = session.consumedAt !== null;
     if (used ? session.consumedKey !== key : !isOpen(session, now)) throw notFound();
-    const method = form.method === 'cod' || form.method === 'manual' ? form.method : undefined;
+    const method = isPaymentMethod(form.method) ? form.method : undefined;
     if (method === undefined) throw new AppError('invalid', 'orders.payment_method_invalid');
     if (!used) {
       if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
-      if (method === 'manual' && manualUnavailable(await tx.shopFacts())) throw new AppError('invalid', 'pages.manual_unavailable');
+      if (!methodsShown(setupOf(await tx.shopFacts())).includes(method)) throw new AppError('invalid', 'pages.manual_unavailable');
       // What the shopper saw is what they pay: the same quote, now. A total they saw that is not this one stops the order.
       const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon }, now);
       if (form.seenTotal !== '' && quote.couponError === undefined && quote.zoneId === form.zoneId.toLowerCase() && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {

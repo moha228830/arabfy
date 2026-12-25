@@ -8,8 +8,10 @@
 // coupon (this contract), then the order number (orders).
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { PaymentMethod } from '../../orders/index.ts';
 
-export type PaymentMethod = 'cod' | 'manual';
+// One definition of the methods, orders' (ORD-30): checkout reads the same type and the same rules.
+export type { PaymentMethod } from '../../orders/index.ts';
 
 /** One line the shopper asks for. Prices sent by a browser are never read (ORD-1). */
 export interface RequestedLine {

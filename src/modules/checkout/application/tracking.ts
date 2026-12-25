@@ -2,7 +2,7 @@
 // phone, and what the merchant wrote for a manual payment. Orders answers the lookup and its rate limit; the
 // zone's name and the shop's facts are read here. The address is never part of the answer.
 import { AppError } from '../../../kernel/errors.ts';
-import type { TrackingView } from '../../orders/index.ts';
+import { showsInstructions, type TrackingView } from '../../orders/index.ts';
 import type { SessionsContext } from './sessions.ts';
 
 export interface TrackedPage {
@@ -46,6 +46,6 @@ export async function trackPage(ctx: TrackingContext, input: { readonly subdomai
     view,
     zone: zone === undefined ? undefined : { nameAr: zone.nameAr, nameEn: zone.nameEn },
     paymentInstructions:
-      view.paymentMethod === 'manual' && view.paymentStatus === 'pending' && (facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '') ? { ar: facts.manualInstructionsAr, en: facts.manualInstructionsEn } : undefined,
+      showsInstructions(view.paymentMethod) && view.paymentStatus === 'pending' && (facts.manualInstructionsAr.trim() !== '' || facts.manualInstructionsEn.trim() !== '') ? { ar: facts.manualInstructionsAr, en: facts.manualInstructionsEn } : undefined,
   };
 }

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
+import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
 import { isChannel, type Channel, type Language, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
@@ -18,7 +19,7 @@ export function pick<T extends string>(list: readonly T[], value: string, what: 
 export const orderStatus = (v: string): OrderStatus => pick(ORDER_STATUSES, v, 'status');
 export const fulfilmentStatus = (v: string): FulfilmentStatus => pick(FULFILMENT_STATUSES, v, 'fulfilment_status');
 export const paymentStatus = (v: string): PaymentStatus => pick(PAYMENT_STATUSES, v, 'payment_status');
-export const paymentMethod = (v: string): PaymentMethod => pick(['cod', 'manual'] as const, v, 'payment_method');
+export const paymentMethod = (v: string): PaymentMethod => pick(PAYMENT_METHOD_IDS, v, 'payment_method');
 export const language = (v: string): Language => pick(['ar', 'en'] as const, v, 'language');
 export function channel(v: string): Channel {
   if (!isChannel(v)) throw unreadable('channel');

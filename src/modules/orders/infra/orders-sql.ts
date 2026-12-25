@@ -5,6 +5,7 @@ import { sql, type RawBuilder } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { OrdersTransaction } from '../application/ports.ts';
 import { CONFIRM_LATE_HOURS } from '../domain/machines.ts';
+import { methodsCollecting } from '../domain/payment-methods.ts';
 import type { HistoryEntry } from '../domain/types.ts';
 import { orderOf, summaryOf, type LineRow, type OrderRow, type SummaryRow } from './rows.ts';
 
@@ -88,7 +89,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
     async collectionList() {
       const r = await sql<{ id: string; number: string; contact_name: string; phone: string; total_minor: string; currency: string }>`
         SELECT id, number::text AS number, contact_name, phone, total_minor::text AS total_minor, currency FROM orders
-         WHERE store_id = ${storeId} AND status = 'confirmed' AND fulfilment_status = 'out_for_delivery' AND payment_method = 'cod' AND payment_status = 'pending'
+         WHERE store_id = ${storeId} AND status = 'confirmed' AND fulfilment_status = 'out_for_delivery' AND payment_method = ANY (${[...methodsCollecting('once_delivered')]}::text[]) AND payment_status = 'pending'
          ORDER BY number`.execute(tx);
       const currencies = new Set(r.rows.map((o) => o.currency));
       return {

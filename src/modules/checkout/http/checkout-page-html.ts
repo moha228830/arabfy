@@ -70,7 +70,7 @@ const hidden = (name: string, value: string): string => `<input type="hidden" na
 function pickHtml(input: CheckoutPageInput): string {
   const { view, say, language } = input;
   const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}`, z.id === view.zoneId ? undefined : { name: 'pick_zone', value: z.id }));
-  const methods = view.methods.map((m) => item(esc(say(m === 'cod' ? 'pages.pay_cod' : 'pages.pay_manual')), m === view.method ? undefined : { name: 'pick_method', value: m }));
+  const methods = view.methods.map((m) => item(esc(say(`pages.pay_${m}`)), m === view.method ? undefined : { name: 'pick_method', value: m }));
   return `<div class="picks">
 <h2>${esc(say('pages.zone'))}</h2>
 <ul class="choices" role="list">

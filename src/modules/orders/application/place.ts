@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { AppError } from '../../../kernel/errors.ts';
 import { textIn } from '../../../kernel/localized-text.ts';
+import { isPaymentMethod, showsInstructions } from '../domain/payment-methods.ts';
 import type { PlacedOrder, Who } from '../domain/types.ts';
 import { applyAction } from './actions.ts';
 import type { Quote, QuoteRequest } from './checkout.ts';
@@ -84,7 +85,7 @@ function placedOf(order: Awaited<ReturnType<OrdersTransaction['order']>>, instru
     paymentMethod: order.paymentMethod,
     currency: order.currency,
     totalMinor: order.totalMinor,
-    paymentInstructions: order.paymentMethod === 'manual' && instructions !== '' ? instructions : null,
+    paymentInstructions: showsInstructions(order.paymentMethod) && instructions !== '' ? instructions : null,
   };
 }
 
@@ -110,7 +111,7 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
   const ip = requireIp(input.ip);
   const lines = mergeLines(input.request.lines);
   if (!isUuid(input.request.zoneId)) throw new AppError('invalid', 'orders.zone_invalid');
-  if (input.request.paymentMethod !== 'cod' && input.request.paymentMethod !== 'manual') throw new AppError('invalid', 'orders.payment_method_invalid');
+  if (!isPaymentMethod(input.request.paymentMethod)) throw new AppError('invalid', 'orders.payment_method_invalid');
   const at = ctx.clock.now();
   const orderId = ctx.newId();
   const token = trackingToken(ctx.random);
