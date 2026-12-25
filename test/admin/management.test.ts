@@ -49,6 +49,13 @@ describe('stores', () => {
     await expect(rig.admin.storeDetail(principal(), 'not-an-id')).rejects.toMatchObject({ kind: 'not_found' });
   });
 
+  it('reads whether the owner paused the store', async () => {
+    const made = await merchantStore(rig);
+    expect((await rig.admin.storeDetail(principal(), made.store.id)).pausedAt).toBeUndefined();
+    await sql('UPDATE stores SET paused_at = now() WHERE id = $1', [made.store.id]);
+    expect((await rig.admin.storeDetail(principal(), made.store.id)).pausedAt).toBeInstanceOf(Date);
+  });
+
   it('approves pending_review into active, and the audit log says who', async () => {
     const made = await merchantStore(rig);
     expect((await rig.admin.approveStore(principal(), made.store.id)).status).toBe('active');

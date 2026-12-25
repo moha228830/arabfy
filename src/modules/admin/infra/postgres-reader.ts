@@ -76,9 +76,9 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): CoreRe
     storeDetail: (storeId) =>
       db.withPlatform(async (tx) => {
         const r = await sql<
-          StoreRowSql & { currency: string; default_locale: string; approved_at: Date | null; suspended_at: Date | null; closed_at: Date | null; confirmed: boolean | null; members: string; jobs: string; reason: string | null }
+          StoreRowSql & { currency: string; default_locale: string; approved_at: Date | null; suspended_at: Date | null; closed_at: Date | null; paused_at: Date | null; confirmed: boolean | null; members: string; jobs: string; reason: string | null }
         >`
-          SELECT ${STORE_COLUMNS}, s.currency, s.default_locale, s.approved_at, s.suspended_at, s.closed_at, (a.email_confirmed_at IS NOT NULL) AS confirmed,
+          SELECT ${STORE_COLUMNS}, s.currency, s.default_locale, s.approved_at, s.suspended_at, s.closed_at, s.paused_at, (a.email_confirmed_at IS NOT NULL) AS confirmed,
                  (SELECT count(*) FROM store_members m WHERE m.store_id = s.id)::text AS members,
                  (SELECT count(*) FROM build_jobs j WHERE j.store_id = s.id)::text AS jobs,
                  (SELECT l.details ->> 'reason' FROM audit_log l WHERE l.store_id = s.id AND l.action = 'store.suspended' ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS reason
@@ -90,6 +90,7 @@ export function createPostgresReader(db: Pick<Database, 'withPlatform'>): CoreRe
           approvedAt: row.approved_at ?? undefined,
           suspendedAt: row.suspended_at ?? undefined,
           closedAt: row.closed_at ?? undefined,
+          pausedAt: row.paused_at ?? undefined,
           ownerEmailConfirmed: row.confirmed === true,
           currency: toCurrency(row.currency),
           locale: toLocale(row.default_locale),
