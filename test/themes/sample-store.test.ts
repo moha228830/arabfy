@@ -7,7 +7,7 @@ import { PRODUCT_SEEDS } from '../../src/modules/themes/infra/data/sample-produc
 const ARABIC = /[؀-ۿ]/u;
 const LATIN = /[A-Za-z]/u;
 /** Keys that carry machine values (handles, ids, paths), not text a visitor reads. */
-const MACHINE_KEYS = new Set(['id', 'handle', 'src', 'sku', 'currency', 'email', 'type', 'template', 'kind', 'amount', 'locales', 'primaryLocale']);
+const MACHINE_KEYS = new Set(['id', 'handle', 'key', 'raw', 'param', 'src', 'sku', 'currency', 'email', 'type', 'template', 'kind', 'amount', 'locales', 'primaryLocale']);
 
 async function withStore<T>(locale: Locale, run: (data: StorefrontData) => Promise<T>): Promise<T> {
   const opened = await openSampleStorefront(locale);
