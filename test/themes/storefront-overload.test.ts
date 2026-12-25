@@ -72,7 +72,11 @@ describe('Postgres cancelling a statement before the render timer fires', () => 
       expect(took).toBeLessThan(3900);
       expect(res.statusCode).toBe(503);
       expect(res.headers['retry-after']).toBeDefined();
-      expect(h.calls.logged.at(-1)?.fields).toMatchObject({ failure: { kind: 'data', transient: true } });
+      // The page revision now counts the scheduled products (spec 18.5), so the first read that is cancelled may be that one,
+      // on the main thread (an unavailable error), or the render's own queries in the worker (a transient data failure).
+      const fields = h.calls.logged.at(-1)?.fields;
+      if (fields?.['failure'] === undefined) expect(fields).toMatchObject({ error: 'AppError' });
+      else expect(fields).toMatchObject({ failure: { kind: 'data', transient: true } });
     } finally {
       await locker.query('ROLLBACK');
       locker.release();

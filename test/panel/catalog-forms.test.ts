@@ -85,9 +85,10 @@ describe('choices of a custom field', () => {
   });
 });
 
+const never = (): string | undefined => undefined;
+const type = (kind: string) => (): string | undefined => kind;
+
 describe('smart collection rules', () => {
-  const never = (): string | undefined => undefined;
-  const type = (kind: string) => (): string | undefined => kind;
 
   it('makes the rule the server takes from each draft, a price in minor units', () => {
     expect(ruleOf({ kind: 'tag', value: ' sale ', def: '' }, 2, never)).toEqual({ field: 'tag', value: 'sale' });
