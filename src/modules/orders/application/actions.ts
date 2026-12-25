@@ -33,6 +33,11 @@ export interface ActionInput {
   readonly trackingNumber?: string | undefined;
   /** Wipes the saved courier before the fields sent with it are written (ORD-26: leaving a field empty keeps it). */
   readonly clearCourier?: boolean | undefined;
+  /**
+   * For `collect` from a payment gateway (spec 18.3): its reference for the payment, and the key that makes a second
+   * notification of the same capture write nothing. Without it the capture is the merchant's own, keyed by the order.
+   */
+  readonly payment?: { readonly providerRef: string; readonly idempotencyKey: string } | undefined;
 }
 
 /** The actions a merchant may take through the panel (the system's `expire` has its own door). */
