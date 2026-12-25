@@ -10,6 +10,10 @@ import { orderOf, summaryOf, type LineRow, type OrderRow, type SummaryRow } from
 
 type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'orders' | 'history' | 'collectionList'>;
 
+/** The typed name folded by the function that folded the stored one, then its LIKE characters made plain (escape character !): "50%" and "_" mean what they say. */
+function foldedLikePattern(text: string): RawBuilder<string> {
+  return sql<string>`replace(replace(replace(catalog_search_normalize(${text}::text), '!', '!!'), '%', '!%'), '_', '!_')`;
+}
 
 function orderSelect(storeId: string): RawBuilder<unknown> {
   return sql`
@@ -65,15 +69,22 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
         ${filter.paymentStatus === undefined ? sql`` : sql`AND o.payment_status = ${filter.paymentStatus}`}
         ${filter.phone === undefined ? sql`` : sql`AND o.phone = ${filter.phone}`}
         ${filter.number === undefined ? sql`` : sql`AND o.number = ${filter.number}`}
+        ${filter.name === undefined ? sql`` : sql`AND catalog_search_normalize(o.contact_name) LIKE '%' || ${foldedLikePattern(filter.name)} || '%' ESCAPE '!'`}
+        ${filter.createdFrom === undefined ? sql`` : sql`AND o.created_at >= ${filter.createdFrom}::timestamptz`}
+        ${filter.createdBefore === undefined ? sql`` : sql`AND o.created_at < ${filter.createdBefore}::timestamptz`}
+        ${filter.after === undefined ? sql`` : sql`AND (o.created_at, o.id) < (${filter.after.at}::timestamptz, ${filter.after.id}::uuid)`}
         ${filter.lateConfirm === true ? sql`AND o.status = 'pending_confirmation' AND o.created_at <= ${at}::timestamptz - make_interval(hours => ${CONFIRM_LATE_HOURS}::integer)` : sql``}
         ${filter.overdue === undefined ? sql`` : filter.overdue ? sql`AND (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days')` : sql`AND NOT (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days')`}`;
-      const total = await sql<{ n: string }>`SELECT count(*) AS n FROM orders o WHERE ${where}`.execute(tx);
+      // One row more than the page tells whether an older order is left, with no count of the whole list.
       const page = await sql<SummaryRow>`
         SELECT o.id, o.number::text AS number, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.currency, o.total_minor::text AS total_minor,
                o.contact_name, o.phone, (SELECT count(*) FROM order_lines l WHERE l.store_id = o.store_id AND l.order_id = o.id)::text AS item_count,
-               (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days') AS overdue, o.created_at
-          FROM orders o WHERE ${where} ORDER BY o.created_at DESC, o.number DESC LIMIT ${filter.limit} OFFSET ${filter.offset}`.execute(tx);
-      return { items: page.rows.map(summaryOf), total: Number(total.rows[0]?.n ?? 0) };
+               (o.status = 'confirmed' AND o.updated_at <= ${at}::timestamptz - interval '7 days') AS overdue, o.created_at,
+               to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+          FROM orders o WHERE ${where} ORDER BY o.created_at DESC, o.id DESC LIMIT ${filter.limit + 1}`.execute(tx);
+      const shown = page.rows.slice(0, filter.limit);
+      const last = shown.at(-1);
+      return { items: shown.map(summaryOf), last: page.rows.length > filter.limit && last !== undefined ? { at: last.cursor_at, id: last.id } : undefined };
     },
 
     async history(orderId): Promise<readonly HistoryEntry[]> {

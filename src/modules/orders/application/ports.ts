@@ -13,8 +13,8 @@ import type {
   HistoryEntry,
   Language,
   OrderFilter,
+  OrderRows,
   OrderSettings,
-  OrderSummary,
   OrderView,
   PaymentMethod,
   PlacedOrder,
@@ -100,7 +100,7 @@ export interface OrdersTransaction {
   lockOrder(orderId: string): Promise<OrderView | undefined>;
   order(orderId: string): Promise<OrderView | undefined>;
   moveOrder(move: OrderMove): Promise<void>;
-  orders(filter: OrderFilter): Promise<{ readonly items: readonly OrderSummary[]; readonly total: number }>;
+  orders(filter: OrderFilter): Promise<OrderRows>;
   history(orderId: string): Promise<readonly HistoryEntry[]>;
   collectionList(): Promise<CollectionList>;
 

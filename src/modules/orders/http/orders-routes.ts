@@ -53,8 +53,11 @@ const LIST = z.object({
   number: z.coerce.number().int().optional(),
   overdue: z.enum(['true', 'false']).optional(),
   lateConfirm: z.enum(['true', 'false']).optional(),
+  name: z.string().max(120).optional(),
+  createdFrom: z.iso.datetime().optional(),
+  createdBefore: z.iso.datetime().optional(),
   limit: z.coerce.number().int().optional(),
-  offset: z.coerce.number().int().optional(),
+  after: z.string().max(200).optional(),
 });
 const WHATSAPP = z.object({ kind: z.enum(['confirm', 'update']).default('update') });
 const BLOCK = z.strictObject({ phone: z.string().max(40), reason: z.string().max(300).optional() });
@@ -106,8 +109,11 @@ export function ordersRoutes({ orders }: { readonly orders: OrdersApi }): RouteP
         number: q.number,
         overdue: q.overdue === undefined ? undefined : q.overdue === 'true',
         lateConfirm: q.lateConfirm === 'true' ? true : undefined,
+        name: q.name,
+        createdFrom: q.createdFrom === undefined ? undefined : new Date(q.createdFrom),
+        createdBefore: q.createdBefore === undefined ? undefined : new Date(q.createdBefore),
         limit: q.limit,
-        offset: q.offset,
+        after: q.after,
       });
     });
     routes.get(`${BASE}/orders/to-collect`, READ, ({ actor }) => orders.collectionList(actor));

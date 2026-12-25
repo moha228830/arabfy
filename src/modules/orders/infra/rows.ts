@@ -143,6 +143,8 @@ export interface SummaryRow {
   readonly item_count: string;
   readonly overdue: boolean;
   readonly created_at: Date;
+  /** The same instant to the microsecond, as text: the list's cursor must not lose what a JavaScript date drops. */
+  readonly cursor_at: string;
 }
 
 export function summaryOf(row: SummaryRow): OrderSummary {

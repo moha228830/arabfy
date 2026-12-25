@@ -10,25 +10,27 @@ import type { FulfilmentStatus, OrderStatus } from '../domain/machines.ts';
 import type { CollectionList, HistoryEntry, Language, OrderDetail, OrderFilter, OrderPage, OrderSheet, OrderView, WhatsappLink } from '../domain/types.ts';
 import { detailOf } from './actions.ts';
 import { asActor, knownOrderId, type OrdersContext } from './context.ts';
+import { decodeCursor, encodeCursor } from './page-cursor.ts';
 
 export const MAX_PAGE = 100;
 const DEFAULT_PAGE = 50;
 
-export interface ListOrdersInput extends Partial<Omit<OrderFilter, 'limit' | 'offset'>> {
+export interface ListOrdersInput extends Partial<Omit<OrderFilter, 'limit' | 'after'>> {
   readonly limit?: number | undefined;
-  readonly offset?: number | undefined;
+  /** The `next` of the page before. */
+  readonly after?: string | undefined;
 }
 
 export async function listOrders(ctx: OrdersContext, actor: Actor | undefined, input: ListOrdersInput = {}): Promise<OrderPage> {
   const limit = input.limit ?? DEFAULT_PAGE;
-  const offset = input.offset ?? 0;
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGE || !Number.isSafeInteger(offset) || offset < 0) throw new AppError('invalid', 'orders.page_invalid');
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGE) throw new AppError('invalid', 'orders.page_invalid');
+  const after = input.after === undefined ? undefined : decodeCursor(input.after);
   return asActor(ctx, actor, 'read_orders', async (tx) => {
     // A phone is looked up the way it is stored, whatever way the merchant wrote it.
     const phone = input.phone === undefined ? undefined : normalizePhoneFor(input.phone, await tx.currency());
-    if (input.phone !== undefined && phone === null) return { items: [], total: 0, limit, offset };
-    const page = await tx.orders({ ...input, phone: phone ?? undefined, limit, offset });
-    return { ...page, limit, offset };
+    if (input.phone !== undefined && phone === null) return { items: [], next: undefined, limit };
+    const page = await tx.orders({ ...input, phone: phone ?? undefined, after, limit });
+    return { items: page.items, next: page.last === undefined ? undefined : encodeCursor(page.last), limit };
   });
 }
 
