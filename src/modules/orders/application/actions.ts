@@ -29,6 +29,8 @@ export interface ActionInput {
   readonly restock?: boolean | undefined;
   readonly courierName?: string | undefined;
   readonly trackingNumber?: string | undefined;
+  /** Wipes the saved courier before the fields sent with it are written (ORD-26: leaving a field empty keeps it). */
+  readonly clearCourier?: boolean | undefined;
 }
 
 /** The actions a merchant may take through the panel (the system's `expire` has its own door). */
@@ -58,6 +60,12 @@ function words(text: string | undefined, max: number): string {
   const value = (text ?? '').trim();
   if (value.length > max) throw new AppError('invalid', 'orders.text_too_long');
   return value;
+}
+
+/** The courier the order carries after a ship or retry: what was saved, with only the fields that were sent changed. */
+function courierAfter(order: OrderView, input: ActionInput): { readonly name: string; readonly trackingNumber: string } {
+  const kept = input.clearCourier === true ? { name: '', trackingNumber: '' } : order.courier;
+  return { name: words(input.courierName, 120) || kept.name, trackingNumber: words(input.trackingNumber, 120) || kept.trackingNumber };
 }
 
 async function announceMove(tx: OrdersTransaction, before: OrderView, after: OrderView, action: OrderAction): Promise<void> {
@@ -110,8 +118,6 @@ export async function applyAction(
   const reason = words(input.reason, 500);
   if (NEEDS_REASON.includes(action) && reason === '') throw new AppError('invalid', 'orders.reason_required');
   if (transition.refund === 'required' && input.refundedToCustomer !== true) throw new AppError('invalid', 'orders.refund_required');
-  const courierName = words(input.courierName, 120);
-  const trackingNumber = words(input.trackingNumber, 120);
   const next = applyTransition(state, transition);
   const restock = action === 'return_after' ? input.restock === true : order.restocked;
 
@@ -126,7 +132,7 @@ export async function applyAction(
     attempts: next.attempts,
     refundedAt: transition.refund === 'required' ? at : null,
     restocked: restock,
-    courier: action === 'ship' || action === 'retry' ? { name: courierName, trackingNumber } : null,
+    courier: action === 'ship' || action === 'retry' ? courierAfter(order, input) : null,
   });
 
   // What the order took goes back once (the database's log makes a second call a no-op), in the order of the spec's locks.

@@ -46,7 +46,7 @@ describe('ORD-14: three attempts', () => {
     await drive(rig, placed.orderId, [{ action: 'confirm' }, { action: 'prepare' }, { action: 'ship', courierName: ' Ali ', trackingNumber: 'T-1' }]);
     expect(await rig.orders.getOrder(rig.owner, placed.orderId)).toMatchObject({ courier: { name: 'Ali', trackingNumber: 'T-1' } });
     await drive(rig, placed.orderId, [{ action: 'fail' }, { action: 'retry', courierName: 'Omar' }]);
-    expect(await rig.orders.getOrder(rig.owner, placed.orderId)).toMatchObject({ courier: { name: 'Omar', trackingNumber: '' } });
+    expect(await rig.orders.getOrder(rig.owner, placed.orderId)).toMatchObject({ courier: { name: 'Omar', trackingNumber: 'T-1' } });
   });
 
   it('is held by the database: no write can make the counter four', async () => {
