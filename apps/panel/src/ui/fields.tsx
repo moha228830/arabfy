@@ -78,11 +78,11 @@ export function SelectField({ label, value, onChange, children, error }: { reado
   );
 }
 
-export function CheckField({ label, checked, onChange }: { readonly label: string; readonly checked: boolean; readonly onChange: (checked: boolean) => void }): ReactElement {
+export function CheckField({ label, checked, onChange, disabled }: { readonly label: string; readonly checked: boolean; readonly onChange: (checked: boolean) => void; readonly disabled?: boolean | undefined }): ReactElement {
   const base = useId();
   return (
     <div className="field field-check">
-      <input id={base} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input id={base} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <label htmlFor={base}>{label}</label>
     </div>
   );

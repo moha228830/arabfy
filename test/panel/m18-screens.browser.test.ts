@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { arabicOfItsOwn, expectNoSidewaysScroll, openPanelAt, signUpWithStore } from './m18-kit.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
-import { COUPON, ORDER_SETTINGS, ZONE, summary } from './sales-fixtures.ts';
+import { COUPON, METHODS, ORDER_SETTINGS, ZONE, summary } from './sales-fixtures.ts';
 
 const SHOTS = fileURLToPath(new URL('./__shots__/', import.meta.url));
 const STORE = 'متجر الشاشات';
@@ -66,6 +66,7 @@ async function serve(route: Route): Promise<void> {
   if (path === '/sales/settings') return json(route, 200, verb === 'PUT' ? body : ORDER_SETTINGS);
   if (path === '/sales/blocklist') return json(route, 200, []);
   if (path === '/checkout-settings') return json(route, 200, verb === 'PUT' ? { ...(typeof body === 'object' ? body : {}), activeZones: 1 } : { codFeeEnabled: false, codFeeMinor: '0', activeZones: 1 });
+  if (path === '/payment-methods') return json(route, 200, METHODS);
   if (path === '/delivery-zones') return json(route, 200, { items: [ZONE] });
   if (path === '/coupons') return json(route, 200, { items: [COUPON] });
   if (path === '/pause' || path === '/resume') {
@@ -92,7 +93,7 @@ beforeAll(async () => {
     if (/Failed to load resource/u.test(message.text())) return;
     if (message.type() === 'error' || /Content Security Policy|Refused to/iu.test(message.text())) problems.push(`console ${message.type()}: ${message.text()}`);
   });
-  await context.route(/\/v1\/stores\/[^/]+\/(sales|coupons|delivery-zones|checkout-settings|overview|pause|resume)(\/|\?|$)/u, (route) => serve(route));
+  await context.route(/\/v1\/stores\/[^/]+\/(sales|coupons|delivery-zones|checkout-settings|payment-methods|overview|pause|resume)(\/|\?|$)/u, (route) => serve(route));
   // The store of the list is active, and paused or not as the owner last chose, whatever the real one is.
   await context.route(/\/v1\/stores$/u, async (route) => {
     const real = await route.fetch();
@@ -125,7 +126,7 @@ describe('each its own screen', () => {
     await page.getByRole('heading', { name: ar('zones.title') }).waitFor();
     await page.getByRole('table', { name: ar('zones.table') }).waitFor();
     expect(await page.getByRole('heading', { name: ar('coupons.title') }).count()).toBe(0);
-    expect(await page.getByRole('heading', { name: ar('cod.title') }).count()).toBe(0);
+    expect(await page.getByRole('heading', { name: ar('pmethods.title') }).count()).toBe(0);
     await page.screenshot({ path: `${SHOTS}m18-shipping.ar.png`, fullPage: true });
   });
 
@@ -134,13 +135,13 @@ describe('each its own screen', () => {
     await page.getByRole('heading', { name: ar('coupons.title') }).waitFor();
     await page.getByText('WELCOME10').waitFor();
     expect(await page.getByRole('heading', { name: ar('zones.title') }).count()).toBe(0);
-    expect(await page.getByRole('heading', { name: ar('cod.title') }).count()).toBe(0);
+    expect(await page.getByRole('heading', { name: ar('pmethods.title') }).count()).toBe(0);
     await page.screenshot({ path: `${SHOTS}m18-discounts.ar.png`, fullPage: true });
   });
 
-  it('Payment holds the manual payment words and the cash fee, and saves the words without touching the order settings', async () => {
+  it('Payment holds the manual payment words and the payment methods, and saves the words without touching the order settings', async () => {
     await openPanelAt(page, rig, storeId, 'payment');
-    await page.getByRole('heading', { name: ar('cod.title') }).waitFor();
+    await page.getByRole('heading', { name: ar('pmethods.title') }).waitFor();
     expect(await page.getByRole('heading', { name: ar('zones.title') }).count()).toBe(0);
     expect(await page.getByLabel(ar('osettings.timeout')).count()).toBe(0);
     const form = page.getByRole('form', { name: ar('payment.manual.title') });
@@ -154,7 +155,7 @@ describe('each its own screen', () => {
     await openPanelAt(page, rig, storeId, 'settings');
     await page.getByRole('form', { name: ar('osettings.title') }).waitFor();
     expect(await page.getByLabel(ar('osettings.instructions')).count()).toBe(0);
-    for (const heading of ['zones.title', 'coupons.title', 'cod.title'] as const) expect(await page.getByRole('heading', { name: ar(heading) }).count(), heading).toBe(0);
+    for (const heading of ['zones.title', 'coupons.title', 'pmethods.title'] as const) expect(await page.getByRole('heading', { name: ar(heading) }).count(), heading).toBe(0);
   });
 });
 

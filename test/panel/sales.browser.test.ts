@@ -9,7 +9,7 @@ import { chromium, type Browser, type BrowserContext, type Page, type Route } fr
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
-import { BLOCKED, COUPON, HISTORY, ORDER_SETTINGS, ZONE, detail, sheetOf, summary } from './sales-fixtures.ts';
+import { BLOCKED, COUPON, HISTORY, METHODS, ORDER_SETTINGS, ZONE, detail, sheetOf, summary } from './sales-fixtures.ts';
 
 const SHOTS = fileURLToPath(new URL('./__shots__/', import.meta.url));
 const STORE = 'متجر المبيعات';
@@ -80,6 +80,7 @@ async function serve(route: Route): Promise<void> {
     world.blocked = [];
     return json(route, 204);
   }
+  if (path === '/payment-methods') return json(route, 200, METHODS);
   if (path === '/checkout-settings') return json(route, 200, verb === 'PUT' ? { ...(typeof body === 'object' ? body : {}), activeZones: world.activeZones } : { codFeeEnabled: false, codFeeMinor: '0', activeZones: world.activeZones });
   if (path === '/delivery-zones' && verb === 'GET') return json(route, 200, { items: world.zones });
   if (path === '/delivery-zones' && verb === 'POST') {
