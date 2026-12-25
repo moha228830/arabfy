@@ -11,7 +11,7 @@ import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
-import { Account, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
+import { Account, DeleteOutcome, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
 
 const e = encodeURIComponent;
 const List = <T extends z.ZodType>(item: T) => z.array(item);
@@ -35,6 +35,7 @@ export interface VariantChange {
   readonly sku?: string | null;
   readonly titleAr?: string;
   readonly titleEn?: string;
+  readonly disabled?: boolean;
 }
 export interface ImageAlt {
   readonly altAr?: string;
@@ -55,6 +56,12 @@ export interface StockChange {
   readonly locationId?: string;
   readonly available: number;
   readonly lowThreshold?: number;
+}
+/** A count changed by what the person added or took, against the version they saw (the server refuses an old one with 409). */
+export interface StockAdjust {
+  readonly locationId?: string;
+  readonly delta: number;
+  readonly expectedVersion: number;
 }
 export interface FieldInput {
   readonly key: string;
@@ -179,7 +186,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
       list: () => http.json('GET', '/v1/stores', { schema: List(StoreSummary) }),
     },
     products: {
-      list: (storeId: string, query: { readonly status?: string; readonly limit?: number; readonly offset?: number }) =>
+      list: (storeId: string, query: { readonly status?: string; readonly limit?: number; readonly after?: string }) =>
         http.json('GET', `${catalog(storeId)}/products`, { query, schema: ProductPage }),
       search: (storeId: string, q: string) => http.json('GET', `${catalog(storeId)}/search`, { query: { q }, schema: List(SearchHit) }),
       get: (storeId: string, productId: string) => http.json('GET', product(storeId, productId), { schema: Product }),
@@ -187,6 +194,9 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
       update: (storeId: string, productId: string, body: ProductText) => http.json('PATCH', product(storeId, productId), { body, schema: Product }),
       publish: (storeId: string, productId: string) => http.json('POST', `${product(storeId, productId)}/publish`, { schema: Product }),
       archive: (storeId: string, productId: string) => http.json('POST', `${product(storeId, productId)}/archive`, { schema: Product }),
+      /** Deletes a product no order names; one an order names is archived instead (`outcome` says which). */
+      remove: (storeId: string, productId: string) => http.json('DELETE', product(storeId, productId), { schema: DeleteOutcome }),
+      duplicate: (storeId: string, productId: string) => http.json('POST', `${product(storeId, productId)}/duplicate`, { schema: Product }),
       changeHandle: (storeId: string, productId: string, handle: string) => http.json('PUT', `${product(storeId, productId)}/handle`, { body: { handle }, schema: Product }),
       setOptions: (storeId: string, productId: string, options: readonly OptionDef[]) =>
         http.json('PUT', `${product(storeId, productId)}/options`, { body: { options }, schema: Product }),
@@ -212,6 +222,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
       locations: (storeId: string) => http.json('GET', `${inventory(storeId)}/locations`, { schema: List(Location) }),
       get: (storeId: string, variantId: string) => http.json('GET', `${inventory(storeId)}/variants/${e(variantId)}`, { schema: StockView }),
       set: (storeId: string, variantId: string, body: StockChange) => http.json('PUT', `${inventory(storeId)}/variants/${e(variantId)}/levels`, { body, schema: StockView }),
+      adjust: (storeId: string, variantId: string, body: StockAdjust) => http.json('POST', `${inventory(storeId)}/variants/${e(variantId)}/levels/adjust`, { body, schema: StockView }),
       untrack: (storeId: string, variantId: string) => http.json('DELETE', `${inventory(storeId)}/variants/${e(variantId)}/levels`, { schema: StockView }),
     },
     content: {

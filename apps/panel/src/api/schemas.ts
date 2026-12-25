@@ -29,7 +29,8 @@ export type StoreSummary = z.infer<typeof StoreSummary>;
 export const EntryState = z.object({ active: z.boolean(), storeId: z.string().optional(), startedAt: DATE.optional(), expiresAt: DATE.optional(), store: StoreSummary.optional() });
 export type EntryState = z.infer<typeof EntryState>;
 
-export const OptionDef = z.object({ nameAr: z.string(), nameEn: z.string(), valuesAr: z.array(z.string()), valuesEn: z.array(z.string()) });
+/** An option and its values. `valueIds` is one id per value as read; sent back, a null (or a missing list) is a new value. */
+export const OptionDef = z.object({ nameAr: z.string(), nameEn: z.string(), valuesAr: z.array(z.string()), valuesEn: z.array(z.string()), valueIds: z.array(z.string().nullable()).optional() });
 export type OptionDef = z.infer<typeof OptionDef>;
 
 export const Variant = z.object({
@@ -39,6 +40,8 @@ export const Variant = z.object({
   titleEn: z.string(),
   optionValuesAr: z.array(z.string()),
   optionValuesEn: z.array(z.string()),
+  /** Switched off: not in the store and not sold, with its price and stock kept. */
+  disabled: z.boolean().default(false),
   priceMinor: z.string(),
   compareAtMinor: z.string().nullable(),
   sku: z.string().nullable(),
@@ -83,9 +86,13 @@ export type Product = z.infer<typeof Product>;
 export const ProductSummary = z.object({ id: z.string(), handle: z.string(), status: STATUS, titleAr: z.string(), titleEn: z.string(), variantCount: z.number(), version: z.number(), createdAt: DATE });
 export type ProductSummary = z.infer<typeof ProductSummary>;
 
-/** A page of the product list, with the count of every product the filter matches. */
-export const ProductPage = z.object({ items: z.array(ProductSummary), total: z.number(), limit: z.number(), offset: z.number() });
+/** A page of the product list, with the count of every product the filter matches and where the next page starts (null at the end). */
+export const ProductPage = z.object({ items: z.array(ProductSummary), total: z.number(), limit: z.number(), next: z.string().nullable() });
 export type ProductPage = z.infer<typeof ProductPage>;
+
+/** What deleting a product did: it was removed, or kept archived because an order names it. */
+export const DeleteOutcome = z.object({ outcome: z.enum(['deleted', 'archived']) });
+export type DeleteOutcome = z.infer<typeof DeleteOutcome>;
 
 export const SearchHit = z.object({ id: z.string(), handle: z.string(), status: STATUS, titleAr: z.string(), titleEn: z.string() });
 export type SearchHit = z.infer<typeof SearchHit>;
@@ -108,7 +115,7 @@ export type Location = z.infer<typeof Location>;
 export const StockView = z.object({
   variantId: z.string(),
   total: z.number().nullable(),
-  levels: z.array(z.object({ locationId: z.string(), available: z.number(), lowThreshold: z.number() })),
+  levels: z.array(z.object({ locationId: z.string(), version: z.number(), available: z.number(), lowThreshold: z.number() })),
 });
 export type StockView = z.infer<typeof StockView>;
 

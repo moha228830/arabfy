@@ -25,6 +25,8 @@ interface Shown {
   readonly rows: readonly Row[];
   /** What the store holds under this filter; undefined for a search. */
   readonly total: number | undefined;
+  /** Where the page after this one starts; null at the end of the list. */
+  readonly next: string | null;
 }
 
 export function ProductsScreen(): ReactElement {
@@ -32,18 +34,21 @@ export function ProductsScreen(): ReactElement {
   const store = useStore();
   const [status, setStatus] = useState('');
   const [query, setQuery] = useState('');
-  const [pageNo, setPageNo] = useState(0);
+  // The place each page after the first starts: a page is asked for by the row the one before it ended on.
+  const [trail, setTrail] = useState<readonly string[]>([]);
+  const pageNo = trail.length;
+  const after = trail.at(-1);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const searching = query.trim() !== '';
 
   const shown = useLoad<Shown>(
     async () => {
-      if (searching) return { rows: (await api.products.search(store.id, query.trim())).map((hit) => ({ ...hit, variantCount: undefined })), total: undefined };
-      const page = await api.products.list(store.id, { limit: PAGE, offset: pageNo * PAGE, ...(status === '' ? {} : { status }) });
-      return { rows: page.items, total: page.total };
+      if (searching) return { rows: (await api.products.search(store.id, query.trim())).map((hit) => ({ ...hit, variantCount: undefined })), total: undefined, next: null };
+      const page = await api.products.list(store.id, { limit: PAGE, ...(after === undefined ? {} : { after }), ...(status === '' ? {} : { status }) });
+      return { rows: page.items, total: page.total, next: page.next };
     },
-    `${store.id}|${status}|${query.trim()}|${String(pageNo)}`,
+    `${store.id}|${status}|${query.trim()}|${after ?? ''}`,
   );
 
   return (
@@ -61,11 +66,11 @@ export function ProductsScreen(): ReactElement {
       <div className="row">
         <div className="field">
           <label htmlFor="product-search">{tr('products.search')}</label>
-          <input id="product-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPageNo(0); }} />
+          <input id="product-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setTrail([]); }} />
         </div>
         <div className="field">
           <label htmlFor="product-status">{tr('products.filter')}</label>
-          <select id="product-status" value={status} disabled={searching} onChange={(event) => { setStatus(event.target.value); setPageNo(0); }}>
+          <select id="product-status" value={status} disabled={searching} onChange={(event) => { setStatus(event.target.value); setTrail([]); }}>
             <option value="">{tr('products.filter.all')}</option>
             <option value="draft">{tr('status.draft')}</option>
             <option value="active">{tr('status.active')}</option>
@@ -74,7 +79,7 @@ export function ProductsScreen(): ReactElement {
         </div>
       </div>
       <Loaded loader={shown}>
-        {({ rows, total }) =>
+        {({ rows, total, next: following }) =>
           (total === undefined ? rows.length === 0 : total === 0) ? (
             searching || status !== '' ? (
               <Empty title={tr('products.noresults')} />
@@ -117,13 +122,13 @@ export function ProductsScreen(): ReactElement {
               </div>
               {total === undefined ? null : (
                 <nav className="row" aria-label={tr('products.pager')}>
-                  <button type="button" className="bordered" disabled={pageNo === 0} onClick={() => setPageNo((n) => Math.max(0, n - 1))}>
+                  <button type="button" className="bordered" disabled={pageNo === 0} onClick={() => setTrail((was) => was.slice(0, -1))}>
                     {tr('products.prev')}
                   </button>
                   <span role="status" aria-live="polite">
                     {tr('products.range', { from: pageNo * PAGE + (rows.length === 0 ? 0 : 1), to: pageNo * PAGE + rows.length, total })}
                   </span>
-                  <button type="button" className="bordered" disabled={(pageNo + 1) * PAGE >= total} onClick={() => setPageNo((n) => n + 1)}>
+                  <button type="button" className="bordered" disabled={following === null} onClick={() => setTrail((was) => (following === null ? was : [...was, following]))}>
                     {tr('products.next')}
                   </button>
                 </nav>
