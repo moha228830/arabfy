@@ -25,6 +25,7 @@ const UNIQUE: Readonly<Record<string, readonly [AppError['kind'], string]>> = {
   catalog_variants_sku_key: ['conflict', 'catalog.sku_taken'],
   inventory_movements_order_key: ['conflict', 'catalog.already_reserved'],
   catalog_product_images_media_key: ['conflict', 'catalog.image_already_attached'],
+  catalog_field_defs_key_key: ['conflict', 'catalog.field_key_taken'],
 };
 
 // `catalog.<code>: <detail>` raised by the stock functions and the variant trigger.
@@ -35,6 +36,9 @@ const RAISED: readonly (readonly [string, AppError['kind'], string])[] = [
   ['catalog.stock_invalid', 'invalid', 'catalog.stock_invalid'],
   ['catalog.stock_stale', 'conflict', 'catalog.stock_stale'],
   ['catalog.variant_cap', 'invalid', 'catalog.variant_cap'],
+  ['catalog.collection_cycle', 'invalid', 'catalog.collection_cycle'],
+  ['catalog.collection_too_deep', 'invalid', 'catalog.collection_too_deep'],
+  ['catalog.collection_parent_unknown', 'not_found', 'catalog.collection_not_found'],
 ];
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/u;

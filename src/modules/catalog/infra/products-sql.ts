@@ -30,7 +30,9 @@ type ProductMethods = Pick<
 >;
 
 const PRODUCT_COLUMNS = sql`id, handle, status, title_ar, title_en, description_ar, description_en,
-  seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, version, created_at, updated_at, created_by_job`;
+  seo_title_ar, seo_title_en, seo_description_ar, seo_description_en, version, created_at, updated_at, created_by_job,
+  brand, tags, publish_at, unpublish_at, preorder, to_char(preorder_expected_on, 'YYYY-MM-DD') AS preorder_expected_on,
+  sold_by_weight, unit_ar, unit_en, quantity_step, min_quantity, max_quantity`;
 
 function setClauses(patch: ProductPatch): RawBuilder<unknown>[] {
   const set: RawBuilder<unknown>[] = [];
@@ -44,6 +46,21 @@ function setClauses(patch: ProductPatch): RawBuilder<unknown>[] {
   if (patch.seoTitleEn !== undefined) set.push(sql`seo_title_en = ${patch.seoTitleEn}`);
   if (patch.seoDescriptionAr !== undefined) set.push(sql`seo_description_ar = ${patch.seoDescriptionAr}`);
   if (patch.seoDescriptionEn !== undefined) set.push(sql`seo_description_en = ${patch.seoDescriptionEn}`);
+  if (patch.brand !== undefined) set.push(sql`brand = ${patch.brand}`);
+  if (patch.tags !== undefined) set.push(sql`tags = ${[...patch.tags]}::text[]`);
+  if (patch.publishAt !== undefined) set.push(sql`publish_at = ${patch.publishAt}::timestamptz`);
+  if (patch.unpublishAt !== undefined) set.push(sql`unpublish_at = ${patch.unpublishAt}::timestamptz`);
+  if (patch.preorder !== undefined) set.push(sql`preorder = ${patch.preorder}`);
+  if (patch.preorderExpectedOn !== undefined) set.push(sql`preorder_expected_on = ${patch.preorderExpectedOn}::date`);
+  if (patch.soldByWeight !== undefined) set.push(sql`sold_by_weight = ${patch.soldByWeight}`);
+  if (patch.unitAr !== undefined) set.push(sql`unit_ar = ${patch.unitAr}`);
+  if (patch.unitEn !== undefined) set.push(sql`unit_en = ${patch.unitEn}`);
+  // The three rules of one line are checked together by the table, so they are written together.
+  if (patch.quantityStep !== undefined || patch.minQuantity !== undefined || patch.maxQuantity !== undefined) {
+    if (patch.quantityStep !== undefined) set.push(sql`quantity_step = ${patch.quantityStep}`);
+    if (patch.minQuantity !== undefined) set.push(sql`min_quantity = ${patch.minQuantity}`);
+    if (patch.maxQuantity !== undefined) set.push(sql`max_quantity = ${patch.maxQuantity}`);
+  }
   return set;
 }
 
@@ -55,6 +72,10 @@ function variantClauses(patch: VariantPatch): RawBuilder<unknown>[] {
   if (patch.compareAtMinor !== undefined) set.push(sql`compare_at_amount = ${patch.compareAtMinor === null ? null : patch.compareAtMinor.toString()}::bigint`);
   if (patch.sku !== undefined) set.push(sql`sku = ${patch.sku}`);
   if (patch.disabled !== undefined) set.push(sql`disabled = ${patch.disabled}`);
+  if (patch.costMinor !== undefined) set.push(sql`cost_amount = ${patch.costMinor === null ? null : patch.costMinor.toString()}::bigint`);
+  if (patch.barcode !== undefined) set.push(sql`barcode = ${patch.barcode}`);
+  if (patch.weightGrams !== undefined) set.push(sql`weight_grams = ${patch.weightGrams}::integer`);
+  if (patch.imageId !== undefined) set.push(sql`image_id = ${patch.imageId}::uuid`);
   return set;
 }
 
@@ -84,7 +105,8 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
           FROM catalog_product_options o
          WHERE o.store_id = ${storeId} AND o.product_id = ${id} ORDER BY o.position`.execute(tx);
       const variants = await sql<VariantRow>`
-        SELECT id, position, title_ar, title_en, option_values_ar, option_values_en, option_value_ids, disabled, price_amount, compare_at_amount, sku, available
+        SELECT id, position, title_ar, title_en, option_values_ar, option_values_en, option_value_ids, disabled, price_amount, compare_at_amount, sku, available,
+               cost_amount::text AS cost_amount, barcode, weight_grams, image_id
         FROM catalog_variants WHERE store_id = ${storeId} AND product_id = ${id} AND archived_at IS NULL ORDER BY position, id`.execute(tx);
       const images = await sql<ImageRow>`
         SELECT id, media_id, position, src, alt_ar, alt_en, width, height
@@ -183,13 +205,16 @@ export function productMethods(tx: Tx, storeId: string): ProductMethods {
         valueIds: v.optionValueIds,
         price: v.priceMinor.toString(),
         compareAt: v.compareAtMinor === null ? null : v.compareAtMinor.toString(),
+        cost: v.costMinor === undefined || v.costMinor === null ? null : v.costMinor.toString(),
+        barcode: v.barcode ?? '',
+        weight: v.weightGrams ?? null,
       })));
       await sql`
-        INSERT INTO catalog_variants (store_id, id, product_id, position, title_ar, title_en, option_values_ar, option_values_en, option_value_ids, price_amount, compare_at_amount)
+        INSERT INTO catalog_variants (store_id, id, product_id, position, title_ar, title_en, option_values_ar, option_values_en, option_value_ids, price_amount, compare_at_amount, cost_amount, barcode, weight_grams)
         SELECT ${storeId}, (t.v->>'id')::uuid, ${productId}, (t.v->>'position')::integer, t.v->>'titleAr', t.v->>'titleEn',
                ARRAY(SELECT jsonb_array_elements_text(t.v->'valuesAr')), ARRAY(SELECT jsonb_array_elements_text(t.v->'valuesEn')),
                ARRAY(SELECT jsonb_array_elements_text(t.v->'valueIds')::uuid),
-               (t.v->>'price')::bigint, (t.v->>'compareAt')::bigint
+               (t.v->>'price')::bigint, (t.v->>'compareAt')::bigint, (t.v->>'cost')::bigint, t.v->>'barcode', (t.v->>'weight')::integer
         FROM jsonb_array_elements(${wire}::jsonb) WITH ORDINALITY AS t (v, n)
         ORDER BY t.n`.execute(tx);
     },

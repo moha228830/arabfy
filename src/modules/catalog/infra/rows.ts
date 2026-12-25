@@ -2,7 +2,8 @@
 import { AppError } from '../../../kernel/errors.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
-import { isProductStatus, type CollectionView, type ProductImage, type ProductOption, type ProductStatus, type ProductSummary, type ProductView, type VariantView } from '../domain/model.ts';
+import { isProductStatus, COLLECTION_KINDS, type CollectionKind, type CollectionView, type ProductImage, type ProductOption, type ProductStatus, type ProductSummary, type ProductView, type VariantView } from '../domain/model.ts';
+import { checkConditions } from '../domain/smart.ts';
 
 export interface ProductRow {
   readonly id: string;
@@ -20,6 +21,18 @@ export interface ProductRow {
   readonly created_at: Date;
   readonly updated_at: Date;
   readonly created_by_job: string | null;
+  readonly brand: string;
+  readonly tags: readonly string[];
+  readonly publish_at: Date | null;
+  readonly unpublish_at: Date | null;
+  readonly preorder: boolean;
+  readonly preorder_expected_on: string | null;
+  readonly sold_by_weight: boolean;
+  readonly unit_ar: string;
+  readonly unit_en: string;
+  readonly quantity_step: number;
+  readonly min_quantity: number;
+  readonly max_quantity: number | null;
 }
 
 export interface SummaryRow {
@@ -56,6 +69,10 @@ export interface VariantRow {
   readonly compare_at_amount: string | null;
   readonly sku: string | null;
   readonly available: number | null;
+  readonly cost_amount: string | null;
+  readonly barcode: string;
+  readonly weight_grams: number | null;
+  readonly image_id: string | null;
 }
 
 export interface ImageRow {
@@ -79,6 +96,9 @@ export interface CollectionRow {
   readonly description_en: string;
   readonly product_ids: readonly string[];
   readonly created_by_job: string | null;
+  readonly parent_id: string | null;
+  readonly kind: string;
+  readonly conditions: unknown;
 }
 
 function corrupt(what: string): AppError {
@@ -113,6 +133,10 @@ export function toVariant(row: VariantRow): VariantView {
     compareAtMinor: row.compare_at_amount,
     sku: row.sku,
     stock: row.available,
+    costMinor: row.cost_amount,
+    barcode: row.barcode,
+    weightGrams: row.weight_grams,
+    imageId: row.image_id,
   };
 }
 
@@ -141,6 +165,18 @@ export function toProduct(row: ProductRow, options: readonly OptionRow[], varian
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     ...(row.created_by_job === null ? {} : { createdByJob: row.created_by_job }),
+    brand: row.brand,
+    tags: row.tags,
+    publishAt: row.publish_at,
+    unpublishAt: row.unpublish_at,
+    preorder: row.preorder,
+    preorderExpectedOn: row.preorder_expected_on,
+    soldByWeight: row.sold_by_weight,
+    unitAr: row.unit_ar,
+    unitEn: row.unit_en,
+    quantityStep: row.quantity_step,
+    minQuantity: row.min_quantity,
+    maxQuantity: row.max_quantity,
   };
 }
 
@@ -168,5 +204,14 @@ export function toCollection(row: CollectionRow): CollectionView {
     descriptionEn: row.description_en,
     productIds: row.product_ids,
     ...(row.created_by_job === null ? {} : { createdByJob: row.created_by_job }),
+    parentId: row.parent_id,
+    kind: toKind(row.kind),
+    conditions: row.kind === 'smart' ? checkConditions(row.conditions) : null,
   };
+}
+
+function toKind(value: string): CollectionKind {
+  const kind = COLLECTION_KINDS.find((k) => k === value);
+  if (kind === undefined) throw corrupt('collection kind');
+  return kind;
 }

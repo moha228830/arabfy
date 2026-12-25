@@ -7,7 +7,7 @@ import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { newId } from '../../../kernel/ids.ts';
 import type { ProductView } from '../domain/model.ts';
-import type { CatalogRepository, CatalogTransaction, MediaImages, Who } from './ports.ts';
+import type { CatalogRepository, CatalogTransaction, CatalogTx, MediaImages, Who } from './ports.ts';
 
 export interface CatalogDeps {
   readonly repository: CatalogRepository;
@@ -38,7 +38,7 @@ export async function asActor<T>(
   ctx: CatalogContext,
   actor: Actor | undefined,
   scope: Scope,
-  fn: (tx: CatalogTransaction, who: Who, actor: Actor) => Promise<T>,
+  fn: (tx: CatalogTx, who: Who, actor: Actor) => Promise<T>,
   options: { readonly ai?: true } = {},
 ): Promise<T> {
   if (actor !== undefined && options.ai !== true) refuseAi(actor);
