@@ -37,8 +37,11 @@ function reads(setup: Setup = {}): PreviewReads {
     variants: (ids) => Promise.resolve(variants.filter((v) => ids.includes(v.variantId))),
     activeZones: () => Promise.resolve(setup.zones ?? [zone(RIYADH, 'Riyadh', 1000n), zone(JEDDAH, 'Jeddah', 2500n)]),
     paymentSetup: () => Promise.resolve({ hasInstructions: (setup.instructions ?? '').trim() !== '', hasGateway: false, terms: setup.codFee === undefined ? [] : [{ ...defaultTerms('cod'), feeMinor: setup.codFee }] }),
-    couponByCode: (code) => Promise.resolve((setup.coupons ?? []).find((c) => c.code.toLowerCase() === code.toLowerCase())),
-    heldUses: () => Promise.resolve(0),
+    discountsFor: (code) => Promise.resolve((setup.coupons ?? []).filter((c) => c.automatic || (code !== undefined && c.code?.toLowerCase() === code.toLowerCase()))),
+    customerStanding: () => Promise.resolve({ ordersCount: 0, spentMinor: 0n, lastOrderAt: null, tags: [], cities: [] }),
+    segmentRules: () => Promise.resolve(new Map()),
+    customerUses: () => Promise.resolve(new Map()),
+    collectionsOf: () => Promise.resolve(new Map()),
   };
 }
 
@@ -81,7 +84,11 @@ describe('ORD-32: previewQuote with no session', () => {
   });
 
   it('applies a coupon, and when it is refused says why and prices without it', async () => {
-    const coupon: CouponRecord = { id: 'c1', code: 'TEN', kind: 'percent', percent: '10.0000', amountMinor: null, maxUses: null, expiresAt: null, createdAt: NOW, updatedAt: NOW };
+    const coupon: CouponRecord = {
+      id: 'c1', code: 'TEN', title: '', kind: 'percent', percent: '10.0000', amountMinor: null, buyQuantity: null, getQuantity: null, getPercent: null, scope: 'order', scopeIds: [], combinable: false,
+      automatic: false, active: true, maxUses: null, usedCount: 0, startsAt: null, expiresAt: null, minSubtotalMinor: null, minQuantity: null, firstOrderOnly: false, segmentId: null, perCustomerLimit: null,
+      createdAt: NOW, updatedAt: NOW,
+    };
     const applied = await previewQuote(reads({ coupons: [coupon] }), LINES, { coupon: 'ten' }, NOW);
     expect([applied.totals?.discountMinor, applied.totals?.totalMinor]).toEqual(['1000', '10000']);
     const refused = await previewQuote(reads({ coupons: [{ ...coupon, expiresAt: new Date(NOW.getTime() - 1) }] }), LINES, { coupon: 'ten' }, NOW);

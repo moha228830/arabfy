@@ -92,6 +92,7 @@ export function createFakeHold(): FakeHold {
         zoneNameEn: zone?.name_en ?? 'Zone',
         zoneFeeMinor: deliveryMinor,
         couponId: coupon ? COUPON_ID : null,
+        discounts: [],
       };
   }
   async function release(tx: Tx, storeId: string, orderId: string): Promise<void> {

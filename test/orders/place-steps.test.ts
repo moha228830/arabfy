@@ -67,6 +67,7 @@ const quote: Quote = {
   zoneNameEn: 'Riyadh',
   zoneFeeMinor: 1000n,
   couponId: null,
+  discounts: [],
 };
 
 const settings = { ...DEFAULT_SETTINGS, lineQuantityCap: 10, confirmTimeoutHours: 24 };

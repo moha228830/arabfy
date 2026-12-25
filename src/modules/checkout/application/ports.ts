@@ -4,7 +4,10 @@
 // in infra/, and a test can answer them with anything.
 import type { MethodTerms, PaymentSetup } from '../../orders/index.ts';
 
-export type CouponKind = 'percent' | 'fixed';
+import type { CollectionsOf, DiscountKind, DiscountTerms } from '../domain/discounts.ts';
+import type { ParsedCoupon } from '../domain/merchant-input.ts';
+
+export type CouponKind = DiscountKind;
 
 /** A variant as the shopper's cart and a quote need it: its price now, and whether it can be bought. */
 export interface VariantFacts {
@@ -45,32 +48,58 @@ export interface ZoneFields {
   readonly active: boolean;
 }
 
-export interface CouponRecord {
-  readonly id: string;
-  readonly code: string;
-  readonly kind: CouponKind;
-  /** Decimal text with four decimals, for a percent coupon; null for a fixed one. */
-  readonly percent: string | null;
-  readonly amountMinor: bigint | null;
+/**
+ * A discount as the store keeps it (spec 18.6): what it does (`DiscountTerms`) and who may use it and when. The coupons of
+ * before are the ones with a code, a percent or a fixed amount, no condition and no scope.
+ */
+export interface CouponRecord extends DiscountTerms {
   readonly maxUses: number | null;
+  /** How many orders hold it now: uses not given back. Moved by the database in one conditional update. */
+  readonly usedCount: number;
+  readonly startsAt: Date | null;
   readonly expiresAt: Date | null;
-  readonly createdAt: Date;
+  /** Switched off by the merchant: it applies to nothing and its code is unknown to the shopper. */
+  readonly active: boolean;
+  /** Applied to every cart that qualifies, with no code. */
+  readonly automatic: boolean;
+  readonly minSubtotalMinor: bigint | null;
+  readonly minQuantity: number | null;
+  readonly firstOrderOnly: boolean;
+  readonly segmentId: string | null;
+  readonly perCustomerLimit: number | null;
   readonly updatedAt: Date;
 }
 
-/** A coupon with how many orders hold it now (redemptions not given back). */
-export interface CouponListed extends CouponRecord {
-  readonly usedCount: number;
+/** A discount with how many orders hold it now: the same record. */
+export type CouponListed = CouponRecord;
+
+export type CouponFields = ParsedCoupon;
+
+/** What the orders of a phone say of its customer, for the conditions that depend on who is buying. */
+export interface CustomerStanding {
+  readonly ordersCount: number;
+  readonly spentMinor: bigint;
+  readonly lastOrderAt: Date | null;
+  readonly tags: readonly string[];
+  readonly cities: readonly string[];
 }
 
-export interface CouponFields {
-  readonly code: string;
-  readonly kind: CouponKind;
-  readonly percent: string | null;
-  readonly amountMinor: bigint | null;
-  readonly maxUses: number | null;
-  readonly expiresAt: Date | null;
+/** What choosing the discounts for a cart reads. Nothing here writes or locks: a preview uses the same questions. */
+export interface DiscountReads {
+  /** The discount with this code (any case, any state) when a code is given, and every active automatic discount. */
+  discountsFor(code: string | undefined): Promise<readonly CouponRecord[]>;
+  /** The standing of the customer with this phone in this store: the orders it placed, as a segment reads them. A phone never seen has none. */
+  customerStanding(phone: string): Promise<CustomerStanding>;
+  /** The stored rules of the segments (JSON, read by the customers module). */
+  segmentRules(ids: readonly string[]): Promise<ReadonlyMap<string, unknown>>;
+  /** How many uses of each discount this phone holds now. */
+  customerUses(phone: string, couponIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /** The collections each of these products is in. */
+  collectionsOf(productIds: readonly string[]): Promise<CollectionsOf>;
 }
+
+/** Why a use could not be taken. */
+export type UseRefused = { readonly couponId: string; readonly why: 'used_up' | 'customer_limit' };
 
 /** A row of store_payment_methods. */
 export interface MethodRow extends MethodTerms {
@@ -83,7 +112,7 @@ export interface CodSettings {
 }
 
 /** What the order transaction's pricing reads and writes (the `CheckoutHold`). */
-export interface HoldData {
+export interface HoldData extends DiscountReads {
   /** The store's currency. A store without a profile has none: that is a bug, not a refusal. */
   currency(): Promise<string | undefined>;
   variants(ids: readonly string[]): Promise<readonly VariantFacts[]>;
@@ -91,14 +120,20 @@ export interface HoldData {
   activeZoneCount(): Promise<number>;
   /** What decides how a shopper may pay: the instructions, the gateway, and the store's rows of payment methods (spec 18.3). */
   paymentSetup(): Promise<PaymentSetup>;
-  /** The coupon with this code (any case), its row locked FOR UPDATE until the transaction ends. */
-  lockCouponByCode(code: string): Promise<CouponRecord | undefined>;
-  /** The same coupon without the lock: for a preview, which counts nothing and so must not queue behind (or ahead of) an order. */
-  couponByCode(code: string): Promise<CouponRecord | undefined>;
-  /** Redemptions of the coupon not given back. Read AFTER the lock, in a statement of its own. */
-  heldUses(couponId: string): Promise<number>;
-  /** Records the redemption; false when the order already has one. */
-  holdCoupon(input: { readonly couponId: string; readonly orderId: string; readonly discountMinor: bigint; readonly at: Date }): Promise<boolean>;
+  /**
+   * Records the order's discounts and takes one use of each, every use ONE conditional update of the discount's own counter
+   * (no row is read first and none is locked, so two orders at once can not both take the last use). `primaryId` is the discount
+   * the order is filed under. Answers what refused when a limit was reached, and the order is not held; nothing when it was.
+   */
+  holdDiscounts(input: {
+    readonly orderId: string;
+    readonly phone: string;
+    readonly primaryId: string;
+    /** What the discounts took off the lines (a waived delivery is not in it). */
+    readonly discountMinor: bigint;
+    readonly applied: readonly { readonly couponId: string; readonly amountMinor: bigint }[];
+    readonly at: Date;
+  }): Promise<UseRefused | 'already_held' | undefined>;
   /** Marks the order's redemption given back; false when there was none or it was already given back. */
   releaseCoupon(orderId: string, at: Date): Promise<boolean>;
 }

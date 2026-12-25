@@ -50,6 +50,10 @@ const SNAPSHOT = z.strictObject({
     zoneNameEn: z.string(),
     zoneFeeMinor: MONEY,
     couponId: z.string().nullable(),
+    // Added with the discount engine (m23): a snapshot kept before it has none.
+    discounts: z
+      .array(z.strictObject({ couponId: z.string(), code: z.string().nullable(), title: z.string(), kind: z.enum(['percent', 'fixed', 'free_shipping', 'buy_x_get_y']), amountMinor: MONEY, freeShipping: z.boolean(), viaCode: z.boolean() }))
+      .default([]),
   }),
 });
 
@@ -81,6 +85,7 @@ export function snapshotOf(placement: Placement, quote: Quote): OrderSnapshot {
       zoneNameEn: quote.zoneNameEn,
       zoneFeeMinor: quote.zoneFeeMinor.toString(),
       couponId: quote.couponId,
+      discounts: quote.discounts.map((d) => ({ ...d, amountMinor: d.amountMinor.toString() })),
     },
   };
 }
@@ -106,5 +111,6 @@ export function quoteOf(snapshot: OrderSnapshot): Quote {
     zoneNameEn: q.zoneNameEn,
     zoneFeeMinor: BigInt(q.zoneFeeMinor),
     couponId: q.couponId,
+    discounts: q.discounts.map((d) => ({ ...d, amountMinor: BigInt(d.amountMinor) })),
   };
 }

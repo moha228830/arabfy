@@ -121,6 +121,40 @@ END
 $$;
 CREATE TRIGGER coupon_redemptions_moved AFTER UPDATE OF released_at ON coupon_redemptions FOR EACH ROW EXECUTE FUNCTION coupon_redemptions_moved();
 
+-- A redemption written by code that does not know the uses (the version of the application before this one, during a
+-- rolling deploy, and the older tests) is mirrored into a use, and counted, without a limit check: whoever wrote it checked
+-- the limit its own way. New code sets `app.discount_claims` to write the uses itself, each one through the claim above.
+CREATE FUNCTION coupon_redemptions_mirror() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  who text;
+  was text;
+BEGIN
+  IF coalesce(current_setting('app.discount_claims', true), '') = 'on' THEN
+    RETURN NULL;
+  END IF;
+  SELECT o.phone INTO who FROM public.orders o WHERE o.store_id = NEW.store_id AND o.id = NEW.order_id;
+  -- The claim is for new code; this use is counted below, and only while it is held.
+  was := coalesce(current_setting('app.discount_backfill', true), '');
+  PERFORM set_config('app.discount_backfill', 'on', true);
+  INSERT INTO public.discount_uses (store_id, order_id, coupon_id, amount_minor, phone, held_at, released_at)
+  VALUES (NEW.store_id, NEW.order_id, NEW.coupon_id, NEW.discount_amount, coalesce(who, ''), NEW.held_at, NEW.released_at)
+  ON CONFLICT DO NOTHING;
+  PERFORM set_config('app.discount_backfill', was, true);
+  IF NEW.released_at IS NULL THEN
+    UPDATE public.coupons SET used_count = used_count + 1 WHERE store_id = NEW.store_id AND id = NEW.coupon_id;
+    IF coalesce(who, '') <> '' THEN
+      INSERT INTO public.discount_customer_uses AS u (store_id, coupon_id, phone, used) VALUES (NEW.store_id, NEW.coupon_id, who, 1)
+      ON CONFLICT (store_id, coupon_id, phone) DO UPDATE SET used = u.used + 1;
+    END IF;
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER coupon_redemptions_mirror AFTER INSERT ON coupon_redemptions FOR EACH ROW EXECUTE FUNCTION coupon_redemptions_mirror();
+
 -- ---------------------------------------------------------------------------
 -- What exists today: each redemption becomes a use of its coupon, and the counts are set from the rows.
 -- Row level security applies to the owner too, so each store is entered in turn. Can run again.

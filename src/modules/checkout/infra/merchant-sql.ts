@@ -5,40 +5,44 @@ import type { Tx } from '../../../kernel/db/index.ts';
 import type { MerchantData } from '../application/ports.ts';
 import { COD_METHOD } from '../../orders/index.ts';
 import { methodRows, saveMethodRow, writeOlderFee } from './payment-sql.ts';
-import { listedCouponOf, zoneOf, type ListedCouponRow, type ZoneRow } from './rows.ts';
+import { COUPON_COLUMNS, couponOf, zoneOf, type CouponRow, type ZoneRow } from './rows.ts';
 
-const COUPON_LISTED = sql.raw(`c.id, c.code, c.kind, c.percent::text AS percent, c.amount::text AS amount, c.max_uses, c.expires_at, c.created_at, c.updated_at,
-  (SELECT count(*)::integer FROM coupon_redemptions r
-    WHERE r.store_id = c.store_id AND r.coupon_id = c.id AND r.released_at IS NULL) AS used_count`);
 const ZONE_COLUMNS = sql.raw('id, name_ar, name_en, fee_amount::text AS fee_amount, free_threshold::text AS free_threshold, active, archived_at, created_at, updated_at');
 
 export function merchantMethods(tx: Tx, storeId: string): MerchantData {
   return {
     async listCoupons(after, limit) {
-      const r = await sql<ListedCouponRow>`
-        SELECT ${COUPON_LISTED} FROM coupons c
-         WHERE c.store_id = ${storeId} AND (${after ?? null}::uuid IS NULL OR c.id > ${after ?? null}::uuid)
-         ORDER BY c.id LIMIT ${limit}`.execute(tx);
-      return r.rows.map(listedCouponOf);
+      const r = await sql<CouponRow>`
+        SELECT ${COUPON_COLUMNS} FROM coupons
+         WHERE store_id = ${storeId} AND (${after ?? null}::uuid IS NULL OR id > ${after ?? null}::uuid)
+         ORDER BY id LIMIT ${limit}`.execute(tx);
+      return r.rows.map(couponOf);
     },
 
     async coupon(id) {
-      const r = await sql<ListedCouponRow>`SELECT ${COUPON_LISTED} FROM coupons c WHERE c.store_id = ${storeId} AND c.id = ${id}::uuid`.execute(tx);
+      const r = await sql<CouponRow>`SELECT ${COUPON_COLUMNS} FROM coupons WHERE store_id = ${storeId} AND id = ${id}::uuid`.execute(tx);
       const row = r.rows[0];
-      return row === undefined ? undefined : listedCouponOf(row);
+      return row === undefined ? undefined : couponOf(row);
     },
 
     async insertCoupon(id, f, at) {
       await sql`
-        INSERT INTO coupons (store_id, id, code, kind, percent, amount, max_uses, expires_at, created_at, updated_at)
-        VALUES (${storeId}, ${id}::uuid, ${f.code}, ${f.kind}, ${f.percent}::numeric, ${f.amountMinor?.toString() ?? null}::bigint,
-                ${f.maxUses}::integer, ${f.expiresAt}::timestamptz, ${at}::timestamptz, ${at}::timestamptz)`.execute(tx);
+        INSERT INTO coupons (store_id, id, code, title, kind, percent, amount, buy_quantity, get_quantity, get_percent, scope, scope_ids, combinable, automatic, active,
+                             max_uses, starts_at, expires_at, min_subtotal, min_quantity, first_order_only, segment_id, per_customer_limit, created_at, updated_at)
+        VALUES (${storeId}, ${id}::uuid, ${f.code}, ${f.title}, ${f.kind}, ${f.percent}::numeric, ${f.amountMinor?.toString() ?? null}::bigint,
+                ${f.buyQuantity}::integer, ${f.getQuantity}::integer, ${f.getPercent}::numeric, ${f.scope}, ${[...f.scopeIds]}::uuid[], ${f.combinable}, ${f.automatic}, ${f.active},
+                ${f.maxUses}::integer, ${f.startsAt}::timestamptz, ${f.expiresAt}::timestamptz, ${f.minSubtotalMinor?.toString() ?? null}::bigint, ${f.minQuantity}::integer,
+                ${f.firstOrderOnly}, ${f.segmentId}::uuid, ${f.perCustomerLimit}::integer, ${at}::timestamptz, ${at}::timestamptz)`.execute(tx);
     },
 
     async updateCoupon(id, f, at) {
       const r = await sql`
-        UPDATE coupons SET code = ${f.code}, kind = ${f.kind}, percent = ${f.percent}::numeric, amount = ${f.amountMinor?.toString() ?? null}::bigint,
-               max_uses = ${f.maxUses}::integer, expires_at = ${f.expiresAt}::timestamptz, updated_at = ${at}::timestamptz
+        UPDATE coupons SET code = ${f.code}, title = ${f.title}, kind = ${f.kind}, percent = ${f.percent}::numeric, amount = ${f.amountMinor?.toString() ?? null}::bigint,
+               buy_quantity = ${f.buyQuantity}::integer, get_quantity = ${f.getQuantity}::integer, get_percent = ${f.getPercent}::numeric,
+               scope = ${f.scope}, scope_ids = ${[...f.scopeIds]}::uuid[], combinable = ${f.combinable}, automatic = ${f.automatic}, active = ${f.active},
+               max_uses = ${f.maxUses}::integer, starts_at = ${f.startsAt}::timestamptz, expires_at = ${f.expiresAt}::timestamptz,
+               min_subtotal = ${f.minSubtotalMinor?.toString() ?? null}::bigint, min_quantity = ${f.minQuantity}::integer, first_order_only = ${f.firstOrderOnly},
+               segment_id = ${f.segmentId}::uuid, per_customer_limit = ${f.perCustomerLimit}::integer, updated_at = ${at}::timestamptz
          WHERE store_id = ${storeId} AND id = ${id}::uuid RETURNING id`.execute(tx);
       return r.rows.length > 0;
     },

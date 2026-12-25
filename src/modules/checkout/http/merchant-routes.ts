@@ -25,12 +25,27 @@ const PAGE = z.object({ limit: z.coerce.number().int().optional(), cursor: z.str
 
 const MINOR = z.string().max(20);
 const COUPON = z.strictObject({
-  code: z.string().max(80),
+  code: z.string().max(80).nullable().optional(),
+  title: z.string().max(200).optional(),
   kind: z.string().max(20),
   percent: z.string().max(12).nullable().optional(),
   amountMinor: MINOR.nullable().optional(),
+  buyQuantity: z.number().int().nullable().optional(),
+  getQuantity: z.number().int().nullable().optional(),
+  getPercent: z.string().max(12).nullable().optional(),
+  scope: z.string().max(20).optional(),
+  scopeIds: z.array(z.string().max(64)).max(200).optional(),
+  combinable: z.boolean().optional(),
+  automatic: z.boolean().optional(),
+  active: z.boolean().optional(),
   maxUses: z.number().int().nullable().optional(),
+  startsAt: z.string().max(40).nullable().optional(),
   expiresAt: z.string().max(40).nullable().optional(),
+  minSubtotalMinor: MINOR.nullable().optional(),
+  minQuantity: z.number().int().nullable().optional(),
+  firstOrderOnly: z.boolean().optional(),
+  segmentId: z.string().max(64).nullable().optional(),
+  perCustomerLimit: z.number().int().nullable().optional(),
 });
 const ZONE = z.strictObject({
   nameAr: z.string().max(200).optional(),

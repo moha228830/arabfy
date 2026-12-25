@@ -183,7 +183,7 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
       if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
       if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
       // What the shopper saw is what they pay: the same quote, now. A method the store does not offer for this total is refused; a total they saw that is not this one stops the order.
-      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon }, now);
+      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon, phone: form.phone }, now);
       if (!quote.methods.includes(method)) throw new AppError('invalid', showsInstructions(method) ? 'pages.manual_unavailable' : 'pages.method_unavailable');
       if (form.seenTotal !== '' && quote.couponError === undefined && quote.zoneId === form.zoneId.toLowerCase() && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {
         throw new AppError('conflict', 'pages.total_changed');
