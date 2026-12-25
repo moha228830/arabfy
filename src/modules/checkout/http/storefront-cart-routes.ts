@@ -79,7 +79,7 @@ const ACTIONS: Readonly<Record<'add' | 'change' | 'update', Action>> = {
       variantId: fields.first('id') ?? '',
       quantity: fields.has('quantity') ? integerOf(fields.first('quantity')) : 1,
       // The add-ons are option ids and the note is text: the names and the prices are the catalog's (ORD-1).
-      addonOptionIds: [...fields.all('addons[]'), ...fields.all('addons')],
+      addonOptionIds: [...fields.all('addons[]'), ...fields.all('addons')].filter((id) => id.trim() !== ''),
       note: fields.first('note'),
     }),
   change: (checkout, subdomain, token, fields) =>

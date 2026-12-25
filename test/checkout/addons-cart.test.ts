@@ -133,9 +133,7 @@ describe('over HTTP', () => {
   it('takes add-on ids and a note from the form, and ignores a price the browser adds', async () => {
     const added = await kit.post(shop.host, '/cart/add', { id: item.variantId, quantity: 1, 'addons[]': [item.option.Large ?? '', item.option.Egg ?? ''], note: 'cut in half', price: '1', unitPriceMinor: '1' }, { json: false, headers: { accept: 'application/json' } });
     expect(added.status).toBe(200);
-    const cart = (added.body as { cart: { lines: { unitPriceMinor: string; note: string; addons: { nameEn: string }[] }[] } }).cart;
-    expect(cart.lines[0]).toMatchObject({ unitPriceMinor: '4750', note: 'cut in half' });
-    expect(cart.lines[0]?.addons.map((a) => a.nameEn)).toEqual(['Large', 'Egg']);
+    expect(added.body).toMatchObject({ cart: { lines: [{ unitPriceMinor: '4750', note: 'cut in half', addons: [{ nameEn: 'Large' }, { nameEn: 'Egg' }] }] } });
   });
 
   it('answers a missing required add-on with 400 and its code', async () => {
