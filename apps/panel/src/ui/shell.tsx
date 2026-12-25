@@ -77,7 +77,7 @@ export function Shell({ route, store, email, toast, unread, children }: { readon
           <small>{tr('brand.panel')}</small>
         </a>
         <div className="spacer" />
-        {store === undefined ? null : <StoreLinks storeId={store.id} />}
+        {store === undefined ? null : <StoreLinks store={store} />}
         {email === undefined ? null : <span className="account">{tr('top.account', { email })}</span>}
         <button type="button" className="bordered" aria-label={tr('top.language')} lang={other} data-language-name onClick={() => setLang(other)}>
           {LANGUAGE_NAMES[other]}
