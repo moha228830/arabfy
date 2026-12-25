@@ -45,6 +45,6 @@ export const APPS = {
   'apps.currencies': { ar: 'العملات: {currencies}', en: 'Currencies: {currencies}' },
   'pmethods.gateway.title': { ar: 'بوابة البطاقة', en: 'Card gateway' },
   'pmethods.gateway.none': { ar: 'لا توجد بوابة دفع مثبّتة لمتجرك.', en: 'No payment gateway is installed for your store.' },
-  'pmethods.gateway.is': { ar: '{name}: {state}', en: '{name}: {state}' },
+  'pmethods.gateway.is': { ar: 'التطبيق {name}، حالته: {state}', en: '{name}: {state}' },
   'pmethods.gateway.open': { ar: 'افتح التطبيقات', en: 'Open Apps' },
 } as const satisfies Readonly<Record<string, Sentence>>;

@@ -14,7 +14,7 @@ export function AppsScreen(): ReactElement {
   return (
     <>
       <PageHead title={tr('apps.title')} />
-      <p className="hint">{tr('apps.hint')}</p>
+      <p className="hint page-hint">{tr('apps.hint')}</p>
       <Loaded loader={loader}>
         {(list) =>
           list.apps.length === 0 ? (
