@@ -52,7 +52,7 @@ export function productExtras(handle: string, locale: Locale): Partial<ProductVi
     ...(handle === 'royal-bakhoor' ? { buyMax: 500 } : {}),
     addonGroups: handle === 'perfume-gift-set' ? giftWrap(locale) : [],
     attributes: [
-      ...(family === undefined || familyLabel === undefined ? [] : [attribute('family', ['العائلة العطرية', 'Fragrance family'], 'choice', familyLabel, family, locale)]),
+      ...(family === undefined || familyLabel === undefined ? [] : [attribute('family', ['العائلة العطرية', 'Fragrance family'], 'choice', familyLabel, pick(familyLabel, locale), locale)]),
       ...(handle === 'perfume-gift-set' ? [attribute('handmade', ['صناعة يدوية', 'Handmade'], 'boolean', ['نعم', 'Yes'], 'true', locale)] : []),
     ],
   };
@@ -67,7 +67,7 @@ export function collectionLinks(handle: string, titles: Readonly<Record<string, 
 }
 
 export function collectionFilters(handle: string, locale: Locale): readonly FilterView[] {
-  return handle === 'perfumes' ? [{ key: 'family', name: pick(['العائلة العطرية', 'Fragrance family'], locale), type: 'choice', options: FAMILIES.map((f) => ({ value: f.value, label: pick(f.label, locale) })) }] : [];
+  return handle === 'perfumes' ? [{ key: 'family', name: pick(['العائلة العطرية', 'Fragrance family'], locale), type: 'choice', options: FAMILIES.map((f) => ({ value: pick(f.label, locale), label: pick(f.label, locale) })) }] : [];
 }
 
 /** Whether a sample product passes the filters a visitor picked (only `family` is a filter of the sample). */
