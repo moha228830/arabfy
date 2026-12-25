@@ -1379,3 +1379,101 @@
   text: "صفحة الطلب تعرض سجل المدفوعات وتسترد بالسطور"
   tests:
     - test/panel/order-payments.browser.test.ts
+
+- id: CAT-13
+  milestone: m22
+  text: "مجموعة الإضافات تحفظ حدّها الأدنى والأعلى وإلزاميتها وخياراتها بفرق سعر صفر أو أكثر، ويمكن التعبير عن برغر بإضافات وعن تغليف هدية، والحدود الخاطئة تُرفض"
+  tests:
+    - test/catalog/addons.test.ts
+
+- id: CAT-14
+  milestone: m22
+  text: "المتغيّر نفسه بإضافات مختلفة سطران في السلة، وبالإضافات نفسها سطر واحد تُجمع كميته، وتبقى السطور منفصلة في جلسة الدفع والطلب"
+  tests:
+    - test/checkout/addons-cart.test.ts
+
+- id: CAT-15
+  milestone: m22
+  text: "سطر بإضافات يُسعَّر في الخادم، والسعر المزوّر يُتجاهل، وإضافة من منتج آخر أو متجر آخر تُرفض، وحدّ المجموعة الأدنى والأعلى والإلزام تُفرض"
+  tests:
+    - test/checkout/addons-pricing.test.ts
+
+- id: CAT-16
+  milestone: m22
+  text: "سطر الطلب يحفظ نسخة الإضافات والملاحظة، وتعديل المنتج لاحقًا يترك الطلب القديم كما هو، وسطران لمتغيّر واحد يبقيان سطرين في الطلب"
+  tests:
+    - test/orders/addons-snapshot.test.ts
+
+- id: CAT-17
+  milestone: m22
+  text: "العلامة والوسوم والباركود والوزن وصورة المتغيّر والتكلفة تُحفظ وتُنسخ مع المنتج، والتكلفة لا تظهر في أي ردّ للمتجر ولا كائن ثيم ولا صفحة"
+  tests:
+    - test/catalog/product-fields.test.ts
+    - test/themes/cost-hidden.test.ts
+
+- id: CAT-18
+  milestone: m22
+  text: "البيع بالوزن بخطوة وحدّ أدنى بأعداد صحيحة، والحدّ الأدنى والأعلى لكمية السطر يُفرضان في السلة وفي الطلب"
+  tests:
+    - test/checkout/quantity-rules.test.ts
+
+- id: CAT-19
+  milestone: m22
+  text: "وقت النشر والإيقاف يُحترمان في الدقيقة الحدّية في المتجر والسلة والطلب بلا عامل"
+  tests:
+    - test/catalog/schedule.test.ts
+
+- id: CAT-20
+  milestone: m22
+  text: "الطلب المسبق يبيع والمخزون صفر حين يُفعَّل فقط، وإلا يبقى الرفض، والمخزون لا ينزل تحت الصفر"
+  tests:
+    - test/checkout/preorder.test.ts
+
+- id: CAT-21
+  milestone: m22
+  text: "تعريف حقل مخصّص لتصنيف بأنواعه الخمسة، وقيمة غير صالحة تُرفض، وتظهر في `product.attributes`، وتصلح فلترًا في المتجر"
+  tests:
+    - test/catalog/field-defs.test.ts
+    - test/themes/attributes.test.ts
+
+- id: CAT-22
+  milestone: m22
+  text: "تصنيف لا يصير سلفًا لنفسه، والعمق لا يتجاوز 3"
+  tests:
+    - test/catalog/collection-tree.test.ts
+
+- id: CAT-23
+  milestone: m22
+  text: "التصنيف الذكي يكسب المنتج ويفقده حين يتغيّر وسمه أو سعره أو مخزونه أو حقله"
+  tests:
+    - test/catalog/smart-collections.test.ts
+
+- id: CAT-24
+  milestone: m22
+  text: "كل حركة مخزون لها سبب وتظهر في سجلّ المتغيّر بمن فعلها ومتى"
+  tests:
+    - test/catalog/stock-history.test.ts
+
+- id: THM-27
+  milestone: m22
+  text: "كائنات الإصدار الفرعي تصل الثيم، والثيم الأساسي يمرّ البوابة ويعرض الإضافات والملاحظة وبيانات المنتج والسلة"
+  tests:
+    - test/themes/m22-contract.test.ts
+
+- id: BLD-25
+  milestone: m22
+  text: "مهارات الاستوديو تذكر كائنات الكتالوج الجديدة وحقول النماذج"
+  tests:
+    - test/studio/m22-skills.test.ts
+
+- id: UI-18
+  milestone: m22
+  text: "محرّر المنتج فيه الحقول الجديدة ومحرّر الإضافات، وشاشة التصنيفات فيها الأب والشروط، بالعربية والإنجليزية"
+  tests:
+    - test/panel/catalog-m22.browser.test.ts
+
+- id: UI-19
+  milestone: m22
+  text: "شاشة سجلّ المخزون لكل متغيّر"
+  tests:
+    - test/panel/stock-history.browser.test.ts
