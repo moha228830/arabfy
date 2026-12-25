@@ -5,6 +5,7 @@
 import { Transform } from 'node:stream';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { AppError } from '../../../kernel/errors.ts';
 import type { RoutePlugin } from '../../../kernel/http/routes.ts';
 import type { PaymentsService } from '../application/service.ts';
 
@@ -56,7 +57,10 @@ export function paymentsRoutes(api: PaymentsApi): RoutePlugin {
       NOTIFY_PATH,
       { kind: 'public' },
       async ({ request, reply }) => {
-        const params = PARAMS.parse(request.params);
+        const parsed = PARAMS.safeParse(request.params);
+        // A path too long to name any store or method names none: the same answer as a method with no provider.
+        if (!parsed.success) throw new AppError('not_found', 'payments.method_unavailable');
+        const params = parsed.data;
         // A path that names no store is answered like a store that has no such hold: nothing happened.
         await api.payments.receiveNotification({ storeId: params.storeId, method: params.method, body: raw.get(request) ?? Buffer.alloc(0), headers: headersOf(request) });
         return reply.code(200).send({ received: true });

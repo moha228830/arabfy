@@ -83,6 +83,9 @@ describe('the notification route', () => {
     expect((await holdRow(rig, started.orderId)).status).toBe('awaiting');
     expect((await post(rig.shop.storeId, 'cod', forged.body, forged.headers)).status).toBe(404);
     expect((await post(rig.shop.storeId, 'nonsense', forged.body, forged.headers)).status).toBe(404);
+    // A path too long to be any method or store is the same unknown method, never a failure of the server.
+    expect((await post(rig.shop.storeId, 'm'.repeat(40), forged.body, forged.headers)).status).toBe(404);
+    expect((await post('s'.repeat(80), 'card', forged.body, forged.headers)).status).toBe(404);
   });
 
   it('is not the way for a body larger than a notification can be', async () => {
