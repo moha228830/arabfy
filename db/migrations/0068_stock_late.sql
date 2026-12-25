@@ -1,4 +1,3 @@
--- contract: two CHECK constraints of inventory_movements are redrawn wider (a new reason), no column is dropped or made mandatory; every running version writes only the old reasons, which the new checks still take
 -- Spec 18.3 (m19): money that reaches us after a hold's time ran out may still make its order if the
 -- stock is there. The hold gave its stock back when it expired (reason 'release'), and a movement is
 -- keyed by (order, variant, reason), so taking the stock a second time needs its own reasons:

@@ -2,7 +2,7 @@
 // largest order total it is offered for, and the cash-on-delivery fee. The card waits for a payment gateway and cannot be
 // switched on. Real Chromium, right to left and English, a phone and a desktop. The methods route is answered in the
 // test, which records what the screen sends (the server's own rules are test/payments/store-methods.test.ts).
-// Another file half of PAY-9, the order page, joins this file. Run in the `browser` service.
+// Run in the `browser` service.
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';

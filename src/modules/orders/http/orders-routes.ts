@@ -20,6 +20,8 @@ export type OrdersApi = Pick<
   | 'getOrder'
   | 'orderHistory'
   | 'perform'
+  | 'refundOrder'
+  | 'paymentLedger'
   | 'orderSheet'
   | 'whatsappLink'
   | 'collectionList'
@@ -78,6 +80,9 @@ const REASON_REQUIRED = z.strictObject({ reason: TEXT });
 const COURIER_BODY = z.strictObject({ courierName: COURIER.optional(), trackingNumber: COURIER.optional(), clearCourier: z.boolean().optional() });
 const REFUND = z.strictObject({ refundedToCustomer: z.boolean().optional() });
 const CANCEL = z.strictObject({ reason: TEXT.optional(), refundedToCustomer: z.boolean().optional() });
+const REFUND_LINE = z.strictObject({ lineId: ID, quantity: z.number().int().min(1).max(1000), restock: z.boolean().optional() });
+/** A partial refund (spec 18.3): a quantity of some lines, the shipping if the merchant wants it back, and why. */
+const REFUND_BODY = z.strictObject({ lines: z.array(REFUND_LINE).min(1).max(100), shippingMinor: z.string().regex(/^[0-9]{1,15}$/u).optional(), reason: TEXT.optional() });
 const RETURN = z.strictObject({ refundedToCustomer: z.boolean().optional(), restock: z.boolean().optional(), reason: TEXT.optional() });
 
 /** The buttons of the panel: one POST each, naming the action of the table of moves it presses. */
@@ -119,6 +124,12 @@ export function ordersRoutes({ orders }: { readonly orders: OrdersApi }): RouteP
     routes.get(`${BASE}/orders/to-collect`, READ, ({ actor }) => orders.collectionList(actor));
     routes.get(`${BASE}/orders/:orderId`, READ, ({ actor, request }) => orders.getOrder(actor, parseInput(ORDER_PARAMS, request.params).orderId));
     routes.get(`${BASE}/orders/:orderId/history`, READ, ({ actor, request }) => orders.orderHistory(actor, parseInput(ORDER_PARAMS, request.params).orderId));
+    routes.get(`${BASE}/orders/:orderId/payments`, READ, ({ actor, request }) => orders.paymentLedger(actor, parseInput(ORDER_PARAMS, request.params).orderId));
+    routes.post(`${BASE}/orders/:orderId/refunds`, WRITE, async ({ actor, request, reply }) => {
+      const { orderId } = parseInput(ORDER_PARAMS, request.params);
+      const body = parseInput(REFUND_BODY, request.body);
+      return reply.code(201).send(await orders.refundOrder(actor, orderId, { lines: body.lines, shippingMinor: body.shippingMinor, reason: body.reason }));
+    });
     routes.get(`${BASE}/orders/:orderId/sheet`, READ, ({ actor, request }) => orders.orderSheet(actor, parseInput(ORDER_PARAMS, request.params).orderId));
     routes.get(`${BASE}/orders/:orderId/whatsapp`, READ, ({ actor, request }) =>
       orders.whatsappLink(actor, parseInput(ORDER_PARAMS, request.params).orderId, parseInput(WHATSAPP, request.query).kind),

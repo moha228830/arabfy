@@ -59,6 +59,7 @@ async function serve(route: Route): Promise<void> {
   if (path === '/sales/orders/to-collect') return json(route, 200, { currency: 'SAR', totalDueMinor: '30000', orders: [{ id: 'o1', number: 1001, customerName: 'سارة العلي', phone: '+966500000001', dueMinor: '15000', currency: 'SAR' }, { id: 'o3', number: 1003, customerName: 'منى', phone: '+966500000003', dueMinor: '15000', currency: 'SAR' }] });
   if (/^\/sales\/orders\/[^/]+$/u.test(path)) return json(route, 200, world.order);
   if (path.endsWith('/history')) return json(route, 200, HISTORY);
+  if (path.endsWith('/payments')) return json(route, 200, { currency: 'SAR', entries: [], refunds: [], netCapturedMinor: '0', refundedMinor: '0', refundableMinor: '0' });
   if (path.endsWith('/sheet')) return json(route, 200, sheetOf(world.order));
   if (path.endsWith('/whatsapp')) return json(route, 200, { url: 'https://wa.me/966500000001?text=hello', message: 'hello' });
   if (/^\/sales\/orders\/[^/]+\/[a-z-]+$/u.test(path) && verb === 'POST') {

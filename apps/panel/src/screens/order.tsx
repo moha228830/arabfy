@@ -9,6 +9,7 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
 import { OrderActions } from './order-actions.tsx';
+import { OrderPayments } from './order-payments.tsx';
 import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, methodName, statusWord, zoneText } from './order-parts.tsx';
 
 export function OrderScreen({ orderId }: { readonly orderId: string }): ReactElement {
@@ -33,6 +34,7 @@ function Body({ order, onChanged }: { readonly order: OrderDetail; readonly onCh
       <OrderActions key={`${order.id}|${String(order.version)}|${order.status}|${order.fulfilmentStatus}|${order.paymentStatus}`} order={order} role={store.role} onChanged={onChanged} />
       <OrderTools order={order} />
       <OrderFacts order={order} />
+      <OrderPayments key={`${order.id}|${String(order.version)}`} order={order} />
       <History key={`${order.id}|${String(order.version)}|${order.status}`} orderId={order.id} />
     </>
   );

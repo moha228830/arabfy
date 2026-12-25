@@ -7,6 +7,8 @@ import { placeOrder, type PlaceOrderInput } from './place.ts';
 import { collectionList, getOrder, listOrders, orderHistory, orderSheet, whatsappLink, type ListOrdersInput } from './queries.ts';
 import { blockPhone, getSettings, listBlocked, unblockPhone, updateSettings, type SettingsPatch } from './settings.ts';
 import { eraseShopper } from './erasure.ts';
+import { paymentLedger, refundOrder } from './refunds.ts';
+import type { RefundInput } from '../domain/refunds.ts';
 import { trackOrder, type TrackOrderInput } from './shopper.ts';
 
 export function createOrdersService(deps: OrdersDeps) {
@@ -24,6 +26,9 @@ export function createOrdersService(deps: OrdersDeps) {
     getOrder: (actor: Actor | undefined, orderId: string) => getOrder(ctx, actor, orderId),
     orderHistory: (actor: Actor | undefined, orderId: string) => orderHistory(ctx, actor, orderId),
     perform: (actor: Actor | undefined, orderId: string, request: ActionRequest) => perform(ctx, actor, orderId, request),
+    /** Spec 18.3: a partial refund by lines, and the ledger of the order's payments. */
+    refundOrder: (actor: Actor | undefined, orderId: string, input: RefundInput) => refundOrder(ctx, actor, orderId, input),
+    paymentLedger: (actor: Actor | undefined, orderId: string) => paymentLedger(ctx, actor, orderId),
     orderSheet: (actor: Actor | undefined, orderId: string) => orderSheet(ctx, actor, orderId),
     whatsappLink: (actor: Actor | undefined, orderId: string, kind: 'confirm' | 'update') => whatsappLink(ctx, actor, orderId, kind),
     collectionList: (actor: Actor | undefined) => collectionList(ctx, actor),

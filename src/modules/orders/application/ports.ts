@@ -22,6 +22,7 @@ import type {
   Who,
 } from '../domain/types.ts';
 import type { HoldPort, Quote } from './checkout.ts';
+import type { OrderRefunds, PaymentLedger } from './ledger-ports.ts';
 
 /** What the transaction stamps on every change it makes: who, when, and (for a move) what and why. */
 export interface WorkContext {
@@ -150,11 +151,21 @@ export interface EventSink {
   announce(event: NewEvent): Promise<void>;
 }
 
-/** What a move of the order's machines needs: the order, the stock, the coupon, the events. */
-export type MoveTransaction = OrderStore & StockPort & HoldPort & EventSink;
+/** What a move of the order's machines needs: the order, the stock, the coupon, the events and the ledger. */
+export type MoveTransaction = OrderStore & StockPort & HoldPort & EventSink & PaymentLedger;
 
 /** Everything a use case may ask inside the one transaction `inStore` opens; each use case names the part it uses. */
-export type OrdersTransaction = OrderSettingsPort & PlacementGuards & StockPort & HoldPort & OrderStore & OrderReads & BlockList & ShopperPrivacy & EventSink;
+export type OrdersTransaction = OrderSettingsPort &
+  PlacementGuards &
+  StockPort &
+  HoldPort &
+  OrderStore &
+  OrderReads &
+  BlockList &
+  ShopperPrivacy &
+  EventSink &
+  PaymentLedger &
+  OrderRefunds;
 
 export interface OrdersRepository {
   inStore<T>(storeId: string, context: WorkContext, fn: (tx: OrdersTransaction) => Promise<T>): Promise<T>;
