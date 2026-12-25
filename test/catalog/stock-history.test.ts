@@ -93,6 +93,7 @@ describe('CAT-24: stock history', () => {
     const level = (await rig.catalog.getStock(shop.owner, made.variantId)).levels[0];
     if (level === undefined) throw new Error('no level');
     await rig.catalog.adjustStock(shop.owner, { variantId: made.variantId, delta: 4, expectedVersion: level.version });
+    rig.stores.clock.advance(1000);
     await rig.catalog.setStock(shop.owner, { variantId: made.variantId, available: 3 });
     const page = await rig.catalog.listStockMovements(shop.owner, made.variantId, {});
     expect(page.items[0]?.availableAfter).toBe(3);

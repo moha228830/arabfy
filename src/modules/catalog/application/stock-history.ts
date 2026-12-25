@@ -16,7 +16,7 @@ export interface MovementPage {
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
-export function listStockMovements(ctx: CatalogContext, actor: Actor | undefined, variantId: string, input: { readonly limit?: number | undefined; readonly after?: string | undefined }): Promise<MovementPage> {
+export async function listStockMovements(ctx: CatalogContext, actor: Actor | undefined, variantId: string, input: { readonly limit?: number | undefined; readonly after?: string | undefined }): Promise<MovementPage> {
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
   const after = input.after === undefined ? undefined : decodeCursor(input.after);
   return asActor(ctx, actor, 'read_inventory', async (tx) => {

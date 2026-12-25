@@ -59,7 +59,7 @@ describe('CAT-22: nested collections', () => {
   it('refuses a parent that is not the store\'s', async () => {
     const other = await makeShop(rig);
     const foreign = await rig.catalog.createCollection(other.owner, { titleEn: 'Theirs' });
-    expect(await refusal(make('Mine', foreign.id))).toMatchObject({ code: 'catalog.collection_parent_unknown' });
+    expect(await refusal(make('Mine', foreign.id))).toMatchObject({ code: 'catalog.collection_not_found' });
   });
 
   it('holds the line in the database for a writer that skips the use case', async () => {

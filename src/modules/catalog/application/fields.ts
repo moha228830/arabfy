@@ -27,7 +27,7 @@ export function listFieldDefs(ctx: CatalogContext, actor: Actor | undefined, col
   return asActor(ctx, actor, 'read_products', (tx) => tx.fieldDefs(collectionId));
 }
 
-export function createFieldDef(ctx: CatalogContext, actor: Actor | undefined, collectionId: string, input: FieldDefInput): Promise<FieldDef> {
+export async function createFieldDef(ctx: CatalogContext, actor: Actor | undefined, collectionId: string, input: FieldDefInput): Promise<FieldDef> {
   const checked = checkDef(input);
   return asActor(ctx, actor, 'write_products', async (tx) => {
     await requireCollection(tx, collectionId);

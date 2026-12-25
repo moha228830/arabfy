@@ -99,7 +99,7 @@ export function fieldMethods(tx: Tx, storeId: string): FieldStore {
     async fieldValues(productId): Promise<readonly FieldValue[]> {
       if (!isUuid(productId)) return [];
       const r = await sql<ValueRow>`
-        SELECT f.def_id, d.key, f.type, f.value_text, f.value_number::text AS value_number, f.value_bool, to_char(f.value_date, 'YYYY-MM-DD') AS value_date
+        SELECT f.def_id, d.key, f.type, f.value_text, trim_scale(f.value_number)::text AS value_number, f.value_bool, to_char(f.value_date, 'YYYY-MM-DD') AS value_date
           FROM catalog_product_field_values f
           JOIN catalog_field_defs d ON d.store_id = f.store_id AND d.id = f.def_id
          WHERE f.store_id = ${storeId} AND f.product_id = ${productId}::uuid ORDER BY d.collection_id, d.position, d.key`.execute(tx);

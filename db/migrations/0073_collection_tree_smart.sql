@@ -232,3 +232,7 @@ CREATE TRIGGER catalog_smart_after_variant AFTER INSERT OR DELETE OR UPDATE OF p
   FOR EACH ROW EXECUTE FUNCTION catalog_smart_after_product('product_id');
 CREATE TRIGGER catalog_smart_after_value AFTER INSERT OR DELETE OR UPDATE ON catalog_product_field_values
   FOR EACH ROW EXECUTE FUNCTION catalog_smart_after_product('product_id');
+
+-- The triggers above run as the writer of the row and call these: without the right to execute them a writer could not save a
+-- collection or a product of a store that has a smart collection (the default grant of a function to everybody is revoked here).
+GRANT EXECUTE ON FUNCTION catalog_smart_matches(uuid, uuid, jsonb), catalog_smart_sync_product(uuid, uuid), catalog_smart_sync_collection(uuid, uuid) TO arabfy_app, arabfy_platform;

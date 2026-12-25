@@ -11,7 +11,7 @@ export function getAddons(ctx: CatalogContext, actor: Actor | undefined, product
   });
 }
 
-export function setAddons(ctx: CatalogContext, actor: Actor | undefined, productId: string, groups: readonly AddonGroupInput[]): Promise<readonly AddonGroup[]> {
+export async function setAddons(ctx: CatalogContext, actor: Actor | undefined, productId: string, groups: readonly AddonGroupInput[]): Promise<readonly AddonGroup[]> {
   const at = ctx.clock.now();
   return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     requireOwnDraft(by, await productOf(tx, productId));

@@ -11,6 +11,7 @@ const CASES: readonly (readonly [string, Route])[] = [
   [`#/stores/${S}/products`, { screen: 'products', storeId: S }],
   [`#/stores/${S}/products/new`, { screen: 'product-new', storeId: S }],
   [`#/stores/${S}/products/p_1`, { screen: 'product', storeId: S, productId: 'p_1' }],
+  [`#/stores/${S}/products/p_1/stock/v_2`, { screen: 'stock-history', storeId: S, productId: 'p_1', variantId: 'v_2' }],
   [`#/stores/${S}/collections`, { screen: 'collections', storeId: S }],
   [`#/stores/${S}/content`, { screen: 'content', storeId: S }],
   [`#/stores/${S}/content/_new`, { screen: 'type-new', storeId: S }],
