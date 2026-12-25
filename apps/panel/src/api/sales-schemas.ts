@@ -131,13 +131,29 @@ export type BlockedPhone = z.infer<typeof BlockedPhone>;
 
 export const Coupon = z.object({
   id: z.string(),
-  code: z.string(),
+  /** `null` for an automatic discount: it has no code to type. */
+  code: z.string().nullable(),
+  title: z.string(),
   kind: z.string(),
   percent: z.string().nullable(),
   amountMinor: MONEY.nullable(),
+  buyQuantity: z.number().nullable(),
+  getQuantity: z.number().nullable(),
+  getPercent: z.string().nullable(),
+  scope: z.string(),
+  scopeIds: z.array(z.string()),
+  combinable: z.boolean(),
+  automatic: z.boolean(),
+  active: z.boolean(),
   maxUses: z.number().nullable(),
   usedCount: z.number(),
+  startsAt: DATE.nullable(),
   expiresAt: DATE.nullable(),
+  minSubtotalMinor: MONEY.nullable(),
+  minQuantity: z.number().nullable(),
+  firstOrderOnly: z.boolean(),
+  segmentId: z.string().nullable(),
+  perCustomerLimit: z.number().nullable(),
   createdAt: DATE,
 });
 export type Coupon = z.infer<typeof Coupon>;

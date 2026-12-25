@@ -14,6 +14,9 @@ import { go, useRoute } from './lib/use-route.ts';
 import type { Route } from './lib/router.ts';
 import { NoAccessScreen, NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
 import { AdminAccessScreen } from './screens/admin-access.tsx';
+import { AbandonedScreen } from './screens/abandoned.tsx';
+import { CustomerScreen } from './screens/customer.tsx';
+import { CustomersScreen } from './screens/customers.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
 import { CustomizeScreen } from './screens/customize.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
@@ -79,6 +82,12 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <OrderScreen key={route.orderId} orderId={route.orderId} />;
     case 'order-sheet':
       return <SheetScreen key={route.orderId} orderId={route.orderId} />;
+    case 'customers':
+      return <CustomersScreen />;
+    case 'customer':
+      return <CustomerScreen key={route.customerId} customerId={route.customerId} />;
+    case 'abandoned':
+      return <AbandonedScreen />;
     case 'discounts':
       return <DiscountsScreen />;
     case 'shipping':

@@ -152,7 +152,7 @@ export async function viewOf(tx: CheckoutTx, cartId: string | undefined, keepAt:
   return { currency, itemCount: lines.reduce((n, l) => n + l.quantity, 0), lines, subtotalMinor: subtotal.toString(), notices };
 }
 
-interface Found {
+export interface Found {
   readonly cartId: string | undefined;
   readonly token: string | undefined;
 }
@@ -164,7 +164,7 @@ async function findCart(tx: CheckoutTx, token: string | undefined): Promise<Foun
 }
 
 /** Runs one change of one cart in one transaction, then answers with the cart as it now is. */
-async function withCart(
+export async function withCart(
   ctx: CheckoutContext,
   request: CartRequest,
   change: (tx: CheckoutTx, found: Found, at: Date) => Promise<Found>,

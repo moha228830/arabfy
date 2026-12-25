@@ -22,6 +22,7 @@ const CHECKOUT_DOUBLE: MerchantApi = {
   createCoupon: () => Promise.resolve(COUPON),
   updateCoupon: () => Promise.resolve(COUPON),
   deleteCoupon: () => Promise.resolve(),
+  listAbandonedCarts: () => Promise.resolve({ items: [], next: undefined, summary: { abandoned: 0, recovered: 0, recoveredOrders: 0 } }),
   listZones: () => Promise.resolve({ items: [ZONE], next: undefined }),
   getZone: () => Promise.resolve(ZONE),
   createZone: () => Promise.resolve(ZONE),

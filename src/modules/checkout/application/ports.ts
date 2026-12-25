@@ -186,13 +186,65 @@ export interface MerchantData {
   saveCodSettings(settings: CodSettings, at: Date): Promise<void>;
 }
 
-export interface CheckoutTx extends HoldData, CartData, MerchantData {}
+/** A cart that was left with a way to reach its shopper (spec 18.6, ABN). */
+export interface AbandonedCart {
+  readonly id: string;
+  readonly phone: string | null;
+  readonly email: string | null;
+  readonly abandonedAt: Date;
+  readonly updatedAt: Date;
+  readonly recoveryToken: string;
+  readonly recoveredAt: Date | null;
+  /** The order that came of the recovered cart, once there is one. */
+  readonly recoveredOrderId: string | null;
+  readonly lines: readonly AbandonedLine[];
+}
+
+export interface AbandonedLine {
+  readonly variantId: string;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly variantTitleAr: string;
+  readonly variantTitleEn: string;
+  readonly quantity: number;
+  /** The price now; the cart keeps none. */
+  readonly unitPriceMinor: bigint;
+}
+
+export interface AbandonedSummary {
+  readonly abandoned: number;
+  readonly recovered: number;
+  readonly recoveredOrders: number;
+}
+
+/** Abandoned carts: the contact a shopper left, the marking, the merchant's list and the recovery. */
+export interface AbandonedData {
+  /** Keeps the contact on the cart; each part given replaces the one before. */
+  saveContact(cartId: string, contact: { readonly phone: string | undefined; readonly email: string | undefined }, at: Date): Promise<void>;
+  /**
+   * Marks up to `limit` carts that have a contact and lines, and were last touched before `before`, as abandoned, giving each a recovery token
+   * (`newToken`). Carts another run holds are skipped, not waited for. How many were marked.
+   */
+  markAbandoned(before: Date, limit: number, newToken: () => string, at: Date): Promise<number>;
+  listAbandoned(after: string | undefined, limit: number): Promise<readonly AbandonedCart[]>;
+  abandonedSummary(): Promise<AbandonedSummary>;
+  /** The abandoned cart with this recovery token, with its lines. */
+  cartByRecovery(token: string): Promise<AbandonedCart | undefined>;
+  /** Notes that the cart `fromCartId` was brought back into `intoCartId`. */
+  markRecovered(fromCartId: string, intoCartId: string, at: Date): Promise<void>;
+  /** The order made from a cart that was brought back is counted against the cart it came from; once. */
+  markRecoveredOrder(intoCartId: string, orderId: string): Promise<void>;
+}
+
+export interface CheckoutTx extends HoldData, CartData, MerchantData, AbandonedData {}
 
 /** How the module's data is reached when no order's transaction is open. */
 export interface CheckoutRepository {
   inStore<T>(storeId: string, fn: (tx: CheckoutTx) => Promise<T>): Promise<T>;
   /** The stores that have a cart idle since before `before` (read with the platform role: the sweeper's list). */
   storesWithIdleCarts(before: Date): Promise<readonly string[]>;
+  /** The stores that have a cart with a contact, not yet marked, last touched before `before` (read with the platform role: the detection's list). */
+  storesWithAbandonableCarts(before: Date): Promise<readonly string[]>;
 }
 
 /** Binds the data methods to a transaction somebody else opened (the order's); `Scope` is that transaction as the driver calls it. */

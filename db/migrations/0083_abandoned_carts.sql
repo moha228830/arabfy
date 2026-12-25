@@ -13,7 +13,9 @@ ALTER TABLE carts
   -- Random, 128 bits. It only ever copies this cart's lines into the visitor's own cart; the cart's session token is never it.
   ADD COLUMN recovery_token text,
   ADD COLUMN recovered_at timestamptz,
-  ADD COLUMN recovered_order_id uuid;
+  ADD COLUMN recovered_order_id uuid,
+  -- On the visitor's own cart: the abandoned cart whose lines were brought into it, so the order it makes is counted for that cart.
+  ADD COLUMN recovered_from uuid;
 
 ALTER TABLE carts
   ADD CONSTRAINT carts_contact_check CHECK (

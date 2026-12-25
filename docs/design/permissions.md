@@ -51,6 +51,7 @@
 | `DELETE /v1/stores/:storeId/sales/segments/:segmentId` (`write_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/staff/invites/:inviteId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/theme-editor/draft` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | ممنوع |
+| `GET /v1/stores/:storeId/abandoned-carts` (`read_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/collections` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/handles/:handle` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/products` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |

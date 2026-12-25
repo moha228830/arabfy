@@ -39,6 +39,11 @@ export function needOf(screen: Screen): Need {
     case 'low-stock':
     case 'notifications':
       return 'read_orders';
+    // The people who bought and the carts they left behind: the customers' own scope (spec 18.6).
+    case 'customers':
+    case 'customer':
+    case 'abandoned':
+      return 'read_customers';
     case 'sales-settings':
     case 'discounts':
     case 'shipping':

@@ -202,7 +202,11 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     });
     if (!used) {
       await tx.consumeSession(session.id, key, now);
-      if (session.cartId !== null) await tx.clearCart(session.cartId);
+      if (session.cartId !== null) {
+        await tx.clearCart(session.cartId);
+        // An order made of a cart that was brought back from a recovery link is counted for the link (spec 18.6).
+        await tx.markRecoveredOrder(session.cartId, order.orderId);
+      }
     }
     return { subdomain, order };
   });

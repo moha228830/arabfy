@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createAccountApi } from './account-api.ts';
 import { createBulkApi } from './bulk-api.ts';
 import { createStaffApi } from './staff-api.ts';
+import { createCustomersApi } from './customers-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
@@ -131,12 +132,28 @@ export interface OrderSettingsChange {
   readonly whatsappNumber?: string;
 }
 export interface CouponBody {
-  readonly code: string;
+  readonly code: string | null;
   readonly kind: string;
   readonly percent: string | null;
   readonly amountMinor: string | null;
   readonly maxUses: number | null;
   readonly expiresAt: string | null;
+  /** Only what the merchant set beyond the plain coupon is sent (spec 10.2, 18.6): the rest keeps the server's default. */
+  readonly title?: string;
+  readonly buyQuantity?: number;
+  readonly getQuantity?: number;
+  readonly getPercent?: string;
+  readonly scope?: string;
+  readonly scopeIds?: readonly string[];
+  readonly combinable?: boolean;
+  readonly automatic?: boolean;
+  readonly active?: boolean;
+  readonly startsAt?: string;
+  readonly minSubtotalMinor?: string;
+  readonly minQuantity?: number;
+  readonly firstOrderOnly?: boolean;
+  readonly segmentId?: string;
+  readonly perCustomerLimit?: number;
 }
 export interface ZoneBody {
   readonly nameAr?: string;
@@ -180,6 +197,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     plan: createPlanApi(http, download),
     ...createAccountApi(http),
     ...createStaffApi(http),
+    ...createCustomersApi(http),
     ...createBulkApi(http),
     themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),

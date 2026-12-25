@@ -16,6 +16,7 @@ export interface MerchantRoutesDeps {
 }
 
 const READ = { kind: 'store', scope: 'read_settings', storeParam: 'storeId' } as const;
+const READ_CUSTOMERS = { kind: 'store', scope: 'read_customers', storeParam: 'storeId' } as const;
 const WRITE = { kind: 'store', scope: 'write_settings', storeParam: 'storeId' } as const;
 const BASE = '/v1/stores/:storeId';
 
@@ -64,6 +65,9 @@ const METHODS = z.strictObject({
 
 export function merchantRoutes({ checkout }: MerchantRoutesDeps): RoutePlugin {
   return (routes: RouteScope) => {
+    // Carts left behind with a phone or an e-mail: the shopper's contact, so the customers scope reads them (spec 18.6).
+    routes.get(`${BASE}/abandoned-carts`, READ_CUSTOMERS, ({ actor, request }) => checkout.listAbandonedCarts(actor, parseInput(PAGE, request.query)));
+
     routes.get(`${BASE}/coupons`, READ, ({ actor, request }) => checkout.listCoupons(actor, parseInput(PAGE, request.query)));
     routes.post(`${BASE}/coupons`, WRITE, async ({ actor, request, reply }) => reply.code(201).send(await checkout.createCoupon(actor, parseInput(COUPON, request.body))));
     routes.get(`${BASE}/coupons/:couponId`, READ, ({ actor, request }) => checkout.getCoupon(actor, parseInput(COUPON_PARAMS, request.params).couponId));
