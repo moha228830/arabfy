@@ -60,6 +60,7 @@ describe('TEN-3: isolation coverage', () => {
       // so it belongs to no store; the app role may only insert (and read the id column).
       // admin_mfa, admin_recovery_codes and admin_sessions (0026): the platform team's own sign-in, per account and never per
       // store; the app role alone writes them and the platform role has no grant at all, so no store's role can read one.
+      // plan_app_kinds (0090): which kinds of app a plan may install; plan data, the same for every store, like plans.
       // service_requests, service_uploads and starter_operations (0021): made by a visitor or an account
       // before any store is in question, read back only by the account that made them and platform admins.
       const platformTables = await fresh.admin.query<{ relname: string }>(
@@ -83,6 +84,7 @@ describe('TEN-3: isolation coverage', () => {
         'identity_settings',
         'job_leases',
         'order_transitions',
+        'plan_app_kinds',
         'plans',
         'platform_alerts',
         'recovery_codes',

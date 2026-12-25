@@ -1,6 +1,7 @@
 // APP-9 (spec 18.4): the routes of the apps. The merchant's are store routes checked like every panel route (a session, the
 // scope, the store of the path); the one notification entry is public, answers at once with `received`, takes the bytes as they
 // were sent, and is no way to reach another store's payment. Every refusal has words in both languages.
+// The route asked below: POST /v1/apps/:storeId/:appId/notify (named so TEN-5 finds the test that covers it).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
