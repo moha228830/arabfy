@@ -1379,3 +1379,105 @@
   text: "صفحة الطلب تعرض سجل المدفوعات وتسترد بالسطور"
   tests:
     - test/panel/order-payments.browser.test.ts
+
+- id: APP-1
+  milestone: m20
+  text: "لكل تطبيق بيان ثابت صحيح (النوع والحقول والباقات والدول والعملات والعناوين الخارجية)، والبيان المخالف يُرفض"
+  tests:
+    - test/apps/manifest.test.ts
+
+- id: APP-2
+  milestone: m20
+  text: "دورة التثبيت مثبَّت ثم مضبوط ثم مفعَّل ثم متوقف ثم محذوف، تُرفض أي خطوة خارجها، والتفعيل يفحص المفاتيح عند المزوّد، وكل خطوة تكتب سطر نشاط"
+  tests:
+    - test/apps/lifecycle.test.ts
+
+- id: APP-3
+  milestone: m20
+  text: "حذف التطبيق يُرفض ما دام له حجز دفع مفتوح أو استرداد لم يصل المزوّد، ويصح بعد انتهائهما"
+  tests:
+    - test/apps/removal.test.ts
+
+- id: APP-4
+  milestone: m20
+  text: "المفاتيح تُحفظ مشفّرة ولا تظهر في أي ردّ أو سجل أو خطأ قبل الحفظ وبعده، وتدوير مفتاح التشفير يبقيها مقروءة"
+  tests:
+    - test/apps/secrets.test.ts
+
+- id: APP-5
+  milestone: m20
+  text: "البوابة الآلية ترفض ملف تطبيق يستورد قاعدة البيانات أو بنية وحدة أو نظام الملفات وتمرّر التطبيقات الحقيقية"
+  tests:
+    - test/gates/apps-isolation.test.ts
+
+- id: APP-6
+  milestone: m20
+  text: "الإشعار بتوقيع خاطئ أو بعمر قديم يُرفض، وتكراره لا يغيّر شيئًا، والردّ يسبق العمل، والعمل الفاشل يُعاد"
+  tests:
+    - test/apps/inbound.test.ts
+
+- id: APP-7
+  milestone: m20
+  text: "لكل باقة أنواع تسمح بها، والخفض يُبقي المفعَّل ويرفض التثبيت الجديد"
+  tests:
+    - test/apps/plans.test.ts
+
+- id: APP-8
+  milestone: m20
+  text: "عميل HTTP الخارجي للتطبيق يرفض غير https وعنوانًا خارج بيان التطبيق وعنوانًا داخليًا، ويوقّت ويقطع الدائرة"
+  tests:
+    - test/apps/outbound.test.ts
+
+- id: APP-9
+  milestone: m20
+  text: "مسارات التطبيقات تفحص الصلاحية وعزل المتجر كجاراتها"
+  tests:
+    - test/apps/routes.test.ts
+
+- id: APP-10
+  milestone: m20
+  text: "قسم التطبيقات في اللوحة يثبّت ويضبط ويفعّل ويوقف ويحذف بالعربية والإنجليزية"
+  tests:
+    - test/panel/apps.browser.test.ts
+
+- id: APP-11
+  milestone: m20
+  text: "مسار الإشعار القديم يبقى يعمل لمزوّد غير مثبَّت ويمر عبر المدخل الجديد لتطبيق مثبَّت"
+  tests:
+    - test/apps/legacy-notify.test.ts
+
+- id: PAY-11
+  milestone: m20
+  text: "ميسر يمر باختبار عقد المزوّد على خادم وهمي يتكلم واجهته الموثّقة، ويتحقق من توقيع الإشعار"
+  tests:
+    - test/payments/moyasar.test.ts
+
+- id: PAY-12
+  milestone: m20
+  text: "بايموب يمر باختبار العقد نفسه ويتحقق من HMAC الإشعار"
+  tests:
+    - test/payments/paymob.test.ts
+
+- id: PAY-13
+  milestone: m20
+  text: "دفع بالبطاقة كاملًا (بدء، ثم تحويل، ثم إشعار، ثم طلب مؤكّد محصَّل، ثم استرداد جزئي يصل البوابة) على خادم ميسر وعلى خادم بايموب"
+  tests:
+    - test/payments/gateway-checkout.test.ts
+
+- id: PAY-14
+  milestone: m20
+  text: "البوابة متاحة لمتجر ثبّتها وفعّلها بمفاتيح فقط، وتختفي البطاقة بالإيقاف أو الحذف، ولا يتغيّر شيء لمن لم يثبّت"
+  tests:
+    - test/payments/gateway-availability.test.ts
+
+- id: PAY-15
+  milestone: m20
+  text: "الاسترداد يصل البوابة مرة واحدة ولو أُعيدت المحاولة، ويُعاد عند الانقطاع، ورفض البوابة يُسجَّل"
+  tests:
+    - test/payments/refund-forwarding.test.ts
+
+- id: PAY-16
+  milestone: m20
+  text: "شاشة الدفع تربط البطاقة بالبوابة المثبّتة وتسمح بتفعيلها بعد تثبيتها"
+  tests:
+    - test/panel/payments-gateway.browser.test.ts
