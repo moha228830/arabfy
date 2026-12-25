@@ -16,7 +16,8 @@ export function splitInput(manifest: AppManifest, given: Readonly<Record<string,
   const settings: Record<string, string> = {};
   const secrets: Record<string, string> = {};
   for (const key of Object.keys(given)) {
-    if (!manifest.fields.some((f) => f.key === key)) throw new AppError('invalid', 'apps.field_unknown', { details: { field: key.slice(0, 40) } });
+    if (!manifest.fields.some((f) => f.key === key)) // The name is not echoed: a merchant who pastes a key into the wrong box would have it come back in the refusal.
+    throw new AppError('invalid', 'apps.field_unknown');
   }
   for (const field of manifest.fields) {
     const value = given[field.key];

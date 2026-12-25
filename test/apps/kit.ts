@@ -30,8 +30,14 @@ export interface AppsRig extends PaymentsRig {
   readonly merchant: Actor;
 }
 
-export function newKeyring(): Keyring {
-  return parseKeyring(`k1:${randomBytes(32).toString('base64')}`, 'k1');
+const KEY_ONE = randomBytes(32).toString('base64');
+const KEY_TWO = randomBytes(32).toString('base64');
+
+/** The keys of a program: `k1` only, `k2` only, or both with the one named active (a rotation in progress). */
+export function ringOf(which: 'k1' | 'k2' | 'both-k2-active'): Keyring {
+  if (which === 'k1') return parseKeyring(`k1:${KEY_ONE}`, 'k1');
+  if (which === 'k2') return parseKeyring(`k2:${KEY_TWO}`, 'k2');
+  return parseKeyring(`k1:${KEY_ONE},k2:${KEY_TWO}`, 'k2');
 }
 
 /** One fetch for both stand-ins: a request goes to the one that owns its host. */
@@ -39,8 +45,19 @@ function routed(moyasar: MoyasarStub, paymob: PaymobStub): GuardedFetch {
   return (url, options) => (new URL(url).hostname === 'api.moyasar.com' ? moyasar.fetch(url, options) : paymob.fetch(url, options));
 }
 
+function composeWith(rig: PaymentsRig, keyring: Keyring, moyasar: MoyasarStub, paymob: PaymobStub): AppsComposition {
+  return composeApps({ db: rig.catalog.stores.td.db, clock: rig.catalog.stores.clock, urls: URLS, providers: createProviderCalls(), keyring, fetch: routed(moyasar, paymob) });
+}
+
+/** The same apps on the same database under another keyring: what a program started after a key rotation sees. */
+export function composeAgain(rig: AppsRig, keyring: Keyring): AppsComposition {
+  const again = composeWith(rig, keyring, rig.moyasar, rig.paymob);
+  again.bindPayments(rig.payments);
+  return again;
+}
+
 export async function createAppsRig(options: { holdMinutes?: number } = {}): Promise<AppsRig> {
-  const keyring = newKeyring();
+  const keyring = ringOf('k1');
   // The payments rig needs the composition's providers, and the composition needs the rig's database: build the rig first with
   // late-bound handles, then compose.
   let composition: AppsComposition | undefined;
@@ -55,14 +72,7 @@ export async function createAppsRig(options: { holdMinutes?: number } = {}): Pro
   });
   const moyasar = moyasarStub(MOYASAR_KEY, MOYASAR_TOKEN, () => rig.catalog.stores.clock.now());
   const paymob = paymobStub(PAYMOB_SECRET, PAYMOB_HMAC, () => rig.catalog.stores.clock.now());
-  composition = composeApps({
-    db: rig.catalog.stores.td.db,
-    clock: rig.catalog.stores.clock,
-    urls: URLS,
-    providers: createProviderCalls(),
-    keyring,
-    fetch: routed(moyasar, paymob),
-  });
+  composition = composeWith(rig, keyring, moyasar, paymob);
   composition.bindPayments(rig.payments);
   const merchant: Actor = { kind: 'staff', id: rig.shop.owner.id, storeId: rig.shop.storeId, scopes: new Set(OWNER_SCOPES) };
   return Object.assign(rig, { composition, keyring, moyasar, paymob, merchant });
