@@ -1211,3 +1211,111 @@
   text: "أسرار المزوّدين مشفّرة في قاعدة البيانات بمفتاح خارجها (AES-256-GCM): صف منسوخ بلا المفتاح لا يُقرأ، وتدوير المفتاح يعيد تشفير الصفوف بلا توقف"
   tests:
     - test/security/secret-encryption.test.ts
+
+- id: CAT-8
+  milestone: m18
+  text: "لكل قيمة خيار رقم ثابت، وتغيير اسمها يبقي رقم المتغيّر وسعره ورمزه ومخزونه، والمتغيّرات الحالية تنتقل إلى الأرقام بلا خسارة"
+  tests:
+    - test/catalog/option-ids.test.ts
+
+- id: CAT-9
+  milestone: m18
+  text: "حذف قيمة على متغيّرها طلبات يؤرشفه ولا يحذفه، والتركيبة المعطّلة أو المؤرشفة لا تظهر في المتجر ولا تدخل السلة ولا الطلب"
+  tests:
+    - test/catalog/variant-archive.test.ts
+
+- id: CAT-10
+  milestone: m18
+  text: "تعديل المخزون بفرق ورقم نسخة: نسخة قديمة تُرفض بـ 409 والحجز الذي حدث بينهما يبقى، ونسخة حالية تجمع التغييرين"
+  tests:
+    - test/catalog/stock-race.test.ts
+
+- id: CAT-11
+  milestone: m18
+  text: "حذف منتج بلا طلبات يحذفه وعليه طلبات يؤرشفه، ونسخ منتج يعطي مسودة بعنوان جديد وبلا مخزون"
+  tests:
+    - test/catalog/product-copy.test.ts
+
+- id: CAT-12
+  milestone: m18
+  text: "قائمة المنتجات تُقسَّم بالتاريخ والرقم: كل منتج يظهر مرة واحدة ولو تساوى وقت الإنشاء أو أُضيف منتج بين صفحتين"
+  tests:
+    - test/catalog/product-pages.test.ts
+
+- id: ORD-25
+  milestone: m18
+  text: "استخدام الكوبون يعود حين يرجع الطلب قبل التسليم أو بعده، والاستخدامات العالقة من قبل تتحرّر بالترحيل"
+  tests:
+    - test/orders/coupon-release.test.ts
+
+- id: ORD-26
+  milestone: m18
+  text: "إعادة الشحن بخانات مندوب فارغة لا تمسح الاسم ورقم التتبّع المحفوظين"
+  tests:
+    - test/orders/courier-keep.test.ts
+
+- id: ORD-27
+  milestone: m18
+  text: "الطلب يعرض اسم المنطقة ورسمها واسم طريقة الدفع يوم إنشائه بعد تغيير المنطقة أو حذفها، وحذف المنطقة أرشفة"
+  tests:
+    - test/orders/zone-snapshot.test.ts
+
+- id: ORD-28
+  milestone: m18
+  text: "كل رجوع لطلب يكتب صفًّا في `order_returns` بنوعه، ونموذج الطلب الثلاثي يبقى متطابقًا"
+  tests:
+    - test/orders/returns-outcome.test.ts
+
+- id: ORD-29
+  milestone: m18
+  text: "قائمة الطلبات تُقسَّم بالتاريخ والرقم، والبحث بالاسم وبمدى تاريخ يعمل بخطة فهرس"
+  tests:
+    - test/orders/order-pages.test.ts
+
+- id: ORD-30
+  milestone: m18
+  text: "طرق الدفع معرّفة في مكان واحد، وآلة الطلب وقيود قاعدة البيانات ونموذج الطلب تطابق سجلّها"
+  tests:
+    - test/orders/payment-methods.test.ts
+
+- id: ORD-31
+  milestone: m18
+  text: "إنشاء الطلب خطوات مسمّاة لكل منها اختبار، ولا ملف في طبقة التطبيق يصل إلى معاملة قاعدة البيانات الخام"
+  tests:
+    - test/orders/place-steps.test.ts
+
+- id: ORD-32
+  milestone: m18
+  text: "حساب العرض في جلسة الدفع دالة واحدة تُختبر بلا جلسة، وتعطي الرقم نفسه للصفحة ولإرسال الطلب"
+  tests:
+    - test/checkout/quote-preview.test.ts
+
+- id: UI-14
+  milestone: m18
+  text: "الرئيسية تعرض طلبات اليوم والأسبوع (العدد والقيمة) والمحصَّل رقمًا مستقلًّا"
+  tests:
+    - test/overview/sales-figures.test.ts
+
+- id: UI-15
+  milestone: m18
+  text: "اللوحة فيها رابط للمتجر ولصفحة البناء في رأسها، وقائمة «ابدأ هنا» (منتج، منطقة توصيل، طريقة دفع، نشر) كل بند يفتح شاشته وتختفي حين تكتمل"
+  tests:
+    - test/panel/start-here.browser.test.ts
+
+- id: UI-16
+  milestone: m18
+  text: "إيقاف المتجر مؤقتًا يعرض للزائر صفحة «مغلق مؤقتًا» ويرفض الدفع، والاستئناف يعيده كما كان، ولا يبدأ عدّ الحذف"
+  tests:
+    - test/stores/pause.test.ts
+
+- id: UI-17
+  milestone: m18
+  text: "الخصومات والشحن والدفع شاشات مستقلة في اللوحة، والبحث في الطلبات بالاسم والتاريخ ونسخ المنتج وحذفه من شاشاتها"
+  tests:
+    - test/panel/m18-screens.browser.test.ts
+
+- id: PLT-8
+  milestone: m18
+  text: "فحوص تمنع أدوات HTTP في طبقة التطبيق، وقيم حالات الطلب والدفع خارج ملفها، والمنافذ فوق حدّ الدوال، وقوائم استثنائها لا تكبر"
+  tests:
+    - test/gates/m18-gates.test.ts
