@@ -5,17 +5,19 @@ import { sql, type RawBuilder } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { OrdersTransaction } from '../application/ports.ts';
 import { CONFIRM_LATE_HOURS } from '../domain/machines.ts';
+import { methodsCollecting } from '../domain/payment-methods.ts';
 import type { HistoryEntry } from '../domain/types.ts';
-import { orderOf, summaryOf, type LineRow, type OrderRow, type SummaryRow } from './rows.ts';
+import { orderOf, summaryOf, type LineRow, type OrderRow, type ReturnRow, type SummaryRow } from './rows.ts';
 
-type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'orders' | 'history' | 'collectionList'>;
+type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'recordReturn' | 'orders' | 'history' | 'collectionList'>;
 
 
 function orderSelect(storeId: string): RawBuilder<unknown> {
   return sql`
     SELECT o.id, o.number::text AS number, o.channel, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.delivery_attempts, o.currency,
            o.subtotal_minor::text AS subtotal_minor, o.discount_minor::text AS discount_minor, o.delivery_minor::text AS delivery_minor,
-           o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor, o.zone_id, o.coupon_id, o.phone, o.contact_name, o.contact_email,
+           o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor, o.zone_id, o.zone_name_ar, o.zone_name_en, o.zone_fee_minor::text AS zone_fee_minor,
+           o.payment_method_name_ar, o.payment_method_name_en, o.coupon_id, o.phone, o.contact_name, o.contact_email,
            o.language, o.courier_name, o.courier_tracking, o.confirm_deadline, o.confirmed_at, o.completed_at, o.refund_minor::text AS refund_minor,
            o.refunded_at, o.restocked, o.version, o.created_at, o.updated_at, a.city, a.line1, a.line2, a.notes,
            coalesce((SELECT r.returns FROM order_phone_returns r WHERE r.store_id = o.store_id AND r.phone = o.phone), 0) AS phone_returns
@@ -32,7 +34,9 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
       SELECT id, variant_id, product_id, quantity, unit_price_minor::text AS unit_price_minor, line_total_minor::text AS line_total_minor,
              title_ar, title_en, variant_title_ar, variant_title_en, sku
         FROM order_lines WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY position`.execute(tx);
-    return orderOf(row, lines.rows);
+    const returned = await sql<ReturnRow>`
+      SELECT kind, restocked, refund_minor::text AS refund_minor, reason, created_at FROM order_returns WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid`.execute(tx);
+    return orderOf(row, lines.rows, returned.rows[0]);
   }
 
   return {
@@ -56,6 +60,12 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
       // A stray update after this one names no action, and the database refuses it.
       await sql`SELECT set_config('app.order_action', '', true), set_config('app.order_reason', '', true)`.execute(tx);
       if (updated.numAffectedRows !== 1n) throw new Error('the order to move was not found');
+    },
+
+    async recordReturn(input) {
+      await sql`
+        INSERT INTO order_returns (store_id, id, order_id, kind, restocked, refund_minor, reason, created_at)
+        VALUES (${storeId}, ${input.id}::uuid, ${input.orderId}::uuid, ${input.kind}, ${input.restocked}, ${input.refundMinor}::bigint, ${input.reason}, ${at}::timestamptz)`.execute(tx);
     },
 
     async orders(filter) {
@@ -88,7 +98,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
     async collectionList() {
       const r = await sql<{ id: string; number: string; contact_name: string; phone: string; total_minor: string; currency: string }>`
         SELECT id, number::text AS number, contact_name, phone, total_minor::text AS total_minor, currency FROM orders
-         WHERE store_id = ${storeId} AND status = 'confirmed' AND fulfilment_status = 'out_for_delivery' AND payment_method = 'cod' AND payment_status = 'pending'
+         WHERE store_id = ${storeId} AND status = 'confirmed' AND fulfilment_status = 'out_for_delivery' AND payment_method = ANY (${[...methodsCollecting('once_delivered')]}::text[]) AND payment_status = 'pending'
          ORDER BY number`.execute(tx);
       const currencies = new Set(r.rows.map((o) => o.currency));
       return {

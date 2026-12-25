@@ -6,10 +6,11 @@
 // coupon, through `CheckoutHold`, on the same transaction. The lock order of spec
 // 10.2 is fixed: stock (by variant id, the catalog's `stock_reserve`), then the
 // coupon (this contract), then the order number (orders).
-import type { Tx } from '../../../kernel/db/index.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { PaymentMethod } from '../../orders/index.ts';
 
-export type PaymentMethod = 'cod' | 'manual';
+// One definition of the methods, orders' (ORD-30): checkout reads the same type and the same rules.
+export type { PaymentMethod } from '../../orders/index.ts';
 
 /** One line the shopper asks for. Prices sent by a browser are never read (ORD-1). */
 export interface RequestedLine {
@@ -54,12 +55,17 @@ export interface Quote {
   readonly codFeeMinor: bigint;
   readonly totalMinor: bigint;
   readonly zoneId: string;
+  /** The zone as it was when the quote was made: the order keeps these (ORD-27). */
+  readonly zoneNameAr: string;
+  readonly zoneNameEn: string;
+  /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
+  readonly zoneFeeMinor: bigint;
   readonly couponId: string | null;
 }
 
 /**
- * What orders calls inside its order transaction. Both functions run on the given
- * transaction, which is already scoped to the store; neither commits.
+ * What orders calls inside its order transaction, for ONE store on that transaction. Neither function
+ * opens or commits a transaction.
  *
  * - `priceAndHold`: prices the lines from the catalog, validates the zone and the
  *   coupon, and, if a coupon applies, locks it and counts one use for `orderId`.
@@ -67,9 +73,17 @@ export interface Quote {
  *   request cannot be priced (unknown zone, store without zones, expired or used-up
  *   coupon, archived or unpublished product). Stock is NOT its business.
  * - `releaseHold`: gives back the coupon use counted for `orderId`, exactly once
- *   however often it is called (an expired, rejected or cancelled order; ORD-6, ORD-18).
+ *   however often it is called (an order that ended without being delivered, or came back; ORD-6, ORD-18, ORD-25).
  */
-export interface CheckoutHold {
-  priceAndHold(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote>;
-  releaseHold(tx: Tx, storeId: string, orderId: string): Promise<void>;
+export interface HoldPort {
+  priceAndHold(orderId: string, request: QuoteRequest): Promise<Quote>;
+  releaseHold(orderId: string): Promise<void>;
+}
+
+/**
+ * Binds the hold to a transaction somebody else opened. `Scope` is what the caller's database driver calls that
+ * transaction: only the infrastructure that wires the two modules together names it, so no use case holds one.
+ */
+export interface CheckoutHold<Scope> {
+  on(scope: Scope, storeId: string): HoldPort;
 }

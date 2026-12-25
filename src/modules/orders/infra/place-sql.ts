@@ -150,11 +150,11 @@ export function placeMethods(tx: Tx, storeId: string, who: Who, at: Date): Place
       const q = order.quote;
       await sql`
         INSERT INTO orders (store_id, id, number, channel, status, fulfilment_status, payment_status, payment_method, delivery_attempts, currency,
-                            subtotal_minor, discount_minor, delivery_minor, cod_fee_minor, total_minor, zone_id, coupon_id, phone, contact_name,
-                            contact_email, language, placed_ip, tracking_token, confirm_deadline, version, created_at, updated_at)
+                            subtotal_minor, discount_minor, delivery_minor, cod_fee_minor, total_minor, zone_id, zone_name_ar, zone_name_en, zone_fee_minor,
+                            payment_method_name_ar, payment_method_name_en, coupon_id, phone, contact_name, contact_email, language, placed_ip, tracking_token, confirm_deadline, version, created_at, updated_at)
         VALUES (${storeId}, ${order.id}, ${order.number}, ${order.channel}, 'pending_confirmation', 'unfulfilled', 'pending', ${order.paymentMethod}, 0, ${q.currency},
                 ${q.subtotalMinor.toString()}, ${q.discountMinor.toString()}, ${q.deliveryMinor.toString()}, ${q.codFeeMinor.toString()}, ${q.totalMinor.toString()},
-                ${q.zoneId}, ${q.couponId}, ${order.phone}, ${order.name}, ${order.email}, ${order.language}, ${order.ip}, ${order.trackingToken},
+                ${q.zoneId}, ${q.zoneNameAr}, ${q.zoneNameEn}, ${q.zoneFeeMinor.toString()}, ${order.paymentMethodName.ar}, ${order.paymentMethodName.en}, ${q.couponId}, ${order.phone}, ${order.name}, ${order.email}, ${order.language}, ${order.ip}, ${order.trackingToken},
                 ${order.confirmDeadline}::timestamptz, 1, ${at}::timestamptz, ${at}::timestamptz)`.execute(tx);
       for (const [index, line] of q.lines.entries()) {
         await sql`

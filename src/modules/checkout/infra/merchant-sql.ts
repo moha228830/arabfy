@@ -8,7 +8,7 @@ import { listedCouponOf, zoneOf, type ListedCouponRow, type ZoneRow } from './ro
 const COUPON_LISTED = sql.raw(`c.id, c.code, c.kind, c.percent::text AS percent, c.amount::text AS amount, c.max_uses, c.expires_at, c.created_at, c.updated_at,
   (SELECT count(*)::integer FROM coupon_redemptions r
     WHERE r.store_id = c.store_id AND r.coupon_id = c.id AND r.released_at IS NULL) AS used_count`);
-const ZONE_COLUMNS = sql.raw('id, name_ar, name_en, fee_amount::text AS fee_amount, free_threshold::text AS free_threshold, active, created_at, updated_at');
+const ZONE_COLUMNS = sql.raw('id, name_ar, name_en, fee_amount::text AS fee_amount, free_threshold::text AS free_threshold, active, archived_at, created_at, updated_at');
 
 export function merchantMethods(tx: Tx, storeId: string): MerchantData {
   return {
@@ -49,13 +49,13 @@ export function merchantMethods(tx: Tx, storeId: string): MerchantData {
     async listZones(after, limit) {
       const r = await sql<ZoneRow>`
         SELECT ${ZONE_COLUMNS} FROM delivery_zones
-         WHERE store_id = ${storeId} AND (${after ?? null}::uuid IS NULL OR id > ${after ?? null}::uuid)
+         WHERE store_id = ${storeId} AND archived_at IS NULL AND (${after ?? null}::uuid IS NULL OR id > ${after ?? null}::uuid)
          ORDER BY id LIMIT ${limit}`.execute(tx);
       return r.rows.map(zoneOf);
     },
 
     async activeZones() {
-      const r = await sql<ZoneRow>`SELECT ${ZONE_COLUMNS} FROM delivery_zones WHERE store_id = ${storeId} AND active ORDER BY id LIMIT 200`.execute(tx);
+      const r = await sql<ZoneRow>`SELECT ${ZONE_COLUMNS} FROM delivery_zones WHERE store_id = ${storeId} AND active AND archived_at IS NULL ORDER BY id LIMIT 200`.execute(tx);
       return r.rows.map(zoneOf);
     },
 
@@ -70,12 +70,14 @@ export function merchantMethods(tx: Tx, storeId: string): MerchantData {
       const r = await sql`
         UPDATE delivery_zones SET name_ar = ${f.nameAr}, name_en = ${f.nameEn}, fee_amount = ${f.feeMinor.toString()}::bigint,
                free_threshold = ${f.freeThresholdMinor?.toString() ?? null}::bigint, active = ${f.active}, updated_at = ${at}::timestamptz
-         WHERE store_id = ${storeId} AND id = ${id}::uuid RETURNING id`.execute(tx);
+         WHERE store_id = ${storeId} AND id = ${id}::uuid AND archived_at IS NULL RETURNING id`.execute(tx);
       return r.rows.length > 0;
     },
 
-    async deleteZone(id) {
-      const r = await sql`DELETE FROM delivery_zones WHERE store_id = ${storeId} AND id = ${id}::uuid RETURNING id`.execute(tx);
+    async archiveZone(id, at) {
+      const r = await sql`
+        UPDATE delivery_zones SET active = false, archived_at = ${at}::timestamptz, updated_at = ${at}::timestamptz
+         WHERE store_id = ${storeId} AND id = ${id}::uuid AND archived_at IS NULL RETURNING id`.execute(tx);
       return r.rows.length > 0;
     },
 

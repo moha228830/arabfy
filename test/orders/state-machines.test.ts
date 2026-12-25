@@ -8,7 +8,8 @@
 //     exactly the table's result, and refuse the result of any other action, or any action not listed.
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyTransition, FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, transitionFor, ACTIONS, type OrderAction, type OrderState } from '../../src/modules/orders/domain/machines.ts';
+import { applyTransition, FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, transitionFor, ACTIONS, type OrderAction, type OrderState } from '../../src/modules/orders/domain/machines.ts';
+import { PAYMENT_METHOD_IDS } from '../../src/modules/orders/domain/payment-methods.ts';
 import { MERCHANT_ACTIONS } from '../../src/modules/orders/application/actions.ts';
 import { DAY, closeRig, createOrdersRig, makeVariant, place, rowOf, type OrdersRig } from './kit.ts';
 
@@ -32,6 +33,8 @@ async function seed(id: string, s: OrderState, now: Date): Promise<boolean> {
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
+    // The order is rewound many times: its return outcome (ORD-28) goes with each rewind.
+    await client.query('DELETE FROM order_returns WHERE order_id = $1', [id]);
     const refunded = s.payment === 'refunded';
     const completedAt = s.status === 'completed' ? new Date(now.getTime() - (s.late ? 8 : 1) * DAY) : null;
     try {
@@ -63,7 +66,7 @@ function everyState(): OrderState[] {
   for (const status of ORDER_STATUSES)
     for (const fulfilment of FULFILMENT_STATUSES)
       for (const payment of PAYMENT_STATUSES)
-        for (const method of PAYMENT_METHODS)
+        for (const method of PAYMENT_METHOD_IDS)
           for (const attempts of [0, 1, 2, 3])
             for (const late of status === 'completed' ? [false, true] : [false]) states.push({ status, fulfilment, payment, method, attempts, late });
   return states;

@@ -31,7 +31,7 @@ import { storefrontServer } from './compose/storefront.ts';
 import { installIndexing } from './kernel/http/indexing.ts';
 import { installRouteLimits } from './kernel/http/route-limits.ts';
 import { systemClock } from './kernel/clock.ts';
-import { createDatabase } from './kernel/db/index.ts';
+import { createDatabase, type Tx } from './kernel/db/index.ts';
 import { createPostgresAudit } from './kernel/http/postgres-audit.ts';
 import { listenAll, type RunningListeners } from './kernel/http/listen.ts';
 import { mergeMessages } from './kernel/http/merge-messages.ts';
@@ -110,7 +110,7 @@ export interface ApplicationOptions {
 export interface Application {
   readonly listeners: RunningListeners;
   /** What orders call inside their order transaction to price the lines and hold the coupon (spec 10.2). */
-  readonly checkoutHold: CheckoutHold;
+  readonly checkoutHold: CheckoutHold<Tx>;
   /** The orders use cases: checkout's page places the order, the worker expires them (the next wave wires both). */
   readonly orders: OrdersService;
   /** From now on `/readyz` answers 503, so the balancer stops sending requests; nothing is closed yet. */
@@ -140,7 +140,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock });
   // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
   // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
-  const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: checkoutHold, clock: systemClock });
+  const orders = createOrdersService({ repository: createPostgresOrders(db, checkoutHold, systemClock), clock: systemClock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
   // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
   // It lives in a table, so any instance may build and any may show it (SCL-7).

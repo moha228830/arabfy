@@ -11,7 +11,7 @@ export type CouponPreview =
   | { readonly kind: 'applied'; readonly coupon: { readonly id: string; readonly terms: CouponTerms } }
   | { readonly kind: 'refused'; readonly error: AppError };
 
-export async function previewCoupon(tx: CheckoutTx, typed: string | undefined, now: Date): Promise<CouponPreview> {
+export async function previewCoupon(tx: Pick<CheckoutTx, 'couponByCode' | 'heldUses'>, typed: string | undefined, now: Date): Promise<CouponPreview> {
   const code = typedCouponCode(typed);
   if (code === undefined) return { kind: 'none' };
   try {

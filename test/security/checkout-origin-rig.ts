@@ -142,7 +142,7 @@ export async function startCheckoutRig(script: (links: Links) => string): Promis
   const zone = (await admin.query<{ id: string }>('SELECT id FROM delivery_zones WHERE store_id = $1', [store.id])).rows[0]?.id ?? '';
 
   const checkout = createCheckoutService({ repository: createPostgresCheckout(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
-  const orders = createOrdersService({ repository: createPostgresOrders(db, systemClock), checkout: createCheckoutHold({ data: postgresHoldData, clock: systemClock }), clock: systemClock });
+  const orders = createOrdersService({ repository: createPostgresOrders(db, createCheckoutHold({ data: postgresHoldData, clock: systemClock }), systemClock), clock: systemClock });
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
 
   const newCart = async (): Promise<string> => {

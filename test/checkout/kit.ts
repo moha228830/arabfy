@@ -27,7 +27,7 @@ export interface MadeVariant {
 export interface CheckoutRig {
   readonly catalog: CatalogRig;
   readonly clock: FixedClock;
-  readonly hold: CheckoutHold;
+  readonly hold: CheckoutHold<Tx>;
   readonly service: CheckoutService;
   newShop(currency?: CurrencyCode): Promise<CheckoutShop>;
   /** `priceAndHold` on a transaction of its own that commits, the way orders will call it inside theirs. */
@@ -64,8 +64,8 @@ export async function createCheckoutRig(): Promise<CheckoutRig> {
       if (subdomain === undefined) throw new Error('the store has no subdomain');
       return { ...shop, subdomain, host: `${subdomain}.${STORES_DOMAIN}` };
     },
-    priceAndHold: (shop, orderId, request) => td.db.withStore(shop.storeId, (tx) => hold.priceAndHold(tx, shop.storeId, orderId, request)),
-    releaseHold: (shop, orderId) => td.db.withStore(shop.storeId, (tx) => hold.releaseHold(tx, shop.storeId, orderId)),
+    priceAndHold: (shop, orderId, request) => td.db.withStore(shop.storeId, (tx) => hold.on(tx, shop.storeId).priceAndHold(orderId, request)),
+    releaseHold: (shop, orderId) => td.db.withStore(shop.storeId, (tx) => hold.on(tx, shop.storeId).releaseHold(orderId)),
     inTransaction: (shop, fn) => td.db.withStore(shop.storeId, fn),
     async setPrice(shop, variant, priceMinor) {
       await catalog.catalog.updateVariant(shop.owner, variant.productId, variant.variantId, { priceMinor: priceMinor.toString() });

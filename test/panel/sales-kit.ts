@@ -52,7 +52,7 @@ export async function createSalesKit(): Promise<SalesKit> {
   const catalog = createCatalogService({ repository: createPostgresCatalog(h.td.db, h.clock), media: { lookup: () => Promise.resolve({ kind: 'none' }) }, clock: h.clock });
   const checkout = createCheckoutService({ repository: createPostgresCheckout(h.td.db), stores: { resolve: (subdomain) => h.td.db.resolveStore(subdomain) }, clock: h.clock });
   const hold = createCheckoutHold({ data: postgresHoldData, clock: h.clock });
-  const orders = createOrdersService({ repository: createPostgresOrders(h.td.db, h.clock), checkout: hold, clock: h.clock });
+  const orders = createOrdersService({ repository: createPostgresOrders(h.td.db, hold, h.clock), clock: h.clock });
   const server: HttpServer = createHttpServer({
     authenticator: h.identity.authenticator,
     storeActors: stores,

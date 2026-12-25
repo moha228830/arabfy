@@ -142,7 +142,7 @@ export async function listZones(ctx: CheckoutContext, actor: Actor | undefined, 
 export async function getZone(ctx: CheckoutContext, actor: Actor | undefined, id: string): Promise<ZoneView> {
   return asActor(ctx, actor, 'read_settings', async (tx) => {
     const found = isUuid(id) ? await tx.zone(id) : undefined;
-    if (found === undefined) throw new AppError('not_found', 'checkout.zone_not_found');
+    if (found === undefined || found.archived) throw new AppError('not_found', 'checkout.zone_not_found');
     return zoneViewOf(found);
   });
 }
@@ -153,7 +153,7 @@ export async function createZone(ctx: CheckoutContext, actor: Actor | undefined,
     const id = ctx.newId();
     const at = ctx.clock.now();
     await tx.insertZone(id, fields, at);
-    return zoneViewOf({ id, ...fields, createdAt: at, updatedAt: at });
+    return zoneViewOf({ id, ...fields, archived: false, createdAt: at, updatedAt: at });
   });
 }
 
@@ -172,9 +172,10 @@ async function getZoneIn(tx: CheckoutTx, id: string): Promise<ZoneView> {
   return zoneViewOf(found);
 }
 
+/** Removing a zone archives it: orders placed with it keep naming it (ORD-27). */
 export async function deleteZone(ctx: CheckoutContext, actor: Actor | undefined, id: string): Promise<void> {
   return asActor(ctx, actor, 'write_settings', async (tx) => {
-    if (!(await tx.deleteZone(idOf(id, 'checkout.zone_not_found')))) throw new AppError('not_found', 'checkout.zone_not_found');
+    if (!(await tx.archiveZone(idOf(id, 'checkout.zone_not_found'), ctx.clock.now()))) throw new AppError('not_found', 'checkout.zone_not_found');
   });
 }
 

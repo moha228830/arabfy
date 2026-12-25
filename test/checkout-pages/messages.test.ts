@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { PAYMENT_METHOD_IDS } from '../../src/modules/orders/index.ts';
 import { PAGES_MESSAGES } from '../../src/modules/checkout/http/pages-messages.ts';
 import { listFilesRecursive } from '../support/list-files.ts';
 
@@ -20,7 +21,7 @@ describe('the pages of the checkout host', () => {
   });
 
   it('have a sentence for every static code in their source, and for every state of an order', async () => {
-    const used = new Set<string>([...STATUSES.map((s) => `pages.status.${s}`), ...FULFILMENT.map((s) => `pages.fulfilment.${s}`), ...PAYMENT.map((s) => `pages.payment_status.${s}`), 'pages.method.cod', 'pages.method.manual', ...LEADS.map((s) => `pages.lead.${s}`)]);
+    const used = new Set<string>([...STATUSES.map((s) => `pages.status.${s}`), ...FULFILMENT.map((s) => `pages.fulfilment.${s}`), ...PAYMENT.map((s) => `pages.payment_status.${s}`), 'pages.method.cod', 'pages.method.manual', ...PAYMENT_METHOD_IDS.map((id) => `pages.pay_${id}`), ...LEADS.map((s) => `pages.lead.${s}`)]);
     for (const file of (await listFilesRecursive(ROOT)).filter((f) => f.endsWith('.ts') && !f.endsWith('pages-messages.ts'))) {
       for (const match of readFileSync(file, 'utf8').matchAll(/'(pages\.[a-z_0-9]+)'/gu)) used.add(match[1] ?? '');
     }

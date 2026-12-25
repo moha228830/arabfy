@@ -42,6 +42,7 @@ export interface ZoneRow {
   readonly fee_amount: string;
   readonly free_threshold: string | null;
   readonly active: boolean;
+  readonly archived_at: Date | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -54,6 +55,7 @@ export function zoneOf(row: ZoneRow): ZoneRecord {
     feeMinor: BigInt(row.fee_amount),
     freeThresholdMinor: row.free_threshold === null ? null : BigInt(row.free_threshold),
     active: row.active,
+    archived: row.archived_at !== null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

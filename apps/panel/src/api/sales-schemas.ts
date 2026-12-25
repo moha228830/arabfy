@@ -50,6 +50,10 @@ export const OrderBase = z.object({
   fulfilmentStatus: z.string(),
   paymentStatus: z.string(),
   paymentMethod: z.string(),
+  /** The zone and the method as they were named the day the order was placed (ORD-27). */
+  zoneName: z.object({ ar: z.string(), en: z.string() }),
+  zoneFeeMinor: MONEY.nullable(),
+  paymentMethodName: z.object({ ar: z.string(), en: z.string() }),
   deliveryAttempts: z.number(),
   currency: z.string(),
   subtotalMinor: MONEY,
@@ -67,6 +71,8 @@ export const OrderBase = z.object({
   completedAt: DATE.nullable(),
   refund: z.object({ amountMinor: MONEY, at: DATE }).nullable(),
   restocked: z.boolean(),
+  /** How the return ended (ORD-28); null until the order is returned. */
+  returnOutcome: z.object({ kind: z.enum(['undelivered', 'after_delivery']), restocked: z.boolean(), refundMinor: MONEY, reason: z.string(), at: DATE }).nullable(),
   version: z.number(),
   createdAt: DATE,
   updatedAt: DATE,

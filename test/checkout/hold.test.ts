@@ -133,7 +133,7 @@ describe('a refusal holds nothing', () => {
     const variant = await makeVariant(rig, shop, { priceMinor: 1000n });
     await rig
       .inTransaction(shop, async (tx) => {
-        await rig.hold.priceAndHold(tx, shop.storeId, randomUUID(), request(variant.variantId, zone, { couponCode: 'BACK' }));
+        await rig.hold.on(tx, shop.storeId).priceAndHold(randomUUID(), request(variant.variantId, zone, { couponCode: 'BACK' }));
         throw new Error('the order failed after the coupon was held');
       })
       .catch(() => undefined);

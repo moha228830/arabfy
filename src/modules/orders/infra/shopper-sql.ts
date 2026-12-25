@@ -61,8 +61,8 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         const r = await sql<{ n: string }>`SELECT count(*) AS n FROM order_tracking_failures WHERE store_id = ${storeId} AND subject = ${subject} AND at > ${since}::timestamptz`.execute(tx);
         if (Number(r.rows[0]?.n ?? 0) >= limit.misses) return { kind: 'limited' };
       }
-      const found = await sql<{ id: string; number: string; status: string; fulfilment_status: string; payment_status: string; payment_method: string; currency: string; total_minor: string; zone_id: string | null; created_at: Date; courier_name: string; courier_tracking: string }>`
-        SELECT id, number::text AS number, status, fulfilment_status, payment_status, payment_method, currency, total_minor::text AS total_minor, zone_id, created_at, courier_name, courier_tracking
+      const found = await sql<{ id: string; number: string; status: string; fulfilment_status: string; payment_status: string; payment_method: string; currency: string; total_minor: string; zone_id: string | null; zone_name_ar: string; zone_name_en: string; created_at: Date; courier_name: string; courier_tracking: string }>`
+        SELECT id, number::text AS number, status, fulfilment_status, payment_status, payment_method, currency, total_minor::text AS total_minor, zone_id, zone_name_ar, zone_name_en, created_at, courier_name, courier_tracking
           FROM orders WHERE store_id = ${storeId}
            AND ${'token' in query ? sql`tracking_token = ${query.token}` : sql`number = ${query.number} AND phone = ${query.phone}`}`.execute(tx);
       const row = found.rows[0];
@@ -82,6 +82,7 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         currency: row.currency,
         totalMinor: row.total_minor,
         zoneId: row.zone_id,
+        zoneName: { ar: row.zone_name_ar, en: row.zone_name_en },
         createdAt: row.created_at,
         courierName: row.courier_name,
         trackingNumber: row.courier_tracking,

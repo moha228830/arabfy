@@ -100,3 +100,30 @@ export function Fact({ label, children, ltr }: { readonly label: string; readonl
     </div>
   );
 }
+
+/** The payment method as it was named the day the order was placed; an order from before that has no name kept, so today's word stands. */
+export function methodName(order: OrderBase, lang: Lang): string {
+  return pick(lang, order.paymentMethodName.ar, order.paymentMethodName.en) || named(lang, 'omethod.', order.paymentMethod);
+}
+
+/** The delivery zone with the fee it had the day the order was placed; empty for an order that kept none. */
+export function zoneText(order: OrderBase, lang: Lang): string {
+  const name = pick(lang, order.zoneName.ar, order.zoneName.en);
+  if (name === '') return '';
+  return order.zoneFeeMinor === null ? name : `${name} · ${formatMinor(order.zoneFeeMinor, order.currency, lang)}`;
+}
+
+/** How the return of an order ended: before or after delivery, the stock, and what was paid back. */
+export function ReturnOutcomeNote({ order }: { readonly order: OrderBase }): ReactElement | null {
+  const { tr, lang } = usePanel();
+  const outcome = order.returnOutcome;
+  if (outcome === null) return null;
+  return (
+    <p className="notice" aria-label={tr('order.return')}>
+      <strong>{tr(outcome.kind === 'undelivered' ? 'order.return.undelivered' : 'order.return.after_delivery')}</strong>
+      {` · ${tr(outcome.restocked ? 'order.return.stock.yes' : 'order.return.stock.no')}`}
+      {outcome.refundMinor === '0' ? '' : ` · ${tr('order.return.refund', { amount: formatMinor(outcome.refundMinor, order.currency, lang) })}`}
+      {outcome.reason === '' ? '' : ` · ${outcome.reason}`}
+    </p>
+  );
+}

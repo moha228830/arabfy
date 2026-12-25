@@ -167,6 +167,14 @@ describe('delivery zones', () => {
     expect(await refusedWith(kit.checkout.updateZone(shop.actor, made.id, { nameEn: 'x', feeMinor: '0' }))).toBe('checkout.zone_not_found');
   });
 
+  it('archives a deleted zone: the row stays, switched off, and nothing lists or offers it (ORD-27)', async () => {
+    const made = await kit.checkout.createZone(shop.actor, { nameEn: 'Gone soon', feeMinor: '900' });
+    await kit.checkout.deleteZone(shop.actor, made.id);
+    const row = await kit.h.td.admin.query<{ active: boolean; archived: boolean }>('SELECT active, archived_at IS NOT NULL AS archived FROM delivery_zones WHERE id = $1', [made.id]);
+    expect(row.rows).toEqual([{ active: false, archived: true }]);
+    expect((await kit.checkout.listZones(shop.actor, { limit: 100 })).items.map((z) => z.id)).not.toContain(made.id);
+  });
+
   it('refuses a zone without a name, with a name too long or with a bad amount', async () => {
     expect(await makeZone({ feeMinor: '0' })).toBe('checkout.zone_name_required');
     expect(await makeZone({ nameAr: '  ', nameEn: ' ', feeMinor: '0' })).toBe('checkout.zone_name_required');

@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
-import { isChannel, type Channel, type Language, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder } from '../domain/types.ts';
+import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
+import { isChannel, type Channel, type Language, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
   return new AppError('internal', 'orders.unreadable_row', { details: { what } });
@@ -18,7 +19,7 @@ export function pick<T extends string>(list: readonly T[], value: string, what: 
 export const orderStatus = (v: string): OrderStatus => pick(ORDER_STATUSES, v, 'status');
 export const fulfilmentStatus = (v: string): FulfilmentStatus => pick(FULFILMENT_STATUSES, v, 'fulfilment_status');
 export const paymentStatus = (v: string): PaymentStatus => pick(PAYMENT_STATUSES, v, 'payment_status');
-export const paymentMethod = (v: string): PaymentMethod => pick(['cod', 'manual'] as const, v, 'payment_method');
+export const paymentMethod = (v: string): PaymentMethod => pick(PAYMENT_METHOD_IDS, v, 'payment_method');
 export const language = (v: string): Language => pick(['ar', 'en'] as const, v, 'language');
 export function channel(v: string): Channel {
   if (!isChannel(v)) throw unreadable('channel');
@@ -41,6 +42,11 @@ export interface OrderRow {
   readonly cod_fee_minor: string;
   readonly total_minor: string;
   readonly zone_id: string | null;
+  readonly zone_name_ar: string;
+  readonly zone_name_en: string;
+  readonly zone_fee_minor: string | null;
+  readonly payment_method_name_ar: string;
+  readonly payment_method_name_en: string;
   readonly coupon_id: string | null;
   readonly phone: string;
   readonly contact_name: string;
@@ -94,7 +100,20 @@ export function lineOf(row: LineRow): OrderLineView {
   };
 }
 
-export function orderOf(row: OrderRow, lines: readonly LineRow[]): OrderView {
+export interface ReturnRow {
+  readonly kind: string;
+  readonly restocked: boolean;
+  readonly refund_minor: string;
+  readonly reason: string;
+  readonly created_at: Date;
+}
+
+function returnOf(row: ReturnRow | undefined): ReturnOutcome | null {
+  if (row === undefined) return null;
+  return { kind: pick(['undelivered', 'after_delivery'] as const, row.kind, 'return_kind'), restocked: row.restocked, refundMinor: row.refund_minor, reason: row.reason, at: row.created_at };
+}
+
+export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined): OrderView {
   return {
     id: row.id,
     number: Number(row.number),
@@ -111,6 +130,9 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[]): OrderView {
     codFeeMinor: row.cod_fee_minor,
     totalMinor: row.total_minor,
     zoneId: row.zone_id,
+    zoneName: { ar: row.zone_name_ar, en: row.zone_name_en },
+    zoneFeeMinor: row.zone_fee_minor,
+    paymentMethodName: { ar: row.payment_method_name_ar, en: row.payment_method_name_en },
     couponId: row.coupon_id,
     customer: { name: row.contact_name, phone: row.phone, email: row.contact_email },
     language: language(row.language),
@@ -122,6 +144,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[]): OrderView {
     completedAt: row.completed_at,
     refund: row.refund_minor === null || row.refunded_at === null ? null : { amountMinor: row.refund_minor, at: row.refunded_at },
     restocked: row.restocked,
+    returnOutcome: returnOf(returned),
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

@@ -2,7 +2,6 @@
 // the contract written in src/modules/checkout/domain/quote.ts, restated here because a
 // module reaches another only through its index.ts; test/orders/checkout-contract.test.ts
 // fails to compile if the two stop being the same type. main.ts hands in the real one.
-import type { Tx } from '../../../kernel/db/index.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { PaymentMethod } from '../domain/types.ts';
 
@@ -40,10 +39,21 @@ export interface Quote {
   readonly codFeeMinor: bigint;
   readonly totalMinor: bigint;
   readonly zoneId: string;
+  /** The zone as it was when the quote was made: the order keeps these (ORD-27). */
+  readonly zoneNameAr: string;
+  readonly zoneNameEn: string;
+  /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
+  readonly zoneFeeMinor: bigint;
   readonly couponId: string | null;
 }
 
-export interface CheckoutHold {
-  priceAndHold(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote>;
-  releaseHold(tx: Tx, storeId: string, orderId: string): Promise<void>;
+/** The hold, for one store on the order's transaction (see HoldPort in the checkout contract). */
+export interface HoldPort {
+  priceAndHold(orderId: string, request: QuoteRequest): Promise<Quote>;
+  releaseHold(orderId: string): Promise<void>;
+}
+
+/** What the composition root hands to the orders infrastructure; `Scope` is the driver's own transaction, which no use case sees. */
+export interface CheckoutHold<Scope> {
+  on(scope: Scope, storeId: string): HoldPort;
 }
