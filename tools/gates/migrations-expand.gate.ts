@@ -27,7 +27,9 @@ function contractsIn(sql: string): string[] {
     if (new RegExp(String.raw`\bDROP\s+(?:COLUMN\b|(?!${KEEPS_COLUMN})\w)`, 'i').test(statement)) found.push('drops a column');
     if (/\bRENAME\s+(?!CONSTRAINT\b)/i.test(statement)) found.push('renames a table or a column');
     const mandatory = /\bSET\s+NOT\s+NULL\b/i.test(statement);
-    const addedMandatory = /\bADD\s+(?:COLUMN\s+)?[^;]*\bNOT\s+NULL\b/i.test(statement) && !/\bDEFAULT\b/i.test(statement);
+    // A test inside a check (`x IS NOT NULL`) makes no column mandatory, and neither does an added constraint.
+    const columns = statement.replaceAll(/\bIS\s+(?:NOT\s+)?NULL\b/gi, ' ');
+    const addedMandatory = /\bADD\s+(?!CONSTRAINT\b)(?:COLUMN\s+)?[^;]*\bNOT\s+NULL\b/i.test(columns) && !/\bDEFAULT\b/i.test(columns);
     if (mandatory || addedMandatory) found.push('makes a column mandatory');
   }
   return [...new Set(found)];

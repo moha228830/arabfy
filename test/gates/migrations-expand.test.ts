@@ -49,6 +49,17 @@ describe('migrations-expand gate', () => {
     expect(checkExpand(NEW, sql)).toEqual([]);
   });
 
+  it('lets a check that tests IS NOT NULL through: a constraint makes no column mandatory', () => {
+    const sql = `ALTER TABLE things ADD CONSTRAINT things_a_check CHECK (a IS NOT NULL OR b <> 'x');
+      ALTER TABLE things ADD CONSTRAINT things_b_check CHECK (b IS NOT NULL) NOT VALID;`;
+    expect(checkExpand(NEW, sql)).toEqual([]);
+  });
+
+  it('still refuses a mandatory column added beside such a check', () => {
+    const sql = `ALTER TABLE things ADD CONSTRAINT things_a_check CHECK (a IS NOT NULL), ADD COLUMN c text NOT NULL;`;
+    expect(checkExpand(NEW, sql)).toHaveLength(1);
+  });
+
   it('leaves the migrations that are already history alone', () => {
     expect(checkExpand('0044_old.sql', 'DROP TABLE t;')).toEqual([]);
   });
