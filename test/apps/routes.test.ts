@@ -3,6 +3,7 @@
 // were sent, and is no way to reach another store's payment. Every refusal has words in both languages.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
@@ -34,6 +35,7 @@ afterAll(async () => {
 });
 
 const base = (storeId = rig.shop.storeId): string => `/v1/stores/${storeId}/apps`;
+const BODY = z.record(z.string(), z.unknown());
 interface Answer { readonly status: number; readonly body: Record<string, unknown> }
 
 async function call(token: string | undefined, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object, language?: string): Promise<Answer> {
@@ -41,7 +43,7 @@ async function call(token: string | undefined, method: 'GET' | 'POST' | 'PUT' | 
   if (token !== undefined) headers['authorization'] = `Bearer ${token}`;
   if (language !== undefined) headers['accept-language'] = language;
   const response = await fx.server.app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload }) });
-  return { status: response.statusCode, body: response.body === '' ? {} : (JSON.parse(response.body) as Record<string, unknown>) };
+  return { status: response.statusCode, body: response.body === '' ? {} : BODY.parse(JSON.parse(response.body)) };
 }
 
 async function notify(storeId: string, appId: string, body: Uint8Array, headers: Record<string, string>, language?: string): Promise<Answer> {
@@ -51,7 +53,7 @@ async function notify(storeId: string, appId: string, body: Uint8Array, headers:
     headers: { 'content-type': 'application/json', ...(language === undefined ? {} : { 'accept-language': language }), ...headers },
     payload: Buffer.from(body),
   });
-  return { status: response.statusCode, body: response.body === '' ? {} : (JSON.parse(response.body) as Record<string, unknown>) };
+  return { status: response.statusCode, body: response.body === '' ? {} : BODY.parse(JSON.parse(response.body)) };
 }
 
 describe('APP-9: the merchant’s routes', () => {

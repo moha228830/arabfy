@@ -43,6 +43,7 @@ export function needOf(screen: Screen): Need {
     case 'discounts':
     case 'shipping':
     case 'payment':
+    case 'apps':
     case 'store-settings':
     case 'policies':
     case 'plan':

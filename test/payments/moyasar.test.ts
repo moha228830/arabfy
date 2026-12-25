@@ -26,7 +26,8 @@ describe('PAY-11: Moyasar — starting', () => {
   it('makes an invoice for the amount in minor units with the merchant’s key, and sends the shopper to its hosted page', async () => {
     const { stub, provider } = setup();
     const started = await provider.start(REQUEST);
-    expect(started).toMatchObject({ kind: 'redirect', url: expect.stringMatching(/^https:\/\/checkout\.moyasar\.com\//u) as string });
+    expect(started.kind).toBe('redirect');
+    expect(started.kind === 'redirect' ? started.url : '').toMatch(/^https:\/\/checkout\.moyasar\.com\//u);
     const request = stub.requests.at(-1);
     expect(request).toMatchObject({ method: 'POST', host: 'api.moyasar.com', path: '/v1/invoices' });
     expect(request?.headers['authorization']).toBe(`Basic ${Buffer.from(`${stub.secretKey}:`).toString('base64')}`);
@@ -43,7 +44,7 @@ describe('PAY-11: Moyasar — starting', () => {
     const wrong = moyasar.create(moyasarRuntime(stub, { secrets: { secret_key: 'sk_test_WrongWrong123456' } }));
     const error = await wrong.start(REQUEST).then(() => undefined, (e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
-    expect(String((error as Error).message)).not.toContain('sk_test_');
+    expect(error instanceof Error ? error.message : '').not.toContain('sk_test_');
   });
 
   it('refuses an amount Moyasar would not take rather than sending it', async () => {
@@ -62,7 +63,7 @@ describe('PAY-11: Moyasar — notifications', () => {
 
   it('refuses a webhook without the merchant’s token, with a wrong one, or with one of another length', async () => {
     const { stub, provider, payment } = await paid();
-    for (const token of ['', 'x', 'whsec-test-token-0002', `${'whsec-test-token-0001'}0`]) {
+    for (const token of ['', 'x', 'whsec-test-token-0002', 'whsec-test-token-00010']) {
       await expect(provider.parseNotification(stub.webhook('payment_paid', payment.id, { token }))).rejects.toThrow();
     }
     const noToken = JSON.stringify({ id: 'e1', type: 'payment_paid', created_at: new Date().toISOString(), data: { id: payment.id } });

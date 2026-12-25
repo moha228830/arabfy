@@ -5,7 +5,14 @@ import { PAYMENT_APPS } from '../../src/apps/catalogue.ts';
 import { createAppsService, manifestProblems, secretName, servesCurrency, type AppManifest } from '../../src/modules/apps/index.ts';
 import { PLAN_CODES } from '../../src/modules/plans/index.ts';
 
-const GOOD: AppManifest = PAYMENT_APPS[0]?.manifest as AppManifest;
+function manifestOf(id: string): AppManifest {
+  const found = PAYMENT_APPS.find((a) => a.manifest.id === id);
+  if (found === undefined) throw new Error(`no app ${id}`);
+  return found.manifest;
+}
+const GOOD = manifestOf('moyasar');
+const FIRST_FIELD = GOOD.fields[0] ?? { key: 'x', label: { ar: 'س', en: 'x' }, secret: true, required: true, maxLength: 10 };
+const { method: _method, ...WITHOUT_METHOD } = GOOD;
 
 function service(manifest: AppManifest): () => unknown {
   return () =>
@@ -33,11 +40,12 @@ describe('APP-1: manifests', () => {
   });
 
   it('say which country and currency each gateway serves, and a store of another country is not served', () => {
-    const [moyasar, paymob] = PAYMENT_APPS.map((a) => a.manifest);
-    expect(servesCurrency(moyasar as AppManifest, 'SAR')).toBe(true);
-    expect(servesCurrency(moyasar as AppManifest, 'EGP')).toBe(false);
-    expect(servesCurrency(paymob as AppManifest, 'EGP')).toBe(true);
-    expect(servesCurrency(paymob as AppManifest, 'USD')).toBe(false);
+    const moyasar = manifestOf('moyasar');
+    const paymob = manifestOf('paymob');
+    expect(servesCurrency(moyasar, 'SAR')).toBe(true);
+    expect(servesCurrency(moyasar, 'EGP')).toBe(false);
+    expect(servesCurrency(paymob, 'EGP')).toBe(true);
+    expect(servesCurrency(paymob, 'USD')).toBe(false);
   });
 
   it('keep each key under a name of its own app, so one app cannot read another’s', () => {
@@ -47,11 +55,11 @@ describe('APP-1: manifests', () => {
 
   it.each<[string, AppManifest]>([
     ['an id with upper case', { ...GOOD, id: 'Moyasar' }],
-    ['a payment app with no method', { ...GOOD, method: undefined as never }],
+    ['a payment app with no method', WITHOUT_METHOD],
     ['a name in one language only', { ...GOOD, name: { ar: '', en: 'x' } }],
     ['no host', { ...GOOD, hosts: [] }],
     ['a host that is an address with a path', { ...GOOD, hosts: ['https://x.test/a'] }],
-    ['a pattern that is not a regular expression', { ...GOOD, fields: [{ ...(GOOD.fields[0] as AppManifest['fields'][number]), pattern: '(' }] }],
+    ['a pattern that is not a regular expression', { ...GOOD, fields: [{ ...FIRST_FIELD, pattern: '(' }] }],
     ['the same field twice', { ...GOOD, fields: [...GOOD.fields, ...GOOD.fields] }],
     ['a payment app with no key to keep', { ...GOOD, fields: GOOD.fields.map((f) => ({ ...f, secret: false })) }],
   ])('are refused with %s, and the program does not start with it', (_name, manifest) => {

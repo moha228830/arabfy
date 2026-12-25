@@ -1,8 +1,10 @@
 // The payment methods of the store (spec 18.3): for each method a switch, the smallest and the largest order total it is
 // offered for, and for cash on delivery its fee. The card waits for a payment gateway (m20) and cannot be switched on.
 import { useState, type FormEvent, type ReactElement } from 'react';
+import type { AppsList } from '../api/apps-api.ts';
 import type { PaymentMethod, PaymentMethods } from '../api/payments-api.ts';
 import type { MessageKey } from '../lib/i18n.ts';
+import { hashOf } from '../lib/router.ts';
 import { formOf, methodsBody, type MethodErrors, type MethodForm } from '../lib/payment-forms.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField, TextField } from '../ui/fields.tsx';
@@ -17,7 +19,29 @@ export function PaymentMethodsSection(): ReactElement {
   const { api } = usePanel();
   const store = useStore();
   const loader = useLoad<PaymentMethods>(() => api.payments.methods(store.id), store.id);
-  return <Loaded loader={loader}>{(current) => <Methods current={current} onSaved={loader.set} />}</Loaded>;
+  return (
+    <>
+      <GatewayCard />
+      <Loaded loader={loader}>{(current) => <Methods current={current} onSaved={loader.set} />}</Loaded>
+    </>
+  );
+}
+
+/** Which gateway takes the card for this store, with the way to the Apps screen to install or change it (spec 18.4). */
+function GatewayCard(): ReactElement {
+  const { api, tr, lang } = usePanel();
+  const store = useStore();
+  const loader = useLoad<AppsList>(() => api.apps.list(store.id), `gateway-${store.id}`);
+  const found = loader.load.state === 'ready' ? loader.load.data.apps.find((a) => a.kind === 'payment' && a.state !== 'not_installed') : undefined;
+  return (
+    <section className="card" aria-label={tr('pmethods.gateway.title')} data-gateway={found?.id ?? 'none'}>
+      <h2>{tr('pmethods.gateway.title')}</h2>
+      <p>{found === undefined ? tr('pmethods.gateway.none') : tr('pmethods.gateway.is', { name: found.name[lang], state: tr(`apps.state.${found.state}`) })}</p>
+      <a className="bordered button" href={hashOf({ screen: 'apps', storeId: store.id })}>
+        {tr('pmethods.gateway.open')}
+      </a>
+    </section>
+  );
 }
 
 function Methods({ current, onSaved }: { readonly current: PaymentMethods; readonly onSaved: (saved: PaymentMethods) => void }): ReactElement {

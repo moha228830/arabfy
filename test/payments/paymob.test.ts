@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PaymentRequest, RefundRequest } from '../../src/modules/payments/index.ts';
 import { paymob, paymobRuntime, paymobStub, STORE } from './stubs/gateway-kit.ts';
 import { paymobHmac } from './stubs/paymob-stub.ts';
+import { asObject } from './stubs/stub-http.ts';
 
 const REQUEST: PaymentRequest = { storeId: STORE, orderId: '22222222-2222-4222-8222-222222222222', amountMinor: 25_000n, currency: 'EGP', returnUrl: 'https://checkout.example.test/back', idempotencyKey: 'form-1' };
 const refundOf = (providerRef: string, amountMinor: bigint, before = 0n, currency = 'EGP'): RefundRequest => ({ storeId: STORE, orderId: REQUEST.orderId, providerRef, amountMinor, currency, idempotencyKey: `r-${amountMinor.toString()}-${before.toString()}`, refundedBeforeMinor: before });
@@ -34,25 +35,26 @@ describe('PAY-12: Paymob — starting', () => {
     expect(request?.headers['authorization']).toBe(`Token ${stub.secretKey}`);
     expect(request?.json).toMatchObject({ amount: 25_000, currency: 'EGP', special_reference: REQUEST.orderId, redirection_url: REQUEST.returnUrl, payment_methods: [4_000_001] });
     // The items add up to the amount, as the API demands, and no card data is asked or held.
-    const sent = request?.json as { items: { amount: number }[] };
-    expect(sent.items.reduce((sum, item) => sum + item.amount, 0)).toBe(25_000);
+    const items = asObject(request?.json)['items'];
+    const sum = Array.isArray(items) ? items.reduce((total: number, item: unknown) => total + Number(asObject(item)['amount']), 0) : -1;
+    expect(sum).toBe(25_000);
     expect(JSON.stringify(request?.json)).not.toMatch(/card_number|cvc|expiry/iu);
   });
 
   it('tells Paymob where to send its callback: the merchant’s own address for the app', async () => {
     const { stub } = await started();
-    expect((stub.requests.at(-1)?.json as { notification_url: string }).notification_url).toBe(`https://arabfy.test/v1/apps/${STORE}/paymob/notify`);
+    expect(asObject(stub.requests.at(-1)?.json)['notification_url']).toBe(`https://arabfy.test/v1/apps/${STORE}/paymob/notify`);
   });
 
   it('offers the wallet too when the merchant gave its integration, and fails without carrying the key when Paymob is down', async () => {
     const stub = paymobStub();
     const both = paymob.create(paymobRuntime(stub, { settings: { wallet_integration_id: '4000002' } }));
     await both.start(REQUEST);
-    expect((stub.requests.at(-1)?.json as { payment_methods: number[] }).payment_methods).toEqual([4_000_001, 4_000_002]);
+    expect(asObject(stub.requests.at(-1)?.json)['payment_methods']).toEqual([4_000_001, 4_000_002]);
     stub.failNext(1);
     const error = await both.start(REQUEST).then(() => undefined, (e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
-    expect(String((error as Error).message)).not.toContain('egy_sk_');
+    expect(error instanceof Error ? error.message : '').not.toContain('egy_sk_');
   });
 
   it('refuses to start without the public key it needs to build the checkout address', async () => {

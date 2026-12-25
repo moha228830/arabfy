@@ -73,6 +73,7 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   discounts: { hash: (w) => inStore(w, '/discounts') },
   shipping: { hash: (w) => inStore(w, '/shipping') },
   payment: { hash: (w) => inStore(w, '/payment') },
+  apps: { hash: (w) => inStore(w, '/apps') },
   'sales-settings': { hash: (w) => inStore(w, '/settings') },
   'store-settings': { hash: (w) => inStore(w, '/general') },
   'low-stock': { hash: (w) => inStore(w, '/low-stock') },
