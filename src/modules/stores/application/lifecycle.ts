@@ -62,6 +62,28 @@ export async function reopenStore(ctx: StoresContext, actor: Actor): Promise<Sto
 }
 
 /**
+ * The owner pauses a store that is shown to visitors, or resumes it. It is not a move of the life cycle: the store
+ * stays active, nothing is scheduled for deletion, and resuming brings it back as it was. Only an active store pauses;
+ * a store that is waiting, suspended or closed is not shown anyway.
+ */
+async function setPaused(ctx: StoresContext, actor: Actor, paused: boolean): Promise<StoreSummary> {
+  const owner = requireOwner(actor);
+  const at = ctx.clock.now();
+  return ctx.repository.inStore(owner.storeId, async (tx) => {
+    const store = await theStore(tx);
+    if (paused && store.status !== 'active') throw new AppError('conflict', 'store.transition_invalid', { details: { from: store.status, to: 'paused' } });
+    if (paused && store.pausedAt !== undefined) throw new AppError('conflict', 'store.already_paused');
+    if (!paused && store.pausedAt === undefined) throw new AppError('conflict', 'store.not_paused');
+    await tx.setPaused(paused, at);
+    await audit(ctx, tx, owner, { action: paused ? 'store.paused' : 'store.resumed', entityType: 'store', entityId: owner.storeId }, at);
+    return summaryFor(await theStore(tx), owner);
+  });
+}
+
+export const pauseStore = (ctx: StoresContext, actor: Actor): Promise<StoreSummary> => setPaused(ctx, actor, true);
+export const resumeStore = (ctx: StoresContext, actor: Actor): Promise<StoreSummary> => setPaused(ctx, actor, false);
+
+/**
  * A platform admin lets a store appear to the public (it was pending review),
  * and only once its owner has confirmed the e-mail (spec 8). The question goes
  * to the identity module through a port, so it is asked before the store's own

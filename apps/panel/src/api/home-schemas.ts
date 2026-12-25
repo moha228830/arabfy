@@ -41,7 +41,11 @@ export const Overview = z.object({
   timeZone: z.string(),
   lateAfterHours: z.number().int().positive(),
   awaiting: z.object({ count: z.number().int().nonnegative(), late: z.number().int().nonnegative() }),
+  /** Orders made (not the ones that ended without a sale), and apart from them the money collected. */
+  orders: z.object({ today: Takings, week: Takings }),
   sales: z.object({ today: Takings, week: Takings }),
+  /** What the store still has to do before it sells: each is true once done. */
+  setup: z.object({ product: z.boolean(), zone: z.boolean(), payment: z.boolean(), published: z.boolean() }),
   lowStock: z.object({ count: z.number().int().nonnegative(), items: z.array(LowStockItem) }),
 });
 export type Overview = z.infer<typeof Overview>;

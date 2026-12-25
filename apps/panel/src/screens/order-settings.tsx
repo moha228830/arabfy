@@ -1,5 +1,6 @@
-// The settings of orders (spec 10.2): how long a merchant has to confirm, the most of one item per order, automatic
-// confirmation, the words of the manual payment, and the WhatsApp button of the store.
+// The settings of orders (spec 10.2), one record shown in two places: the orders screen takes how long a merchant has
+// to confirm, the most of one item per order, automatic confirmation and the WhatsApp button; the payment screen takes
+// the words of the manual payment. Each part saves the whole record, so what the other part shows is never lost.
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { OrderSettings } from '../api/sales-schemas.ts';
 import type { MessageKey } from '../lib/i18n.ts';
@@ -10,11 +11,13 @@ import { ErrorNotice, Loaded } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 
-export function OrderSettingsSection(): ReactElement {
+export type SettingsPart = 'orders' | 'payment';
+
+export function OrderSettingsSection({ part }: { readonly part: SettingsPart }): ReactElement {
   const { api } = usePanel();
   const store = useStore();
   const loader = useLoad<OrderSettings>(() => api.orders.settings(store.id), store.id);
-  return <Loaded loader={loader}>{(settings) => <SettingsForm settings={settings} onSaved={loader.set} />}</Loaded>;
+  return <Loaded loader={loader}>{(settings) => <SettingsForm part={part} settings={settings} onSaved={loader.set} />}</Loaded>;
 }
 
 const formOf = (settings: OrderSettings): OrderSettingsForm => ({
@@ -27,7 +30,7 @@ const formOf = (settings: OrderSettings): OrderSettingsForm => ({
   whatsappNumber: settings.whatsappNumber,
 });
 
-function SettingsForm({ settings, onSaved }: { readonly settings: OrderSettings; readonly onSaved: (settings: OrderSettings) => void }): ReactElement {
+function SettingsForm({ part, settings, onSaved }: { readonly part: SettingsPart; readonly settings: OrderSettings; readonly onSaved: (settings: OrderSettings) => void }): ReactElement {
   const { api, tr, notify } = usePanel();
   const store = useStore();
   const [form, setForm] = useState<OrderSettingsForm>(() => formOf(settings));
@@ -47,28 +50,36 @@ function SettingsForm({ settings, onSaved }: { readonly settings: OrderSettings;
     }
     const saved = await action.run(() => api.orders.saveSettings(store.id, made.body));
     if (saved === undefined) return;
-    notify(tr('osettings.saved'));
+    notify(tr(part === 'orders' ? 'osettings.saved' : 'payment.manual.saved'));
     setForm(formOf(saved));
     onSaved(saved);
   }
 
   const say = (key: MessageKey | undefined): string | undefined => (key === undefined ? undefined : tr(key));
+  const title = part === 'orders' ? 'osettings.title' : 'payment.manual.title';
   return (
-    <form className="card" aria-label={tr('osettings.title')} onSubmit={(event) => void submit(event)} noValidate>
-      <h2>{tr('osettings.title')}</h2>
-      <p className="hint">{tr('osettings.hint')}</p>
-      <div className="field-pair">
-        <TextField label={tr('osettings.timeout')} value={form.confirmTimeoutHours} onChange={(confirmTimeoutHours) => change({ confirmTimeoutHours })} dir="ltr" inputMode="numeric" hint={tr('osettings.timeout.hint')} error={say(errors.timeout)} required />
-        <TextField label={tr('osettings.cap')} value={form.lineQuantityCap} onChange={(lineQuantityCap) => change({ lineQuantityCap })} dir="ltr" inputMode="numeric" error={say(errors.cap)} required />
-      </div>
-      <CheckField label={tr('osettings.autoConfirm')} checked={form.autoConfirm} onChange={(autoConfirm) => change({ autoConfirm })} />
-      <TextField label={tr('osettings.instructions')} value={form.manualPaymentInstructions} onChange={(manualPaymentInstructions) => change({ manualPaymentInstructions })} hint={tr('osettings.instructions.hint')} error={say(errors.instructions)} dir="rtl" lang="ar" multiline />
-      <TextField label={tr('osettings.instructions.en')} value={form.manualPaymentInstructionsEn} onChange={(manualPaymentInstructionsEn) => change({ manualPaymentInstructionsEn })} dir="ltr" lang="en" multiline />
-      <CheckField label={tr('osettings.whatsapp.button')} checked={form.whatsappButton} onChange={(whatsappButton) => change({ whatsappButton })} />
-      <TextField label={tr('osettings.whatsapp.number')} value={form.whatsappNumber} onChange={(whatsappNumber) => change({ whatsappNumber })} dir="ltr" inputMode="text" error={say(errors.whatsapp)} />
+    <form className="card" aria-label={tr(title)} onSubmit={(event) => void submit(event)} noValidate>
+      <h2>{tr(title)}</h2>
+      {part === 'orders' ? (
+        <>
+          <p className="hint">{tr('osettings.hint')}</p>
+          <div className="field-pair">
+            <TextField label={tr('osettings.timeout')} value={form.confirmTimeoutHours} onChange={(confirmTimeoutHours) => change({ confirmTimeoutHours })} dir="ltr" inputMode="numeric" hint={tr('osettings.timeout.hint')} error={say(errors.timeout)} required />
+            <TextField label={tr('osettings.cap')} value={form.lineQuantityCap} onChange={(lineQuantityCap) => change({ lineQuantityCap })} dir="ltr" inputMode="numeric" error={say(errors.cap)} required />
+          </div>
+          <CheckField label={tr('osettings.autoConfirm')} checked={form.autoConfirm} onChange={(autoConfirm) => change({ autoConfirm })} />
+          <CheckField label={tr('osettings.whatsapp.button')} checked={form.whatsappButton} onChange={(whatsappButton) => change({ whatsappButton })} />
+          <TextField label={tr('osettings.whatsapp.number')} value={form.whatsappNumber} onChange={(whatsappNumber) => change({ whatsappNumber })} dir="ltr" inputMode="text" error={say(errors.whatsapp)} />
+        </>
+      ) : (
+        <>
+          <TextField label={tr('osettings.instructions')} value={form.manualPaymentInstructions} onChange={(manualPaymentInstructions) => change({ manualPaymentInstructions })} hint={tr('osettings.instructions.hint')} error={say(errors.instructions)} dir="rtl" lang="ar" multiline />
+          <TextField label={tr('osettings.instructions.en')} value={form.manualPaymentInstructionsEn} onChange={(manualPaymentInstructionsEn) => change({ manualPaymentInstructionsEn })} dir="ltr" lang="en" multiline />
+        </>
+      )}
       <ErrorNotice error={action.error} />
       <button type="submit" className="primary" disabled={action.busy}>
-        {tr('osettings.save')}
+        {tr(part === 'orders' ? 'osettings.save' : 'payment.manual.save')}
       </button>
     </form>
   );

@@ -17,6 +17,7 @@ import type { HeadFacts, LocalizedText } from './ports.ts';
 import { carryLanguage } from './localize.ts';
 import type { HotPath } from './hot-path.ts';
 import { pageCacheKey } from './page-cache.ts';
+import { pausedResponse } from './paused-page.ts';
 import { matchRoute } from './routes.ts';
 import { engineResponse, redirectResponse, resolveTarget, RETRY_AFTER_SECONDS, type Target } from './target.ts';
 import { bridgeTag } from './preview-bridge.ts';
@@ -198,6 +199,11 @@ async function renderPage(deps: StorefrontDeps, hot: HotPath | undefined, target
   );
   const late = shed();
   if (late !== undefined) return late;
+  // A paused store shows visitors one page for every address, before any theme is read and before anything is kept (the owner's own preview address still shows the work).
+  if (facts?.shop.paused === true && !target.preview) {
+    const said = localeOf(request.search, facts.shop);
+    return pausedResponse(pick(said, facts.shop.name), said);
+  }
   const versionId = target.previewVersionId ?? facts?.publishedVersionId;
   // No profile, or no published theme yet (and no running build to show): there is nothing to show.
   if (facts === undefined || (versionId === undefined && target.live === undefined)) return engineResponse('not_found', target.preview);

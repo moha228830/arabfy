@@ -128,7 +128,7 @@ describe('the staff member sees what the permission groups reach', () => {
     await staff.setViewportSize({ width: 390, height: 800 });
     for (const language of ['ar', 'en'] as const) {
       await open(staff, '', language);
-      const back = staff.locator('.topbar a.btn');
+      const back = staff.locator('.topbar a[href="/"]');
       const words = (language === 'ar' ? ar : en)('top.back');
       expect(await back.innerText()).toBe(words);
       const box = await back.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(element).lineHeight) || 24, right: element.getBoundingClientRect().right, left: element.getBoundingClientRect().left, wide: document.documentElement.clientWidth }));
@@ -156,7 +156,7 @@ describe('the staff member sees what the permission groups reach', () => {
 
   it('the owner still sees every area', async () => {
     await open(owner, '');
-    expect((await sidebar(owner)).length).toBe(15);
+    expect((await sidebar(owner)).length).toBe(18);
   });
 });
 

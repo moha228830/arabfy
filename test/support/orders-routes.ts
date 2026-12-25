@@ -48,7 +48,7 @@ const ORDER: OrderDetail = {
   correctionsClosed: false,
   overdue: false,
 };
-const PAGE: OrderPage = { items: [], total: 0, limit: 50, offset: 0 };
+const PAGE: OrderPage = { items: [], next: undefined, limit: 50 };
 const SETTINGS: OrderSettings = { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: '', manualPaymentInstructionsEn: '', whatsappButton: false, whatsappNumber: '' };
 const BLOCKED: BlockedPhone = { id: ID, phone: '+966500000000', reason: '', createdAt: WHEN };
 

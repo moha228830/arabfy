@@ -51,7 +51,8 @@ describe('the order routes', () => {
     const placed = await place(rig, { variantId });
     const listed = await call(ownerToken, 'GET', `${base()}/orders?number=${placed.number}`);
     expect(listed.status).toBe(200);
-    expect(listed.body).toMatchObject({ total: 1, limit: 50, offset: 0 });
+    expect(listed.body).toMatchObject({ items: [{ id: placed.orderId }], limit: 50 });
+    expect(listed.body).not.toHaveProperty('next');
     const one = await call(ownerToken, 'GET', `${base()}/orders/${placed.orderId}`);
     expect(one.body).toMatchObject({ id: placed.orderId, status: 'pending_confirmation', allowedActions: ['confirm', 'reject'] });
     for (const [path, body, status] of [

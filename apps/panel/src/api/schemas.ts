@@ -16,6 +16,8 @@ export const StoreSummary = z.object({
   subdomain: z.string(),
   status: z.string(),
   starred: z.boolean(),
+  /** The owner paused the store: visitors read that it is closed for now. */
+  paused: z.boolean(),
   currency: z.string(),
   locale: z.string(),
   role: z.string(),

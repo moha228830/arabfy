@@ -43,7 +43,7 @@ async function readEverything(orderIds: readonly string[]): Promise<Everything> 
   for (const id of orderIds) {
     panel.push(await rig.orders.getOrder(rig.owner, id), await rig.orders.orderSheet(rig.owner, id));
   }
-  panel.push(await rig.orders.listOrders(rig.owner, { limit: 100, offset: 0 }), await rig.orders.collectionList(rig.owner));
+  panel.push(await rig.orders.listOrders(rig.owner, { limit: 100 }), await rig.orders.collectionList(rig.owner));
   return { orders: text(tables.rows), events: text(events.rows), exported: text(panel) };
 }
 
@@ -88,7 +88,7 @@ describe('SEC-10: erasing a shopper', () => {
     expect(await countOf(rig, 'order_blocklist', 'phone = $1', [normalised(phone)])).toBe(0);
     expect(await countOf(rig, 'order_phone_returns', 'phone = $1', [normalised(phone)])).toBe(0);
     // The panel still lists the erased orders, with their amounts.
-    const listed = await rig.orders.listOrders(rig.owner, { limit: 100, offset: 0 });
+    const listed = await rig.orders.listOrders(rig.owner, { limit: 100 });
     expect(listed.items.some((o) => o.id === first.orderId)).toBe(true);
   });
 

@@ -12,8 +12,8 @@ import type {
   HistoryEntry,
   Language,
   OrderFilter,
+  OrderRows,
   OrderSettings,
-  OrderSummary,
   OrderView,
   PaymentMethod,
   PlacedOrder,
@@ -125,7 +125,7 @@ export interface OrderStore {
 
 /** What the merchant reads about orders. */
 export interface OrderReads {
-  orders(filter: OrderFilter): Promise<{ readonly items: readonly OrderSummary[]; readonly total: number }>;
+  orders(filter: OrderFilter): Promise<OrderRows>;
   history(orderId: string): Promise<readonly HistoryEntry[]>;
   collectionList(): Promise<CollectionList>;
 }

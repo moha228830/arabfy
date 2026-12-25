@@ -31,7 +31,7 @@ export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTr
 
     async store() {
       const r = await sql<StoreRow>`
-        SELECT id, name, subdomain, status, currency, default_locale, starred, owner_account_id, created_at, closed_at, closed_from FROM current_store()`.execute(tx);
+        SELECT id, name, subdomain, status, currency, default_locale, starred, paused_at, owner_account_id, created_at, closed_at, closed_from FROM current_store()`.execute(tx);
       const row = r.rows[0];
       return row === undefined ? undefined : toStoreRecord(row);
     },
@@ -83,6 +83,10 @@ export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTr
 
     async setStarred(starred) {
       await sql`SELECT star_store(${storeId}, ${starred})`.execute(tx);
+    },
+
+    async setPaused(paused, at) {
+      await sql`SELECT pause_store(${storeId}, ${paused}, ${at}::timestamptz)`.execute(tx);
     },
 
     async changeSubdomain(subdomain, at) {
@@ -143,7 +147,7 @@ export function createPostgresStores(db: Database, clock: Clock = systemClock): 
     async listForAccount(accountId) {
       const r = await db.withPlatform((tx) =>
         sql<StoreRow & { role: string; staff_groups: readonly string[] | null }>`
-          SELECT s.id, s.name, s.subdomain, s.status, s.currency, s.default_locale, s.starred, s.owner_account_id, s.created_at, s.closed_at, s.closed_from, m.role, m.staff_groups
+          SELECT s.id, s.name, s.subdomain, s.status, s.currency, s.default_locale, s.starred, s.paused_at, s.owner_account_id, s.created_at, s.closed_at, s.closed_from, m.role, m.staff_groups
           FROM store_members AS m JOIN stores AS s ON s.id = m.store_id
           WHERE m.account_id = ${accountId} AND s.status <> 'deleted'
           ORDER BY s.starred DESC, s.created_at DESC, s.id DESC`.execute(tx),

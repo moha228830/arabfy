@@ -130,15 +130,34 @@ export interface OrderFilter {
   readonly overdue?: boolean | undefined;
   /** Only the orders still waiting for confirmation after CONFIRM_LATE_HOURS (the panel home's "late" card). */
   readonly lateConfirm?: boolean | undefined;
+  /** Part of the customer's name, in any case; Arabic is matched with or without hamza and marks. */
+  readonly name?: string | undefined;
+  /** Orders made from this instant (included). */
+  readonly createdFrom?: Date | undefined;
+  /** Orders made before this instant (not included). */
+  readonly createdBefore?: Date | undefined;
+  /** The page after this order: the list is newest first, so only orders older than it. */
+  readonly after?: OrderPosition | undefined;
   readonly limit: number;
-  readonly offset: number;
+}
+
+/** Where an order stands in the list: its instant at microsecond precision, as ISO text, and its id. */
+export interface OrderPosition {
+  readonly at: string;
+  readonly id: string;
+}
+
+/** One page as the database gives it: `last` is set only when an older order is left, and is the position the next page starts after. */
+export interface OrderRows {
+  readonly items: readonly OrderSummary[];
+  readonly last: OrderPosition | undefined;
 }
 
 export interface OrderPage {
   readonly items: readonly OrderSummary[];
-  readonly total: number;
+  /** The cursor that asks for the next page; absent on the last page. */
+  readonly next: string | undefined;
   readonly limit: number;
-  readonly offset: number;
 }
 
 export interface HistoryEntry {

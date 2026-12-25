@@ -39,6 +39,7 @@ export function storeOf(input: Partial<StoreSummary> = {}): StoreSummary {
     subdomain: 'perfumes',
     status: 'pending_review' satisfies StoreStatus,
     starred: false,
+    paused: false,
     currency: 'SAR',
     locale: 'ar',
     role: 'owner',

@@ -43,6 +43,8 @@ export interface SessionData {
   clearCart(cartId: string): Promise<void>;
   deleteExpiredSessions(before: Date): Promise<number>;
   shopFacts(): Promise<ShopFacts>;
+  /** The owner paused the store: no checkout starts and no order is placed until it resumes. */
+  storePaused(): Promise<boolean>;
   /** The text of the published theme's `config/settings_data.json`, when it has one. */
   themeSettings(): Promise<string | undefined>;
 }

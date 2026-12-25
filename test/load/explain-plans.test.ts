@@ -141,8 +141,15 @@ async function drive(): Promise<readonly Captured[]> {
 
   recorder.label('panel order list');
   const panel = { host: '127.0.0.1', port: appPort, hostHeader: PLATFORM_HOST, method: 'GET' as const, headers: { authorization: `Bearer ${token}` } };
-  expect((await send(agent, { ...panel, path: `/v1/stores/${storeId}/sales/orders?limit=50` }, 20_000)).reply.status).toBe(200);
-  await send(agent, { ...panel, path: `/v1/stores/${storeId}/sales/orders?limit=50&status=pending` }, 20_000);
+  const first = await send(agent, { ...panel, path: `/v1/stores/${storeId}/sales/orders?limit=50` }, 20_000);
+  expect(first.reply.status).toBe(200);
+  const next = /"next":"([^"]+)"/u.exec(first.reply.body)?.[1];
+  expect(next).toBeDefined();
+  const orders = `/v1/stores/${storeId}/sales/orders?limit=50`;
+  await send(agent, { ...panel, path: `${orders}&after=${next ?? ''}` }, 20_000);
+  await send(agent, { ...panel, path: `${orders}&status=pending_confirmation` }, 20_000);
+  await send(agent, { ...panel, path: `${orders}&name=${encodeURIComponent('سعد')}` }, 20_000);
+  await send(agent, { ...panel, path: `${orders}&createdFrom=2020-01-01T00:00:00.000Z&createdBefore=2099-01-01T00:00:00.000Z` }, 20_000);
   recorder.stop();
   return recorder.captured();
 }

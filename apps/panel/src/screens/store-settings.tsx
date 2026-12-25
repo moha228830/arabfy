@@ -11,6 +11,7 @@ import { CheckField, SelectField, TextField } from '../ui/fields.tsx';
 import { ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
+import { PauseCard } from './pause-card.tsx';
 
 const NAME_MAX = 80;
 const DESCRIPTION_MAX = 500;
@@ -209,6 +210,7 @@ function Form({ profile, onSaved }: { readonly profile: StoreProfile; readonly o
         </div>
       </form>
       <AddressCard profile={profile} />
+      <PauseCard />
     </>
   );
 }
