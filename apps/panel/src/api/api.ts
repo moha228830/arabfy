@@ -10,7 +10,7 @@ import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
-import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
+import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, PaymentLedger, RefundResult, WhatsappLink, ZonePage, Coupon, Zone, type RefundBody } from './sales-schemas.ts';
 import { Account, DeleteOutcome, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
 
 const e = encodeURIComponent;
@@ -258,6 +258,8 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
       toCollect: (storeId: string) => http.json('GET', `${sales(storeId)}/orders/to-collect`, { schema: CollectionList }),
       get: (storeId: string, orderId: string) => http.json('GET', order(storeId, orderId), { schema: OrderDetail }),
       history: (storeId: string, orderId: string) => http.json('GET', `${order(storeId, orderId)}/history`, { schema: List(HistoryEntry) }),
+      payments: (storeId: string, orderId: string) => http.json('GET', `${order(storeId, orderId)}/payments`, { schema: PaymentLedger }),
+      refund: (storeId: string, orderId: string, body: RefundBody) => http.json('POST', `${order(storeId, orderId)}/refunds`, { body, schema: RefundResult }),
       sheet: (storeId: string, orderId: string) => http.json('GET', `${order(storeId, orderId)}/sheet`, { schema: OrderSheet }),
       whatsapp: (storeId: string, orderId: string, kind: 'confirm' | 'update') => http.json('GET', `${order(storeId, orderId)}/whatsapp`, { query: { kind }, schema: WhatsappLink }),
       perform: (storeId: string, orderId: string, action: OrderAction, body: ActionBody) => http.json('POST', `${order(storeId, orderId)}/${ACTION_PATH[action]}`, { body, schema: OrderDetail }),

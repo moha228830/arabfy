@@ -9,6 +9,7 @@ import { appendEvent } from '../../../kernel/events/append.ts';
 import type { CheckoutHold } from '../application/checkout.ts';
 import type { OrdersRepository } from '../application/ports.ts';
 import { translate } from './errors.ts';
+import { ledgerMethods } from './ledger-sql.ts';
 import { orderMethods } from './orders-sql.ts';
 import { placeMethods } from './place-sql.ts';
 import { shopperMethods } from './shopper-sql.ts';
@@ -29,6 +30,7 @@ export function createPostgresOrders(db: Database, checkout: CheckoutHold<Tx>, c
             releaseHold: (orderId) => hold.releaseHold(orderId),
             ...placeMethods(tx, storeId, context.who, context.at),
             ...orderMethods(tx, storeId, context.at),
+            ...ledgerMethods(tx, storeId, context.at),
             ...shopperMethods(tx, storeId, context.who, context.at),
             async announce(event) {
               await appendEvent(tx, event, clock);

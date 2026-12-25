@@ -81,6 +81,7 @@
 | `GET /v1/stores/:storeId/sales/orders` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders/:orderId` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders/:orderId/history` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/sales/orders/:orderId/payments` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders/:orderId/sheet` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders/:orderId/whatsapp` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/sales/orders/to-collect` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
@@ -126,6 +127,7 @@
 | `POST /v1/stores/:storeId/sales/orders/:orderId/deliver` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/fail` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/prepare` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/sales/orders/:orderId/refunds` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/reject` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/retry` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/sales/orders/:orderId/return` (`write_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |

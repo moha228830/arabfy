@@ -66,6 +66,10 @@ describe('ORD-24: corrections within seven days', () => {
       rig.catalog.stores.td.db.withStore(rig.shop.storeId, async (tx) => {
         await sql`SELECT set_config('app.order_action', 'fix_uncollect', true), set_config('app.order_actor_kind', 'owner', true), set_config('app.order_actor_id', 'x', true), set_config('app.store_at', ${at.toISOString()}, true)`.execute(tx);
         await sql`UPDATE orders SET status = 'confirmed', payment_status = 'pending' WHERE id = ${orderId}`.execute(tx);
+        // The ledger follows the status (PAY-3): taking the collection back is a correction of what was captured.
+        await sql`
+          INSERT INTO payment_transactions (store_id, id, order_id, kind, amount_minor, currency, provider, idempotency_key, actor_kind, actor_id, at)
+          SELECT store_id, gen_random_uuid(), id, 'correction', total_minor, currency, payment_method, 'raw:' || id::text, 'owner', 'x', now() FROM orders WHERE id = ${orderId}`.execute(tx);
       });
     const variantId = await makeVariant(rig, { stock: 3 });
     const late = await completedOrder(rig, variantId);

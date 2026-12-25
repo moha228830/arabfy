@@ -62,7 +62,7 @@ export const refundable = (s: LedgerSums): bigint => netCaptured(s) - s.refunded
  * What is wrong between an order's payment status and its ledger; empty when they agree.
  * - collected: the net capture is the order's total (a partial refund keeps it collected).
  * - pending, voided: nothing is captured net, and nothing was refunded.
- * - refunded: money was captured and some went back.
+ * - refunded: money was captured and some went back (an order whose total is nil has nothing to capture or to give back).
  * Always: the net capture never exceeds the total, and the refunds never exceed the net capture.
  */
 export function ledgerProblems(status: PaymentStatus, totalMinor: bigint, s: LedgerSums): readonly string[] {
@@ -73,6 +73,6 @@ export function ledgerProblems(status: PaymentStatus, totalMinor: bigint, s: Led
   if (s.refunded > net) problems.push('more refunded than captured');
   if (status === 'collected' && net !== totalMinor) problems.push('collected but the net capture is not the total');
   if ((status === 'pending' || status === 'voided') && (net !== 0n || s.refunded !== 0n)) problems.push(`${status} but money is captured or refunded`);
-  if (status === 'refunded' && (net === 0n || s.refunded === 0n)) problems.push('refunded without a capture and a refund');
+  if (status === 'refunded' && totalMinor > 0n && (net === 0n || s.refunded === 0n)) problems.push('refunded without a capture and a refund');
   return problems;
 }

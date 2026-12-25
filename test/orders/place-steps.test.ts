@@ -97,6 +97,8 @@ function transaction(over: Partial<OrdersTransaction> = {}): OrdersTransaction {
     blocked: nope('blocked'), block: nope('block'), unblock: nope('unblock'),
     eraseShopper: nope('eraseShopper'), track: nope('track'),
     announce: nope('announce'),
+    appendLedger: nope('appendLedger'), ledgerEntries: nope('ledgerEntries'), ledgerKeyOrder: nope('ledgerKeyOrder'),
+    addRefund: nope('addRefund'), refundsOf: nope('refundsOf'), restockLine: nope('restockLine'),
     ...over,
   };
 }

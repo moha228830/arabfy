@@ -9,6 +9,7 @@ export type { CheckoutHold, HoldPort, Quote, QuoteRequest, QuotedLine, Requested
 export type { PlaceOrderInput } from './application/place.ts';
 export type { ActionInput, ActionRequest } from './application/actions.ts';
 export { MERCHANT_ACTIONS } from './application/actions.ts';
+export type { LedgerEntryView, PaymentLedgerView, RefundInput, RefundLineView, RefundResult, RefundView } from './domain/refunds.ts';
 export type { ListOrdersInput } from './application/queries.ts';
 export type { SettingsPatch } from './application/settings.ts';
 export type { TrackOrderInput } from './application/shopper.ts';

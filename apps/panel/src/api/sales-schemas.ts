@@ -159,3 +159,49 @@ export const ZonePage = cursorPage(Zone);
 
 export const CheckoutSettings = z.object({ codFeeEnabled: z.boolean(), codFeeMinor: MONEY, activeZones: z.number() });
 export type CheckoutSettings = z.infer<typeof CheckoutSettings>;
+
+// The «المدفوعات» section of an order (spec 18.3): the ledger rows, the partial refunds and what can still go back.
+const Actor = z.object({ kind: z.string(), id: z.string() });
+
+export const LedgerEntry = z.object({
+  id: z.string(),
+  kind: z.string(),
+  amountMinor: MONEY,
+  currency: z.string(),
+  provider: z.string(),
+  providerRef: z.string().nullable(),
+  refundId: z.string().nullable(),
+  actor: Actor,
+  at: DATE,
+});
+export type LedgerEntry = z.infer<typeof LedgerEntry>;
+
+export const Refund = z.object({
+  id: z.string(),
+  amountMinor: MONEY,
+  shippingMinor: MONEY,
+  reason: z.string(),
+  actor: Actor,
+  at: DATE,
+  lines: z.array(z.object({ lineId: z.string(), quantity: z.number(), amountMinor: MONEY, restock: z.boolean() })),
+});
+export type Refund = z.infer<typeof Refund>;
+
+export const PaymentLedger = z.object({
+  currency: z.string(),
+  entries: z.array(LedgerEntry),
+  refunds: z.array(Refund),
+  netCapturedMinor: MONEY,
+  refundedMinor: MONEY,
+  refundableMinor: MONEY,
+});
+export type PaymentLedger = z.infer<typeof PaymentLedger>;
+
+export const RefundResult = z.object({ refund: Refund, refundableMinor: MONEY });
+export type RefundResult = z.infer<typeof RefundResult>;
+
+export interface RefundBody {
+  readonly lines: readonly { readonly lineId: string; readonly quantity: number; readonly restock: boolean }[];
+  readonly shippingMinor?: string;
+  readonly reason?: string;
+}
