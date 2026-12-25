@@ -8,7 +8,7 @@ export function createPostgresRevisionSource(db: Database): RevisionSource {
   return {
     read: (storeId) =>
       db.withStore(storeId, async (tx) => {
-        const row = await sql<{ revision: string }>`SELECT COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision`.execute(tx);
+        const row = await sql<{ revision: string }>`SELECT store_revision_now(${storeId}::uuid)::text AS revision`.execute(tx);
         return Number(row.rows[0]?.revision ?? 0);
       }),
   };

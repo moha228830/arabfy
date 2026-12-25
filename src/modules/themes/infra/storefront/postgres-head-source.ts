@@ -52,12 +52,12 @@ export function createPostgresHeadSource(db: Database): HeadSource {
         const profile = options.publishedVersion
           ? await sql<ProfileRow>`
               SELECT name_ar, name_en, locales, primary_locale, (SELECT paused_at IS NOT NULL FROM current_store()) AS paused,
-                     COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision,
+                     store_revision_now(${storeId}::uuid)::text AS revision,
                      (SELECT id FROM theme_versions WHERE store_id = ${storeId} AND status = 'published') AS published_version_id
               FROM pub_stores_profile`.execute(tx)
           : await sql<ProfileRow>`
               SELECT name_ar, name_en, locales, primary_locale, (SELECT paused_at IS NOT NULL FROM current_store()) AS paused,
-                     COALESCE((SELECT revision FROM store_revision WHERE store_id = ${storeId}), 0)::text AS revision,
+                     store_revision_now(${storeId}::uuid)::text AS revision,
                      NULL::uuid AS published_version_id
               FROM pub_stores_profile`.execute(tx);
         const row = profile.rows[0];
