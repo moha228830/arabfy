@@ -19,6 +19,30 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /** The orders that ended: nothing more happens to them (spec 10.3: the model's TERMINAL set). */
 export const ENDED_STATUSES: readonly OrderStatus[] = ['rejected', 'expired', 'cancelled', 'returned'];
+/** The order waits for the merchant to confirm or reject it. */
+export const awaitsConfirmation = (status: OrderStatus): boolean => status === 'pending_confirmation';
+/** The money for the order is in the merchant's hands. */
+export const isCollected = (payment: PaymentStatus): boolean => payment === 'collected';
+
+/**
+ * Where the order stands for the shopper: its own status, or, once it is confirmed and on its way, where its delivery
+ * stands. This is the title of the tracking card.
+ */
+export function shopperStage(status: OrderStatus, fulfilment: FulfilmentStatus): OrderStatus | FulfilmentStatus {
+  return status !== 'confirmed' || fulfilment === 'unfulfilled' ? status : fulfilment;
+}
+
+/**
+ * The sentence the shopper reads under the order number: an ended order says how it ended, a completed or delivered one
+ * that it arrived, one out on the road where the road stands, a confirmed one that it is confirmed. A new order has no
+ * stage of its own yet (undefined): the page thanks the shopper instead.
+ */
+export function shopperLead(status: OrderStatus, fulfilment: FulfilmentStatus): OrderStatus | FulfilmentStatus | undefined {
+  if (ENDED_STATUSES.includes(status)) return status;
+  if (status === 'completed' || fulfilment === 'delivered') return 'delivered';
+  if (fulfilment === 'out_for_delivery' || fulfilment === 'delivery_failed' || fulfilment === 'returned_to_merchant') return fulfilment;
+  return status === 'confirmed' ? 'confirmed' : undefined;
+}
 export const MAX_DELIVERY_ATTEMPTS = 3;
 /** How long after completion the merchant may still correct a mistake (ORD-24). */
 export const CORRECTION_DAYS = 7;

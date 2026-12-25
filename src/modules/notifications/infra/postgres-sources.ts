@@ -6,11 +6,12 @@ import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { Sources } from '../application/ports.ts';
 import type { Locale, Merchant, OrderFacts } from '../domain/types.ts';
+import type { OrderStatus } from '../../orders/index.ts';
 
 interface OrderRow {
   id: string;
   number: string;
-  status: string;
+  status: OrderStatus;
   currency: string;
   total_minor: string;
   contact_email: string;

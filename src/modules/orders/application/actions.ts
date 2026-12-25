@@ -9,6 +9,8 @@ import {
   CORRECTION_DAYS,
   actionsFrom,
   applyTransition,
+  awaitsConfirmation,
+  isCollected,
   transitionFor,
   type OrderAction,
   type OrderState,
@@ -82,13 +84,13 @@ async function announceMove(tx: Pick<MoveTransaction, 'announce'>, before: Order
         fulfilmentStatus: after.fulfilmentStatus,
         paymentStatus: after.paymentStatus,
         action,
-        paid: after.paymentStatus === 'collected',
+        paid: isCollected(after.paymentStatus),
         itemIds: after.lines.map((l) => l.id).slice(0, 100),
         ...(Number.isSafeInteger(total) ? { total } : {}),
       },
     });
   }
-  if (after.status === 'confirmed' && before.status === 'pending_confirmation') {
+  if (after.status === 'confirmed' && awaitsConfirmation(before.status)) {
     await tx.announce({ type: 'order.confirmed', entityType: 'order', entityId: after.id, entityVersion: after.version, payload: { channel: after.channel } });
   }
 }
@@ -178,7 +180,7 @@ export async function expireOrder(ctx: OrdersContext, storeId: string, orderId: 
   const at = ctx.clock.now();
   return ctx.repository.inStore(storeId, { who: SYSTEM_EXPIRY, at }, async (tx) => {
     const order = await tx.lockOrder(orderId);
-    if (order === undefined || order.status !== 'pending_confirmation' || order.confirmDeadline.getTime() > at.getTime()) return false;
+    if (order === undefined || !awaitsConfirmation(order.status) || order.confirmDeadline.getTime() > at.getTime()) return false;
     await applyAction(ctx, tx, order, 'expire', { reason: 'confirm_timeout' }, at, SYSTEM_EXPIRY);
     return true;
   });

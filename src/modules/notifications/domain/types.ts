@@ -1,5 +1,6 @@
 // The words of the notifications module (spec 14): what is mailed, what the panel shows, and the
 // facts a notification is made from. Nothing here knows Postgres or a mail service.
+import type { OrderStatus } from '../../orders/index.ts';
 
 export type Locale = 'ar' | 'en';
 
@@ -39,7 +40,7 @@ export interface PanelParams {
 export interface OrderFacts {
   readonly id: string;
   readonly number: number;
-  readonly status: string;
+  readonly status: OrderStatus;
   readonly currency: string;
   readonly totalMinor: string;
   /** What the shopper typed at checkout; empty when nothing. */

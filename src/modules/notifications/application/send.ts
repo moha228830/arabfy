@@ -11,6 +11,7 @@ import { runInTrace } from '../../../kernel/request-scope.ts';
 import type { NotificationsContext } from './context.ts';
 import type { DueMail } from './ports.ts';
 import { renderMail } from '../domain/templates.ts';
+import { awaitsConfirmation } from '../../orders/index.ts';
 
 export const MAX_MAIL_ATTEMPTS = 8;
 const BATCH = 25;
@@ -46,7 +47,7 @@ async function takeStore(ctx: NotificationsContext, storeId: string, now: Date):
       // dropped when the merchant has answered meanwhile (NTF-3).
       if (mail.kind === 'reminder_1h' || mail.kind === 'reminder_12h') {
         const order = await ctx.sources.order(tx, mail.entityId);
-        if (order === undefined || order.status !== 'pending_confirmation') {
+        if (order === undefined || !awaitsConfirmation(order.status)) {
           await ctx.repository.markSkipped(tx, mail.id);
           skipped += 1;
           continue;

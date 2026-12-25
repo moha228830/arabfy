@@ -13,7 +13,19 @@ export type { ListOrdersInput } from './application/queries.ts';
 export type { SettingsPatch } from './application/settings.ts';
 export type { TrackOrderInput } from './application/shopper.ts';
 export type { ErasureResult } from './application/erasure.ts';
-export { ACTIONS, CONFIRM_LATE_HOURS, TRANSITIONS, actionsFrom, applyTransition, derive, invariantProblems, transitionFor } from './domain/machines.ts';
+export {
+  ACTIONS,
+  CONFIRM_LATE_HOURS,
+  TRANSITIONS,
+  actionsFrom,
+  applyTransition,
+  awaitsConfirmation,
+  derive,
+  invariantProblems,
+  shopperLead,
+  shopperStage,
+  transitionFor,
+} from './domain/machines.ts';
 export type { FulfilmentStatus, OrderAction, OrderState, OrderStatus, PaymentMethod, PaymentStatus, Transition } from './domain/machines.ts';
 export { DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_IDS, PAYMENT_METHOD_RULES, isPaymentMethod, methodsCollecting, methodsShown, paymentMethodRule, showsInstructions } from './domain/payment-methods.ts';
 export type { Collect, PaymentMethodRule, PaymentSetup, Shown } from './domain/payment-methods.ts';
