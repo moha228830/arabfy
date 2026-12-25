@@ -9,6 +9,7 @@ import { createStaffApi } from './staff-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
+import { createPaymentsApi } from './payments-api.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, WhatsappLink, ZonePage, Coupon, Zone } from './sales-schemas.ts';
 import { Account, DeleteOutcome, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
@@ -182,6 +183,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     ...createBulkApi(http),
     themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),
+    ...createPaymentsApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
       adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),

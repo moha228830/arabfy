@@ -2,6 +2,7 @@
 // session. It is tried here with answers written by hand, and then through the real page and the real
 // submit, which must agree on the total.
 import { describe, expect, it } from 'vitest';
+import { defaultTerms } from '../../src/modules/orders/index.ts';
 import { previewQuote, type PreviewReads } from '../../src/modules/checkout/application/quote-preview.ts';
 import type { CouponRecord, VariantFacts, ZoneRecord } from '../../src/modules/checkout/application/ports.ts';
 import { seedCoupon } from './kit.ts';
@@ -35,7 +36,7 @@ function reads(setup: Setup = {}): PreviewReads {
     shopFacts: () => Promise.resolve({ nameAr: 'متجر', nameEn: 'Shop', currency: 'SAR', manualInstructionsAr: setup.instructions ?? '', manualInstructionsEn: '', whatsappNumber: '' }),
     variants: (ids) => Promise.resolve(variants.filter((v) => ids.includes(v.variantId))),
     activeZones: () => Promise.resolve(setup.zones ?? [zone(RIYADH, 'Riyadh', 1000n), zone(JEDDAH, 'Jeddah', 2500n)]),
-    codSettings: () => Promise.resolve(setup.codFee === undefined ? { enabled: false, feeMinor: 0n } : { enabled: true, feeMinor: setup.codFee }),
+    paymentSetup: () => Promise.resolve({ hasInstructions: (setup.instructions ?? '').trim() !== '', hasGateway: false, terms: setup.codFee === undefined ? [] : [{ ...defaultTerms('cod'), feeMinor: setup.codFee }] }),
     couponByCode: (code) => Promise.resolve((setup.coupons ?? []).find((c) => c.code.toLowerCase() === code.toLowerCase())),
     heldUses: () => Promise.resolve(0),
   };

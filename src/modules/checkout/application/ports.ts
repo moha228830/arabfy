@@ -2,6 +2,8 @@
 // words. Every method runs on ONE store's transaction (the repository opens it, or
 // the order does and passes it to the hold); none commits. Postgres answers them
 // in infra/, and a test can answer them with anything.
+import type { MethodTerms, PaymentSetup } from '../../orders/index.ts';
+
 export type CouponKind = 'percent' | 'fixed';
 
 /** A variant as the shopper's cart and a quote need it: its price now, and whether it can be bought. */
@@ -70,6 +72,11 @@ export interface CouponFields {
   readonly expiresAt: Date | null;
 }
 
+/** A row of store_payment_methods. */
+export interface MethodRow extends MethodTerms {
+  readonly version: number;
+}
+
 export interface CodSettings {
   readonly enabled: boolean;
   readonly feeMinor: bigint;
@@ -82,7 +89,8 @@ export interface HoldData {
   variants(ids: readonly string[]): Promise<readonly VariantFacts[]>;
   zone(id: string): Promise<ZoneRecord | undefined>;
   activeZoneCount(): Promise<number>;
-  codSettings(): Promise<CodSettings>;
+  /** What decides how a shopper may pay: the instructions, the gateway, and the store's rows of payment methods (spec 18.3). */
+  paymentSetup(): Promise<PaymentSetup>;
   /** The coupon with this code (any case), its row locked FOR UPDATE until the transaction ends. */
   lockCouponByCode(code: string): Promise<CouponRecord | undefined>;
   /** The same coupon without the lock: for a preview, which counts nothing and so must not queue behind (or ahead of) an order. */
@@ -133,6 +141,13 @@ export interface MerchantData {
   /** Archives the zone: it is no longer offered or listed, and its row stays. False when there is none, or it was already archived. */
   archiveZone(id: string, at: Date): Promise<boolean>;
 
+  /** The store's own rows of payment methods; a method it never set is not in the answer. */
+  paymentMethodRows(): Promise<readonly MethodRow[]>;
+  /** Writes the rows given, whole, and counts the save in each one's version. */
+  savePaymentMethods(rows: readonly Omit<MethodRow, 'version'>[], at: Date): Promise<void>;
+  /** The older route's view of the fee: its own two columns of checkout_settings, kept as the route has always answered. */
+  codSettings(): Promise<CodSettings>;
+  /** The older route's save: the cod fee, in its older columns (a version still running reads them) and in the cod row. */
   saveCodSettings(settings: CodSettings, at: Date): Promise<void>;
 }
 
