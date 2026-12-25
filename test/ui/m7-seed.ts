@@ -61,7 +61,7 @@ export async function seedMerchant(arabfy: Arabfy, browser: Browser, email: stri
   const storeOrigin = arabfy.storeOrigin(subdomain);
   let orderNumber = '';
   if (withOrder) {
-    await merchant.goto(`${arabfy.origin}/panel/#/stores/${storeId}/settings`);
+    await merchant.goto(`${arabfy.origin}/panel/#/stores/${storeId}/shipping`);
     await merchant.reload();
     await merchant.getByRole('heading', { name: 'مناطق التوصيل' }).waitFor();
     const form = merchant.getByRole('form', { name: 'منطقة جديدة' });

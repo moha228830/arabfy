@@ -80,7 +80,7 @@ export async function shopperSeesStore(shopper: Page, store: OpenStore): Promise
 }
 
 export async function addDeliveryZone(merchant: Page, arabfy: Arabfy, storeId: string): Promise<void> {
-  await merchant.goto(`${arabfy.origin}/panel/#/stores/${storeId}/settings`);
+  await merchant.goto(`${arabfy.origin}/panel/#/stores/${storeId}/shipping`);
   await merchant.reload();
   await merchant.getByRole('heading', { name: 'مناطق التوصيل' }).waitFor();
   await merchant.getByText('لا مناطق توصيل بعد').waitFor();
