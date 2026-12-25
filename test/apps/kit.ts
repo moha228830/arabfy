@@ -13,7 +13,7 @@ import type { MoyasarStub } from '../payments/stubs/moyasar-stub.ts';
 import type { PaymobStub } from '../payments/stubs/paymob-stub.ts';
 
 export * from '../payments/kit.ts';
-import { startCard, type Started } from '../payments/kit.ts';
+import { makeVariant, startCard, type Started } from '../payments/kit.ts';
 
 export const URLS = { scheme: 'https', platformDomain: 'arabfy.test', storesDomain: 'stores.test' } as const;
 export const MOYASAR_KEY = 'sk_test_AbCdEfGh12345678';
@@ -120,6 +120,14 @@ export async function payOnMoyasar(rig: AppsRig, invoiceId: string): Promise<voi
   await rig.composition.apps.runDue();
 }
 
-export async function startMoyasarCard(rig: AppsRig, variantId: string): Promise<Started> {
-  return startCard(rig, { variantId });
+export async function startMoyasarCard(rig: AppsRig, variantId: string, quantity = 1): Promise<Started> {
+  return startCard(rig, { variantId, quantity });
+}
+
+/** A card order of `quantity` units paid on Moyasar and made by the worker; returns it with its first line. */
+export async function paidOnMoyasar(rig: AppsRig, quantity = 3): Promise<{ started: Started; lineId: string }> {
+  const started = await startMoyasarCard(rig, await makeVariant(rig, { stock: 20 }), quantity);
+  await payOnMoyasar(rig, started.providerRef);
+  const order = await rig.orders.getOrder(rig.owner, started.orderId);
+  return { started, lineId: order.lines[0]?.id ?? '' };
 }
