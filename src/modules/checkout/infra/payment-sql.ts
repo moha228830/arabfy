@@ -25,11 +25,12 @@ export async function methodRows(tx: Tx, storeId: string): Promise<readonly Meth
   );
 }
 
-/** What the registry's rules and the store's rows need to decide what a shopper may pay with. No gateway can be installed before m20. */
+/** What the registry's rules and the store's rows need to decide what a shopper may pay with. A gateway counts once the store installed an app that takes the method and switched it on (spec 18.4); a paused one hides the method. */
 export async function paymentSetup(tx: Tx, storeId: string): Promise<PaymentSetup> {
   const settings = await sql<{ ar: string; en: string }>`SELECT manual_payment_instructions AS ar, manual_payment_instructions_en AS en FROM order_settings WHERE store_id = ${storeId}`.execute(tx);
   const row = settings.rows[0];
-  return { hasInstructions: (row?.ar ?? '').trim() !== '' || (row?.en ?? '').trim() !== '', hasGateway: false, terms: await methodRows(tx, storeId) };
+  const gateway = await sql<{ present: boolean }>`SELECT EXISTS (SELECT 1 FROM app_installs WHERE store_id = ${storeId} AND kind = 'payment' AND state = 'enabled') AS present`.execute(tx);
+  return { hasInstructions: (row?.ar ?? '').trim() !== '' || (row?.en ?? '').trim() !== '', hasGateway: gateway.rows[0]?.present === true, terms: await methodRows(tx, storeId) };
 }
 
 /** Writes one method's row, whole; the version counts the saves. */

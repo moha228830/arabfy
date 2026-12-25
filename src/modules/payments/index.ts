@@ -3,7 +3,9 @@
 // providers are in infra/ and are built in the composition root.
 export { createPaymentsService } from './application/service.ts';
 export type { PaymentsService } from './application/service.ts';
-export type { PaymentsDeps, ProviderRegistry } from './application/context.ts';
+export type { PaymentsDeps, InboundHandoff, ProviderPurpose, ProviderRegistry, StoreProviders } from './application/context.ts';
+export { MAX_FORWARD_ATTEMPTS } from './application/forwards.ts';
+export { decodeEvent, encodeEvent } from './domain/events.ts';
 export type { NotificationInput } from './application/notifications.ts';
 export type { PaymentStarted, StartPaymentInput } from './application/start.ts';
 export type { PaymentsRepository, PaymentsTransaction } from './application/ports.ts';

@@ -1,38 +1,109 @@
-// PAY-6: one suite every provider passes, the built-in ones and the fake alike (the same promise for the real
-// gateways of m20: the fake may not be easier to satisfy than they are). Start, the notification, the refund and the
-// question of status are asked of each; what a provider that takes no money online answers differently is said by its
-// `online` flag, not by a second suite.
+// PAY-6: one suite every provider passes, the built-in ones, the fake and the real gateways of m20 alike (the fake may not be
+// easier to satisfy than they are). Start, the notification, the refund and the question of status are asked of each; what a
+// provider that takes no money online answers differently is said by its `online` flag, not by a second suite.
+//
+// Each online provider brings a `Harness`: the way ITS server tells us about a payment (a signed notification, a forged one,
+// one signed but not understood). The provider itself is asked only through the contract of the module.
 import { describe, expect, it } from 'vitest';
 import { isPaymentMethod } from '../../src/modules/orders/index.ts';
-import type { PaymentProvider, PaymentRequest } from '../../src/modules/payments/index.ts';
+import type { IncomingNotification, PaymentProvider, PaymentRequest } from '../../src/modules/payments/index.ts';
 import { cashOnDeliveryProvider, manualTransferProvider } from '../../src/modules/payments/infra/builtin-providers.ts';
-import { createFakeCardProvider, type FakeCardProvider } from '../../src/modules/payments/infra/fake-card-provider.ts';
+import { createFakeCardProvider } from '../../src/modules/payments/infra/fake-card-provider.ts';
+import { moyasar, moyasarRuntime, moyasarStub, paymob, paymobRuntime, paymobStub } from './stubs/gateway-kit.ts';
 
-interface Made {
+interface Started {
+  readonly providerRef: string;
+}
+
+/** What the test says happened to a payment; the harness makes the provider's server say it. */
+interface Happening {
+  readonly started: Started;
+  readonly orderId: string;
+  readonly amountMinor: bigint;
+  readonly currency: string;
+  readonly eventId: string;
+}
+
+interface Harness {
   readonly provider: PaymentProvider;
-  /** The same provider, with what only the fake can do (signing a notification), when it takes money online. */
-  readonly fake: FakeCardProvider | undefined;
+  readonly currency: string;
+  /** What a provider that was not paid yet answers when asked about a payment it just started. */
+  readonly freshStatus: 'pending' | 'unknown';
+  captured(what: Happening): IncomingNotification;
+  failed(what: Happening): IncomingNotification;
+  /** Signed by the provider's own secret, but about something this program does not read. */
+  unrecognised(): IncomingNotification;
+  /** What a forger sends: the body of a real event with a signature that is not the provider's. */
+  forged(what: Happening): IncomingNotification;
 }
 
 interface Case {
   readonly name: string;
-  readonly make: () => Made;
+  readonly make: () => Harness | PaymentProvider;
   /** Takes the money through a server of its own: starts a payment online and hears about it. */
   readonly online: boolean;
 }
 
-const offlineOnly = (provider: PaymentProvider) => (): Made => ({ provider, fake: undefined });
-const CASES: readonly Case[] = [
-  { name: 'cash on delivery', make: offlineOnly(cashOnDeliveryProvider), online: false },
-  { name: 'manual transfer', make: offlineOnly(manualTransferProvider), online: false },
-  {
-    name: 'the fake card provider',
-    make: () => {
-      const fake = createFakeCardProvider();
-      return { provider: fake, fake };
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+function fakeHarness(): Harness {
+  const fake = createFakeCardProvider();
+  const body = (what: Happening, type: 'captured' | 'failed') =>
+    type === 'captured'
+      ? ({ type, eventId: what.eventId, providerRef: what.started.providerRef, orderId: what.orderId, amountMinor: what.amountMinor.toString(), currency: what.currency } as const)
+      : ({ type, eventId: what.eventId, providerRef: what.started.providerRef, orderId: what.orderId, reason: 'declined' } as const);
+  return {
+    provider: fake,
+    currency: 'SAR',
+    freshStatus: 'pending',
+    captured: (what) => fake.notification(body(what, 'captured')),
+    failed: (what) => fake.notification(body(what, 'failed')),
+    unrecognised: () => ({ body: bytes('{"type":"unheard"}'), headers: fake.signText('{"type":"unheard"}') }),
+    forged: (what) => fake.forged(body(what, 'captured')),
+  };
+}
+
+function moyasarHarness(): Harness {
+  const stub = moyasarStub();
+  const runtime = moyasarRuntime(stub);
+  const provider = moyasar.create(runtime);
+  const settle = (what: Happening, kind: 'pay' | 'decline'): string => (kind === 'pay' ? stub.pay(what.started.providerRef) : stub.decline(what.started.providerRef)).id;
+  return {
+    provider,
+    currency: 'SAR',
+    freshStatus: 'pending',
+    captured: (what) => stub.webhook('payment_paid', settle(what, 'pay')),
+    failed: (what) => stub.webhook('payment_failed', settle(what, 'decline')),
+    unrecognised: () => stub.webhook('payment_authorized', 'whatever'),
+    forged: (what) => stub.webhook('payment_paid', settle(what, 'pay'), { token: 'not-the-merchants-token' }),
+  };
+}
+
+function paymobHarness(): Harness {
+  const stub = paymobStub();
+  const provider = paymob.create(paymobRuntime(stub));
+  const order = (what: Happening): number => Number(what.started.providerRef);
+  return {
+    provider,
+    currency: 'EGP',
+    // Paymob has no way to ask about an order nobody paid yet: it is unknown to it, as is one that never existed.
+    freshStatus: 'unknown',
+    captured: (what) => stub.callback(stub.pay(order(what))),
+    failed: (what) => stub.callback(stub.decline(order(what))),
+    unrecognised: () => {
+      const note = stub.callback({ ...stub.pay(Number([...stub.orders.keys()][0] ?? 0)), is_voided: true });
+      return note;
     },
-    online: true,
-  },
+    forged: (what) => stub.callback(stub.pay(order(what)), { hmac: 'f'.repeat(128) }),
+  };
+}
+
+const CASES: readonly Case[] = [
+  { name: 'cash on delivery', make: () => cashOnDeliveryProvider, online: false },
+  { name: 'manual transfer', make: () => manualTransferProvider, online: false },
+  { name: 'the fake card provider', make: fakeHarness, online: true },
+  { name: 'Moyasar (against its documented API)', make: moyasarHarness, online: true },
+  { name: 'Paymob (against its documented API)', make: paymobHarness, online: true },
 ];
 
 const REQUEST: PaymentRequest = {
@@ -44,20 +115,27 @@ const REQUEST: PaymentRequest = {
   idempotencyKey: 'form-1',
 };
 
-function signer(fake: FakeCardProvider | undefined): FakeCardProvider {
-  if (fake === undefined) throw new Error('an online provider has its fake');
-  return fake;
+function harnessOf(made: Harness | PaymentProvider): Harness {
+  if ('captured' in made) return made;
+  throw new Error('an online provider has its harness');
 }
-const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 describe.each(CASES)('PAY-6: $name', ({ make, online }) => {
+  const providerOf = (): PaymentProvider => {
+    const made = make();
+    return 'captured' in made ? made.provider : made;
+  };
+  const requestOf = (h: Harness): PaymentRequest => ({ ...REQUEST, currency: h.currency });
+
   it('names the method it takes', () => {
-    expect(isPaymentMethod(make().provider.method)).toBe(true);
+    expect(isPaymentMethod(providerOf().method)).toBe(true);
   });
 
   it('starts a payment: nothing to do when the money is collected by hand, a redirect with its reference when it is online', async () => {
-    const { provider } = make();
-    const started = await provider.start(REQUEST);
+    const made = make();
+    const provider = 'captured' in made ? made.provider : made;
+    const request = 'captured' in made ? requestOf(made) : REQUEST;
+    const started = await provider.start(request);
     if (!online) {
       expect(started).toEqual({ kind: 'offline' });
       return;
@@ -66,77 +144,79 @@ describe.each(CASES)('PAY-6: $name', ({ make, online }) => {
     if (started.kind !== 'redirect') return;
     expect(started.url).toMatch(/^https:\/\//u);
     expect(started.providerRef.length).toBeGreaterThan(0);
-    // The same key is the same payment; another key is another.
-    expect(await provider.start(REQUEST)).toEqual(started);
-    const second = await provider.start({ ...REQUEST, idempotencyKey: 'form-2' });
+    // Another attempt (another key) is another payment. (The same form again is never asked of a provider twice: the hold keeps the page.)
+    const second = await provider.start({ ...request, idempotencyKey: 'form-2' });
     expect(second).not.toEqual(started);
   });
 
   it('answers a notification it does not recognise with nothing, and one with a bad signature by refusing', async () => {
-    const { provider, fake } = make();
+    const made = make();
     const garbage = { body: bytes('{"hello":"world"}'), headers: {} };
     if (!online) {
-      expect(await provider.parseNotification(garbage)).toBeUndefined();
+      expect(await providerOf().parseNotification(garbage)).toBeUndefined();
       return;
     }
-    await expect(provider.parseNotification(garbage)).rejects.toThrow();
-    const signing = signer(fake);
-    const forged = signing.forged({ type: 'captured', eventId: 'e1', providerRef: 'r', orderId: REQUEST.orderId, amountMinor: '1', currency: 'SAR' });
-    await expect(provider.parseNotification(forged)).rejects.toThrow();
+    const h = harnessOf(made);
+    await expect(h.provider.parseNotification(garbage)).rejects.toThrow();
+    const started = await h.provider.start(requestOf(h));
+    if (started.kind !== 'redirect') throw new Error('not online');
+    const what: Happening = { started, orderId: REQUEST.orderId, amountMinor: 12_500n, currency: h.currency, eventId: 'e1' };
+    await expect(h.provider.parseNotification(h.forged(what))).rejects.toThrow();
     // Signed, but not something it knows.
-    const text = '{"type":"unheard"}';
-    expect(await provider.parseNotification({ body: bytes(text), headers: signing.signText(text) })).toBeUndefined();
+    expect(await h.provider.parseNotification(h.unrecognised())).toBeUndefined();
   });
 
   it('reads a signed notification into the event it describes', async () => {
     if (!online) return;
-    const { provider, fake } = make();
-    const signing = signer(fake);
-    const started = await provider.start(REQUEST);
+    const h = harnessOf(make());
+    const started = await h.provider.start(requestOf(h));
     if (started.kind !== 'redirect') throw new Error('not online');
-    const paid = await provider.parseNotification(
-      signing.notification({ type: 'captured', eventId: 'e1', providerRef: started.providerRef, orderId: REQUEST.orderId, amountMinor: '12500', currency: 'SAR' }),
-    );
-    expect(paid).toEqual({ kind: 'captured', eventId: 'e1', providerRef: started.providerRef, orderId: REQUEST.orderId, amountMinor: 12_500n, currency: 'SAR' });
-    const declined = await provider.parseNotification(signing.notification({ type: 'failed', eventId: 'e2', providerRef: started.providerRef, orderId: REQUEST.orderId, reason: 'declined' }));
-    expect(declined).toEqual({ kind: 'failed', eventId: 'e2', providerRef: started.providerRef, orderId: REQUEST.orderId, reason: 'declined' });
+    const what: Happening = { started, orderId: REQUEST.orderId, amountMinor: 12_500n, currency: h.currency, eventId: 'e1' };
+    const paid = await h.provider.parseNotification(h.captured(what));
+    expect(paid).toMatchObject({ kind: 'captured', providerRef: started.providerRef, orderId: REQUEST.orderId, amountMinor: 12_500n, currency: h.currency });
+    expect(typeof paid?.eventId).toBe('string');
+    expect(paid?.eventId.length).toBeGreaterThan(0);
+    const declined = await h.provider.parseNotification(h.failed({ ...what, eventId: 'e2' }));
+    expect(declined).toMatchObject({ kind: 'failed', providerRef: started.providerRef, orderId: REQUEST.orderId });
   });
 
   it('gives money back: by hand when it is not online; once per key, never more than was captured, when it is', async () => {
-    const { provider, fake } = make();
-    const refund = { storeId: REQUEST.storeId, orderId: REQUEST.orderId, providerRef: 'whatever', amountMinor: 5000n, currency: 'SAR', idempotencyKey: 'r1' };
+    const made = make();
+    const refund = { storeId: REQUEST.storeId, orderId: REQUEST.orderId, providerRef: 'whatever', amountMinor: 5000n, currency: 'SAR', idempotencyKey: 'r1', refundedBeforeMinor: 0n };
     if (!online) {
-      expect(await provider.refund(refund)).toEqual({ kind: 'offline' });
+      expect(await providerOf().refund(refund)).toEqual({ kind: 'offline' });
       return;
     }
-    expect((await provider.refund(refund)).kind).toBe('refused');
-    const started = await provider.start(REQUEST);
+    const h = harnessOf(made);
+    const base = { ...refund, currency: h.currency };
+    expect((await h.provider.refund(base)).kind).toBe('refused');
+    const started = await h.provider.start(requestOf(h));
     if (started.kind !== 'redirect') throw new Error('not online');
-    await provider.parseNotification(
-      signer(fake).notification({ type: 'captured', eventId: 'e1', providerRef: started.providerRef, orderId: REQUEST.orderId, amountMinor: '12500', currency: 'SAR' }),
-    );
-    const real = { ...refund, providerRef: started.providerRef };
-    const done = await provider.refund(real);
+    // Before it is paid there is nothing to give back.
+    expect((await h.provider.refund({ ...base, providerRef: started.providerRef })).kind).toBe('refused');
+    await h.provider.parseNotification(h.captured({ started, orderId: REQUEST.orderId, amountMinor: 12_500n, currency: h.currency, eventId: 'e1' }));
+    const real = { ...base, providerRef: started.providerRef };
+    const done = await h.provider.refund(real);
     expect(done.kind).toBe('done');
-    expect(await provider.refund(real)).toEqual(done);
-    expect((await provider.refund({ ...real, idempotencyKey: 'r2', amountMinor: 7501n })).kind).toBe('refused');
-    expect((await provider.refund({ ...real, idempotencyKey: 'r3', amountMinor: 7500n })).kind).toBe('done');
-    expect((await provider.refund({ ...real, idempotencyKey: 'r4', amountMinor: 1n })).kind).toBe('refused');
+    // The same refund asked again (its answer was lost) gives nothing a second time and says the same.
+    expect(await h.provider.refund(real)).toEqual(done);
+    expect((await h.provider.refund({ ...real, idempotencyKey: 'r2', amountMinor: 7501n, refundedBeforeMinor: 5000n })).kind).toBe('refused');
+    expect((await h.provider.refund({ ...real, idempotencyKey: 'r3', amountMinor: 7500n, refundedBeforeMinor: 5000n })).kind).toBe('done');
+    expect((await h.provider.refund({ ...real, idempotencyKey: 'r4', amountMinor: 1n, refundedBeforeMinor: 12_500n })).kind).toBe('refused');
   });
 
   it('says where a payment stands', async () => {
-    const { provider, fake } = make();
+    const made = make();
     if (!online) {
-      expect(await provider.status(REQUEST.storeId, 'anything')).toBe('unknown');
+      expect(await providerOf().status(REQUEST.storeId, 'anything')).toBe('unknown');
       return;
     }
-    expect(await provider.status(REQUEST.storeId, 'nothing-here')).toBe('unknown');
-    const started = await provider.start(REQUEST);
+    const h = harnessOf(made);
+    expect(await h.provider.status(REQUEST.storeId, 'nothing-here')).toBe('unknown');
+    const started = await h.provider.start(requestOf(h));
     if (started.kind !== 'redirect') throw new Error('not online');
-    expect(await provider.status(REQUEST.storeId, started.providerRef)).toBe('pending');
-    await provider.parseNotification(
-      signer(fake).notification({ type: 'captured', eventId: 'e1', providerRef: started.providerRef, orderId: REQUEST.orderId, amountMinor: '12500', currency: 'SAR' }),
-    );
-    expect(await provider.status(REQUEST.storeId, started.providerRef)).toBe('captured');
+    expect(await h.provider.status(REQUEST.storeId, started.providerRef)).toBe(h.freshStatus);
+    await h.provider.parseNotification(h.captured({ started, orderId: REQUEST.orderId, amountMinor: 12_500n, currency: h.currency, eventId: 'e1' }));
+    expect(await h.provider.status(REQUEST.storeId, started.providerRef)).toBe('captured');
   });
 });

@@ -15,6 +15,7 @@ interface HoldRow {
   readonly snapshot: unknown;
   readonly status: string;
   readonly provider_ref: string | null;
+  readonly redirect_url: string | null;
   readonly start_key: string;
   readonly request_hash: string;
   readonly expires_at: Date;
@@ -24,7 +25,7 @@ interface HoldRow {
 }
 
 const COLUMNS = sql.raw(
-  'store_id, id, method, amount_minor::text AS amount_minor, currency, snapshot, status, provider_ref, start_key, request_hash, expires_at, created_at, settled_at, reason',
+  'store_id, id, method, amount_minor::text AS amount_minor, currency, snapshot, status, provider_ref, redirect_url, start_key, request_hash, expires_at, created_at, settled_at, reason',
 );
 
 function statusOf(value: string): HoldStatus {
@@ -48,6 +49,7 @@ function holdOf(row: HoldRow): Hold {
     snapshot: parseSnapshot(row.snapshot),
     status: statusOf(row.status),
     providerRef: row.provider_ref,
+    redirectUrl: row.redirect_url,
     startKey: row.start_key,
     requestHash: row.request_hash,
     expiresAt: row.expires_at,
@@ -83,8 +85,8 @@ export function holdMethods(tx: Tx, storeId: string): HoldStore {
       return row === undefined ? undefined : holdOf(row);
     },
 
-    async saveProviderRef(orderId, providerRef) {
-      await sql`UPDATE payment_holds SET provider_ref = ${providerRef} WHERE store_id = ${storeId} AND id = ${orderId}::uuid`.execute(tx);
+    async saveProviderRef(orderId, providerRef, redirectUrl) {
+      await sql`UPDATE payment_holds SET provider_ref = ${providerRef}, redirect_url = ${redirectUrl} WHERE store_id = ${storeId} AND id = ${orderId}::uuid`.execute(tx);
     },
 
     async settleHold(orderId, status, reason, at) {

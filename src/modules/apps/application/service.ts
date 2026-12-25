@@ -1,0 +1,29 @@
+// The apps service: the merchant's steps, the one entry for notifications and the worker's pass, on one context.
+// main.ts builds it with Postgres, the apps of src/apps and the kinds' adapters.
+import type { AppsDeps } from './context.ts';
+import { contextOf } from './context.ts';
+import { receiveInbound, runDueInbound, type InboundInput } from './inbound.ts';
+import { configureApp, enableApp, getApp, installApp, listApps, pauseApp, removeApp, resolveGateway, resumeApp } from './lifecycle.ts';
+import type { Actor } from '../../../kernel/actor.ts';
+
+export function createAppsService(deps: AppsDeps) {
+  const ctx = contextOf(deps);
+  return {
+    list: (actor: Actor | undefined) => listApps(ctx, actor),
+    get: (actor: Actor | undefined, appId: string) => getApp(ctx, actor, appId),
+    install: (actor: Actor | undefined, appId: string) => installApp(ctx, actor, appId),
+    configure: (actor: Actor | undefined, appId: string, fields: Readonly<Record<string, string>>) => configureApp(ctx, actor, appId, fields),
+    enable: (actor: Actor | undefined, appId: string) => enableApp(ctx, actor, appId),
+    pause: (actor: Actor | undefined, appId: string) => pauseApp(ctx, actor, appId),
+    resume: (actor: Actor | undefined, appId: string) => resumeApp(ctx, actor, appId),
+    remove: (actor: Actor | undefined, appId: string) => removeApp(ctx, actor, appId),
+    /** For the provider's server: a notification, raw, as it arrived. Answers after writing it; the work is the worker's. */
+    receive: (input: InboundInput) => receiveInbound(ctx, input),
+    /** For the worker. */
+    runDue: (limit?: number) => runDueInbound(ctx, limit),
+    /** For payments: the gateway a store has for a method, and what it is given to work. */
+    resolveGateway: (storeId: string, method: 'card', purpose: 'new' | 'settle') => resolveGateway(ctx, storeId, method, purpose),
+  };
+}
+
+export type AppsService = ReturnType<typeof createAppsService>;

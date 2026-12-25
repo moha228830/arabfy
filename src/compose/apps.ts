@@ -1,0 +1,85 @@
+// The apps framework put together (spec 18.4): the merchant's steps and the one notification entry, on Postgres; the apps of
+// src/apps; the keys in the store secrets vault under the keyring outside the database; and the guarded door out each app is given.
+// Payments and apps need each other (an app's notification becomes a payment event; a payment asks which gateway the store has),
+// so the payments service is bound after both exist, and the adapter reaches it through that binding.
+import type { Database } from '../kernel/db/index.ts';
+import type { Clock } from '../kernel/clock.ts';
+import { AppError } from '../kernel/errors.ts';
+import { createGuardedFetch, type GuardedFetch } from '../kernel/http/fetch-guard.ts';
+import type { Dictionary, Language } from '../kernel/http/messages.ts';
+import type { RoutePlugin } from '../kernel/http/routes.ts';
+import { platformOrigin, type UrlConfig } from '../kernel/http/urls.ts';
+import { createAppHttp } from '../kernel/providers/app-http.ts';
+import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
+import { createSecretStore, type Keyring } from '../kernel/secrets/index.ts';
+import { PAYMENT_APPS } from '../apps/catalogue.ts';
+import { createPaymentKind, createStoreProviders } from '../apps/payment-kind.ts';
+import { createAppsService, type AppVault, type AppsService } from '../modules/apps/index.ts';
+import { APPS_MESSAGES } from '../modules/apps/http/messages.ts';
+import { appsRoutes } from '../modules/apps/http/routes.ts';
+import { createPostgresApps } from '../modules/apps/infra/postgres-apps.ts';
+import type { InboundHandoff, PaymentsService, StoreProviders } from '../modules/payments/index.ts';
+
+export interface AppsComposition {
+  readonly apps: AppsService;
+  readonly plugins: readonly RoutePlugin[];
+  readonly messages: Readonly<Record<Language, Dictionary>>;
+  /** The gateways stores installed, as the payments module wants them. */
+  readonly storeProviders: StoreProviders;
+  /** The legacy notification path hands a store's notification to the apps' entry through this. */
+  readonly inbound: InboundHandoff;
+  /** Call once the payments service exists. */
+  bindPayments(payments: PaymentsService): void;
+}
+
+export interface AppsInput {
+  readonly db: Database;
+  readonly clock: Clock;
+  readonly urls: UrlConfig;
+  readonly providers: ProviderCalls;
+  /** Absent in a program with no secrets keys: apps can be listed, and nothing that needs a key works. */
+  readonly keyring: Keyring | undefined;
+  /** For a test: the fetch the apps reach the outside through (the stand-in of a provider's server). */
+  readonly fetch?: GuardedFetch | undefined;
+}
+
+const NO_VAULT: AppVault = {
+  put: () => Promise.reject(new AppError('unavailable', 'apps.vault_unavailable')),
+  get: () => Promise.reject(new AppError('unavailable', 'apps.vault_unavailable')),
+  remove: () => Promise.resolve(),
+};
+
+export function composeApps(input: AppsInput): AppsComposition {
+  let payments: PaymentsService | undefined;
+  const bound = (): PaymentsService => {
+    if (payments === undefined) throw new Error('the payments service is not bound to the apps yet');
+    return payments;
+  };
+  const fetch = input.fetch ?? createGuardedFetch();
+  const apps = createAppsService({
+    repository: createPostgresApps(input.db),
+    manifests: PAYMENT_APPS.map((a) => a.manifest),
+    kinds: [createPaymentKind(PAYMENT_APPS, { applyEvent: (s, m, e) => bound().applyEvent(s, m, e), hasOpenWork: (s, m) => bound().hasOpenWork(s, m) })],
+    vault: input.keyring === undefined ? NO_VAULT : createSecretStore({ db: input.db, keyring: input.keyring }),
+    httpFor: (manifest) => createAppHttp({ fetch, calls: input.providers }, manifest.id, manifest.hosts),
+    publicApi: platformOrigin(input.urls),
+    clock: input.clock,
+  });
+  const storeProviders = createStoreProviders(PAYMENT_APPS, apps);
+  return {
+    apps,
+    plugins: [appsRoutes({ apps })],
+    messages: APPS_MESSAGES,
+    storeProviders,
+    inbound: async (storeId, method, raw) => {
+      if (method !== 'card') return false;
+      const gateway = await apps.resolveGateway(storeId, method, 'settle');
+      if (gateway === undefined) return false;
+      await apps.receive({ storeId, appId: gateway.manifest.id, ...raw });
+      return true;
+    },
+    bindPayments(service) {
+      payments = service;
+    },
+  };
+}

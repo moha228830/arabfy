@@ -15,7 +15,7 @@ export interface PaymentMethodView {
   readonly minTotalMinor: string | null;
   readonly maxTotalMinor: string | null;
   readonly feeMinor: string;
-  /** Paid through a payment gateway, which none is installed for yet (m20): the method cannot be switched on. */
+  /** Paid through a payment gateway, and the store has none switched on (spec 18.4): the method cannot be switched on. */
   readonly needsGateway: boolean;
   /** Counts the saves of this method's row; 0 for a method that was never saved. */
   readonly version: number;
@@ -39,6 +39,7 @@ export interface PaymentMethodsInput {
 
 async function viewIn(tx: CheckoutTx): Promise<PaymentMethodsView> {
   const rows = await tx.paymentMethodRows();
+  const { hasGateway } = await tx.paymentSetup();
   return {
     methods: PAYMENT_METHOD_RULES.map((rule) => {
       const row: MethodTerms & { readonly version?: number } = rows.find((r) => r.method === rule.id) ?? defaultTerms(rule.id);
@@ -48,7 +49,7 @@ async function viewIn(tx: CheckoutTx): Promise<PaymentMethodsView> {
         minTotalMinor: row.minTotalMinor?.toString() ?? null,
         maxTotalMinor: row.maxTotalMinor?.toString() ?? null,
         feeMinor: row.feeMinor.toString(),
-        needsGateway: paidOnline(rule.id),
+        needsGateway: paidOnline(rule.id) && !hasGateway,
         version: row.version ?? 0,
       };
     }),
@@ -63,7 +64,6 @@ function parseRow(input: PaymentMethodInput): Omit<MethodRow, 'version'> {
   const feeMinor = parseMinor(input.feeMinor);
   // The order keeps one fee, the cash-on-delivery fee: no other method may carry one (the database refuses it too).
   if (feeMinor > 0n && !paymentMethodRule(input.method).carriesCodFee) throw new AppError('invalid', 'checkout.method_fee_invalid');
-  if (input.enabled && paidOnline(input.method)) throw new AppError('invalid', 'checkout.method_needs_gateway');
   return { method: input.method, enabled: input.enabled, minTotalMinor, maxTotalMinor, feeMinor };
 }
 
@@ -76,6 +76,8 @@ export async function savePaymentMethods(ctx: CheckoutContext, actor: Actor | un
   const rows = input.methods.map(parseRow);
   if (new Set(rows.map((r) => r.method)).size !== rows.length) throw new AppError('invalid', 'checkout.method_unknown');
   return asActor(ctx, actor, 'write_settings', async (tx) => {
+    // A method paid through a gateway is switched on only while the store has a gateway switched on (spec 18.4).
+    if (rows.some((r) => r.enabled && paidOnline(r.method)) && !(await tx.paymentSetup()).hasGateway) throw new AppError('invalid', 'checkout.method_needs_gateway');
     await tx.savePaymentMethods(rows, ctx.clock.now());
     return viewIn(tx);
   });

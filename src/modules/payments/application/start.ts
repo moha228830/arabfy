@@ -76,24 +76,27 @@ async function failStart(ctx: PaymentsContext, hold: Hold, reason: string): Prom
   });
 }
 
-async function remember(ctx: PaymentsContext, hold: Hold, providerRef: string): Promise<void> {
+async function remember(ctx: PaymentsContext, hold: Hold, providerRef: string, redirectUrl: string): Promise<void> {
   const at = ctx.clock.now();
   await ctx.repository.inStore(hold.storeId, { who: SHOPPER, at }, async (tx) => {
     const current = await tx.lockHold(hold.orderId);
     // A notification that came before this answer may have ended it already: then there is nothing to write.
-    if (current !== undefined && isAwaiting(current) && current.providerRef === null) await tx.saveProviderRef(hold.orderId, providerRef);
+    if (current !== undefined && isAwaiting(current) && current.providerRef === null) await tx.saveProviderRef(hold.orderId, providerRef, redirectUrl);
   });
 }
 
 export async function startPayment(ctx: PaymentsContext, input: StartPaymentInput): Promise<PaymentStarted> {
   const method = input.request.paymentMethod;
   if (!isPaymentMethod(method) || !paidOnline(method)) throw new AppError('invalid', 'orders.payment_method_invalid');
-  const provider = ctx.providers.forMethod(method);
+  const provider = await ctx.providers.forMethod(input.storeId, method, 'new');
   if (provider === undefined) throw new AppError('invalid', 'payments.method_unavailable');
 
   const phase = await begin(ctx, input);
   if (phase.kind === 'paid') return { kind: 'paid', orderId: phase.hold.orderId };
   const { hold } = phase;
+  // The same form again: the shopper goes to the page the first submit sent them to. A hosted page cannot be asked for again from
+  // its reference, and a second payment for one order would be a second way to pay it.
+  if (phase.kind === 'again' && hold.providerRef !== null && hold.redirectUrl !== null) return { kind: 'redirect', orderId: hold.orderId, url: hold.redirectUrl };
   try {
     // The key makes a repeat of the same form ask the provider for the same payment, not a second one.
     const started = await provider.start({
@@ -105,7 +108,7 @@ export async function startPayment(ctx: PaymentsContext, input: StartPaymentInpu
       idempotencyKey: hold.startKey,
     });
     if (started.kind !== 'redirect') throw new AppError('internal', 'payments.start_not_online');
-    await remember(ctx, hold, started.providerRef);
+    await remember(ctx, hold, started.providerRef, started.url);
     return { kind: 'redirect', orderId: hold.orderId, url: started.url };
   } catch (error) {
     if (phase.kind === 'fresh') await failStart(ctx, hold, 'start_failed');
