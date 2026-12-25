@@ -31,6 +31,8 @@ export interface ZoneRecord {
   readonly feeMinor: bigint;
   readonly freeThresholdMinor: bigint | null;
   readonly active: boolean;
+  /** Removed by the merchant: the row stays for the orders that name it, and nothing else reads it. */
+  readonly archived: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -130,7 +132,8 @@ export interface MerchantData {
   activeZones(): Promise<readonly ZoneRecord[]>;
   insertZone(id: string, fields: ZoneFields, at: Date): Promise<void>;
   updateZone(id: string, fields: ZoneFields, at: Date): Promise<boolean>;
-  deleteZone(id: string): Promise<boolean>;
+  /** Archives the zone: it is no longer offered or listed, and its row stays. False when there is none, or it was already archived. */
+  archiveZone(id: string, at: Date): Promise<boolean>;
 
   saveCodSettings(settings: CodSettings, at: Date): Promise<void>;
 }

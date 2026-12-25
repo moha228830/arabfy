@@ -56,6 +56,11 @@ export interface Quote {
   readonly codFeeMinor: bigint;
   readonly totalMinor: bigint;
   readonly zoneId: string;
+  /** The zone as it was when the quote was made: the order keeps these (ORD-27). */
+  readonly zoneNameAr: string;
+  readonly zoneNameEn: string;
+  /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
+  readonly zoneFeeMinor: bigint;
   readonly couponId: string | null;
 }
 

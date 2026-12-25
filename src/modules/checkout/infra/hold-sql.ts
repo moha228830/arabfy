@@ -9,7 +9,7 @@ import type { HoldData } from '../application/ports.ts';
 import { couponOf, variantOf, zoneOf, type CouponRow, type VariantRow, type ZoneRow } from './rows.ts';
 
 const COUPON_COLUMNS = sql.raw('id, code, kind, percent::text AS percent, amount::text AS amount, max_uses, expires_at, created_at, updated_at');
-const ZONE_COLUMNS = sql.raw('id, name_ar, name_en, fee_amount::text AS fee_amount, free_threshold::text AS free_threshold, active, created_at, updated_at');
+const ZONE_COLUMNS = sql.raw('id, name_ar, name_en, fee_amount::text AS fee_amount, free_threshold::text AS free_threshold, active, archived_at, created_at, updated_at');
 
 export function holdMethods(tx: Tx, storeId: string): HoldData {
   return {

@@ -42,6 +42,11 @@ export interface OrderRow {
   readonly cod_fee_minor: string;
   readonly total_minor: string;
   readonly zone_id: string | null;
+  readonly zone_name_ar: string;
+  readonly zone_name_en: string;
+  readonly zone_fee_minor: string | null;
+  readonly payment_method_name_ar: string;
+  readonly payment_method_name_en: string;
   readonly coupon_id: string | null;
   readonly phone: string;
   readonly contact_name: string;
@@ -112,6 +117,9 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[]): OrderView {
     codFeeMinor: row.cod_fee_minor,
     totalMinor: row.total_minor,
     zoneId: row.zone_id,
+    zoneName: { ar: row.zone_name_ar, en: row.zone_name_en },
+    zoneFeeMinor: row.zone_fee_minor,
+    paymentMethodName: { ar: row.payment_method_name_ar, en: row.payment_method_name_en },
     couponId: row.coupon_id,
     customer: { name: row.contact_name, phone: row.phone, email: row.contact_email },
     language: language(row.language),

@@ -27,6 +27,8 @@ export type CouponTerms =
 
 export interface ZoneTerms {
   readonly id: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
   readonly feeMinor: bigint;
   /** Delivery is free once the subtotal after the discount reaches this; null means it never is. */
   readonly freeThresholdMinor: bigint | null;
@@ -82,6 +84,9 @@ export function computeQuote(input: QuoteInput): Quote {
     codFeeMinor,
     totalMinor,
     zoneId: input.zone.id,
+    zoneNameAr: input.zone.nameAr,
+    zoneNameEn: input.zone.nameEn,
+    zoneFeeMinor: input.zone.feeMinor,
     couponId: input.coupon?.id ?? null,
   };
 }

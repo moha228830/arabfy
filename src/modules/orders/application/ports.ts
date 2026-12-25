@@ -40,6 +40,8 @@ export interface NewOrder {
   readonly channel: Channel;
   readonly paymentMethod: PaymentMethod;
   readonly quote: Quote;
+  /** The method's name as it is today, kept with the order. */
+  readonly paymentMethodName: { readonly ar: string; readonly en: string };
   readonly phone: string;
   readonly name: string;
   readonly email: string;

@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { AppError } from '../../../kernel/errors.ts';
 import { textIn } from '../../../kernel/localized-text.ts';
-import { isPaymentMethod, showsInstructions } from '../domain/payment-methods.ts';
+import { isPaymentMethod, paymentMethodRule, showsInstructions } from '../domain/payment-methods.ts';
 import type { PlacedOrder, Who } from '../domain/types.ts';
 import { applyAction } from './actions.ts';
 import type { Quote, QuoteRequest } from './checkout.ts';
@@ -155,6 +155,7 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
       channel,
       paymentMethod: input.request.paymentMethod,
       quote,
+      paymentMethodName: paymentMethodRule(input.request.paymentMethod).name,
       phone: customer.phone,
       name: customer.name,
       email: customer.email,

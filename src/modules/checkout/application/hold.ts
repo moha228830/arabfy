@@ -97,7 +97,7 @@ export function createCheckoutHold(deps: HoldDeps): CheckoutHold {
       const quote = computeQuote({
         currency,
         lines,
-        zone: { id: zone.id, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor },
+        zone: { id: zone.id, nameAr: zone.nameAr, nameEn: zone.nameEn, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor },
         coupon: coupon === undefined ? undefined : { id: coupon.id, terms: termsOf(coupon) },
         paymentMethod: request.paymentMethod,
         cod,

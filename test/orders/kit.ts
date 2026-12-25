@@ -72,16 +72,23 @@ export function createFakeHold(): FakeHold {
       if (coupon) {
         await sql`INSERT INTO fake_holds (store_id, order_id, state) VALUES (${storeId}, ${orderId}, 'held')`.execute(tx);
       }
+      const zoneRow = await sql<{ name_ar: string; name_en: string; fee_amount: string }>`
+        SELECT name_ar, name_en, fee_amount::text AS fee_amount FROM delivery_zones WHERE store_id = ${storeId} AND id = ${request.zoneId}::uuid`.execute(tx);
+      const zone = zoneRow.rows[0];
+      const deliveryMinor = zone === undefined ? DELIVERY_MINOR : BigInt(zone.fee_amount);
       const cur = await sql<{ currency: string }>`SELECT currency FROM current_store()`.execute(tx);
       return {
         currency: currencyOf(cur.rows[0]?.currency),
         lines,
         subtotalMinor: subtotal,
         discountMinor: discount,
-        deliveryMinor: DELIVERY_MINOR,
+        deliveryMinor,
         codFeeMinor: codFee,
-        totalMinor: subtotal - discount + DELIVERY_MINOR + codFee,
+        totalMinor: subtotal - discount + deliveryMinor + codFee,
         zoneId: request.zoneId,
+        zoneNameAr: zone?.name_ar ?? 'منطقة',
+        zoneNameEn: zone?.name_en ?? 'Zone',
+        zoneFeeMinor: deliveryMinor,
         couponId: coupon ? COUPON_ID : null,
       };
     },
@@ -179,6 +186,7 @@ export interface PlaceOptions {
   readonly method?: 'cod' | 'manual';
   readonly coupon?: string;
   readonly storeId?: string;
+  readonly zoneId?: string;
   readonly channel?: string;
   readonly name?: string;
 }
@@ -193,7 +201,7 @@ export function placeInput(rig: OrdersRig, o: PlaceOptions): PlaceOrderInput {
     language: 'ar',
     customer: { name: o.name ?? 'سعد', phone: o.phone ?? freshPhone() },
     address: { city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4' },
-    request: { lines: [{ variantId: o.variantId, quantity: o.quantity ?? 1 }], zoneId: ZONE_ID, paymentMethod: o.method ?? 'cod', ...(o.coupon === undefined ? {} : { couponCode: o.coupon }) },
+    request: { lines: [{ variantId: o.variantId, quantity: o.quantity ?? 1 }], zoneId: o.zoneId ?? ZONE_ID, paymentMethod: o.method ?? 'cod', ...(o.coupon === undefined ? {} : { couponCode: o.coupon }) },
   };
 }
 

@@ -206,7 +206,7 @@ async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string,
   const totals =
     zone === undefined || priced.length === 0
       ? undefined
-      : computeQuote({ currency, lines: priced, zone: { id: zone.id, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor }, coupon: coupon.kind === 'applied' ? coupon.coupon : undefined, paymentMethod: method, cod: await tx.codSettings() });
+      : computeQuote({ currency, lines: priced, zone: { id: zone.id, nameAr: zone.nameAr, nameEn: zone.nameEn, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor }, coupon: coupon.kind === 'applied' ? coupon.coupon : undefined, paymentMethod: method, cod: await tx.codSettings() });
   return {
     subdomain,
     shop: { nameAr: facts.nameAr, nameEn: facts.nameEn },

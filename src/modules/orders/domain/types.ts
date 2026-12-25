@@ -63,6 +63,10 @@ export interface OrderView {
   readonly codFeeMinor: string;
   readonly totalMinor: string;
   readonly zoneId: string | null;
+  /** The zone and the method as they were named and priced the day the order was placed (ORD-27). */
+  readonly zoneName: { readonly ar: string; readonly en: string };
+  readonly zoneFeeMinor: string | null;
+  readonly paymentMethodName: { readonly ar: string; readonly en: string };
   readonly couponId: string | null;
   readonly customer: { readonly name: string; readonly phone: string; readonly email: string };
   readonly language: Language;
@@ -194,6 +198,7 @@ export interface TrackingView {
   readonly currency: string;
   readonly totalMinor: string;
   readonly zoneId: string | null;
+  readonly zoneName: { readonly ar: string; readonly en: string };
   readonly createdAt: Date;
   /** What the merchant typed when handing the order to a courier; empty when nothing was typed. */
   readonly courierName: string;
