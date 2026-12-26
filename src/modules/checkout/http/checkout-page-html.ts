@@ -68,17 +68,25 @@ const item = (label: string, press: { readonly name: string; readonly value: str
 
 const hidden = (name: string, value: string): string => `<input type="hidden" name="${name}" value="${esc(value)}">`;
 
-function pickHtml(input: CheckoutPageInput): string {
+const choices = (items: readonly string[]): string => `<ul class="choices" role="list">\n${items.join('\n')}\n</ul>`;
+
+/** The ways to get the goods: the zone and its methods with their fees, or a pickup location; then the windows of what is chosen. */
+function deliveryHtml(input: CheckoutPageInput): string {
   const { view, say, language } = input;
-  const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${esc(amount(z.feeMinor, view.currency, language))}`, z.id === view.zoneId ? undefined : { name: 'pick_zone', value: z.id }));
+  const d = view.delivery;
+  const money = (minor: string): string => esc(amount(minor, view.currency, language));
+  const zones = view.zones.map((z) => item(`${esc(pick(language, z.nameAr, z.nameEn))} - ${money(z.feeMinor)}`, d.mode === 'delivery' && z.id === view.zoneId ? undefined : { name: 'pick_zone', value: z.id }));
+  const methods = d.mode === 'delivery' && d.methods.length > 1 ? d.methods.map((m) => item(`${esc(pick(language, m.nameAr, m.nameEn))} - ${money(m.feeMinor)}`, m.id === d.methodId ? undefined : { name: 'pick_delivery_method', value: m.id === '' ? 'default' : m.id })) : [];
+  const pickups = d.pickups.map((p) => item(`${esc(pick(language, p.nameAr, p.nameEn))}${p.address === '' ? '' : ` <span class="muted">${esc(p.address)}</span>`}`, p.id === d.pickupId ? undefined : { name: 'pick_pickup', value: p.id }));
+  const slots = d.slots.map((x) => item(`${esc(x.date)} ${esc(x.starts)}-${esc(x.ends)}`, x.id === d.slotId ? undefined : { name: 'pick_slot', value: x.id }));
+  return `${view.zones.length === 0 ? '' : `<h2>${esc(say('pages.zone'))}</h2>\n${choices(zones)}\n`}${methods.length === 0 ? '' : `<h2>${esc(say('pages.delivery_method'))}</h2>\n${choices(methods)}\n`}${pickups.length === 0 ? '' : `<h2>${esc(say('pages.pickup'))}</h2>\n${choices(pickups)}\n`}${slots.length === 0 ? '' : `<h2>${esc(say(d.mode === 'pickup' ? 'pages.pickup_window' : 'pages.delivery_window'))}</h2>\n${choices(slots)}\n`}`;
+}
+
+function pickHtml(input: CheckoutPageInput): string {
+  const { view, say } = input;
   const methods = view.methods.map((m) => item(esc(say(`pages.pay_${m}`)), m === view.method ? undefined : { name: 'pick_method', value: m }));
   return `<div class="picks">
-<h2>${esc(say('pages.zone'))}</h2>
-<ul class="choices" role="list">
-${zones.join('\n')}
-</ul>
-${view.methods.length > 1 ? `<h2>${esc(say('pages.payment'))}</h2>\n<ul class="choices" role="list">\n${methods.join('\n')}\n</ul>` : ''}
-</div>`;
+${deliveryHtml(input)}${view.methods.length > 1 ? `<h2>${esc(say('pages.payment'))}</h2>\n${choices(methods)}\n` : ''}</div>`;
 }
 
 function formHtml(input: CheckoutPageInput): string {
@@ -88,6 +96,9 @@ function formHtml(input: CheckoutPageInput): string {
 <input type="hidden" name="idempotency_key" value="${esc(view.formKey)}">
 ${view.totals === undefined ? '' : hidden('seen_total', view.totals.totalMinor)}
 ${hidden('zone_id', view.zoneId ?? '')}
+${hidden('method_id', view.delivery.methodId)}
+${hidden('pickup_id', view.delivery.pickupId)}
+${hidden('slot_id', view.delivery.slotId)}
 ${hidden('payment_method', view.method)}
 ${pickHtml(input)}
 <h2>${esc(say('pages.your_details'))}</h2>
@@ -118,7 +129,7 @@ function whatsappButton(input: CheckoutPageInput): string {
 
 export function checkoutPageHtml(input: CheckoutPageInput): string {
   const { view, language, say } = input;
-  const closed = view.zones.length === 0 || view.lines.length === 0;
+  const closed = (view.zones.length === 0 && view.delivery.pickups.length === 0) || view.lines.length === 0;
   const error = input.error === undefined ? '' : `<p class="error" role="alert">${esc(input.error)}${waitText(input)}</p>\n${whatsappButton(input)}`;
   const warning = view.zones.length === 0 ? `<p class="notice">${esc(say('pages.no_zones_notice'))}</p>\n` : view.lines.length === 0 ? `<p class="notice">${esc(say('pages.empty_notice'))}</p>\n` : '';
   const body = `<h1>${esc(say('pages.checkout_title'))}</h1>

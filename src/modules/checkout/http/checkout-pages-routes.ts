@@ -53,7 +53,7 @@ export interface CheckoutPagesRouteDeps {
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
-const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'payment_method', 'coupon'] as const;
+const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon'] as const;
 const KEY_MAX = 255;
 
 function plain(reply: FastifyReply, status: number, text: string): FastifyReply {
@@ -139,14 +139,26 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       if (fromOtherSite(request, origin)) return replies.problem(request, reply, new AppError('forbidden', 'csrf.origin'));
       const fields = fieldsOf(request.body);
       const typed = typedOf(fields, FIELDS);
-      const selection = { zoneId: typed['zone_id'], method: typed['payment_method'], coupon: typed['coupon'] };
+      const selection = { zoneId: typed['zone_id'], methodId: typed['method_id'], pickupId: typed['pickup_id'], slotId: typed['slot_id'], method: typed['payment_method'], coupon: typed['coupon'] };
       // The preview button, and the buttons of the choices that move the total (a zone, a payment method): the server's quote for what is
       // typed with the choice applied, the page again with every typed value in it, and nothing placed, held, consumed or kept.
       const pickedZone = fields.first('pick_zone');
       const pickedMethod = fields.first('pick_method');
-      if (fields.first('intent') === 'preview' || fields.first('intent') === 'update' || pickedZone !== undefined || pickedMethod !== undefined) {
+      const pickedDelivery = fields.first('pick_delivery_method');
+      const pickedPickup = fields.first('pick_pickup');
+      const pickedSlot = fields.first('pick_slot');
+      const asksAgain = fields.first('intent') === 'preview' || fields.first('intent') === 'update';
+      if (asksAgain || [pickedZone, pickedMethod, pickedDelivery, pickedPickup, pickedSlot].some((v) => v !== undefined)) {
         try {
-          const quoted = { ...selection, zoneId: pickedZone ?? selection.zoneId, method: pickedMethod ?? selection.method };
+          const quoted = {
+            ...selection,
+            method: pickedMethod ?? selection.method,
+            // A zone means delivery (the pickup and the window of the other way go), a new zone or method keeps the window only if it is still open.
+            zoneId: pickedZone ?? selection.zoneId,
+            methodId: pickedZone !== undefined ? '' : pickedDelivery === undefined ? selection.methodId : pickedDelivery === 'default' ? '' : pickedDelivery,
+            pickupId: pickedZone !== undefined || pickedDelivery !== undefined ? '' : (pickedPickup ?? selection.pickupId),
+            slotId: pickedPickup !== undefined ? '' : (pickedSlot ?? selection.slotId),
+          };
           return render(deps, replies, request, reply, { token, view: await pages.open(token, quoted), status: 200, typed, error: undefined });
         } catch (error) {
           return replies.problem(request, reply, error);
@@ -170,6 +182,9 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
             line2: typed['line2'] ?? '',
             notes: typed['notes'] ?? '',
             zoneId: typed['zone_id'] ?? '',
+            methodId: typed['method_id'] ?? '',
+            pickupId: typed['pickup_id'] ?? '',
+            slotId: typed['slot_id'] ?? '',
             method: typed['payment_method'] ?? '',
             coupon: typed['coupon'] ?? '',
             seenTotal: (typed['seen_total'] ?? '').trim(),

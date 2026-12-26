@@ -164,7 +164,7 @@ export async function startCheckoutRig(script: (links: Links) => string): Promis
     idempotencyKey: randomBytes(12).toString('hex'),
     ip: '10.20.30.40',
     language: 'en',
-    form: { name: 'Saad', phone: '0512345678', email: '', city: 'Riyadh', line1: SECRET_ADDRESS, line2: '', notes: '', zoneId: zone, method: 'cod', coupon: '', seenTotal: '' },
+    form: { name: 'Saad', phone: '0512345678', email: '', city: 'Riyadh', line1: SECRET_ADDRESS, line2: '', notes: '', zoneId: zone, methodId: '', pickupId: '', slotId: '', method: 'cod', coupon: '', seenTotal: '' },
   });
   const trackingToken = placed.order.trackingToken;
   const links: Links = {

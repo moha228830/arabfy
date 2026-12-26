@@ -44,6 +44,12 @@ function reads(setup: Setup = {}): PreviewReads {
     segmentRules: () => Promise.resolve(new Map()),
     customerUses: () => Promise.resolve(new Map()),
     collectionsOf: () => Promise.resolve(new Map()),
+    zoneAreas: () => Promise.resolve([]),
+    methodsOfZone: () => Promise.resolve([]),
+    pickupLocation: () => Promise.resolve(undefined),
+    pickupLocations: () => Promise.resolve([]),
+    slot: () => Promise.resolve(undefined),
+    openSlots: () => Promise.resolve([]),
   };
 }
 

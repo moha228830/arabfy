@@ -1,6 +1,7 @@
 // SHP-9: a delivery slot is never booked above its capacity, however many orders ask at once; the place comes back once when the order
 // ends before delivery, and stays taken when it was delivered; the database itself refuses an overbooked slot.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isAppError } from '../../src/kernel/errors.ts';
 import { dayOf } from '../../src/modules/checkout/application/delivery.ts';
 import { createShippingRig, type ShippingRig } from './kit.ts';
 
@@ -18,6 +19,7 @@ async function slotOf(capacity: number, plus = nextDay++): Promise<string> {
   const [slot] = await t.rig.service.shipping.createSlots(t.staff, { kind: 'delivery', date: day(plus), starts: '10:00', ends: '12:00', capacity });
   return slot?.id ?? '';
 }
+const codeOf = (reason: unknown): string | undefined => (isAppError(reason) ? reason.code : undefined);
 const booked = async (slotId: string): Promise<number> => Number((await t.sql('SELECT booked FROM delivery_slots WHERE id = $1', [slotId]))[0]?.booked);
 const open = async (slotId: string): Promise<number> => (await t.sql('SELECT 1 FROM slot_bookings WHERE slot_id = $1 AND released_at IS NULL', [slotId])).length;
 
@@ -27,10 +29,10 @@ describe('SHP-9: capacity under parallel orders', () => {
     const v = await t.variant({ stock: 100 });
     const results = await Promise.allSettled(Array.from({ length: 12 }, () => t.place({ lines: [{ variantId: v.variantId, quantity: 1 }], request: { slotId } })));
     const won = results.filter((r) => r.status === 'fulfilled');
-    const lost = results.flatMap((r) => (r.status === 'rejected' ? [r.reason as { code?: string }] : []));
+    const lost = results.flatMap((r) => (r.status === 'rejected' ? [codeOf(r.reason)] : []));
     expect(won).toHaveLength(3);
     expect(lost).toHaveLength(9);
-    for (const reason of lost) expect(reason.code).toBe('checkout.slot_full');
+    for (const code of lost) expect(code).toBe('checkout.slot_full');
     expect(await booked(slotId)).toBe(3);
     expect(await open(slotId)).toBe(3);
     // The ones that lost left no order and no stock held behind them.

@@ -13,6 +13,10 @@ import { priceLine } from './line-pricing.ts';
 import type { CartNotice } from './cart.ts';
 import type { AddonGroupFacts } from '../domain/addons.ts';
 import { chooseDiscounts } from './discounts.ts';
+import { hm } from './delivery.ts';
+import { previewDelivery } from './delivery-preview.ts';
+import { cartWeightGrams } from '../domain/rates.ts';
+import type { ShippingReads } from './shipping-ports.ts';
 import type { CheckoutTx, DiscountReads, VariantFacts } from './ports.ts';
 import { typedCouponCode } from '../domain/refs.ts';
 import type { SessionData, SessionLine } from './session-ports.ts';
@@ -42,6 +46,17 @@ export interface PageZone {
   readonly feeMinor: string;
 }
 
+/** How the order will reach the shopper, as the page lets them choose it (spec 18.7). `''` is the zone's own method / no pickup / no slot. */
+export interface PageDelivery {
+  readonly mode: 'delivery' | 'pickup';
+  readonly methods: readonly { readonly id: string; readonly nameAr: string; readonly nameEn: string; readonly feeMinor: string; readonly freeThresholdMinor: string | null }[];
+  readonly methodId: string;
+  readonly pickups: readonly { readonly id: string; readonly nameAr: string; readonly nameEn: string; readonly address: string }[];
+  readonly pickupId: string;
+  readonly slots: readonly { readonly id: string; readonly date: string; readonly starts: string; readonly ends: string; readonly left: number }[];
+  readonly slotId: string;
+}
+
 export interface PageTotals {
   readonly discountMinor: string;
   readonly subtotalMinor: string;
@@ -54,13 +69,17 @@ export interface PageTotals {
 export interface Selection {
   readonly zoneId?: string | undefined;
   readonly method?: string | undefined;
+  /** The delivery method of the zone, the pickup location and the slot (spec 18.7). */
+  readonly methodId?: string | undefined;
+  readonly pickupId?: string | undefined;
+  readonly slotId?: string | undefined;
   readonly coupon?: string | undefined;
   /** The shopper's phone as the order will carry it, once typed: the discounts about the customer need it (until then they pass). */
   readonly phone?: string | undefined;
 }
 
 /** The questions the preview asks of storage: the same few the page's own transaction answers. */
-export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & Pick<SessionData, 'shopFacts'>;
+export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & ShippingReads & Pick<SessionData, 'shopFacts'>;
 
 export interface QuotePreview {
   /** The shop's names, read with the rest of its facts. */
@@ -69,6 +88,7 @@ export interface QuotePreview {
   readonly lines: readonly PageLine[];
   readonly notices: readonly CartNotice[];
   readonly zones: readonly PageZone[];
+  readonly delivery: PageDelivery;
   /** The zone the totals are for: the one picked, else the first. Absent when the store has none. */
   readonly zone: PageZone | undefined;
   readonly methods: readonly PaymentMethod[];
@@ -104,6 +124,7 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
   const found = new Map((await reads.variants(sessionLines.map((l) => l.variantId))).map((f) => [f.variantId, f]));
   const lines: PageLine[] = [];
   const priced: PricedLine[] = [];
+  const weighed: { quantity: number; soldByWeight: boolean; weightGrams: number | null }[] = [];
   const notices: CartNotice[] = [];
   const groups = await reads.addonGroups([...new Set([...found.values()].map((f) => f.productId))]);
   const cap = await reads.lineQuantityCap();
@@ -136,29 +157,31 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
         preorder: f.preorder,
       });
       priced.push(one);
+      weighed.push({ quantity: line.quantity, soldByWeight: f.rule.soldByWeight, weightGrams: f.weightGrams });
     }
   }
-  const zoneRecords = await reads.activeZones();
   const setup = await reads.paymentSetup();
-  const zoneRecord = zoneRecords.find((z) => z.id === selection.zoneId?.toLowerCase()) ?? zoneRecords[0];
+  const subtotalMinor = priced.reduce((sum, l) => sum + l.unitPriceMinor * BigInt(l.quantity), 0n);
+  const chosen = await previewDelivery(reads, { zoneId: selection.zoneId, methodId: selection.methodId, pickupId: selection.pickupId, slotId: selection.slotId }, { weightGrams: cartWeightGrams(weighed), subtotalMinor }, now);
+  const terms = chosen.terms;
   const choice =
-    zoneRecord === undefined || priced.length === 0
+    terms === undefined || priced.length === 0
       ? undefined
       : await chooseDiscounts(reads, {
           typed: selection.coupon,
           phone: normalizePhoneFor(selection.phone ?? '', currency) ?? undefined,
           lines: priced.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, lineTotalMinor: l.unitPriceMinor * BigInt(l.quantity) })),
           currency,
-          delivery: { feeMinor: zoneRecord.feeMinor, freeThresholdMinor: zoneRecord.freeThresholdMinor },
+          delivery: { feeMinor: terms.feeMinor, freeThresholdMinor: terms.freeThresholdMinor },
           now,
         });
   const quoteFor = (paymentMethod: PaymentMethod): Quote | undefined =>
-    zoneRecord === undefined || priced.length === 0
+    terms === undefined || priced.length === 0
       ? undefined
       : computeQuote({
           currency,
           lines: priced,
-          zone: { id: zoneRecord.id, nameAr: zoneRecord.nameAr, nameEn: zoneRecord.nameEn, feeMinor: zoneRecord.feeMinor, freeThresholdMinor: zoneRecord.freeThresholdMinor },
+          zone: terms,
           discounts: choice?.rules ?? [],
           collections: choice?.collections ?? new Map(),
           paymentMethod,
@@ -169,14 +192,23 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
   const methods = methodsOffered(setup, base === undefined ? undefined : base.totalMinor - base.codFeeMinor);
   const method = methods.find((m) => m === selection.method) ?? methods[0] ?? DEFAULT_PAYMENT_METHOD;
   const quote = quoteFor(method);
-  const zones = zoneRecords.map((z) => ({ id: z.id, nameAr: z.nameAr, nameEn: z.nameEn, feeMinor: z.feeMinor.toString() }));
+  const zones = chosen.zones.map((z) => ({ id: z.id, nameAr: z.nameAr, nameEn: z.nameEn, feeMinor: z.feeMinor.toString() }));
   return {
     shop: { nameAr: facts.nameAr, nameEn: facts.nameEn },
     currency,
     lines,
     notices,
     zones,
-    zone: zones.find((z) => z.id === zoneRecord?.id),
+    zone: zones.find((z) => z.id === chosen.zone?.id),
+    delivery: {
+      mode: chosen.pickup === undefined ? 'delivery' : 'pickup',
+      methods: chosen.methods.map((m) => ({ id: m.method.id ?? '', nameAr: m.method.nameAr, nameEn: m.method.nameEn, feeMinor: m.feeMinor.toString(), freeThresholdMinor: m.freeThresholdMinor?.toString() ?? null })),
+      methodId: chosen.method?.method.id ?? '',
+      pickups: chosen.pickups.map((p) => ({ id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, address: p.address })),
+      pickupId: chosen.pickup?.id ?? '',
+      slots: chosen.slots.map((x) => ({ id: x.id, date: x.date, starts: hm(x.starts), ends: hm(x.ends), left: x.capacity - x.booked })),
+      slotId: chosen.slot?.id ?? '',
+    },
     methods,
     method,
     totals:

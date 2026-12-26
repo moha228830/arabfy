@@ -146,7 +146,7 @@ function returnOf(row: ReturnRow | undefined): ReturnOutcome | null {
 
 const RATE_KINDS: readonly DeliveryView['rateKind'][] = ['fixed', 'weight', 'value', 'pickup'];
 
-function deliveryOf(row: OrderRow): DeliveryView {
+export function deliveryOf(row: Pick<OrderRow, 'delivery_rate_kind' | 'fulfilment_mode' | 'delivery_method_name_ar' | 'delivery_method_name_en' | 'pickup_location_id' | 'pickup_name_ar' | 'pickup_name_en' | 'pickup_address' | 'slot_date' | 'slot_starts' | 'slot_ends'>): DeliveryView {
   const rateKind = RATE_KINDS.find((k) => k === row.delivery_rate_kind) ?? 'fixed';
   return {
     mode: row.fulfilment_mode === 'pickup' ? 'pickup' : 'delivery',

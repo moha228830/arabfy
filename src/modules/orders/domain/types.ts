@@ -271,6 +271,15 @@ export interface PlacedOrder {
   readonly paymentInstructions: string | null;
 }
 
+/** One parcel as the shopper sees it on the tracking page (spec 18.7): where it stands, who carries it, what is in it. No cash, no label. */
+export interface TrackedShipment {
+  readonly number: number;
+  readonly status: ShipmentStatus;
+  readonly courierName: string;
+  readonly trackingNumber: string;
+  readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number }[];
+}
+
 /** What the tracking page may show (spec 10.4): the state, the items and the zone, never the full address. */
 export interface TrackingView {
   readonly number: number;
@@ -286,6 +295,10 @@ export interface TrackingView {
   /** What the merchant typed when handing the order to a courier; empty when nothing was typed. */
   readonly courierName: string;
   readonly trackingNumber: string;
+  /** How it reaches the shopper: the method, or the place to collect it from, and the window. */
+  readonly delivery: DeliveryView;
+  /** The parcels still in the order (one the merchant cancelled or merged away is not listed). */
+  readonly shipments: readonly TrackedShipment[];
   readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number; readonly unitPriceMinor: string; readonly addons?: readonly OrderLineAddon[]; readonly note?: string }[];
 }
 
