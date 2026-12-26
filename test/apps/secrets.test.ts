@@ -11,7 +11,7 @@ import { ORDERS_MESSAGES } from '../../src/modules/orders/http/messages.ts';
 import { PAYMENTS_MESSAGES } from '../../src/modules/payments/http/messages.ts';
 import { captureLogs, type LogCapture } from '../security/log-capture.ts';
 import { ACCOUNT_A, createFixture, type Fixture } from '../support/http-fixture.ts';
-import { MOYASAR_KEY, MOYASAR_TOKEN, PAYMOB_HMAC, PAYMOB_SECRET, closeRig, composeAgain, createAppsRig, makeVariant, payOnMoyasar, ringOf, startMoyasarCard, type AppsRig } from './kit.ts';
+import { MOYASAR_KEY, MOYASAR_TOKEN, MYFATOORAH_SECRET, MYFATOORAH_TOKEN, PAYMOB_HMAC, PAYMOB_SECRET, closeRig, composeAgain, createAppsRig, makeVariant, payOnMoyasar, ringOf, startMoyasarCard, type AppsRig } from './kit.ts';
 
 let rig: AppsRig;
 let fx: Fixture;
@@ -25,7 +25,7 @@ function pieces(secret: string): string[] {
   for (let i = 0; i + 8 <= secret.length; i += 1) out.push(secret.slice(i, i + 8));
   return out;
 }
-const SECRETS = [MOYASAR_KEY, MOYASAR_TOKEN, PAYMOB_SECRET, PAYMOB_HMAC];
+const SECRETS = [MOYASAR_KEY, MOYASAR_TOKEN, PAYMOB_SECRET, PAYMOB_HMAC, MYFATOORAH_TOKEN, MYFATOORAH_SECRET];
 const WORDS = SECRETS.flatMap(pieces);
 
 function leaks(text: string): string[] {
@@ -127,5 +127,55 @@ describe('APP-4: keys never come back', () => {
     // And the program with the old key alone can no longer read them: the key is what protects them.
     const stale = composeAgain(rig, ringOf('k1'));
     await expect(stale.apps.resolveGateway(rig.shop.storeId, 'card', 'new')).rejects.toThrow();
+  });
+});
+
+describe('PAY-24: the MyFatoorah token and webhook secret never come back either', () => {
+  const fields = { api_token: MYFATOORAH_TOKEN, webhook_secret: MYFATOORAH_SECRET, environment: 'test', region: 'sa' };
+
+  it('shows nothing of them when they are saved, read back, wrong, or used through a whole payment, in answers, logs and rows', async () => {
+    // One card gateway per store: Moyasar, which the tests above used, is paused and removed before this one is enabled.
+    await call('POST', `${base()}/moyasar/pause`);
+    expect((await call('DELETE', `${base()}/moyasar`)).status).toBe(200);
+    expect((await call('POST', `${base()}/myfatoorah/install`)).status).toBe(201);
+    const saved = await call('PUT', `${base()}/myfatoorah/settings`, { fields });
+    expect(saved.status).toBe(200);
+    expect(saved.text).not.toContain(MYFATOORAH_TOKEN);
+    expect((await call('POST', `${base()}/myfatoorah/enable`)).status).toBe(200);
+    for (const language of ['en', 'ar']) {
+      const one = await call('GET', `${base()}/myfatoorah`, undefined, language);
+      expect(one.text).not.toContain(MYFATOORAH_TOKEN);
+      const keys = JSON.parse(one.text).fields.filter((f: { secret: boolean }) => f.secret);
+      expect(keys.map((f: { key: string }) => f.key)).toEqual(['api_token', 'webhook_secret']);
+      for (const field of keys) expect(field).toMatchObject({ isSet: true, value: null });
+      // The environment and the region are plain settings: they are shown.
+      expect(JSON.parse(one.text).fields.filter((f: { secret: boolean }) => !f.secret).map((f: { value: string }) => f.value)).toEqual(['test', 'sa']);
+    }
+    const wrongShape = await call('PUT', `${base()}/myfatoorah/settings`, { fields: { api_token: `${MYFATOORAH_TOKEN}!! bad shape` } });
+    expect(wrongShape.status).toBeGreaterThanOrEqual(400);
+    await call('PUT', `${base()}/myfatoorah/settings`, { fields: { api_token: 'SK_KWT_WrongWrongWrongWrongWrong' } });
+    await call('POST', `${base()}/myfatoorah/pause`);
+    expect((await call('POST', `${base()}/myfatoorah/resume`)).status).toBeLessThan(500);
+    await call('PUT', `${base()}/myfatoorah/settings`, { fields: { api_token: MYFATOORAH_TOKEN } });
+    await call('POST', `${base()}/myfatoorah/resume`);
+    const started = await startMoyasarCard(rig, await makeVariant(rig, { stock: 2 }));
+    expect(started.providerRef).toMatch(/^[0-9]+$/u);
+    const note = rig.myfatoorah.paymentWebhook(started.providerRef, rig.myfatoorah.pay(started.providerRef));
+    await rig.composition.apps.receive({ storeId: rig.shop.storeId, appId: 'myfatoorah', body: note.body, headers: note.headers });
+    await rig.composition.apps.runDue();
+    rig.myfatoorah.failNext(1);
+    await call('POST', `${base()}/myfatoorah/pause`);
+    await call('POST', `${base()}/myfatoorah/resume`);
+    expect(answers.filter((a) => leaks(a).length > 0)).toEqual([]);
+    expect(leaks(logs.text())).toEqual([]);
+    for (const table of ['audit_log', 'app_installs', 'app_inbound', 'payment_holds', 'payment_refund_forwards']) {
+      const rows = await rig.admin.query(`SELECT row_to_json(t)::text AS j FROM ${table} t`);
+      expect(leaks(rows.rows.map((r: { j: string }) => r.j).join('\n')), table).toEqual([]);
+    }
+    const vault = await rig.admin.query<{ envelope: string }>("SELECT envelope FROM store_secrets WHERE name LIKE 'app.myfatoorah.%'");
+    expect(vault.rows.length).toBe(2);
+    expect(leaks(vault.rows.map((r) => r.envelope).join('\n'))).toEqual([]);
+    // What the stand-in saw proves the token was really used, as the provider's to see.
+    expect(rig.myfatoorah.requests.some((r) => r.headers['authorization'] === `Bearer ${MYFATOORAH_TOKEN}`)).toBe(true);
   });
 });

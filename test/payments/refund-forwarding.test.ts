@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAX_FORWARD_ATTEMPTS } from '../../src/modules/payments/index.ts';
 import { MINUTE_MS, auditActions, closeRig, createAppsRig, enableGateway, holdRow, makeVariant, paidOnMoyasar, payOnMoyasar, place, startMoyasarCard, type AppsRig } from '../apps/kit.ts';
 import { ledgerOf } from './ledger-kit.ts';
+import { MAX_APP_CALL_MS } from '../../src/kernel/providers/app-http.ts';
 
 let rig: AppsRig;
 beforeAll(async () => {
@@ -71,6 +72,19 @@ describe('PAY-15: refunds on their way to the gateway', () => {
     expect(BigInt(given ?? 0)).toBe(BigInt(first.refund.amountMinor) + BigInt(second.refund.amountMinor));
     await due();
     expect((await rig.payments.forwardDue()).sent).toBe(0);
+  });
+
+  it('holds a line it took for longer than the longest call to a gateway, so a slow refund is never sent twice at once', async () => {
+    const { started, lineId } = await paidOnMoyasar(rig);
+    await rig.orders.refundOrder(rig.owner, started.orderId, { lines: [{ lineId, quantity: 1 }] });
+    await due();
+    // The first try is the one with the shortest hold: the gateway is down, so the line stays pending, held.
+    rig.moyasar.failNext(1);
+    const at = rig.catalog.stores.clock.now().getTime();
+    await rig.payments.forwardDue();
+    const held = (await rig.admin.query<{ ms: string }>("SELECT (extract(epoch FROM next_attempt_at) * 1000)::bigint::text AS ms FROM payment_refund_forwards WHERE store_id = $1 AND order_id = $2 AND status = 'pending'", [rig.shop.storeId, started.orderId])).rows;
+    expect(held).toHaveLength(1);
+    expect(Number(held[0]?.ms) - at).toBeGreaterThan(MAX_APP_CALL_MS);
   });
 
   it('does not give twice when the gateway did the refund and its answer was lost', async () => {

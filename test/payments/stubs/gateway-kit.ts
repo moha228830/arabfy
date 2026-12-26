@@ -1,8 +1,10 @@
 // A payment app wired to its provider's stand-in server: the runtime the framework would hand it (settings, keys, the guarded door).
 import type { AppRuntime } from '../../../src/modules/apps/index.ts';
 import { moyasar } from '../../../src/apps/moyasar/moyasar.ts';
+import { myfatoorah } from '../../../src/apps/myfatoorah/myfatoorah.ts';
 import { paymob } from '../../../src/apps/paymob/paymob.ts';
 import { moyasarStub, type MoyasarStub } from './moyasar-stub.ts';
+import { myfatoorahStub, type MyFatoorahStub } from './myfatoorah-stub.ts';
 import { paymobStub, type PaymobStub } from './paymob-stub.ts';
 
 export const STORE = '11111111-1111-4111-8111-111111111111';
@@ -32,4 +34,16 @@ export function paymobRuntime(stub: PaymobStub, overrides: { secrets?: Record<st
   };
 }
 
-export { moyasar, paymob, moyasarStub, paymobStub };
+export function myfatoorahRuntime(stub: MyFatoorahStub, overrides: { secrets?: Record<string, string>; settings?: Record<string, string> } = {}): AppRuntime {
+  return {
+    storeId: STORE,
+    appId: 'myfatoorah',
+    settings: { environment: 'test', region: 'kw', ...overrides.settings },
+    secrets: { api_token: stub.token, webhook_secret: stub.webhookSecret, ...overrides.secrets },
+    http: stub.http(myfatoorah.manifest.hosts, 'myfatoorah'),
+    now: () => new Date(),
+    notifyUrl: `https://arabfy.test/v1/apps/${STORE}/myfatoorah/notify`,
+  };
+}
+
+export { moyasar, paymob, myfatoorah, moyasarStub, paymobStub, myfatoorahStub };

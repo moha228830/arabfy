@@ -28,7 +28,7 @@ function service(manifest: AppManifest): () => unknown {
 
 describe('APP-1: manifests', () => {
   it('are acceptable for every app of the catalogue, with both languages everywhere', () => {
-    expect(PAYMENT_APPS.map((a) => a.manifest.id)).toEqual(['moyasar', 'paymob']);
+    expect(PAYMENT_APPS.map((a) => a.manifest.id)).toEqual(['moyasar', 'paymob', 'myfatoorah']);
     for (const { manifest } of PAYMENT_APPS) {
       expect(manifestProblems(manifest)).toEqual([]);
       expect(manifest.kind).toBe('payment');

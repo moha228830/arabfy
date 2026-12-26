@@ -59,7 +59,12 @@ async function notify(storeId: string, appId: string, body: Uint8Array, headers:
 
 describe('APP-9: the merchant’s routes', () => {
   it('walk the whole life over HTTP with the shapes the panel reads', async () => {
-    expect((await call(owner, 'GET', base())).body).toMatchObject({ apps: [{ id: 'moyasar', state: 'not_installed', installable: true }] });
+    expect((await call(owner, 'GET', base())).body).toMatchObject({
+      apps: [
+        { id: 'moyasar', state: 'not_installed', installable: true },
+        { id: 'myfatoorah', state: 'not_installed', installable: true },
+      ],
+    });
     expect((await call(owner, 'POST', `${base()}/moyasar/install`)).status).toBe(201);
     const saved = await call(owner, 'PUT', `${base()}/moyasar/settings`, { fields: { ...MOYASAR_FIELDS } });
     expect(saved.body).toMatchObject({ state: 'configured' });
