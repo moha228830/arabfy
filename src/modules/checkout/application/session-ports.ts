@@ -3,10 +3,14 @@
 // before it has looked the session up, so one question is asked with the platform role.
 import type { CheckoutTx } from './ports.ts';
 
-/** One line the session keeps: the variant and how many. The price is never kept (spec 10.1). */
+/** One line the session keeps: the variant, how many, and the add-ons and note chosen. The price is never kept (spec 10.1). */
 export interface SessionLine {
   readonly variantId: string;
   readonly quantity: number;
+  readonly addonOptionIds?: readonly string[];
+  readonly note?: string;
+  /** The most the cart allowed of the line; see RequestedLine.ceiling. */
+  readonly ceiling?: number;
 }
 
 export interface SessionRecord {

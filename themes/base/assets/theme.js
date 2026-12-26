@@ -87,8 +87,12 @@
     if (step) {
       const input = $('input', step.closest('[data-qty]') ?? doc);
       if (input instanceof HTMLInputElement) {
-        const next = (Number.parseInt(input.value, 10) || 1) + Number(step.getAttribute('data-qty-step'));
-        input.value = String(Math.min(99, Math.max(1, next)));
+        /* The input says how a quantity moves (a weight in steps of 250, a least, a most); an ordinary product moves by one from 1 to 99. */
+        const unit = Number(input.step) > 0 ? Number(input.step) : 1;
+        const least = Number(input.min) > 0 ? Number(input.min) : 1;
+        const most = Number(input.max) > 0 ? Number(input.max) : 99;
+        const next = (Number.parseInt(input.value, 10) || least) + Number(step.getAttribute('data-qty-step')) * unit;
+        input.value = String(Math.min(most, Math.max(least, next)));
       }
     }
   });
@@ -182,6 +186,25 @@
       if (badge) { badge.textContent = chosen.dataset.percent ?? ''; badge.hidden = was === ''; }
     };
     chips.forEach((chip) => chip.addEventListener('change', sync));
+    /* A variant with its own picture brings that picture into view. */
+    chips.forEach((chip) => chip.addEventListener('change', () => {
+      const wanted = chip.dataset.image ?? '';
+      if (wanted === '') return;
+      const slide = $$('[data-slide]', product).find((node) => $('img', node)?.getAttribute('src') === wanted);
+      slide?.scrollIntoView({ behavior, inline: 'start', block: 'nearest' });
+    }));
+  });
+
+  /* Add-ons: a group that allows several choices stops offering more once the most is chosen. */
+  $$('[data-addon-group]').forEach((group) => {
+    const max = Number(group.getAttribute('data-max'));
+    const boxes = $$('input[type="checkbox"]', group);
+    if (boxes.length === 0 || !(max > 0)) return;
+    const sync = () => {
+      const full = boxes.filter((box) => box.checked).length >= max;
+      boxes.forEach((box) => { box.disabled = full && !box.checked; });
+    };
+    boxes.forEach((box) => box.addEventListener('change', sync));
   });
 
   /* Mobile add bar: shown while the page's own add button is out of sight. */

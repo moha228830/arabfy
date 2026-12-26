@@ -70,8 +70,37 @@ export function duplicateProduct(ctx: CatalogContext, actor: Actor | undefined, 
       optionValueIds: v.optionValueIds.map((old) => renamed.get(old) ?? old),
       priceMinor: BigInt(v.priceMinor),
       compareAtMinor: v.compareAtMinor === null ? null : BigInt(v.compareAtMinor),
+      costMinor: v.costMinor === null ? null : BigInt(v.costMinor),
+      barcode: v.barcode,
+      weightGrams: v.weightGrams,
     }));
     await tx.insertVariants(id, variants);
+    // What the product says beyond its words goes with it, except the schedule (a copy starts unscheduled) and the stock.
+    await tx.updateProduct(id, {
+      brand: source.brand,
+      tags: source.tags,
+      preorder: source.preorder,
+      preorderExpectedOn: source.preorderExpectedOn,
+      soldByWeight: source.soldByWeight,
+      unitAr: source.unitAr,
+      unitEn: source.unitEn,
+      quantityStep: source.quantityStep,
+      minQuantity: source.minQuantity,
+      maxQuantity: source.maxQuantity,
+    }, at);
+    // Add-ons are copied under new ids (an option id belongs to the product it was made for); field values keep their definitions.
+    await tx.replaceAddons(id, (await tx.addonGroups(productId)).map((g) => ({
+      id: ctx.newId(),
+      nameAr: g.nameAr,
+      nameEn: g.nameEn,
+      minChoices: g.minChoices,
+      maxChoices: g.maxChoices,
+      options: g.options.map((o) => ({ id: ctx.newId(), nameAr: o.nameAr, nameEn: o.nameEn, priceDeltaMinor: BigInt(o.priceDeltaMinor) })),
+    })));
+    for (const value of await tx.fieldValues(productId)) {
+      const def = await tx.fieldDef(value.defId);
+      if (def !== undefined) await tx.setFieldValue(id, def, def.type === 'number' ? { number: String(value.value) } : def.type === 'boolean' ? { bool: value.value === true } : def.type === 'date' ? { date: String(value.value) } : { text: String(value.value) });
+    }
     const created = await productOf(tx, id);
     await announceProduct(tx, created, 'created', variants.map((v) => v.id));
     return created;

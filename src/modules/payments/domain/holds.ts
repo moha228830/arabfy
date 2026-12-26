@@ -18,6 +18,8 @@ export interface Hold {
   readonly snapshot: OrderSnapshot;
   readonly status: HoldStatus;
   readonly providerRef: string | null;
+  /** Where the shopper was sent to pay, written with the provider's reference. */
+  readonly redirectUrl: string | null;
   readonly startKey: string;
   readonly requestHash: string;
   readonly expiresAt: Date;

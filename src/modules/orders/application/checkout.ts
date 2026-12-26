@@ -8,6 +8,18 @@ import type { PaymentMethod } from '../domain/types.ts';
 export interface RequestedLine {
   readonly variantId: string;
   readonly quantity: number;
+  readonly addonOptionIds?: readonly string[];
+  readonly note?: string;
+  readonly ceiling?: number;
+}
+
+export interface QuotedAddon {
+  readonly optionId: string;
+  readonly groupNameAr: string;
+  readonly groupNameEn: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly deltaMinor: bigint;
 }
 
 export interface QuoteRequest {
@@ -15,6 +27,8 @@ export interface QuoteRequest {
   readonly zoneId: string;
   readonly paymentMethod: PaymentMethod;
   readonly couponCode?: string;
+  /** The shopper's phone as the order carries it (normalised): the discounts about the customer read it. */
+  readonly customerPhone?: string;
   /**
    * The order is the shopper's own, placed on the storefront: the method must be one the store offers (on, inside its limits).
    * A merchant's own entry (the panel, the till) is not held to what the storefront offers.
@@ -33,6 +47,23 @@ export interface QuotedLine {
   readonly variantTitleAr: string;
   readonly variantTitleEn: string;
   readonly sku: string | null;
+  readonly addons?: readonly QuotedAddon[];
+  readonly note?: string;
+  readonly unitAr?: string;
+  readonly unitEn?: string;
+}
+
+export type DiscountKind = 'percent' | 'fixed' | 'free_shipping' | 'buy_x_get_y';
+
+/** One discount that applied to the order, with what it took off (a free delivery: the fee it waived). */
+export interface AppliedDiscount {
+  readonly couponId: string;
+  readonly code: string | null;
+  readonly title: string;
+  readonly kind: DiscountKind;
+  readonly amountMinor: bigint;
+  readonly freeShipping: boolean;
+  readonly viaCode: boolean;
 }
 
 export interface Quote {
@@ -50,6 +81,7 @@ export interface Quote {
   /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
   readonly zoneFeeMinor: bigint;
   readonly couponId: string | null;
+  readonly discounts: readonly AppliedDiscount[];
 }
 
 /** The hold, for one store on the order's transaction (see HoldPort in the checkout contract). */

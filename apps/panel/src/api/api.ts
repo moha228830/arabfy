@@ -5,10 +5,13 @@ import './zod-setup.ts';
 import { z } from 'zod';
 import { createAccountApi } from './account-api.ts';
 import { createBulkApi } from './bulk-api.ts';
+import { createCatalogApi } from './catalog-api.ts';
 import { createStaffApi } from './staff-api.ts';
+import { createCustomersApi } from './customers-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
+import { createAppsApi } from './apps-api.ts';
 import { createPaymentsApi } from './payments-api.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, PaymentLedger, RefundResult, WhatsappLink, ZonePage, Coupon, Zone, type RefundBody } from './sales-schemas.ts';
@@ -26,6 +29,18 @@ export interface ProductText {
   readonly seoTitleEn?: string;
   readonly seoDescriptionAr?: string;
   readonly seoDescriptionEn?: string;
+  readonly brand?: string;
+  readonly tags?: readonly string[];
+  readonly publishAt?: string | null;
+  readonly unpublishAt?: string | null;
+  readonly preorder?: boolean;
+  readonly preorderExpectedOn?: string | null;
+  readonly soldByWeight?: boolean;
+  readonly unitAr?: string;
+  readonly unitEn?: string;
+  readonly quantityStep?: number;
+  readonly minQuantity?: number;
+  readonly maxQuantity?: number | null;
 }
 export interface NewProduct extends ProductText {
   readonly handle?: string;
@@ -37,6 +52,10 @@ export interface VariantChange {
   readonly titleAr?: string;
   readonly titleEn?: string;
   readonly disabled?: boolean;
+  readonly costMinor?: string | null;
+  readonly barcode?: string;
+  readonly weightGrams?: number | null;
+  readonly imageId?: string | null;
 }
 export interface ImageAlt {
   readonly altAr?: string;
@@ -52,6 +71,9 @@ export interface CollectionText {
   readonly descriptionEn?: string;
   readonly handle?: string;
   readonly status?: string;
+  readonly parentId?: string | null;
+  readonly kind?: 'manual' | 'smart';
+  readonly conditions?: { readonly match: 'all' | 'any'; readonly rules: readonly Readonly<Record<string, unknown>>[] };
 }
 export interface StockChange {
   readonly locationId?: string;
@@ -131,12 +153,28 @@ export interface OrderSettingsChange {
   readonly whatsappNumber?: string;
 }
 export interface CouponBody {
-  readonly code: string;
+  readonly code: string | null;
   readonly kind: string;
   readonly percent: string | null;
   readonly amountMinor: string | null;
   readonly maxUses: number | null;
   readonly expiresAt: string | null;
+  /** Only what the merchant set beyond the plain coupon is sent (spec 10.2, 18.6): the rest keeps the server's default. */
+  readonly title?: string;
+  readonly buyQuantity?: number;
+  readonly getQuantity?: number;
+  readonly getPercent?: string;
+  readonly scope?: string;
+  readonly scopeIds?: readonly string[];
+  readonly combinable?: boolean;
+  readonly automatic?: boolean;
+  readonly active?: boolean;
+  readonly startsAt?: string;
+  readonly minSubtotalMinor?: string;
+  readonly minQuantity?: number;
+  readonly firstOrderOnly?: boolean;
+  readonly segmentId?: string;
+  readonly perCustomerLimit?: number;
 }
 export interface ZoneBody {
   readonly nameAr?: string;
@@ -180,10 +218,13 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     plan: createPlanApi(http, download),
     ...createAccountApi(http),
     ...createStaffApi(http),
+    ...createCustomersApi(http),
     ...createBulkApi(http),
+    ...createCatalogApi(http),
     themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),
     ...createPaymentsApi(http),
+    ...createAppsApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
       adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),

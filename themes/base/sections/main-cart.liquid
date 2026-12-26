@@ -9,6 +9,8 @@
     <p class="notice" role="status">
       {%- if notice.code == 'quantity_capped' -%}
         {{ 'cart.notice_quantity_capped' | t: title: notice.title, max: notice.max }}
+      {%- elsif notice.code == 'addons_changed' -%}
+        {{ 'cart.notice_addons_changed' | t: title: notice.title }}
       {%- elsif notice.code == 'line_removed_sold_out' -%}
         {{ 'cart.notice_sold_out' | t: title: notice.title }}
       {%- else -%}
@@ -29,11 +31,14 @@
                 <div class="cart__details">
                   <a class="cart__name" href="{{ item.url }}">{{ item.title }}</a>
                   {%- if item.variant_title != blank -%}<p class="muted">{{ item.variant_title }}</p>{%- endif -%}
+                  {%- for addon in item.addons -%}<p class="muted cart__addon">{{ addon.name }}{% if addon.price > 0 %} (+ {{ addon.price | money }}){% endif %}</p>{%- endfor -%}
+                  {%- if item.note != blank -%}<p class="muted cart__note">{{ 'cart.note' | t }}: {{ item.note }}</p>{%- endif -%}
+                  {%- if item.preorder -%}<p class="muted">{{ 'cart.preorder' | t }}{% if item.preorder_expected_on %} {{ 'product.preorder_expected' | t: date: item.preorder_expected_on }}{% endif %}</p>{%- endif -%}
                   <p class="cart__unit">{{ item.price | money }}</p>
                 </div>
                 <div class="field cart__quantity">
                   <label for="cart-qty-{{ forloop.index }}">{{ 'cart.quantity' | t }}</label>
-                  <input id="cart-qty-{{ forloop.index }}" type="number" name="updates[]" value="{{ item.quantity }}" min="0" max="99" inputmode="numeric">
+                  <input id="cart-qty-{{ forloop.index }}" type="number" name="updates[]" value="{{ item.quantity }}" min="0" step="{{ item.quantity_step }}" max="{{ item.max_quantity }}" inputmode="numeric">{% if item.unit != blank %} <span class="muted">{{ item.unit }}</span>{% endif %}
                 </div>
                 <p class="cart__line-total">{{ item.line_price | money }}</p>
               </li>
@@ -53,6 +58,16 @@
         {%- assign whatsapp_text = 'whatsapp.cart_text' | t: items: whatsapp_names, total: whatsapp_total -%}
         {% render 'whatsapp-order', text: whatsapp_text %}
         <a class="button button--text" href="{{ routes.all_products_collection_url }}">{{ 'general.continue_shopping' | t }}</a>
+        {% form 'cart_contact' %}
+          <input type="hidden" name="return_to" value="/cart">
+          <p class="cart__contact-title">{{ 'cart.contact_title' | t }}</p>
+          <div class="field">
+            <label for="cart-contact-phone">{{ 'cart.contact_phone' | t }}</label>
+            <input id="cart-contact-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" dir="ltr" required>
+          </div>
+          <p class="muted">{{ 'cart.contact_hint' | t }}</p>
+          <button class="button button--secondary button--block" type="submit">{{ 'cart.contact_save' | t }}</button>
+        {% endform %}
       </aside>
     </div>
   {%- else -%}

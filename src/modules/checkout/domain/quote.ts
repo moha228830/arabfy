@@ -8,6 +8,7 @@
 // coupon (this contract), then the order number (orders).
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { PaymentMethod } from '../../orders/index.ts';
+import type { AppliedDiscount } from './discounts.ts';
 
 // One definition of the methods, orders' (ORD-30): checkout reads the same type and the same rules.
 export type { PaymentMethod } from '../../orders/index.ts';
@@ -16,6 +17,15 @@ export type { PaymentMethod } from '../../orders/index.ts';
 export interface RequestedLine {
   readonly variantId: string;
   readonly quantity: number;
+  /** The add-ons chosen, by option id (spec 18.5); the names and prices are read from the catalog. A line with other add-ons is another line. */
+  readonly addonOptionIds?: readonly string[];
+  /** The shopper's note on the line. */
+  readonly note?: string;
+  /**
+   * The most the cart allowed of this line, which a product with its own limit can set above the merchant's per-line cap.
+   * Orders reads it only to let such a line through its own cap; the hold checks the product's limit itself, so a forged value buys nothing.
+   */
+  readonly ceiling?: number;
 }
 
 export interface QuoteRequest {
@@ -25,10 +35,25 @@ export interface QuoteRequest {
   /** As typed by the shopper; matched case-insensitively. */
   readonly couponCode?: string;
   /**
+   * The shopper's phone as the order carries it (normalised). The discounts that depend on who is buying (first order only, a
+   * segment, a limit for one customer) read it; without it they are given the benefit of the doubt (the preview has no phone yet).
+   */
+  readonly customerPhone?: string;
+  /**
    * The order is the shopper's own, placed on the storefront: the method must be one the store offers (on, inside its limits).
    * A merchant's own entry (the panel, the till) is not held to what the storefront offers.
    */
   readonly shopper?: boolean;
+}
+
+/** One add-on as an order line keeps it: the names and the price difference as they were when the order was made. */
+export interface QuotedAddon {
+  readonly optionId: string;
+  readonly groupNameAr: string;
+  readonly groupNameEn: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly deltaMinor: bigint;
 }
 
 /** A priced line, copied into the order line (the price is read at order time). */
@@ -43,6 +68,12 @@ export interface QuotedLine {
   readonly variantTitleAr: string;
   readonly variantTitleEn: string;
   readonly sku: string | null;
+  /** The add-ons are part of `unitPriceMinor`; absent for a line without any. */
+  readonly addons?: readonly QuotedAddon[];
+  readonly note?: string;
+  /** The unit a weight line counts in; absent for a piece. */
+  readonly unitAr?: string;
+  readonly unitEn?: string;
 }
 
 /**
@@ -65,7 +96,10 @@ export interface Quote {
   readonly zoneNameEn: string;
   /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
   readonly zoneFeeMinor: bigint;
+  /** The discount the order is filed under: the code the shopper typed if it applied, else the first applied. */
   readonly couponId: string | null;
+  /** Every discount that applied, with what each took off (spec 18.6). */
+  readonly discounts: readonly AppliedDiscount[];
 }
 
 /**

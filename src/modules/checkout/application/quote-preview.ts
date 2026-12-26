@@ -3,14 +3,18 @@
 // page that is opened and the page that is submitted work out the same figures from the same answers.
 // The order itself is priced again by `CheckoutHold` inside the order's transaction (hold.ts): this is the preview.
 import { AppError, type ErrorKind } from '../../../kernel/errors.ts';
+import { normalizePhoneFor } from '../../../kernel/phone.ts';
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { DEFAULT_PAYMENT_METHOD, methodsOffered } from '../../orders/index.ts';
 import type { PaymentMethod, Quote } from '../domain/quote.ts';
 import { codTermsOf } from './hold.ts';
 import { computeQuote, type PricedLine } from '../domain/totals.ts';
+import { priceLine } from './line-pricing.ts';
 import type { CartNotice } from './cart.ts';
-import { previewCoupon } from './coupon-preview.ts';
-import type { CheckoutTx } from './ports.ts';
+import type { AddonGroupFacts } from '../domain/addons.ts';
+import { chooseDiscounts } from './discounts.ts';
+import type { CheckoutTx, DiscountReads, VariantFacts } from './ports.ts';
+import { typedCouponCode } from '../domain/refs.ts';
 import type { SessionData, SessionLine } from './session-ports.ts';
 
 export interface PageLine {
@@ -23,6 +27,12 @@ export interface PageLine {
   readonly quantity: number;
   readonly unitPriceMinor: string;
   readonly lineTotalMinor: string;
+  /** The add-ons chosen (their price differences are inside the unit price), the shopper's note, and the unit of a weight line. */
+  readonly addons: readonly { readonly nameAr: string; readonly nameEn: string; readonly groupNameAr: string; readonly groupNameEn: string; readonly deltaMinor: string }[];
+  readonly note: string;
+  readonly unitAr: string;
+  readonly unitEn: string;
+  readonly preorder: boolean;
 }
 
 export interface PageZone {
@@ -45,10 +55,12 @@ export interface Selection {
   readonly zoneId?: string | undefined;
   readonly method?: string | undefined;
   readonly coupon?: string | undefined;
+  /** The shopper's phone as the order will carry it, once typed: the discounts about the customer need it (until then they pass). */
+  readonly phone?: string | undefined;
 }
 
 /** The questions the preview asks of storage: the same few the page's own transaction answers. */
-export type PreviewReads = Pick<CheckoutTx, 'variants' | 'activeZones' | 'paymentSetup' | 'couponByCode' | 'heldUses'> & Pick<SessionData, 'shopFacts'>;
+export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & Pick<SessionData, 'shopFacts'>;
 
 export interface QuotePreview {
   /** The shop's names, read with the rest of its facts. */
@@ -68,6 +80,23 @@ export interface QuotePreview {
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
 }
 
+/** The line as the order would price it; undefined when it no longer can be (its add-ons or its quantity are not allowed now). */
+function pricedOne(f: VariantFacts, groups: readonly AddonGroupFacts[], line: SessionLine, cap: number): PricedLine | undefined {
+  try {
+    return priceLine(f, groups, line, cap);
+  } catch (error) {
+    if (error instanceof AppError) return undefined;
+    throw error;
+  }
+}
+
+/** Why the typed code does not apply: it is refused, or it is fine but another discount that does not combine with it is worth more. */
+function couponErrorOf(refused: AppError | undefined, typed: string | undefined, quote: Quote | undefined): QuotePreview['couponError'] {
+  if (refused !== undefined) return refused.kind === 'internal' ? undefined : { kind: refused.kind, code: refused.code };
+  if (typedCouponCode(typed) === undefined || quote === undefined) return undefined;
+  return quote.discounts.some((d) => d.viaCode) ? undefined : { kind: 'conflict', code: 'checkout.coupon_not_applied' };
+}
+
 export async function previewQuote(reads: PreviewReads, sessionLines: readonly SessionLine[], selection: Selection, now: Date): Promise<QuotePreview> {
   const facts = await reads.shopFacts();
   if (facts.currency === undefined || !isCurrencyCode(facts.currency)) throw new AppError('internal', 'checkout.store_currency_missing');
@@ -76,12 +105,20 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
   const lines: PageLine[] = [];
   const priced: PricedLine[] = [];
   const notices: CartNotice[] = [];
+  const groups = await reads.addonGroups([...new Set([...found.values()].map((f) => f.productId))]);
+  const cap = await reads.lineQuantityCap();
   for (const line of sessionLines) {
     const f = found.get(line.variantId);
     if (f === undefined) continue;
-    if (!f.published) notices.push({ code: 'checkout.cart_line_removed_unavailable', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
-    else if (f.available === 0) notices.push({ code: 'checkout.cart_line_removed_sold_out', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
+    const named = { variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn };
+    if (!f.published) notices.push({ code: 'checkout.cart_line_removed_unavailable', ...named });
+    else if (f.available === 0 && !f.preorder) notices.push({ code: 'checkout.cart_line_removed_sold_out', ...named });
     else {
+      const one = pricedOne(f, groups, line, cap);
+      if (one === undefined) {
+        notices.push({ code: 'checkout.cart_addons_changed', ...named });
+        continue;
+      }
       lines.push({
         variantId: f.variantId,
         titleAr: f.titleAr,
@@ -90,16 +127,31 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
         variantTitleEn: f.variantTitleEn,
         imageSrc: f.imageSrc,
         quantity: line.quantity,
-        unitPriceMinor: f.priceMinor.toString(),
-        lineTotalMinor: (f.priceMinor * BigInt(line.quantity)).toString(),
+        unitPriceMinor: one.unitPriceMinor.toString(),
+        lineTotalMinor: (one.unitPriceMinor * BigInt(line.quantity)).toString(),
+        addons: (one.addons ?? []).map((a) => ({ nameAr: a.nameAr, nameEn: a.nameEn, groupNameAr: a.groupNameAr, groupNameEn: a.groupNameEn, deltaMinor: a.deltaMinor.toString() })),
+        note: one.note ?? '',
+        unitAr: one.unitAr ?? '',
+        unitEn: one.unitEn ?? '',
+        preorder: f.preorder,
       });
-      priced.push({ variantId: f.variantId, productId: f.productId, quantity: line.quantity, unitPriceMinor: f.priceMinor, titleAr: f.titleAr, titleEn: f.titleEn, variantTitleAr: f.variantTitleAr, variantTitleEn: f.variantTitleEn, sku: f.sku });
+      priced.push(one);
     }
   }
   const zoneRecords = await reads.activeZones();
   const setup = await reads.paymentSetup();
   const zoneRecord = zoneRecords.find((z) => z.id === selection.zoneId?.toLowerCase()) ?? zoneRecords[0];
-  const coupon = await previewCoupon(reads, selection.coupon, now);
+  const choice =
+    zoneRecord === undefined || priced.length === 0
+      ? undefined
+      : await chooseDiscounts(reads, {
+          typed: selection.coupon,
+          phone: normalizePhoneFor(selection.phone ?? '', currency) ?? undefined,
+          lines: priced.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, lineTotalMinor: l.unitPriceMinor * BigInt(l.quantity) })),
+          currency,
+          delivery: { feeMinor: zoneRecord.feeMinor, freeThresholdMinor: zoneRecord.freeThresholdMinor },
+          now,
+        });
   const quoteFor = (paymentMethod: PaymentMethod): Quote | undefined =>
     zoneRecord === undefined || priced.length === 0
       ? undefined
@@ -107,7 +159,8 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
           currency,
           lines: priced,
           zone: { id: zoneRecord.id, nameAr: zoneRecord.nameAr, nameEn: zoneRecord.nameEn, feeMinor: zoneRecord.feeMinor, freeThresholdMinor: zoneRecord.freeThresholdMinor },
-          coupon: coupon.kind === 'applied' ? coupon.coupon : undefined,
+          discounts: choice?.rules ?? [],
+          collections: choice?.collections ?? new Map(),
           paymentMethod,
           cod: codTermsOf(setup),
         });
@@ -131,6 +184,6 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
         ? undefined
         : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString() },
     whatsapp: facts.whatsappNumber,
-    couponError: coupon.kind === 'refused' ? { kind: coupon.error.kind, code: coupon.error.code } : undefined,
+    couponError: couponErrorOf(choice?.typedError, selection.coupon, quote),
   };
 }

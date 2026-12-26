@@ -29,14 +29,27 @@ export interface CartSnapshotItem {
   readonly variantTitle: string;
   /** The picture's address, if the product has one. */
   readonly imageSrc: string | undefined;
+  /** What the price already holds (the variant's and the add-ons'), unit price. */
   readonly price: number;
   readonly linePrice: number;
   readonly quantity: number;
+  /** Unique per line of the cart: the variant for a plain line, the variant and the start of its key for another. */
+  readonly key: string;
+  readonly note: string;
+  /** The add-ons chosen, named in the request's language, each with its price difference in minor units. */
+  readonly addons: readonly { readonly group: string; readonly name: string; readonly price: number }[];
+  /** The unit of a line sold by weight; '' for a piece. */
+  readonly unit: string;
+  readonly minQuantity: number;
+  readonly maxQuantity: number;
+  readonly quantityStep: number;
+  readonly preorder: boolean;
+  readonly preorderExpectedOn: string | undefined;
 }
 
 /** A line that left the cart on its own since the shopper last looked (archived, or sold out). */
 export interface CartSnapshotNotice {
-  readonly code: 'line_removed_unavailable' | 'line_removed_sold_out' | 'quantity_capped';
+  readonly code: 'line_removed_unavailable' | 'line_removed_sold_out' | 'quantity_capped' | 'addons_changed';
   readonly variantId: string;
   readonly title: string;
   /** For a line brought down to what can be ordered: that most. */

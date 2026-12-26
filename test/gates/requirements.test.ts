@@ -115,4 +115,11 @@ describe('requirements gate', () => {
     });
     expect(await check(root)).toEqual([]);
   });
+
+  it('takes the names of the later milestones (m20 to m39) in the done list, and refuses others', async () => {
+    const base = { [specPath]: specOk, [yamlPath]: goodYaml(), 'test/bbb/one.test.ts': '' };
+    expect(await check(await makeTree({ ...base, 'tools/requirements/done-milestones.json': '["m1", "m23", "m39"]' }))).toEqual([]);
+    const wrong = await check(await makeTree({ ...base, 'tools/requirements/done-milestones.json': '["m40"]' }));
+    expect(wrong.join('\n')).toContain('done-milestones.json');
+  });
 });

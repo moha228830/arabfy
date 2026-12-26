@@ -13,9 +13,11 @@
       <s class="price__compare" data-price-compare{% unless current.compare_at_price %} hidden{% endunless %}>{% if current.compare_at_price %}{{ current.compare_at_price | money }}{% endif %}</s>
       <span class="price__now" data-price-now>{{ current.price | money }}</span>
     </p>
-    {%- unless product.available -%}
+    {%- if product.preorder -%}
+      <p class="notice" role="status">{{ 'product.preorder_notice' | t }}{% if product.preorder_expected_on %} {{ 'product.preorder_expected' | t: date: product.preorder_expected_on }}{% endif %}</p>
+    {%- elsif product.available == false -%}
       <p class="notice" role="status">{{ 'product.sold_out' | t }}</p>
-    {%- endunless -%}
+    {%- endif -%}
     {% form 'cart_add', product %}
       {%- if product.variants.size > 1 -%}
         <div class="field">
@@ -35,14 +37,15 @@
       {%- else -%}
         <input type="hidden" name="id" value="{{ current.id }}">
       {%- endif -%}
+      {% render 'product-addons', product: product %}
       {%- if product.available -%}
         <div class="field">
           <label for="quantity-{{ section.id }}">{{ 'product.quantity' | t }}</label>
-          <input id="quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric">
+          <input id="quantity-{{ section.id }}" type="number" name="quantity" value="{{ product.min_quantity }}" min="{{ product.min_quantity }}" step="{{ product.quantity_step }}" max="{{ product.max_quantity | default: 99 }}" inputmode="numeric">{% if product.sold_by_weight %} <span class="qty__unit">{{ product.unit }}</span>{% endif %}
         </div>
       {%- endif -%}
       <button class="button button--block" type="submit"{% unless current.available %} disabled{% endunless %}>
-        {%- if current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
+        {%- if current.available and product.preorder -%}{{ 'product.preorder_cta' | t }}{%- elsif current.available -%}{{ 'product.add_to_cart' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
       </button>
     {% endform %}
     {%- assign whatsapp_text = 'whatsapp.product_text' | t: title: product.title -%}

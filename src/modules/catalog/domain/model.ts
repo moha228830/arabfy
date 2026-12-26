@@ -44,6 +44,12 @@ export interface VariantView {
   readonly sku: string | null;
   /** The sum over locations, or null when the variant is not tracked (unlimited). */
   readonly stock: number | null;
+  /** What the variant costs the merchant, in minor units: the merchant's own figure, never read by a storefront (spec 18.5). */
+  readonly costMinor: string | null;
+  readonly barcode: string;
+  readonly weightGrams: number | null;
+  /** The product picture this variant shows, when it has one of its own. */
+  readonly imageId: string | null;
 }
 
 /** One picture of a product: which stored file it is, the address the storefront prints, its size and what it shows. */
@@ -82,6 +88,21 @@ export interface ProductView {
   readonly updatedAt: Date;
   /** The AI job that made this product, when one did (spec 12.5). */
   readonly createdByJob?: string | undefined;
+  readonly brand: string;
+  readonly tags: readonly string[];
+  /** On sale from this time (inclusive) until `unpublishAt` (exclusive); null is no limit on that side. */
+  readonly publishAt: Date | null;
+  readonly unpublishAt: Date | null;
+  readonly preorder: boolean;
+  /** The day a pre-order is expected to be ready, as YYYY-MM-DD. */
+  readonly preorderExpectedOn: string | null;
+  /** Sold by a unit counted in whole numbers (grams, say): the quantity of a line is a count of that unit. */
+  readonly soldByWeight: boolean;
+  readonly unitAr: string;
+  readonly unitEn: string;
+  readonly quantityStep: number;
+  readonly minQuantity: number;
+  readonly maxQuantity: number | null;
 }
 
 export interface ProductSummary {
@@ -121,6 +142,26 @@ export interface CollectionView {
   readonly descriptionEn: string;
   readonly productIds: readonly string[];
   readonly createdByJob?: string | undefined;
+  readonly parentId: string | null;
+  readonly kind: CollectionKind;
+  /** Of a smart collection: what puts a product in it (spec 18.5); null for a manual one. */
+  readonly conditions: SmartConditions | null;
+}
+
+export const COLLECTION_KINDS = ['manual', 'smart'] as const;
+export type CollectionKind = (typeof COLLECTION_KINDS)[number];
+
+/** One rule of a smart collection. */
+export type SmartRule =
+  | { readonly field: 'tag'; readonly value: string }
+  | { readonly field: 'brand'; readonly value: string }
+  | { readonly field: 'price'; readonly op: 'gte' | 'lte'; readonly value: string }
+  | { readonly field: 'in_stock'; readonly value: boolean }
+  | { readonly field: 'custom'; readonly def: string; readonly op: 'eq' | 'gte' | 'lte'; readonly value: string | number | boolean };
+
+export interface SmartConditions {
+  readonly match: 'all' | 'any';
+  readonly rules: readonly SmartRule[];
 }
 
 export interface LocationView {

@@ -3,6 +3,7 @@
 // every reload, so a second click or a second tab asks for the same order, never another one).
 import type { Language } from '../../../kernel/http/messages.ts';
 import type { CheckoutView } from '../application/sessions.ts';
+import { lineExtrasHtml } from './line-extras-html.ts';
 import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
 
 /** What the shopper typed, to put back in the form after a refusal. */
@@ -34,7 +35,7 @@ function linesHtml(input: CheckoutPageInput): string {
   const items = view.lines.map((line) => {
     const title = pick(language, line.titleAr, line.titleEn);
     const variant = pick(language, line.variantTitleAr, line.variantTitleEn);
-    return `<li><span>${esc(title)}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${line.quantity}</span></span><span>${esc(amount(line.lineTotalMinor, view.currency, language))}</span></li>`;
+    return `<li><span>${esc(title)}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${line.quantity}${line.unitAr === '' && line.unitEn === '' ? '' : ` ${esc(pick(language, line.unitAr, line.unitEn))}`}</span>${lineExtrasHtml(language, line.addons, line.note)}</span><span>${esc(amount(line.lineTotalMinor, view.currency, language))}</span></li>`;
   });
   const notices = view.notices.map((n) => `<p class="notice">${esc(say(n.code))}: ${esc(pick(language, n.titleAr, n.titleEn))}</p>`);
   return `${notices.join('\n')}<ul class="lines">\n${items.join('\n')}\n</ul>`;

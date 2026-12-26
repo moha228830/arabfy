@@ -66,7 +66,7 @@ export async function checkCaps(tx: Pick<OrderSettingsPort, 'settings'> & Placem
   await tx.lockShopper(placement.customer.phone, placement.ip);
   if ((await tx.pendingFor(placement.customer.phone)) >= MAX_PENDING_PER_PHONE) throw new AppError('limit', 'orders.phone_pending_cap');
   await requireWithinHourlyCaps(tx, { ip: placement.ip, phone: placement.customer.phone, at: placement.at });
-  if (placement.request.lines.some((l) => l.quantity > settings.lineQuantityCap)) throw new AppError('invalid', 'orders.quantity_cap', { details: { cap: settings.lineQuantityCap } });
+  if (placement.request.lines.some((l) => l.quantity > Math.max(settings.lineQuantityCap, l.ceiling ?? 0))) throw new AppError('invalid', 'orders.quantity_cap', { details: { cap: settings.lineQuantityCap } });
   return settings;
 }
 
@@ -81,12 +81,25 @@ export function reserveStock(tx: Pick<StockPort, 'reserve'>, placement: Placemen
   return tx.reserve({ orderId: placement.orderId, variantIds: lines.map((l) => l.variantId), quantities: lines.map((l) => l.quantity) });
 }
 
+/** The add-ons a quote line carries are the ones the line asked for: the same options, no more and no fewer. */
+function sameAddons(priced: Quote['lines'][number]['addons'], asked: readonly string[] | undefined): boolean {
+  const have = (priced ?? []).map((a) => a.optionId.toLowerCase()).toSorted();
+  const want = [...new Set((asked ?? []).map((id) => id.toLowerCase()))].toSorted();
+  return have.length === want.length && have.every((id, i) => id === want[i]);
+}
+
 /** What checkout returned must be what orders asked for: the same variants and quantities, and sums that add up. */
 export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], currency: string): void {
   const sums = quote.lines.reduce((sum, l) => sum + l.lineTotalMinor, 0n);
   const sameLines =
     quote.lines.length === wanted.length &&
-    quote.lines.every((l, i) => l.variantId.toLowerCase() === wanted[i]?.variantId && l.quantity === wanted[i].quantity && l.lineTotalMinor === l.unitPriceMinor * BigInt(l.quantity));
+    quote.lines.every(
+      (l, i) =>
+        l.variantId.toLowerCase() === wanted[i]?.variantId &&
+        l.quantity === wanted[i].quantity &&
+        sameAddons(l.addons, wanted[i].addonOptionIds) &&
+        l.lineTotalMinor === l.unitPriceMinor * BigInt(l.quantity),
+    );
   const total = quote.subtotalMinor - quote.discountMinor + quote.deliveryMinor + quote.codFeeMinor;
   const zoneKept = (quote.zoneNameAr !== '' || quote.zoneNameEn !== '') && quote.zoneNameAr.length <= 100 && quote.zoneNameEn.length <= 100 && quote.zoneFeeMinor >= 0n;
   const sound =
@@ -102,7 +115,7 @@ export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], curr
 
 /** 5. The price and the coupon, by checkout, on this transaction; checked against what was asked for. */
 export async function priceAndHold(tx: HoldPort, placement: Placement, currency: string): Promise<Quote> {
-  const quote = await tx.priceAndHold(placement.orderId, { ...placement.request, shopper: placement.channel === 'online_store' });
+  const quote = await tx.priceAndHold(placement.orderId, { ...placement.request, customerPhone: placement.customer.phone, shopper: placement.channel === 'online_store' });
   assertQuote(quote, placement.request.lines, currency);
   return quote;
 }

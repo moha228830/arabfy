@@ -52,6 +52,18 @@ const PRODUCT = {
   seoTitleEn: TEXT.optional(),
   seoDescriptionAr: z.string().max(500).optional(),
   seoDescriptionEn: z.string().max(500).optional(),
+  brand: z.string().max(120).optional(),
+  tags: z.array(z.string().max(80)).max(60).optional(),
+  publishAt: z.string().max(40).nullable().optional(),
+  unpublishAt: z.string().max(40).nullable().optional(),
+  preorder: z.boolean().optional(),
+  preorderExpectedOn: z.string().max(12).nullable().optional(),
+  soldByWeight: z.boolean().optional(),
+  unitAr: z.string().max(60).optional(),
+  unitEn: z.string().max(60).optional(),
+  quantityStep: z.number().optional(),
+  minQuantity: z.number().optional(),
+  maxQuantity: z.number().nullable().optional(),
 };
 // A new product or collection names itself in one language at least; the use case judges what is written.
 const named = (v: { titleAr?: string | undefined; titleEn?: string | undefined }): boolean => v.titleAr !== undefined || v.titleEn !== undefined;
@@ -61,8 +73,10 @@ const HANDLE = z.strictObject({ handle: TEXT });
 const OPTION = z.strictObject({ nameAr: TEXT, nameEn: TEXT, valuesAr: z.array(TEXT).max(101), valuesEn: z.array(TEXT).max(101), valueIds: z.array(ID.nullable()).max(101).optional() });
 const OPTIONS = z.strictObject({ options: z.array(OPTION).max(4) });
 const GENERATE = z.strictObject({ priceMinor: MINOR, compareAtMinor: MINOR.optional() });
-const VARIANT = z.strictObject({ priceMinor: MINOR.optional(), compareAtMinor: MINOR.nullable().optional(), sku: TEXT.nullable().optional(), titleAr: TEXT.optional(), titleEn: TEXT.optional(), disabled: z.boolean().optional() });
-const COLLECTION_FIELDS = { titleAr: TEXT.optional(), titleEn: TEXT.optional(), descriptionAr: LONG.optional(), descriptionEn: LONG.optional(), handle: TEXT.optional(), status: STATUS.optional() };
+const VARIANT = z.strictObject({ priceMinor: MINOR.optional(), compareAtMinor: MINOR.nullable().optional(), sku: TEXT.nullable().optional(), titleAr: TEXT.optional(), titleEn: TEXT.optional(), disabled: z.boolean().optional(),
+  costMinor: MINOR.nullable().optional(), barcode: z.string().max(80).optional(), weightGrams: z.number().nullable().optional(), imageId: ID.nullable().optional() });
+const CONDITIONS = z.strictObject({ match: z.string().max(10), rules: z.array(z.record(z.string(), z.unknown())).max(20) });
+const COLLECTION_FIELDS = { titleAr: TEXT.optional(), titleEn: TEXT.optional(), descriptionAr: LONG.optional(), descriptionEn: LONG.optional(), handle: TEXT.optional(), status: STATUS.optional(), parentId: ID.nullable().optional(), kind: z.string().max(10).optional(), conditions: CONDITIONS.optional() };
 const CREATE_COLLECTION = z.strictObject(COLLECTION_FIELDS).refine(named);
 const COLLECTION = z.strictObject(COLLECTION_FIELDS);
 const COLLECTION_PRODUCTS = z.strictObject({ productIds: z.array(ID).max(5000) });

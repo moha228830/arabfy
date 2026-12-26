@@ -24,6 +24,7 @@ import {
   type CollectionSeed,
 } from './sample-data.ts';
 import { PRODUCT_SEEDS, type Bilingual, type ImageKey, type ProductSeed } from './sample-products.ts';
+import { collectionFilters, collectionLinks, passesFilters, productExtras } from './sample-extras.ts';
 import type { OpenedStorefront } from './opened.ts';
 
 const IMAGE_SIZE = 600;
@@ -76,6 +77,8 @@ function variantsOf(seed: ProductSeed, index: number, locale: Locale): VariantVi
       compareAtPrice: seed.sale ? money(Math.round((price * 125) / 100)) : undefined,
       sku: `SKU-${index + 1}-${position + 1}`,
       available: seed.out === 'none' || (seed.out === 'last' && !last),
+      // The first size of a sized product shows the second picture of the product as its own.
+      ...(seed.kind === 'sized' && position === 0 ? { image: image('box', title) } : {}),
     };
   });
 }
@@ -97,6 +100,7 @@ function productView(seed: ProductSeed, index: number, locale: Locale): ProductV
     priceMin: money(Math.min(...prices)),
     priceMax: money(Math.max(...prices)),
     fields: {},
+    ...productExtras(seed.handle, locale),
   };
 }
 
@@ -119,6 +123,8 @@ function build(locale: Locale): StorefrontData {
     image: image(seed.image, pick(seed.title, locale)),
     productCount: productsIn(seed).length,
     fields: {},
+    ...collectionLinks(seed.handle, Object.fromEntries(COLLECTION_SEEDS.map((c) => [c.handle, pick(c.title, locale)]))),
+    filters: collectionFilters(seed.handle, locale),
   });
   const collections = COLLECTION_SEEDS.map(collectionView);
 
@@ -147,9 +153,9 @@ function build(locale: Locale): StorefrontData {
       return Promise.resolve(collections[index]);
     },
     collections: (page) => Promise.resolve(paginate(collections, page)),
-    collectionProducts: (handle, page) => {
+    collectionProducts: (handle, page, filters = {}) => {
       const seed = find(handle);
-      return Promise.resolve(paginate(seed === undefined ? [] : productsIn(seed), page));
+      return Promise.resolve(paginate(seed === undefined ? [] : productsIn(seed).filter((p) => passesFilters(p, filters)), page));
     },
     allProducts: (page) => Promise.resolve(paginate([...published.values()], page)),
     contentEntries: (type, page) => {

@@ -1,7 +1,7 @@
 // Skill text: edit an existing theme. Data, not code. The parts it shares with
 // the build skill (the empty-store rule, the look, the closing words) live in
 // shared.ts: they apply to every job that changes the theme.
-import { EMPTY_STORE_RULE, LOOK_AND_REVIEW, SUMMARY_RULE, WORDS_AR_EN } from './shared.ts';
+import { CATALOG_RULE, EMPTY_STORE_RULE, LOOK_AND_REVIEW, SUMMARY_RULE, WORDS_AR_EN } from './shared.ts';
 
 export const SKILL = `---
 name: edit-theme
@@ -18,6 +18,8 @@ description: Use when asked to change an existing store theme ("make the images 
 5. صور جديدة بـ\`generate_images\`، وتنطبق قواعد الصور نفسها: وصف إنجليزي، لا نص داخل الصورة، وأسلوب يناسب لوحة المتجر. متجر بدأ من نمط جاهز وواجهته أو بلاطات تصنيفاته بلا صور: ولّد لها صورًا تناسب تجارته، واربط كل صورة بإعدادها في القالب بالشكل \`{ "src": "/assets/<الاسم>", "alt", "width", "height" }\` لا باسم ملف في \`.liquid\`.
 
 ${EMPTY_STORE_RULE}
+
+${CATALOG_RULE}
 
 ${LOOK_AND_REVIEW}
 

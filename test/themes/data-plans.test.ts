@@ -140,8 +140,9 @@ describe('page-sized reads stay page-sized', () => {
 
   it('the newest published products are read once each, not once per row', async () => {
     const r = await explain('SELECT id, count(*) OVER ()::int AS total FROM pub_catalog_products ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2', [PAGE, 0]);
-    // Measured 413 with the published flag and its index; 620 with a probe of the variants per product.
-    expect(r.buffers).toBeLessThan(520);
+    // Measured 413 with the published flag and its index; 620 with a probe of the variants per product. 524 since m22 widened
+    // the product row (brand, tags, schedule, pre-order, quantity rules: about 14% more heap pages to scan for one count).
+    expect(r.buffers).toBeLessThan(560);
   });
 });
 

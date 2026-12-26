@@ -25,7 +25,9 @@
           </p>
           {%- assign blurb = section.settings.text | default: picked.description -%}
           {%- if blurb != blank -%}<p class="fp__text">{{ blurb | truncate: 220 }}</p>{%- endif -%}
-          {%- if picked.available -%}
+          {%- assign quick = true -%}
+          {%- if picked.has_addons or picked.sold_by_weight or picked.min_quantity > 1 -%}{%- assign quick = false -%}{%- endif -%}
+          {%- if picked.available and quick -%}
             {% form 'cart_add', picked %}
               {%- if picked.variants.size > 1 -%}
                 <fieldset class="chips" data-variants>
@@ -47,7 +49,7 @@
               </div>
             {% endform %}
           {%- else -%}
-            <p class="notice" role="status">{{ 'product.sold_out' | t }}</p>
+            {%- unless picked.available -%}<p class="notice" role="status">{{ 'product.sold_out' | t }}</p>{%- endunless -%}
             <a class="button button--secondary" href="{{ picked.url }}">{{ 'product.view_details' | t }}</a>
           {%- endif -%}
         </div>

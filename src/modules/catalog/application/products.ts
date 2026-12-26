@@ -7,11 +7,12 @@ import type { HandleResolution, ProductPage, ProductStatus, ProductView } from '
 import { isProductStatus } from '../domain/model.ts';
 import { decodeCursor, encodeCursor } from '../domain/cursor.ts';
 import { requireHandle, requireLength, requireTitles, slugOf } from '../domain/text.ts';
+import { checkSettings, type ProductSettings, type ProductSettingsInput } from '../domain/product-rules.ts';
 import { combinationKey, combinationsOf } from '../domain/variants.ts';
 import { announceProduct, asActor, productOf, type CatalogContext } from './context.ts';
 import type { CatalogTransaction, ProductPatch } from './ports.ts';
 
-export interface CreateProductInput {
+export interface CreateProductInput extends ProductSettingsInput {
   readonly titleAr?: string | undefined;
   readonly titleEn?: string | undefined;
   readonly descriptionAr?: string | undefined;
@@ -40,6 +41,22 @@ export async function freeHandle(ctx: CatalogContext, tx: CatalogTransaction, ti
   return `${slug}-${Buffer.from(ctx.random(3)).toString('hex')}`;
 }
 
+/** What the product holds of its settings now: the base a patch of them is judged against. */
+function settingsOf(product: ProductView): ProductSettings {
+  return {
+    publishAt: product.publishAt,
+    unpublishAt: product.unpublishAt,
+    soldByWeight: product.soldByWeight,
+    unitAr: product.unitAr,
+    unitEn: product.unitEn,
+    quantityStep: product.quantityStep,
+    minQuantity: product.minQuantity,
+    maxQuantity: product.maxQuantity,
+  };
+}
+
+const NEW_PRODUCT_SETTINGS: ProductSettings = { publishAt: null, unpublishAt: null, soldByWeight: false, unitAr: '', unitEn: '', quantityStep: 1, minQuantity: 1, maxQuantity: null };
+
 function textsOf(input: UpdateProductInput): ProductPatch {
   const { titleAr, titleEn, descriptionAr, descriptionEn, seoTitleAr, seoTitleEn, seoDescriptionAr, seoDescriptionEn } = input;
   return {
@@ -59,6 +76,7 @@ export async function createProduct(ctx: CatalogContext, actor: Actor | undefine
   const titleEn = input.titleEn ?? '';
   requireTitles(titleAr, titleEn);
   const texts = textsOf(input);
+  const settings = checkSettings(input, NEW_PRODUCT_SETTINGS);
   const at = ctx.clock.now();
   return asActor(ctx, actor, 'write_products', async (tx, _who, by) => {
     const handle = input.handle === undefined ? await freeHandle(ctx, tx, titleEn) : requireHandle(input.handle);
@@ -77,6 +95,7 @@ export async function createProduct(ctx: CatalogContext, actor: Actor | undefine
       at,
       createdByJob: markerOf(by),
     });
+    if (Object.keys(settings).length > 0) await tx.updateProduct(id, settings, at);
     const created = await productOf(tx, id);
     await announceProduct(tx, created, 'created');
     return created;
@@ -90,7 +109,7 @@ export async function updateProduct(ctx: CatalogContext, actor: Actor | undefine
     const current = await productOf(tx, productId);
     requireOwnDraft(by, current);
     requireTitles(patch.titleAr ?? current.titleAr, patch.titleEn ?? current.titleEn);
-    await tx.updateProduct(productId, patch, at);
+    await tx.updateProduct(productId, { ...patch, ...checkSettings(input, settingsOf(current)) }, at);
     const updated = await productOf(tx, productId);
     await announceProduct(tx, updated, 'updated');
     return updated;

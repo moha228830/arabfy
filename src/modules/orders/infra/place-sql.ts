@@ -7,7 +7,18 @@ import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { DEFAULT_SETTINGS, type OrderSettings, type Who } from '../domain/types.ts';
 import type { KeyClaim, OrdersTransaction } from '../application/ports.ts';
+import type { QuotedLine } from '../application/checkout.ts';
 import { placedOf } from './rows.ts';
+
+/** The add-ons as the order line keeps them (migration 0071): the names and the price differences of that moment. */
+function copyOf(line: QuotedLine): readonly object[] {
+  return (line.addons ?? []).map((a) => ({ group_ar: a.groupNameAr, group_en: a.groupNameEn, name_ar: a.nameAr, name_en: a.nameEn, delta_minor: a.deltaMinor.toString() }));
+}
+
+/** The part of the unit price that the add-ons make. */
+function addonsMinor(line: QuotedLine): bigint {
+  return (line.addons ?? []).reduce((sum, a) => sum + a.deltaMinor, 0n);
+}
 
 type PlaceMethods = Pick<
   OrdersTransaction,
@@ -159,10 +170,10 @@ export function placeMethods(tx: Tx, storeId: string, who: Who, at: Date): Place
       for (const [index, line] of q.lines.entries()) {
         await sql`
           INSERT INTO order_lines (store_id, id, order_id, position, variant_id, product_id, quantity, unit_price_minor, line_total_minor,
-                                   title_ar, title_en, variant_title_ar, variant_title_en, sku)
+                                   title_ar, title_en, variant_title_ar, variant_title_en, sku, addons, addons_minor, note, unit_ar, unit_en)
           VALUES (${storeId}, ${order.lineIds[index] ?? ''}, ${order.id}, ${index}, ${line.variantId}, ${line.productId}, ${line.quantity},
                   ${line.unitPriceMinor.toString()}, ${line.lineTotalMinor.toString()}, ${line.titleAr}, ${line.titleEn}, ${line.variantTitleAr},
-                  ${line.variantTitleEn}, ${line.sku})`.execute(tx);
+                  ${line.variantTitleEn}, ${line.sku}, ${JSON.stringify(copyOf(line))}::jsonb, ${addonsMinor(line).toString()}::bigint, ${line.note ?? ''}, ${line.unitAr ?? ''}, ${line.unitEn ?? ''})`.execute(tx);
       }
       await sql`
         INSERT INTO order_addresses (store_id, order_id, city, line1, line2, notes)

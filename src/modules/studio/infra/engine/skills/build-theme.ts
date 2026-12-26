@@ -1,7 +1,7 @@
 // Skill text: build a theme from a description. Written for Arabfy (replaces
 // nobel's Next.js skills); data, not code. The parts it shares with the edit
 // skill live in shared.ts.
-import { EMPTY_STORE_RULE, LOOK_AND_REVIEW, SUMMARY_RULE, WORDS_AR_EN } from './shared.ts';
+import { CATALOG_RULE, EMPTY_STORE_RULE, LOOK_AND_REVIEW, SUMMARY_RULE, WORDS_AR_EN } from './shared.ts';
 
 export const SKILL = `---
 name: build-theme
@@ -19,6 +19,8 @@ description: Use when asked to build a store theme from a description. The base 
 6. **الصور** بعد المذكرة وعلى لوحتها: \`generate_images\` في نداء واحد، ووصف إنجليزي يذكر ألوان اللوحة وأسلوبًا واحدًا لكل الصور، ولا نص داخل الصورة. ما عند التاجر من صور استعمله ولا تولّد بديلًا. واجهة الصفحة الرئيسية وبلاطات التصنيفات وقسم القصة لا تُترك بلا صورة ما دام التوليد متاحًا ولم يطلب التاجر غير ذلك: تدرّج لوني مكان صورة عيب في المراجعة. اربط كل صورة بإعداد الصورة في القالب بالشكل \`{ "src": "/assets/<الاسم>", "alt", "width", "height" }\`، ولا تكتب اسم ملف في \`.liquid\`: الإعداد يبقى للتاجر يغيّره من المحرّر.
 
 ${EMPTY_STORE_RULE}
+
+${CATALOG_RULE}
 
 ${LOOK_AND_REVIEW}
 

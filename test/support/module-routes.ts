@@ -8,11 +8,14 @@
 import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
 import { identityRoutes, type AccountApi } from '../../src/modules/identity/http/account-routes.ts';
 import { catalogRoutes, type CatalogApi } from '../../src/modules/catalog/http/catalog-routes.ts';
+import type { FieldDef } from '../../src/modules/catalog/domain/fields.ts';
 import { mediaRoutes, type MediaApi } from '../../src/modules/media/http/media-routes.ts';
 import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-routes.ts';
 import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
 import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
+import { CUSTOMERS_ROUTE_PLUGINS } from './customers-routes.ts';
 import { PAYMENTS_ROUTE_PLUGINS } from './payments-routes.ts';
+import { APPS_ROUTE_PLUGINS } from './apps-routes.ts';
 import { NOTIFICATIONS_ROUTE_PLUGINS } from './notifications-routes.ts';
 import { COMPAT_ROUTE_PLUGINS } from './compat-routes.ts';
 import { M7_ROUTE_PLUGINS } from './m7-routes.ts';
@@ -82,11 +85,25 @@ const PRODUCT: ProductView = {
   variants: [],
   images: [],
   currency: 'SAR',
+  brand: '',
+  tags: [],
+  publishAt: null,
+  unpublishAt: null,
+  preorder: false,
+  preorderExpectedOn: null,
+  soldByWeight: false,
+  unitAr: '',
+  unitEn: '',
+  quantityStep: 1,
+  minQuantity: 1,
+  maxQuantity: null,
   version: 1,
   createdAt: WHEN,
   updatedAt: WHEN,
 };
-const COLLECTION: CollectionView = { id: ID, handle: 'double', status: 'draft', titleAr: '', titleEn: 'double', descriptionAr: '', descriptionEn: '', productIds: [] };
+const COLLECTION: CollectionView = { id: ID, handle: 'double', status: 'draft', titleAr: '', titleEn: 'double', descriptionAr: '', descriptionEn: '', productIds: [], parentId: null, kind: 'manual', conditions: null };
+// Every field of an edit is optional, so an empty body reaches the handler: the double answers it like the others.
+const FIELD_DEF: FieldDef = { id: ID, collectionId: ID, key: 'double', position: 0, nameAr: '', nameEn: 'double', type: 'text', choices: [], filterable: false };
 
 const CATALOG_DOUBLE: CatalogApi = {
   createProduct: () => Promise.resolve(PRODUCT),
@@ -111,6 +128,15 @@ const CATALOG_DOUBLE: CatalogApi = {
   setCollectionProducts: () => Promise.resolve(COLLECTION),
   listCollections: () => Promise.resolve([]),
   search: () => Promise.resolve([]),
+  getAddons: () => Promise.resolve([]),
+  setAddons: () => Promise.resolve([]),
+  listFieldDefs: () => Promise.resolve([]),
+  createFieldDef: () => Promise.resolve(FIELD_DEF),
+  updateFieldDef: () => Promise.resolve(FIELD_DEF),
+  deleteFieldDef: () => Promise.resolve(),
+  getFieldValues: () => Promise.resolve([]),
+  setFieldValues: () => Promise.resolve([]),
+  listStockMovements: () => Promise.resolve({ items: [], limit: 50, next: null }),
   listLocations: () => Promise.resolve([]),
   getStock: () => Promise.resolve({ variantId: ID, total: null, levels: [] }),
   setStock: () => Promise.resolve({ variantId: ID, total: null, levels: [] }),
@@ -148,7 +174,9 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...CONTENT_ROUTE_PLUGINS,
   ...CHECKOUT_ROUTE_PLUGINS,
   ...ORDERS_ROUTE_PLUGINS,
+  ...CUSTOMERS_ROUTE_PLUGINS,
   ...PAYMENTS_ROUTE_PLUGINS,
+  ...APPS_ROUTE_PLUGINS,
   ...NOTIFICATIONS_ROUTE_PLUGINS,
   ...COMPAT_ROUTE_PLUGINS,
   ...M7_ROUTE_PLUGINS,

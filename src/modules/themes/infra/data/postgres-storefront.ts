@@ -34,7 +34,7 @@ export async function openPostgresStorefrontWith(
     product: (handle) => catalog.product(handle),
     collection: (handle) => catalog.collection(handle),
     collections: (page) => catalog.collections(page),
-    collectionProducts: (handle, page) => catalog.collectionProducts(handle, page),
+    collectionProducts: (handle, page, filters) => catalog.collectionProducts(handle, page, filters),
     allProducts: (page) => catalog.allProducts(page),
     contentEntries: (type, page) => content.contentEntries(type, page),
     page: (handle) => content.page(handle),

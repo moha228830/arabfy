@@ -226,14 +226,16 @@ const onlyKeys = (object: Record<string, unknown>, allowed: readonly string[]): 
 describe('THM-8: each object has the fields of the contract and no others', () => {
   // docs/spec/theme-liquid.md, the table of objects: a field outside it is one the contract does not promise, and may be one it must not.
   const PRODUCT = ['available', 'compare_at_price', 'description', 'featured_image', 'fields', 'handle', 'id', 'images', 'options', 'price', 'price_max', 'price_min', 'selected_or_first_available_variant', 'suggested', 'title', 'url', 'variants'];
-  const VARIANT = ['available', 'compare_at_price', 'id', 'options', 'price', 'sku', 'title'];
-  const COLLECTION = ['description', 'fields', 'handle', 'id', 'image', 'products', 'products_count', 'suggested', 'title', 'url'];
+  // The first addition to contract 1 (spec 18.5, THM-27): what the catalog gives a product, a variant and a collection. No cost, no count.
+  const PRODUCT_M22 = ['addon_groups', 'attribute', 'attributes', 'brand', 'has_addons', 'max_quantity', 'min_quantity', 'preorder', 'preorder_expected_on', 'quantity_step', 'sold_by_weight', 'tags', 'unit'];
+  const VARIANT = ['available', 'barcode', 'compare_at_price', 'id', 'image', 'options', 'price', 'sku', 'title', 'weight'];
+  const COLLECTION = ['children', 'description', 'fields', 'filters', 'handle', 'id', 'image', 'parent', 'products', 'products_count', 'suggested', 'title', 'url'];
   const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'logo', 'name', 'phone', 'whatsapp', 'whatsapp_digits'];
   const IMAGE = ['alt', 'height', 'src', 'width'];
 
   it('a product, its variants and its pictures', async () => {
     const objects = jsonObjects((await h.get(storeHost('objects-shop'), '/products/shown')).body);
-    onlyKeys(withKeys(objects, 'selected_or_first_available_variant'), PRODUCT);
+    onlyKeys(withKeys(objects, 'selected_or_first_available_variant'), [...PRODUCT, ...PRODUCT_M22]);
     onlyKeys(withKeys(objects, 'src'), IMAGE);
     // The three variants say whether they can be bought, and nothing more: no 31337, no 4242, no 0 as a count.
     const variants = objects.filter((o) => Object.hasOwn(o, 'options') && Object.hasOwn(o, 'price') && !Object.hasOwn(o, 'handle'));
@@ -297,8 +299,8 @@ describe('THM-8: what the data source hands the renderer', () => {
         // What it says of a variant is that it can be bought or can not.
         const product = await opened.data.product('shown');
         expect(product?.variants.map((v) => v.available)).toEqual([true, false, true]);
-        for (const variant of product?.variants ?? []) expect(Object.keys(variant).toSorted()).toEqual(['available', 'compareAtPrice', 'id', 'options', 'price', 'sku', 'title']);
-        expect(Object.keys(product ?? {}).toSorted()).toEqual(['available', 'description', 'fields', 'handle', 'id', 'images', 'options', 'priceMax', 'priceMin', 'suggested', 'title', 'variants']);
+        for (const variant of product?.variants ?? []) expect(Object.keys(variant).toSorted()).toEqual(['available', 'barcode', 'compareAtPrice', 'id', 'image', 'options', 'price', 'sku', 'title', 'weightGrams']);
+        expect(Object.keys(product ?? {}).toSorted()).toEqual(['addonGroups', 'attributes', 'available', 'brand', 'buyMin', 'buyStep', 'description', 'fields', 'handle', 'id', 'images', 'options', 'preorder', 'priceMax', 'priceMin', 'soldByWeight', 'suggested', 'tags', 'title', 'unit', 'variants']);
         // A store address's data is never a suggestion (spec 11.4.1): the flag exists, and it is false.
         expect(product?.suggested).toBe(false);
         expect(await opened.data.product('draft-one')).toBeUndefined();

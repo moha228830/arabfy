@@ -2,9 +2,12 @@
 // infra/ and is built in the composition root; the use cases see only this.
 // Every method runs inside the one transaction `inStore` opened for one store.
 import type { Cursor } from '../domain/cursor.ts';
+import type { ProductSettingsPatch } from '../domain/product-rules.ts';
+import type { ExtrasTransaction } from './extras-ports.ts';
 import type { NewEvent } from '../../../kernel/events/envelope.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type {
+  CollectionKind,
   CollectionView,
   LocationView,
   ProductOption,
@@ -12,6 +15,7 @@ import type {
   ProductSummary,
   ProductView,
   SearchHit,
+  SmartConditions,
   StockLevel,
 } from '../domain/model.ts';
 
@@ -32,7 +36,7 @@ export interface NewProduct {
 }
 
 /** The columns a change may name; a field left out is left alone. */
-export interface ProductPatch {
+export interface ProductPatch extends ProductSettingsPatch {
   readonly handle?: string;
   readonly status?: ProductStatus;
   readonly titleAr?: string;
@@ -62,6 +66,9 @@ export interface NewVariant {
   readonly optionValueIds: readonly string[];
   readonly priceMinor: bigint;
   readonly compareAtMinor: bigint | null;
+  readonly costMinor?: bigint | null;
+  readonly barcode?: string;
+  readonly weightGrams?: number | null;
 }
 
 export interface VariantPatch {
@@ -71,6 +78,10 @@ export interface VariantPatch {
   readonly compareAtMinor?: bigint | null;
   readonly sku?: string | null;
   readonly disabled?: boolean;
+  readonly costMinor?: bigint | null;
+  readonly barcode?: string;
+  readonly weightGrams?: number | null;
+  readonly imageId?: string | null;
 }
 
 export type HandleLookup =
@@ -87,6 +98,9 @@ export interface NewCollection {
   readonly descriptionAr: string;
   readonly descriptionEn: string;
   readonly createdByJob?: string | undefined;
+  readonly parentId?: string | null;
+  readonly kind?: CollectionKind;
+  readonly conditions?: SmartConditions | null;
 }
 
 export type CollectionPatch = Partial<Omit<NewCollection, 'id' | 'createdByJob'>>;
@@ -245,6 +259,9 @@ export interface DraftCollectionFacts {
   readonly touchedByPerson: boolean;
 }
 
+/** What a use case is given: the older transaction and the m22 one (extras-ports.ts), one database transaction. */
+export type CatalogTx = CatalogTransaction & ExtrasTransaction;
+
 export interface CatalogRepository {
-  inStore<T>(storeId: string, fn: (tx: CatalogTransaction) => Promise<T>): Promise<T>;
+  inStore<T>(storeId: string, fn: (tx: CatalogTx) => Promise<T>): Promise<T>;
 }

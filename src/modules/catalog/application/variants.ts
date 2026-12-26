@@ -6,6 +6,7 @@ import { AppError } from '../../../kernel/errors.ts';
 import type { OptionDef, ProductView } from '../domain/model.ts';
 import { combinationKey, combinationsOf, MAX_VARIANTS, parsePriceMinor, requireSku, resolveValueIds, validateOptions, variantCountOf } from '../domain/variants.ts';
 import { requireLength } from '../domain/text.ts';
+import { requireBarcode, requireWeight } from '../domain/product-rules.ts';
 import { announceProduct, asActor, productOf, type CatalogContext } from './context.ts';
 import type { VariantPatch } from './ports.ts';
 
@@ -79,6 +80,13 @@ export interface VariantInput {
   readonly titleEn?: string | undefined;
   /** Switches the combination off (or on): off, it is not in the store and cannot be bought. */
   readonly disabled?: boolean | undefined;
+  /** What the variant costs the merchant, in minor units; null clears it. Never shown to a shopper. */
+  readonly costMinor?: string | null | undefined;
+  readonly barcode?: string | undefined;
+  /** Whole grams; null clears it. */
+  readonly weightGrams?: number | null | undefined;
+  /** One of this product's pictures; null takes the variant back to the product's own. */
+  readonly imageId?: string | null | undefined;
 }
 
 export async function updateVariant(ctx: CatalogContext, actor: Actor | undefined, productId: string, variantId: string, input: VariantInput): Promise<ProductView> {
@@ -95,7 +103,12 @@ export async function updateVariant(ctx: CatalogContext, actor: Actor | undefine
       ...(input.titleAr === undefined ? {} : { titleAr: requireLength(input.titleAr, 200) }),
       ...(input.titleEn === undefined ? {} : { titleEn: requireLength(input.titleEn, 200) }),
       ...(input.disabled === undefined ? {} : { disabled: input.disabled }),
+      ...(input.costMinor === undefined ? {} : { costMinor: input.costMinor === null ? null : parsePriceMinor(input.costMinor, currency) }),
+      ...(input.barcode === undefined ? {} : { barcode: requireBarcode(input.barcode) }),
+      ...(input.weightGrams === undefined ? {} : { weightGrams: requireWeight(input.weightGrams) }),
+      ...(input.imageId === undefined ? {} : { imageId: input.imageId }),
     };
+    if (input.imageId !== undefined && input.imageId !== null && !(await tx.productHasImage(productId, input.imageId))) throw new AppError('not_found', 'catalog.image_not_found');
     await tx.updateVariant(variantId, patch);
     await tx.updateProduct(productId, {}, at);
     const updated = await productOf(tx, productId);

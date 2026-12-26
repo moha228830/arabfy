@@ -45,6 +45,21 @@ export interface OrderLineView {
   readonly variantTitleAr: string;
   readonly variantTitleEn: string;
   readonly sku: string | null;
+  /** What the shopper chose on the line and wrote on it, as it was when the order was made; absent for a plain line (spec 18.5). */
+  readonly addons?: readonly OrderLineAddon[];
+  readonly note?: string;
+  /** The unit of a line sold by weight; absent for a piece. */
+  readonly unitAr?: string;
+  readonly unitEn?: string;
+}
+
+/** An add-on as the order kept it: the names and the price difference then, whatever the catalog says now. */
+export interface OrderLineAddon {
+  readonly groupNameAr: string;
+  readonly groupNameEn: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly deltaMinor: string;
 }
 
 /** How an order's return ended (ORD-28): before delivery or after it, whether the stock went back, and what was paid back. */
@@ -233,7 +248,7 @@ export interface TrackingView {
   /** What the merchant typed when handing the order to a courier; empty when nothing was typed. */
   readonly courierName: string;
   readonly trackingNumber: string;
-  readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number; readonly unitPriceMinor: string }[];
+  readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number; readonly unitPriceMinor: string; readonly addons?: readonly OrderLineAddon[]; readonly note?: string }[];
 }
 
 export type TrackingQuery =

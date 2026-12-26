@@ -64,7 +64,12 @@ function decodeHandle(segment: string): string | undefined {
 /** The forms the door takes; `form=<kind>&sent=1` is how it sends a shopper back after accepting one (content/http/storefront-form-routes.ts). */
 const SENT_FORMS: readonly string[] = ['contact', 'newsletter'];
 
-/** `q`, `page` and the pair `form` and `sent`, cleaned; a bad value is dropped, not an error. */
+/** A collection filter (spec 18.5): `filter.<key>` for a value, `filter.<key>.min` and `.max` for a range; the key is a custom field's. */
+const FILTER_NAME = /^filter\.[a-z][a-z0-9_]{0,39}(?:\.(?:min|max))?$/u;
+const FILTER_VALUE_MAX = 100;
+const FILTERS_MAX = 8;
+
+/** `q`, `page`, the `filter.*` choices and the pair `form` and `sent`, cleaned; a bad value is dropped, not an error. */
 export function cleanQuery(search: string): Readonly<Record<string, string>> {
   const params = new URLSearchParams(search);
   const query: Record<string, string> = {};
@@ -75,6 +80,14 @@ export function cleanQuery(search: string): Readonly<Record<string, string>> {
   }
   const q = params.get('q')?.trim();
   if (q !== undefined && q !== '') query['q'] = q.slice(0, SEARCH_MAX);
+  let filters = 0;
+  for (const [name, value] of params) {
+    if (filters >= FILTERS_MAX) break;
+    const clean = value.trim();
+    if (!FILTER_NAME.test(name) || clean === '' || clean.length > FILTER_VALUE_MAX || Object.hasOwn(query, name)) continue;
+    query[name] = clean;
+    filters += 1;
+  }
   const form = params.get('form');
   if (form !== null && params.get('sent') === '1' && SENT_FORMS.includes(form)) {
     query['form'] = form;

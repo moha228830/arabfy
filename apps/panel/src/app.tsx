@@ -14,6 +14,9 @@ import { go, useRoute } from './lib/use-route.ts';
 import type { Route } from './lib/router.ts';
 import { NoAccessScreen, NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
 import { AdminAccessScreen } from './screens/admin-access.tsx';
+import { AbandonedScreen } from './screens/abandoned.tsx';
+import { CustomerScreen } from './screens/customer.tsx';
+import { CustomersScreen } from './screens/customers.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
 import { CustomizeScreen } from './screens/customize.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
@@ -28,7 +31,9 @@ import { SheetScreen } from './screens/order-sheet.tsx';
 import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
 import { ProductScreen } from './screens/product.tsx';
 import { ProductsScreen } from './screens/products.tsx';
+import { StockHistoryScreen } from './screens/stock-history.tsx';
 import { SalesSettingsScreen } from './screens/sales-settings.tsx';
+import { AppsScreen } from './screens/apps.tsx';
 import { DiscountsScreen, PaymentScreen, ShippingScreen } from './screens/sales-screens.tsx';
 import { InviteScreen, InviteSignIn } from './screens/invite.tsx';
 import { StaffScreen } from './screens/staff.tsx';
@@ -53,6 +58,8 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <ProductScreen productId={undefined} />;
     case 'product':
       return <ProductScreen key={route.productId} productId={route.productId} />;
+    case 'stock-history':
+      return <StockHistoryScreen key={route.variantId} productId={route.productId} variantId={route.variantId} />;
     case 'collections':
       return <CollectionsScreen />;
     case 'content':
@@ -79,12 +86,20 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <OrderScreen key={route.orderId} orderId={route.orderId} />;
     case 'order-sheet':
       return <SheetScreen key={route.orderId} orderId={route.orderId} />;
+    case 'customers':
+      return <CustomersScreen />;
+    case 'customer':
+      return <CustomerScreen key={route.customerId} customerId={route.customerId} />;
+    case 'abandoned':
+      return <AbandonedScreen />;
     case 'discounts':
       return <DiscountsScreen />;
     case 'shipping':
       return <ShippingScreen />;
     case 'payment':
       return <PaymentScreen />;
+    case 'apps':
+      return <AppsScreen />;
     case 'sales-settings':
       return <SalesSettingsScreen />;
     case 'store-settings':

@@ -4,6 +4,7 @@ import type { Language } from '../../../kernel/http/messages.ts';
 import { textIn } from '../../../kernel/localized-text.ts';
 import { shopperLead, shopperStage } from '../../orders/index.ts';
 import type { TrackedPage } from '../application/tracking.ts';
+import { lineExtrasHtml } from './line-extras-html.ts';
 import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
 
 /** The sentence under the order number: what the order is now (a state the shopper reads, not the greeting of the moment it was placed). */
@@ -21,7 +22,7 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
   const { view } = page;
   const lines = view.lines.map((l) => {
     const variant = pick(language, l.variantTitleAr, l.variantTitleEn);
-    return `<li><span>${esc(pick(language, l.titleAr, l.titleEn))}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${l.quantity}</span></span><span>${esc(amount((BigInt(l.unitPriceMinor) * BigInt(l.quantity)).toString(), view.currency, language))}</span></li>`;
+    return `<li><span>${esc(pick(language, l.titleAr, l.titleEn))}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${l.quantity}</span>${lineExtrasHtml(language, l.addons, l.note)}</span><span>${esc(amount((BigInt(l.unitPriceMinor) * BigInt(l.quantity)).toString(), view.currency, language))}</span></li>`;
   });
   const zone = page.zone === undefined ? '' : `<p>${esc(say('pages.zone_label'))}: ${esc(pick(language, page.zone.nameAr, page.zone.nameEn))}</p>`;
   const parts = [view.courierName === '' ? '' : `${say('pages.courier')}: ${view.courierName}`, view.trackingNumber === '' ? '' : `${say('pages.shipment_number')}: ${view.trackingNumber}`].filter((p) => p !== '');

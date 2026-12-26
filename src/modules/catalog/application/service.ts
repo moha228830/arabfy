@@ -34,6 +34,11 @@ import {
 import { deleteProduct, duplicateProduct, type DeleteOutcome } from './product-copy.ts';
 import { attachImage, detachImage, reorderImages, updateImage, type AttachImageInput, type UpdateImageInput } from './images.ts';
 import { searchProducts } from './search.ts';
+import { getAddons, setAddons } from './addons.ts';
+import { createFieldDef, deleteFieldDef, getFieldValues, listFieldDefs, setFieldValues, updateFieldDef, type FieldDefUpdate, type FieldValueInput } from './fields.ts';
+import { listStockMovements, type MovementPage } from './stock-history.ts';
+import type { AddonGroup, AddonGroupInput } from '../domain/addons.ts';
+import type { FieldDef, FieldDefInput, FieldValue } from '../domain/fields.ts';
 import {
   adjustStock,
   getStock,
@@ -92,6 +97,18 @@ export interface CatalogService {
   jobDraftProducts(actor: Actor | undefined, jobId: string): Promise<readonly JobDraftProduct[]>;
   /** Removes the products and collections a job made that no person has touched (a failed job's clean-up). Only the job itself may ask. */
   dropJobDrafts(actor: Actor | undefined, jobId: string): Promise<DropReport>;
+  /** The add-on groups of a product (spec 18.5). */
+  getAddons(actor: Actor | undefined, productId: string): Promise<readonly AddonGroup[]>;
+  /** Replaces the add-on groups of a product; the ids sent back are kept. */
+  setAddons(actor: Actor | undefined, productId: string, groups: readonly AddonGroupInput[]): Promise<readonly AddonGroup[]>;
+  listFieldDefs(actor: Actor | undefined, collectionId: string | undefined): Promise<readonly FieldDef[]>;
+  createFieldDef(actor: Actor | undefined, collectionId: string, input: FieldDefInput): Promise<FieldDef>;
+  updateFieldDef(actor: Actor | undefined, defId: string, input: FieldDefUpdate): Promise<FieldDef>;
+  deleteFieldDef(actor: Actor | undefined, defId: string): Promise<void>;
+  getFieldValues(actor: Actor | undefined, productId: string): Promise<readonly FieldValue[]>;
+  setFieldValues(actor: Actor | undefined, productId: string, values: readonly FieldValueInput[]): Promise<readonly FieldValue[]>;
+  /** Every movement of a variant's stock, newest first, with its reason (spec 18.5). */
+  listStockMovements(actor: Actor | undefined, variantId: string, input: { readonly limit?: number | undefined; readonly after?: string | undefined }): Promise<MovementPage>;
 }
 
 export function createCatalogService(deps: CatalogDeps): CatalogService {
@@ -131,5 +148,14 @@ export function createCatalogService(deps: CatalogDeps): CatalogService {
     reviewJobDrafts: (actor, jobId) => reviewJobDrafts(ctx, actor, jobId),
     jobDraftProducts: (actor, jobId) => jobDraftProducts(ctx, actor, jobId),
     dropJobDrafts: (actor, jobId) => dropJobDrafts(ctx, actor, jobId),
+    getAddons: (actor, productId) => getAddons(ctx, actor, productId),
+    setAddons: (actor, productId, groups) => setAddons(ctx, actor, productId, groups),
+    listFieldDefs: (actor, collectionId) => listFieldDefs(ctx, actor, collectionId),
+    createFieldDef: (actor, collectionId, input) => createFieldDef(ctx, actor, collectionId, input),
+    updateFieldDef: (actor, defId, input) => updateFieldDef(ctx, actor, defId, input),
+    deleteFieldDef: (actor, defId) => deleteFieldDef(ctx, actor, defId),
+    getFieldValues: (actor, productId) => getFieldValues(ctx, actor, productId),
+    setFieldValues: (actor, productId, values) => setFieldValues(ctx, actor, productId, values),
+    listStockMovements: (actor, variantId, input) => listStockMovements(ctx, actor, variantId, input),
   };
 }

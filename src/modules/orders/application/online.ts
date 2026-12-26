@@ -13,7 +13,7 @@ import { applyAction } from './actions.ts';
 import { isUuid, type OrdersContext } from './context.ts';
 import { cleanAddress, cleanCustomer, mergeLines, requireChannel, requireIp, requireKey, requireLanguage } from './input.ts';
 import type { OnlineTransaction } from './online-ports.ts';
-import { quoteOf, snapshotOf, type OrderSnapshot } from './online-snapshot.ts';
+import { quoteOf, requestLinesOf, snapshotOf, type OrderSnapshot } from './online-snapshot.ts';
 import type { PlaceOrderInput } from './place.ts';
 import { announceCreated, checkCaps, checkNotBlocked, insertOrder, priceAndHold, reserveStock, type Placement } from './place-steps.ts';
 import { canonical } from './canonical.ts';
@@ -107,7 +107,7 @@ export async function createPaidOrder(
     ip: snapshot.ip,
     customer: snapshot.customer,
     address: snapshot.address,
-    request: { lines: snapshot.request.lines, zoneId: snapshot.request.zoneId, paymentMethod: snapshot.request.paymentMethod, ...(snapshot.request.couponCode === undefined ? {} : { couponCode: snapshot.request.couponCode }) },
+    request: { lines: requestLinesOf(snapshot), zoneId: snapshot.request.zoneId, paymentMethod: snapshot.request.paymentMethod, ...(snapshot.request.couponCode === undefined ? {} : { couponCode: snapshot.request.couponCode }) },
   };
   await insertOrder(tx, ctx, placement, quote, await tx.settings());
   await announceCreated(tx, placement, quote);

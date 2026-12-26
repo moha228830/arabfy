@@ -66,6 +66,9 @@ export interface Hop {
   readonly addresses: readonly string[];
   readonly headers: Readonly<Record<string, string>>;
   readonly signal: AbortSignal;
+  /** `GET` unless the caller asked for another (m20: a provider's API is called with POST). */
+  readonly method: string;
+  readonly body: Uint8Array | undefined;
 }
 
 export interface HopResponse {
@@ -88,6 +91,12 @@ export interface GuardedFetchOptions {
   readonly allowedContentTypes?: readonly string[];
   readonly headers?: Readonly<Record<string, string>>;
   readonly signal?: AbortSignal;
+  /** Default `GET`. A request with another method is never redirected: the answer to its first hop is the answer. */
+  readonly method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** The body of a POST or PUT. */
+  readonly body?: Uint8Array;
+  /** Keep the body of a refused (not 2xx) answer, up to a small cap: a provider says why it refused in it. Default: dropped. */
+  readonly keepErrorBody?: boolean;
 }
 
 export interface GuardedResponse {
@@ -98,7 +107,7 @@ export interface GuardedResponse {
   readonly url: string;
   /** The media type without parameters, lower case. */
   readonly contentType: string | undefined;
-  /** The whole body; empty when the status is not a success. */
+  /** The whole body; empty when the status is not a success (unless `keepErrorBody` was asked). */
   readonly bytes: Uint8Array;
 }
 
@@ -145,7 +154,7 @@ const nodeTransport: Transport = (hop) =>
         host,
         port: hop.url.port === '' ? undefined : Number(hop.url.port),
         path: `${hop.url.pathname}${hop.url.search}`,
-        method: 'GET',
+        method: hop.method,
         headers: hop.headers,
         lookup,
         agent: false,
@@ -164,7 +173,7 @@ const nodeTransport: Transport = (hop) =>
       },
     );
     outgoing.on('error', reject);
-    outgoing.end();
+    outgoing.end(hop.body === undefined ? undefined : Buffer.from(hop.body));
   });
 
 /** The promise, or a rejection the moment the signal aborts (a resolver or a transport may not look at it). */
@@ -262,6 +271,7 @@ export function createGuardedFetch(config: FetchGuardConfig = {}): GuardedFetch 
     // Why the signal fired decides what the caller is told.
     const why = (): FetchGuardCode => (options.signal?.aborted === true ? 'aborted' : 'timeout');
 
+    const method = options.method ?? 'GET';
     let url = parseUrl(input);
     let headers: Readonly<Record<string, string>> = options.headers ?? {};
     try {
@@ -270,13 +280,13 @@ export function createGuardedFetch(config: FetchGuardConfig = {}): GuardedFetch 
         const addresses = await checkedAddresses(url, signal, why);
         let response: HopResponse;
         try {
-          response = await until(transport({ url, addresses, headers, signal }), signal);
+          response = await until(transport({ url, addresses, headers, signal, method, body: options.body }), signal);
         } catch {
           throw new FetchGuardError(signal.aborted ? why() : 'network');
         }
 
         const location = response.headers['location'];
-        if (REDIRECT_STATUSES.has(response.status) && location !== undefined) {
+        if (method === 'GET' && REDIRECT_STATUSES.has(response.status) && location !== undefined) {
           response.close();
           if (hop >= MAX_REDIRECTS) throw new FetchGuardError('too_many_redirects');
           let next: URL;
@@ -294,8 +304,11 @@ export function createGuardedFetch(config: FetchGuardConfig = {}): GuardedFetch 
         const ok = response.status >= 200 && response.status < 300;
         const contentType = mediaType(response.headers['content-type']);
         if (!ok) {
-          response.close();
-          return { status: response.status, ok, url: url.href, contentType, bytes: new Uint8Array() };
+          if (options.keepErrorBody !== true) {
+            response.close();
+            return { status: response.status, ok, url: url.href, contentType, bytes: new Uint8Array() };
+          }
+          return { status: response.status, ok, url: url.href, contentType, bytes: await readCapped(response, Math.min(maxBytes, 64 * 1024), signal) };
         }
         if (options.allowedContentTypes !== undefined && (contentType === undefined || !options.allowedContentTypes.includes(contentType))) {
           response.close();

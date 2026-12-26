@@ -6,50 +6,22 @@
 // removed when the cart is read, with a message code for the shopper.
 import { createHash } from 'node:crypto';
 import { AppError } from '../../../kernel/errors.ts';
-import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
+import { cartKeyOf, chooseAddons, cleanNote, lineKeyOf } from '../domain/addons.ts';
+import { checkQuantity, hardCeilingOf, type QuantityRule } from '../domain/quantity.ts';
 import { isUuid } from '../domain/refs.ts';
-import { MAX_LINES, isValidQuantity } from '../domain/totals.ts';
+import { MAX_LINES, MAX_LINE_QUANTITY, isValidQuantity } from '../domain/totals.ts';
+import { viewOf, type CartView } from './cart-view.ts';
 import type { CheckoutContext } from './context.ts';
-import type { CheckoutTx, VariantFacts } from './ports.ts';
+import type { CartLineRow, CheckoutTx, VariantFacts } from './ports.ts';
+
+export { viewOf };
+export type { CartAddonView, CartLineView, CartNotice, CartView } from './cart-view.ts';
 
 /** Shoppers of stores in these states may fill a cart (the same ones the storefront serves). */
 const SERVED: ReadonlySet<string> = new Set(['active', 'pending_review']);
 const TOKEN = /^[A-Za-z0-9_-]{22}$/u;
-
-export interface CartLineView {
-  /** The key the theme's `cart.items` calls it: the variant, once per cart. */
-  readonly key: string;
-  readonly variantId: string;
-  readonly productId: string;
-  readonly productHandle: string;
-  readonly titleAr: string;
-  readonly titleEn: string;
-  readonly variantTitleAr: string;
-  readonly variantTitleEn: string;
-  readonly sku: string | null;
-  readonly imageSrc: string | null;
-  readonly unitPriceMinor: string;
-  readonly quantity: number;
-  readonly lineTotalMinor: string;
-}
-
-/** Why a line left the cart on its own, for the shopper to be told. */
-export interface CartNotice {
-  readonly code: 'checkout.cart_line_removed_unavailable' | 'checkout.cart_line_removed_sold_out' | 'checkout.cart_quantity_capped';
-  readonly variantId: string;
-  readonly titleAr: string;
-  readonly titleEn: string;
-  /** For a capped line: the most the shopper may order of it. */
-  readonly max?: number;
-}
-
-export interface CartView {
-  readonly currency: CurrencyCode;
-  readonly itemCount: number;
-  readonly lines: readonly CartLineView[];
-  readonly subtotalMinor: string;
-  readonly notices: readonly CartNotice[];
-}
+/** The largest quantity any line could hold (a count of grams); each product's own ceiling is checked after it is read. */
+const WEIGHT_CEILING = 1_000_000;
 
 export interface CartResult {
   /** The token for the cookie, when the cart exists; undefined for a shopper who has none yet. */
@@ -67,10 +39,13 @@ export interface CartRequest {
 export interface AddInput extends CartRequest {
   readonly variantId: string;
   readonly quantity: number;
+  /** The add-ons chosen, by option id, and the shopper's note (spec 18.5); the same variant with others is another line. */
+  readonly addonOptionIds?: readonly string[] | undefined;
+  readonly note?: string | undefined;
 }
 
 export interface ChangeInput extends CartRequest {
-  /** The line by its variant id, or by its 1-based position in `cart.items`. */
+  /** The line by its key in `cart.items` (the variant id for a plain line), or by its 1-based position. */
   readonly variantId?: string | undefined;
   readonly line?: number | undefined;
   /** 0 removes the line. */
@@ -92,67 +67,7 @@ async function storeOf(ctx: CheckoutContext, subdomain: string): Promise<string>
   return store.id;
 }
 
-function lineViewOf(facts: VariantFacts, quantity: number): CartLineView {
-  return {
-    key: facts.variantId,
-    variantId: facts.variantId,
-    productId: facts.productId,
-    productHandle: facts.productHandle,
-    titleAr: facts.titleAr,
-    titleEn: facts.titleEn,
-    variantTitleAr: facts.variantTitleAr,
-    variantTitleEn: facts.variantTitleEn,
-    sku: facts.sku,
-    imageSrc: facts.imageSrc,
-    unitPriceMinor: facts.priceMinor.toString(),
-    quantity,
-    lineTotalMinor: (facts.priceMinor * BigInt(quantity)).toString(),
-  };
-}
-
-async function currencyOf(tx: CheckoutTx): Promise<CurrencyCode> {
-  const currency = await tx.currency();
-  if (currency === undefined || !isCurrencyCode(currency)) throw new AppError('internal', 'checkout.store_currency_missing');
-  return currency;
-}
-
-/**
- * The cart as the shopper sees it. Lines that can no longer be bought are removed here, and said so. A line above what an order may
- * hold (the merchant's per-line cap, and the stock of a tracked variant) is brought down to it and said so: the page never shows a
- * total the order would refuse. A read (`keepAt`: when) keeps the new quantity; a change only shows it, so the notice is still there when the
- * browser, redirected after the change, reads the cart page.
- */
-export async function viewOf(tx: CheckoutTx, cartId: string | undefined, keepAt: Date | undefined): Promise<CartView> {
-  const currency = await currencyOf(tx);
-  const rows = cartId === undefined ? [] : await tx.lines(cartId);
-  const facts = new Map((await tx.variants(rows.map((r) => r.variantId))).map((f) => [f.variantId, f]));
-  const lines: CartLineView[] = [];
-  const notices: CartNotice[] = [];
-  const gone: string[] = [];
-  const cap = await tx.lineQuantityCap();
-  for (const row of rows) {
-    const f = facts.get(row.variantId);
-    if (f === undefined || !f.published) {
-      gone.push(row.variantId);
-      if (f !== undefined) notices.push({ code: 'checkout.cart_line_removed_unavailable', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
-    } else if (f.available === 0) {
-      gone.push(row.variantId);
-      notices.push({ code: 'checkout.cart_line_removed_sold_out', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn });
-    } else {
-      const most = f.available === null ? cap : Math.min(cap, f.available);
-      if (row.quantity > most) {
-        notices.push({ code: 'checkout.cart_quantity_capped', variantId: f.variantId, titleAr: f.titleAr, titleEn: f.titleEn, max: most });
-        if (keepAt !== undefined && cartId !== undefined) await tx.setLine({ cartId, variantId: f.variantId, quantity: most, at: keepAt });
-      }
-      lines.push(lineViewOf(f, Math.min(row.quantity, most)));
-    }
-  }
-  if (cartId !== undefined) await tx.removeLines(cartId, gone);
-  const subtotal = lines.reduce((sum, l) => sum + BigInt(l.lineTotalMinor), 0n);
-  return { currency, itemCount: lines.reduce((n, l) => n + l.quantity, 0), lines, subtotalMinor: subtotal.toString(), notices };
-}
-
-interface Found {
+export interface Found {
   readonly cartId: string | undefined;
   readonly token: string | undefined;
 }
@@ -164,7 +79,7 @@ async function findCart(tx: CheckoutTx, token: string | undefined): Promise<Foun
 }
 
 /** Runs one change of one cart in one transaction, then answers with the cart as it now is. */
-async function withCart(
+export async function withCart(
   ctx: CheckoutContext,
   request: CartRequest,
   change: (tx: CheckoutTx, found: Found, at: Date) => Promise<Found>,
@@ -186,34 +101,75 @@ function requireVariant(facts: readonly VariantFacts[]): VariantFacts {
   return found;
 }
 
+/** The most a cart line may ever hold of a product: past it the add is refused (the page's own cap is softer: it lowers the line and says so). */
+const hardOf = (rule: QuantityRule | undefined): number => (rule === undefined ? MAX_LINE_QUANTITY : hardCeilingOf(rule, MAX_LINE_QUANTITY));
+
+function sameLine(a: CartLineRow, variantId: string, lineKey: string): boolean {
+  return a.variantId === variantId && a.lineKey === lineKey;
+}
+
+/** The step and the least a quantity must keep to; the most is the cart's soft cap, which a read lowers to. */
+function checkShape(rule: QuantityRule, quantity: number): void {
+  checkQuantity({ ...rule, max: Number.MAX_SAFE_INTEGER }, quantity, Number.MAX_SAFE_INTEGER);
+}
+
 export async function addToCart(ctx: CheckoutContext, input: AddInput): Promise<CartResult> {
-  if (!isValidQuantity(input.quantity)) throw new AppError('invalid', 'checkout.quantity_invalid');
+  if (!isValidQuantity(input.quantity, WEIGHT_CEILING)) throw new AppError('invalid', 'checkout.quantity_invalid');
   return withCart(ctx, input, async (tx, found, at) => {
     const variant = requireVariant(isUuid(input.variantId) ? await tx.variants([input.variantId]) : []);
     if (!variant.published) throw new AppError('conflict', 'checkout.product_unavailable');
-    if (variant.available === 0) throw new AppError('conflict', 'checkout.sold_out');
+    if (variant.available === 0 && !variant.preorder) throw new AppError('conflict', 'checkout.sold_out');
+    const addons = chooseAddons(await tx.addonGroups([variant.productId]), input.addonOptionIds);
+    const note = cleanNote(input.note);
+    const addonOptionIds = addons.map((a) => a.optionId);
+    const lineKey = lineKeyOf(addonOptionIds, note);
+    checkShape(variant.rule, input.quantity);
     let { cartId, token } = found;
     if (cartId === undefined) {
+      if (input.quantity > hardOf(variant.rule)) throw new AppError('invalid', 'checkout.quantity_invalid');
       cartId = ctx.newId();
       token = Buffer.from(ctx.random(16)).toString('base64url');
       await tx.createCart({ id: cartId, tokenHash: hashToken(token), at });
     } else {
       const lines = await tx.lines(cartId);
-      if (lines.length >= MAX_LINES && !lines.some((l) => l.variantId === variant.variantId)) throw new AppError('invalid', 'checkout.too_many_lines');
+      const there = lines.find((l) => sameLine(l, variant.variantId, lineKey));
+      if (lines.length >= MAX_LINES && there === undefined) throw new AppError('invalid', 'checkout.too_many_lines');
+      if ((there?.quantity ?? 0) + input.quantity > hardOf(variant.rule)) throw new AppError('invalid', 'checkout.quantity_invalid');
     }
-    await tx.addToLine({ cartId, variantId: variant.variantId, quantity: input.quantity, at });
+    await tx.addToLine({ cartId, variantId: variant.variantId, lineKey, addonOptionIds: [...addonOptionIds].toSorted(), note, quantity: input.quantity, at });
     return { cartId, token };
   });
 }
 
 function checkedQuantity(quantity: number): number {
-  if (quantity !== 0 && !isValidQuantity(quantity)) throw new AppError('invalid', 'checkout.quantity_invalid');
+  if (quantity !== 0 && !isValidQuantity(quantity, WEIGHT_CEILING)) throw new AppError('invalid', 'checkout.quantity_invalid');
   return quantity;
 }
 
-async function setQuantity(tx: CheckoutTx, cartId: string, variantId: string, quantity: number, at: Date): Promise<void> {
-  if (quantity === 0) await tx.removeLines(cartId, [variantId]);
-  else await tx.setLine({ cartId, variantId, quantity, at });
+/** Sets one line to `quantity` (0 removes it), refusing what its product's limits and steps do not allow. */
+async function setQuantity(tx: CheckoutTx, cartId: string, line: CartLineRow, quantity: number, at: Date, facts: ReadonlyMap<string, VariantFacts>): Promise<void> {
+  const ref = { variantId: line.variantId, lineKey: line.lineKey };
+  if (quantity === 0) {
+    await tx.removeLines(cartId, [ref]);
+    return;
+  }
+  const rule = facts.get(line.variantId)?.rule;
+  if (rule !== undefined) checkShape(rule, quantity);
+  if (quantity > hardOf(rule)) throw new AppError('invalid', 'checkout.quantity_invalid');
+  await tx.setLine({ cartId, ...ref, quantity, at });
+}
+
+const factsOf = async (tx: CheckoutTx, lines: readonly CartLineRow[]): Promise<ReadonlyMap<string, VariantFacts>> =>
+  new Map((await tx.variants(lines.map((l) => l.variantId))).map((f) => [f.variantId, f]));
+
+/** The line the shopper named: by its key in `cart.items`, or the variant's only line, or by position. */
+function targetOf(lines: readonly CartLineRow[], input: ChangeInput): CartLineRow | undefined {
+  if (input.variantId !== undefined) {
+    const id = input.variantId.toLowerCase();
+    const mine = lines.filter((l) => l.variantId === id);
+    return lines.find((l) => cartKeyOf(l.variantId, l.lineKey) === id) ?? (mine.length === 1 ? mine[0] : undefined);
+  }
+  return input.line !== undefined && Number.isSafeInteger(input.line) && input.line >= 1 ? lines[input.line - 1] : undefined;
 }
 
 export async function changeCart(ctx: CheckoutContext, input: ChangeInput): Promise<CartResult> {
@@ -221,14 +177,9 @@ export async function changeCart(ctx: CheckoutContext, input: ChangeInput): Prom
   return withCart(ctx, input, async (tx, found, at) => {
     if (found.cartId === undefined) throw new AppError('not_found', 'checkout.line_not_found');
     const lines = await tx.lines(found.cartId);
-    const target =
-      input.variantId !== undefined
-        ? lines.find((l) => l.variantId === input.variantId?.toLowerCase())
-        : input.line !== undefined && Number.isSafeInteger(input.line) && input.line >= 1
-          ? lines[input.line - 1]
-          : undefined;
+    const target = targetOf(lines, input);
     if (target === undefined) throw new AppError('not_found', 'checkout.line_not_found');
-    await setQuantity(tx, found.cartId, target.variantId, quantity, at);
+    await setQuantity(tx, found.cartId, target, quantity, at, await factsOf(tx, [target]));
     return found;
   });
 }
@@ -240,7 +191,8 @@ export async function updateCart(ctx: CheckoutContext, input: UpdateInput): Prom
     // The form lists one quantity per line of the cart the shopper saw. Another count means the cart
     // changed since (another tab, a line that was removed): applying it by position would hit the wrong lines.
     if (found.cartId === undefined || lines.length !== updates.length) throw new AppError('conflict', 'checkout.cart_changed');
-    for (const [i, line] of lines.entries()) await setQuantity(tx, found.cartId, line.variantId, updates[i] ?? line.quantity, at);
+    const facts = await factsOf(tx, lines);
+    for (const [i, line] of lines.entries()) await setQuantity(tx, found.cartId, line, updates[i] ?? line.quantity, at, facts);
     return found;
   });
 }

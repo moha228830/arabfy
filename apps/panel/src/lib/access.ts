@@ -17,6 +17,8 @@ export function needOf(screen: Screen): Need {
     case 'invite':
     case 'home':
       return 'any';
+    case 'stock-history':
+      return 'read_inventory';
     case 'products':
     case 'product-new':
     case 'product':
@@ -39,10 +41,16 @@ export function needOf(screen: Screen): Need {
     case 'low-stock':
     case 'notifications':
       return 'read_orders';
+    // The people who bought and the carts they left behind: the customers' own scope (spec 18.6).
+    case 'customers':
+    case 'customer':
+    case 'abandoned':
+      return 'read_customers';
     case 'sales-settings':
     case 'discounts':
     case 'shipping':
     case 'payment':
+    case 'apps':
     case 'store-settings':
     case 'policies':
     case 'plan':

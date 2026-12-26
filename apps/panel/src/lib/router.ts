@@ -17,6 +17,7 @@ export type Route =
   | { readonly screen: 'products'; readonly storeId: string }
   | { readonly screen: 'product-new'; readonly storeId: string }
   | { readonly screen: 'product'; readonly storeId: string; readonly productId: string }
+  | { readonly screen: 'stock-history'; readonly storeId: string; readonly productId: string; readonly variantId: string }
   | { readonly screen: 'collections'; readonly storeId: string }
   | { readonly screen: 'content'; readonly storeId: string }
   | { readonly screen: 'type-new'; readonly storeId: string }
@@ -31,9 +32,13 @@ export type Route =
   | { readonly screen: 'order'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'order-sheet'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'sales-settings'; readonly storeId: string }
+  | { readonly screen: 'customers'; readonly storeId: string }
+  | { readonly screen: 'customer'; readonly storeId: string; readonly customerId: string }
+  | { readonly screen: 'abandoned'; readonly storeId: string }
   | { readonly screen: 'discounts'; readonly storeId: string }
   | { readonly screen: 'shipping'; readonly storeId: string }
   | { readonly screen: 'payment'; readonly storeId: string }
+  | { readonly screen: 'apps'; readonly storeId: string }
   | { readonly screen: 'store-settings'; readonly storeId: string }
   | { readonly screen: 'low-stock'; readonly storeId: string }
   | { readonly screen: 'plan'; readonly storeId: string }
@@ -58,12 +63,17 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === undefined) return first === undefined ? { screen: 'home', storeId } : NOT_FOUND;
   if (area === 'products') {
     if (first === undefined) return { screen: 'products', storeId };
-    if (second !== undefined) return NOT_FOUND;
+    if (second !== undefined) return second === 'stock' && third !== undefined && ID.test(first) && ID.test(third) ? { screen: 'stock-history', storeId, productId: first, variantId: third } : NOT_FOUND;
     if (first === 'new') return { screen: 'product-new', storeId };
     return ID.test(first) ? { screen: 'product', storeId, productId: first } : NOT_FOUND;
   }
   if (area === 'content') return inContent(storeId, first, second, third);
   if (area === 'orders') return inOrders(storeId, first, second, third, query);
+  if (area === 'customers') {
+    if (second !== undefined || third !== undefined) return NOT_FOUND;
+    if (first === undefined) return { screen: 'customers', storeId };
+    return ID.test(first) ? { screen: 'customer', storeId, customerId: first } : NOT_FOUND;
+  }
   if (first !== undefined) return NOT_FOUND;
   if (area === 'collections') return { screen: 'collections', storeId };
   if (area === 'submissions') return { screen: 'submissions', storeId };
@@ -72,7 +82,8 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'general') return { screen: 'store-settings', storeId };
   if (area === 'low-stock') return { screen: 'low-stock', storeId };
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
-  if (area === 'discounts' || area === 'shipping' || area === 'payment') return { screen: area, storeId };
+  if (area === 'discounts' || area === 'shipping' || area === 'payment' || area === 'apps') return { screen: area, storeId };
+  if (area === 'abandoned') return { screen: 'abandoned', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
   if (area === 'customize') {
     const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
@@ -133,6 +144,8 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/products/new`;
     case 'product':
       return `#/stores/${route.storeId}/products/${route.productId}`;
+    case 'stock-history':
+      return `#/stores/${route.storeId}/products/${route.productId}/stock/${route.variantId}`;
     case 'collections':
       return `#/stores/${route.storeId}/collections`;
     case 'content':
@@ -159,6 +172,12 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/orders/${route.orderId}`;
     case 'order-sheet':
       return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
+    case 'customers':
+      return `#/stores/${route.storeId}/customers`;
+    case 'customer':
+      return `#/stores/${route.storeId}/customers/${route.customerId}`;
+    case 'abandoned':
+      return `#/stores/${route.storeId}/abandoned`;
     case 'sales-settings':
       return `#/stores/${route.storeId}/settings`;
     case 'store-settings':
@@ -171,6 +190,7 @@ export function hashOf(route: Route): string {
     case 'discounts':
     case 'shipping':
     case 'payment':
+    case 'apps':
     case 'admin-access':
     case 'customize':
       return `#/stores/${route.storeId}/${route.screen}`;

@@ -10,7 +10,7 @@ type CollectionMethods = Pick<
   'collections' | 'collection' | 'insertCollection' | 'updateCollection' | 'countProducts' | 'setCollectionProducts' | 'search'
 >;
 
-const COLLECTION = sql`c.id, c.handle, c.status, c.title_ar, c.title_en, c.description_ar, c.description_en, c.created_by_job,
+const COLLECTION = sql`c.id, c.handle, c.status, c.title_ar, c.title_en, c.description_ar, c.description_en, c.created_by_job, c.parent_id, c.kind, c.conditions,
   ARRAY(SELECT cp.product_id FROM catalog_collection_products cp
          WHERE cp.store_id = c.store_id AND cp.collection_id = c.id ORDER BY cp.position, cp.product_id) AS product_ids`;
 
@@ -38,8 +38,9 @@ export function collectionMethods(tx: Tx, storeId: string): CollectionMethods {
 
     async insertCollection(c) {
       await sql`
-        INSERT INTO catalog_collections (store_id, id, handle, status, title_ar, title_en, description_ar, description_en, created_by_job)
-        VALUES (${storeId}, ${c.id}, ${c.handle}, ${c.status}, ${c.titleAr}, ${c.titleEn}, ${c.descriptionAr}, ${c.descriptionEn}, ${c.createdByJob ?? null}::uuid)`.execute(tx);
+        INSERT INTO catalog_collections (store_id, id, handle, status, title_ar, title_en, description_ar, description_en, created_by_job, parent_id, kind, conditions)
+        VALUES (${storeId}, ${c.id}, ${c.handle}, ${c.status}, ${c.titleAr}, ${c.titleEn}, ${c.descriptionAr}, ${c.descriptionEn}, ${c.createdByJob ?? null}::uuid,
+                ${c.parentId ?? null}::uuid, ${c.kind ?? 'manual'}, ${JSON.stringify(c.conditions ?? {})}::jsonb)`.execute(tx);
     },
 
     async updateCollection(id, patch: CollectionPatch) {
@@ -50,6 +51,9 @@ export function collectionMethods(tx: Tx, storeId: string): CollectionMethods {
         ...(patch.titleEn === undefined ? [] : [sql`title_en = ${patch.titleEn}`]),
         ...(patch.descriptionAr === undefined ? [] : [sql`description_ar = ${patch.descriptionAr}`]),
         ...(patch.descriptionEn === undefined ? [] : [sql`description_en = ${patch.descriptionEn}`]),
+        ...(patch.parentId === undefined ? [] : [sql`parent_id = ${patch.parentId}::uuid`]),
+        ...(patch.kind === undefined ? [] : [sql`kind = ${patch.kind}`]),
+        ...(patch.conditions === undefined ? [] : [sql`conditions = ${JSON.stringify(patch.conditions ?? {})}::jsonb`]),
       ];
       if (set.length === 0) return;
       await sql`UPDATE catalog_collections SET ${sql.join(set)} WHERE store_id = ${storeId} AND id = ${id}`.execute(tx);

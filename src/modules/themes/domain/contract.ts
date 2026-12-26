@@ -8,6 +8,14 @@
 
 export const CONTRACT_VERSION = 1;
 
+/**
+ * The additions inside version 1 (§11.2), counted. 1 = the catalog of spec 18.5: a product's brand, tags, add-on groups, custom fields
+ * (`attributes`), pre-order, weight unit and quantity limits; a variant's own picture, barcode and weight; a collection's parent,
+ * children and filters (`filter.<key>` in the query); a cart line's key, note, add-ons and limits; the `addons[]` and `note` fields of
+ * the `cart_add` form. A theme written before it keeps working: it reads none of these.
+ */
+export const CONTRACT_MINOR = 1;
+
 /** Top-level folders and the extensions allowed in each (§11.1). SVG is banned. */
 export const THEME_FOLDERS: Readonly<Record<string, readonly string[]>> = {
   layout: ['.liquid'],
@@ -86,7 +94,7 @@ export const APP_BLOCK_TYPE = '@app';
 export const RESERVED_BLOCK_TYPES = [APP_BLOCK_TYPE] as const;
 
 /** `{% form '<type>' %}` types the engine implements (§11.3). */
-export const FORM_TYPES = ['cart_add', 'cart_update', 'checkout', 'contact', 'newsletter'] as const;
+export const FORM_TYPES = ['cart_add', 'cart_update', 'cart_contact', 'checkout', 'contact', 'newsletter'] as const;
 export type FormType = (typeof FORM_TYPES)[number];
 
 /** Global objects a template can read (§11.3). Nothing else is in scope. */

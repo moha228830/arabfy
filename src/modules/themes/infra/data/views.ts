@@ -10,6 +10,10 @@ export interface DataViews {
   readonly collections: string;
   readonly entries: string;
   readonly pages: string;
+  readonly addonGroups: string;
+  readonly addonOptions: string;
+  readonly fieldDefs: string;
+  readonly fieldValues: string;
   /** The `suggested` column of a view's rows: the real one in preview, a constant false where the view has none. */
   suggested(alias: string): string;
 }
@@ -22,6 +26,10 @@ export const PUBLISHED_VIEWS: DataViews = {
   collections: 'pub_catalog_collections',
   entries: 'pub_content_entries',
   pages: 'pub_content_pages',
+  addonGroups: 'pub_catalog_addon_groups',
+  addonOptions: 'pub_catalog_addon_options',
+  fieldDefs: 'pub_catalog_field_defs',
+  fieldValues: 'pub_catalog_field_values',
   suggested: () => 'false AS suggested',
 };
 
@@ -33,6 +41,10 @@ export const PREVIEW_VIEWS: DataViews = {
   collections: 'prev_catalog_collections',
   entries: 'prev_content_entries',
   pages: 'prev_content_pages',
+  addonGroups: 'prev_catalog_addon_groups',
+  addonOptions: 'prev_catalog_addon_options',
+  fieldDefs: 'prev_catalog_field_defs',
+  fieldValues: 'prev_catalog_field_values',
   suggested: (alias) => `${alias}.suggested`,
 };
 

@@ -60,7 +60,20 @@
     "add_selected": "Add",
     "view_details": "View details",
     "close_options": "Close options",
-    "suggested_title": "You may also like"
+    "suggested_title": "You may also like",
+    "addon_required": "Required",
+    "addon_optional": "Optional",
+    "addon_choose_up_to": "Choose up to {{ max }}",
+    "addon_pick": "Choose one",
+    "addon_none": "None",
+    "note": "Note for the seller",
+    "note_placeholder": "For example: no onions",
+    "preorder_notice": "Pre-order: this item ships once it arrives.",
+    "preorder_expected": "Expected {{ date }}.",
+    "preorder_cta": "Pre-order",
+    "preorder_badge": "Pre-order",
+    "specs": "Details",
+    "tags": "Tags"
   },
   "collection": {
     "products_count": "products",
@@ -91,7 +104,14 @@
     "items_count": "{{ count }} in your cart",
     "added": "Added to your cart",
     "line_total": "Line total",
-    "also_like": "You may also like"
+    "also_like": "You may also like",
+    "note": "Note",
+    "preorder": "Pre-order.",
+    "notice_addons_changed": "The add-ons of “{{ title }}” changed, so it was removed from your cart. Add it again.",
+    "contact_title": "We can remind you",
+    "contact_phone": "Mobile number",
+    "contact_hint": "We use this number only to remind you of your cart if you do not finish the order.",
+    "contact_save": "Save number"
   },
   "search": {
     "title": "Search",

@@ -16,10 +16,15 @@
       {%- endif -%}
     </a>
     <span class="card__badges">
-      {%- unless product.available -%}<span class="badge">{{ 'product.sold_out' | t }}</span>
-      {%- elsif sale_percent > 0 -%}<span class="badge badge--sale">{{ 'product.sale_percent' | t: percent: sale_percent }}</span>{%- endunless -%}
+      {%- if product.preorder -%}<span class="badge">{{ 'product.preorder_badge' | t }}</span>
+      {%- elsif product.available == false -%}<span class="badge">{{ 'product.sold_out' | t }}</span>
+      {%- elsif sale_percent > 0 -%}<span class="badge badge--sale">{{ 'product.sale_percent' | t: percent: sale_percent }}</span>{%- endif -%}
     </span>
-    {%- if product.available -%}
+    {%- assign quick = true -%}
+    {%- if product.has_addons or product.sold_by_weight or product.min_quantity > 1 -%}{%- assign quick = false -%}{%- endif -%}
+    {%- if product.available and quick == false -%}
+      <a class="card__quick" href="{{ card_url }}" aria-label="{{ 'product.view_options' | t }}: {{ product.title }}">{% render 'icon', name: 'plus' %}</a>
+    {%- elsif product.available -%}
       {%- if product.variants.size == 1 -%}
         {% form 'cart_add', product %}
           <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
@@ -46,6 +51,7 @@
     {%- endif -%}
   </div>
   <div class="card__body">
+    {%- if product.brand != blank -%}<p class="card__brand">{{ product.brand }}</p>{%- endif -%}
     <p class="card__title"><a href="{{ card_url }}">{{ product.title }}</a></p>
     {%- if product.price_min != product.price_max -%}
       {% render 'price', price: product.price_min, compare: false, from: true %}

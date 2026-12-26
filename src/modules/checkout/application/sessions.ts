@@ -107,7 +107,13 @@ export async function startCheckout(ctx: SessionsContext, input: { readonly subd
       cartId: cart.id,
       tokenHash: hashToken(token),
       formKey: randomToken(ctx),
-      lines: view.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+      lines: view.lines.map((l) => ({
+        variantId: l.variantId,
+        quantity: l.quantity,
+        ...(l.addonOptionIds.length === 0 ? {} : { addonOptionIds: l.addonOptionIds }),
+        ...(l.note === '' ? {} : { note: l.note }),
+        ceiling: l.maxQuantity,
+      })),
       at,
       expiresAt: new Date(at.getTime() + SESSION_HOURS * HOUR_MS),
     });
@@ -183,7 +189,7 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
       if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
       if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
       // What the shopper saw is what they pay: the same quote, now. A method the store does not offer for this total is refused; a total they saw that is not this one stops the order.
-      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon }, now);
+      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon, phone: form.phone }, now);
       if (!quote.methods.includes(method)) throw new AppError('invalid', showsInstructions(method) ? 'pages.manual_unavailable' : 'pages.method_unavailable');
       if (form.seenTotal !== '' && quote.couponError === undefined && quote.zoneId === form.zoneId.toLowerCase() && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {
         throw new AppError('conflict', 'pages.total_changed');
@@ -202,7 +208,11 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     });
     if (!used) {
       await tx.consumeSession(session.id, key, now);
-      if (session.cartId !== null) await tx.clearCart(session.cartId);
+      if (session.cartId !== null) {
+        await tx.clearCart(session.cartId);
+        // An order made of a cart that was brought back from a recovery link is counted for the link (spec 18.6).
+        await tx.markRecoveredOrder(session.cartId, order.orderId);
+      }
     }
     return { subdomain, order };
   });

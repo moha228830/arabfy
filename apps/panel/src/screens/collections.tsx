@@ -2,6 +2,9 @@
 // opens its text, its status and the products in it.
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Collection, ProductSummary } from '../api/schemas.ts';
+import type { FieldDef } from '../api/catalog-schemas.ts';
+import { digitsOf } from '../lib/money.ts';
+import { draftOfRule, ruleOf, type RuleDraft } from '../lib/catalog-forms.ts';
 import { pick } from '../lib/i18n.ts';
 import { loadProducts } from '../lib/products.ts';
 import { CheckField, SelectField, TextField } from '../ui/fields.tsx';
@@ -9,6 +12,8 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { Empty, ErrorNotice, Loaded, PageHead, StatusPill } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
+import { CollectionFields } from './collection-fields.tsx';
+import { NEW_RULE, SmartRules } from './collection-smart.tsx';
 
 export function CollectionsScreen(): ReactElement {
   const { api, tr } = usePanel();
@@ -24,7 +29,7 @@ export function CollectionsScreen(): ReactElement {
           <>
             {collections.length === 0 ? <Empty title={tr('collections.empty')} hint={tr('collections.empty.hint')} /> : <CollectionList collections={collections} chosen={chosen} onChoose={setChosen} />}
             {collections.map((collection) =>
-              collection.id === chosen ? <CollectionEditor key={collection.id} collection={collection} onSaved={list.reload} /> : null,
+              collection.id === chosen ? <CollectionEditor key={collection.id} collection={collection} all={collections} onSaved={list.reload} /> : null,
             )}
           </>
         )}
@@ -75,6 +80,12 @@ function NewCollection({ onCreated }: { readonly onCreated: (collection: Collect
   );
 }
 
+/** The name of a collection by its id, in the language of the screen. */
+function nameOf(collections: readonly Collection[], id: string, lang: 'ar' | 'en'): string {
+  const found = collections.find((c) => c.id === id);
+  return found === undefined ? '' : pick(lang, found.titleAr, found.titleEn);
+}
+
 function CollectionList({ collections, chosen, onChoose }: { readonly collections: readonly Collection[]; readonly chosen: string | undefined; readonly onChoose: (id: string) => void }): ReactElement {
   const { lang, tr } = usePanel();
   return (
@@ -87,6 +98,7 @@ function CollectionList({ collections, chosen, onChoose }: { readonly collection
                 <button type="button" className="link" aria-pressed={collection.id === chosen} onClick={() => onChoose(collection.id)}>
                   {pick(lang, collection.titleAr, collection.titleEn)}
                 </button>
+                {collection.parentId === null ? null : <small className="hint"> {tr('tree.child', { parent: nameOf(collections, collection.parentId, lang) })}</small>}
               </td>
               <td>
                 <StatusPill status={collection.status} />
@@ -100,9 +112,26 @@ function CollectionList({ collections, chosen, onChoose }: { readonly collection
   );
 }
 
-function CollectionEditor({ collection, onSaved }: { readonly collection: Collection; readonly onSaved: () => void }): ReactElement {
+/** Collections that may be this one's parent: not itself and not one of its own branches (the server holds the same line). */
+function parentOptions(all: readonly Collection[], self: Collection): readonly Collection[] {
+  const below = new Set<string>([self.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of all) if (c.parentId !== null && below.has(c.parentId) && !below.has(c.id)) { below.add(c.id); grew = true; }
+  }
+  return all.filter((c) => !below.has(c.id));
+}
+
+function CollectionEditor({ collection, all, onSaved }: { readonly collection: Collection; readonly all: readonly Collection[]; readonly onSaved: () => void }): ReactElement {
   const { api, lang, tr, notify } = usePanel();
   const store = useStore();
+  const digits = digitsOf(store.currency);
+  const defs = useLoad<readonly FieldDef[]>(() => api.fields.defs(store.id), store.id);
+  const [parent, setParent] = useState(collection.parentId ?? '');
+  const [kind, setKind] = useState<'manual' | 'smart'>(collection.kind);
+  const [match, setMatch] = useState<'all' | 'any'>(collection.conditions?.match ?? 'all');
+  const [rules, setRules] = useState<readonly RuleDraft[]>(() => (collection.conditions?.rules ?? []).map((r) => draftOfRule(r, digits)));
+  const [ruleBad, setRuleBad] = useState(false);
   const [ar, setAr] = useState(collection.titleAr);
   const [en, setEn] = useState(collection.titleEn);
   const [status, setStatus] = useState<string>(collection.status);
@@ -113,7 +142,12 @@ function CollectionEditor({ collection, onSaved }: { readonly collection: Collec
 
   async function saveDetails(event: FormEvent): Promise<void> {
     event.preventDefault();
-    const saved = await details.run(() => api.collections.update(store.id, collection.id, { titleAr: ar, titleEn: en, status }));
+    const allDefs = defs.load.state === 'ready' ? defs.load.data : [];
+    const typeOf = (id: string): string | undefined => allDefs.find((d) => d.id === id)?.type;
+    const made = rules.map((r) => ruleOf(r, digits, typeOf));
+    const complete = made.flatMap((r) => (r === undefined ? [] : [r]));
+    if (kind === 'smart' && (complete.length === 0 || complete.length !== made.length)) { setRuleBad(true); return; }
+    const saved = await details.run(() => api.collections.update(store.id, collection.id, { titleAr: ar, titleEn: en, status, parentId: parent === '' ? null : parent, kind, ...(kind === 'smart' ? { conditions: { match, rules: complete } } : {}) }));
     if (saved === undefined) return;
     notify(tr('collections.saved'));
     onSaved();
@@ -147,27 +181,50 @@ function CollectionEditor({ collection, onSaved }: { readonly collection: Collec
           <option value="active">{tr('status.active')}</option>
           <option value="archived">{tr('status.archived')}</option>
         </SelectField>
+        <SelectField label={tr('tree.parent')} value={parent} onChange={setParent}>
+          <option value="">{tr('tree.parent.none')}</option>
+          {parentOptions(all, collection).map((c) => (
+            <option key={c.id} value={c.id}>
+              {pick(lang, c.titleAr, c.titleEn)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label={tr('tree.kind')} value={kind} onChange={(value) => { setKind(value === 'smart' ? 'smart' : 'manual'); if (value === 'smart' && rules.length === 0) setRules([NEW_RULE]); }}>
+          <option value="manual">{tr('tree.kind.manual')}</option>
+          <option value="smart">{tr('tree.kind.smart')}</option>
+        </SelectField>
+        {kind === 'smart' ? (
+          <>
+            <SmartRules match={match} rules={rules} defs={defs.load.state === 'ready' ? defs.load.data : []} currency={store.currency} onMatch={setMatch} onRules={(next) => { setRuleBad(false); setRules(next); }} />
+            {ruleBad ? <p className="notice error" role="alert">{tr('smart.invalid')}</p> : null}
+          </>
+        ) : null}
         <ErrorNotice error={details.error} />
         <button type="submit" className="primary" disabled={details.busy}>
           {tr('collections.save')}
         </button>
       </form>
+      {kind === 'smart' ? null : (
       <fieldset className="field-set">
         <legend>{tr('collections.products')}</legend>
         <Loaded loader={products}>
-          {(all) =>
-            all.length === 0 ? (
+          {(everyone) =>
+            everyone.length === 0 ? (
               <p className="hint">{tr('collections.products.none')}</p>
             ) : (
-              all.map((product) => <CheckField key={product.id} label={pick(lang, product.titleAr, product.titleEn)} checked={picked.has(product.id)} onChange={(on) => toggle(product.id, on)} />)
+              everyone.map((product) => <CheckField key={product.id} label={pick(lang, product.titleAr, product.titleEn)} checked={picked.has(product.id)} onChange={(on) => toggle(product.id, on)} />)
             )
           }
         </Loaded>
       </fieldset>
+      )}
       <ErrorNotice error={members.error} />
-      <button type="button" className="primary" disabled={members.busy} onClick={() => void saveMembers()}>
-        {tr('collections.products.save')}
-      </button>
+      {kind === 'smart' ? null : (
+        <button type="button" className="primary" disabled={members.busy} onClick={() => void saveMembers()}>
+          {tr('collections.products.save')}
+        </button>
+      )}
+      <Loaded loader={defs}>{(list) => <CollectionFields collectionId={collection.id} defs={list} onChanged={defs.reload} />}</Loaded>
     </section>
   );
 }
