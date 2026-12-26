@@ -64,6 +64,8 @@ export const M23 = {
   'customer.phone': { ar: 'الجوال', en: 'Phone' },
   'customer.email': { ar: 'البريد', en: 'E-mail' },
   'customer.language': { ar: 'اللغة', en: 'Language' },
+  'customer.lang.ar': { ar: 'العربية', en: 'Arabic' },
+  'customer.lang.en': { ar: 'الإنجليزية', en: 'English' },
   'customer.since': { ar: 'عميل منذ', en: 'Customer since' },
   'customer.orders': { ar: 'عدد الطلبات', en: 'Orders' },
   'customer.spent': { ar: 'إجمالي المشتريات', en: 'Total spent' },

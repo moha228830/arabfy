@@ -41,7 +41,7 @@ function Body({ customer, onChanged }: { readonly customer: CustomerDetail; read
         <dl className="facts">
           <Fact label={tr('customer.phone')} ltr>{customer.erased ? '' : customer.phone}</Fact>
           <Fact label={tr('customer.email')} ltr>{customer.email}</Fact>
-          <Fact label={tr('customer.language')}>{customer.language}</Fact>
+          <Fact label={tr('customer.language')}>{named(lang, 'customer.lang.', customer.language)}</Fact>
           <Fact label={tr('customer.since')}>{dayText(lang, customer.createdAt)}</Fact>
           <Fact label={tr('customer.orders')}>{String(customer.ordersCount)}</Fact>
           <Fact label={tr('customer.spent')}>{formatMinor(customer.spentMinor, store.currency, lang)}</Fact>

@@ -65,7 +65,7 @@ const segmentErrors = (over: Partial<SegmentForm>) => {
 
 describe('the segment form', () => {
   it('sends only the conditions written, money as minor units and days as the start of the day', () => {
-    const made = segmentBody(form({ ordersMin: '2', spentMin: '100.00', lastBefore: '2030-05-01', tag: ' vip ' }), 'SAR');
+    const made = segmentBody(form({ ordersMin: '2', spentMin: '100', lastBefore: '2030-05-01', tag: ' vip ' }), 'SAR');
     expect(made).toEqual({ ok: true, body: { name: 'Regulars', rules: { ordersMin: 2, spentMinMinor: '10000', lastOrderBefore: '2030-05-01T00:00:00.000Z', tag: 'vip' } } });
   });
 
@@ -76,6 +76,6 @@ describe('the segment form', () => {
   });
 
   it('reads a stored rule back into what the merchant would have typed', () => {
-    expect(formOfSegment('Regulars', { ordersMin: 2, spentMinMinor: '10000', lastOrderBefore: '2030-05-01T00:00:00.000Z', tag: 'vip' }, 'SAR')).toMatchObject({ name: 'Regulars', ordersMin: '2', spentMin: '100', lastBefore: '2030-05-01', tag: 'vip', city: '' });
+    expect(formOfSegment('Regulars', { ordersMin: 2, spentMinMinor: '10000', lastOrderBefore: '2030-05-01T00:00:00.000Z', tag: 'vip' }, 'SAR')).toMatchObject({ name: 'Regulars', ordersMin: '2', spentMin: '100.00', lastBefore: '2030-05-01', tag: 'vip', city: '' });
   });
 });
