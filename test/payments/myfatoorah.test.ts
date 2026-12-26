@@ -213,6 +213,29 @@ describe('PAY-20: MyFatoorah — notifications', () => {
     expect(await provider.parseNotification(stub.paymentWebhook(start.providerRef, real))).toMatchObject({ kind: 'captured' });
   });
 
+  it('does not believe a signed claim of payment for an invoice that has attempts but no successful one, nor one naming a payment that is not the paid one', async () => {
+    const { stub, provider, start } = await started();
+    const declined = stub.decline(start.providerRef);
+    // The invoice exists with a declined attempt and is still open: a claim that it was paid is not borne out.
+    await expect(provider.parseNotification(stub.paymentWebhook(start.providerRef, { ...declined, status: 'SUCCESS' }, { invoiceStatus: 'PAID' }))).rejects.toThrow();
+    const paid = stub.pay(start.providerRef);
+    // Paid now, but the claim names another payment id than the one that succeeded.
+    await expect(provider.parseNotification(stub.paymentWebhook(start.providerRef, { ...paid, paymentId: '0707999999999999999' }))).rejects.toThrow();
+    expect(await provider.parseNotification(stub.paymentWebhook(start.providerRef, paid))).toMatchObject({ kind: 'captured', amountMinor: 12_345n });
+  });
+
+  it('ignores a notification about an invoice that is not an order of ours: no external identifier, in a payment or a refund', async () => {
+    const { stub, provider, start } = await started();
+    const transaction = stub.pay(start.providerRef);
+    await provider.refund(refundOf(start.providerRef, 1_000n));
+    const refundId = stub.invoices.get(start.providerRef)?.refunds[0]?.id ?? 0;
+    const invoice = stub.invoices.get(start.providerRef);
+    if (invoice === undefined) throw new Error('no invoice');
+    invoice.externalIdentifier = '';
+    expect(await provider.parseNotification(stub.paymentWebhook(start.providerRef, transaction))).toBeUndefined();
+    expect(await provider.parseNotification(stub.refundWebhook(start.providerRef, refundId))).toBeUndefined();
+  });
+
   it('reads the same notification twice as the same event, so the entry records it once', async () => {
     const { stub, provider, start } = await started();
     const note = stub.paymentWebhook(start.providerRef, stub.pay(start.providerRef));
@@ -308,13 +331,25 @@ describe('PAY-21: MyFatoorah — refunds and status', () => {
     const { stub, provider, start } = await started();
     expect(await provider.refund(refundOf(start.providerRef, 100n))).toMatchObject({ kind: 'refused' });
     stub.pay(start.providerRef);
-    expect(await provider.refund(refundOf(start.providerRef, 12_346n))).toMatchObject({ kind: 'refused' });
+    expect(await provider.refund(refundOf(start.providerRef, 12_346n))).toMatchObject({ kind: 'refused', reason: 'more than was captured' });
     expect(await provider.refund(refundOf(start.providerRef, 100n, 0n, 'SAR'))).toMatchObject({ kind: 'refused', reason: 'currency' });
     expect(await provider.refund(refundOf(start.providerRef, 100n, 0n, 'BHD'))).toMatchObject({ kind: 'refused', reason: 'currency' });
     expect(await provider.refund(refundOf(start.providerRef, 0n))).toMatchObject({ kind: 'refused' });
     expect(await provider.refund(refundOf('12; DROP', 100n))).toMatchObject({ kind: 'refused' });
     expect(await provider.refund(refundOf('99999999', 100n))).toMatchObject({ kind: 'refused' });
     expect(stub.refundCalls()).toBe(0);
+    // The refusals are ours: not one of them reached MyFatoorah as a refund request.
+    expect(stub.requests.filter((r) => r.path === '/v2/MakeRefund')).toEqual([]);
+  });
+
+  it('refuses, and does not throw, when MyFatoorah itself refuses the refund (the test environment answers 400 "Insufficient balance for vendor")', async () => {
+    const { stub, provider, start } = await started();
+    stub.pay(start.providerRef);
+    stub.emptyRefundBalance();
+    expect(await provider.refund(refundOf(start.providerRef, 1_000n))).toEqual({ kind: 'refused', reason: 'refused' });
+    expect(stub.refundCalls()).toBe(0);
+    // Nothing was given back, so the payment still stands as paid.
+    expect(await provider.status(STORE, start.providerRef)).toBe('captured');
   });
 
   it('throws, so it is tried again, when MyFatoorah is down for a refund, and carries no key in it', async () => {

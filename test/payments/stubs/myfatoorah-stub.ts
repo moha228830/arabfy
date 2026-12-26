@@ -52,6 +52,8 @@ export interface MyFatoorahStub extends StubServer {
   otherWebhook(): IncomingNotification;
   /** How many refunds the server executed. */
   refundCalls(): number;
+  /** From now on the vendor has no refund balance: what the test environment answers when a demo account was never settled. */
+  emptyRefundBalance(): void;
 }
 
 export interface WebhookOptions {
@@ -92,6 +94,7 @@ const decimal = (amount: number, currency: string): string => amount.toFixed(DIG
 export function myfatoorahStub(token = 'SK_KWT_test0123456789abcdefghijklmnopqrstuvwxyzABCDEF', webhookSecret = 'mf-webhook-secret-0123456789', baseCurrency = 'KWD', now: () => Date = () => new Date('2030-01-01T00:00:00.000Z')): MyFatoorahStub {
   const invoices = new Map<string, StubInvoice>();
   let refunds = 0;
+  let balanceEmpty = false;
   let nextInvoice = 7000100;
   let nextTransaction = 166000;
   let nextRefund = 246000;
@@ -169,7 +172,8 @@ export function myfatoorahStub(token = 'SK_KWT_test0123456789abcdefghijklmnopqrs
     if (request.method === 'POST' && request.path === '/v2/GetRefundStatus') {
       const invoice = body['KeyType'] === 'InvoiceId' ? invoices.get(String(body['Key'])) : undefined;
       if (invoice === undefined) return failure(400, 'Invalid data', [{ Name: 'Key', Error: 'Invalid Key' }]);
-      if (invoice.refunds.length === 0) return failure(400, 'No refund found for this invoice');
+      // What the test environment answers for an invoice nobody refunded (seen on 2026-12-26): 400, `No data match the provided values`.
+      if (invoice.refunds.length === 0) return failure(400, 'No data match the provided values');
       return success('', {
         RefundStatusResult: invoice.refunds.map((r) => ({ RefundId: r.id, RefundStatus: r.status, InvoiceId: Number(invoice.id), Amount: Number(r.amount), RefundAmount: Number(r.amount), RefundReference: r.reference, ExternalIdentifier: r.externalIdentifier, RRN: null, BaseCurrency: baseCurrency })),
       });
@@ -178,6 +182,7 @@ export function myfatoorahStub(token = 'SK_KWT_test0123456789abcdefghijklmnopqrs
     if (request.method === 'POST' && request.path === '/v2/MakeRefund') {
       const invoice = body['KeyType'] === 'InvoiceId' ? invoices.get(String(body['Key'])) : undefined;
       if (invoice === undefined || paidTransaction(invoice) === undefined) return failure(400, 'Invalid data', [{ Name: 'Key', Error: 'The invoice is not paid.' }]);
+      if (balanceEmpty) return failure(400, 'Invalid data', [{ Name: 'Amount', Error: 'Insufficient balance for vendor' }]);
       const amount = body['Amount'];
       if (!fits(amount, baseCurrency)) return failure(400, 'Invalid data', [{ Name: 'Amount', Error: 'The amount is not valid for the currency.' }]);
       if (refundedSum(invoice) + amount > Number(invoice.amount) + 1e-9) return failure(400, 'Invalid data', [{ Name: 'Amount', Error: 'The refund amount exceeds the remaining amount.' }]);
@@ -222,6 +227,9 @@ export function myfatoorahStub(token = 'SK_KWT_test0123456789abcdefghijklmnopqrs
     pay: (invoiceId) => settle(invoiceId, 'SUCCESS'),
     decline: (invoiceId) => settle(invoiceId, 'FAILED'),
     refundCalls: () => refunds,
+    emptyRefundBalance: () => {
+      balanceEmpty = true;
+    },
     paymentWebhook(invoiceId, transaction, options = {}) {
       const invoice = invoices.get(invoiceId);
       if (invoice === undefined) throw new Error('no such invoice');
