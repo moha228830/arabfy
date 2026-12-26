@@ -2,7 +2,8 @@
 -- Runs as arabfy_migrator. Redefines two guards of 0065 from their only definition, and changes nothing for an order without tax:
 --
 --   order_refunds_guard       the shipping refunded is at most the delivery fee, plus its tax when prices were exclusive
---   order_refund_lines_guard  a line is refunded at its unit price times the quantity; for a taxed order, at its net paid amount share:
+--   order_refund_lines_guard  (newest definition: 0106) a line is refunded at its unit price times the quantity, a return at its net value; for a taxed
+--                             order, either way, at its net paid amount share:
 --                             (line total - its share of the discount + its tax when exclusive) * units / ordered, half up on the units
 --                             refunded so far, so all the refunds of a line add up to exactly what was paid for it
 
@@ -41,11 +42,10 @@ DECLARE
   net numeric;
   expected bigint;
 BEGIN
-  SELECT x.order_id INTO r FROM public.order_refunds x WHERE x.store_id = NEW.store_id AND x.id = NEW.refund_id;
+  SELECT x.order_id, x.return_id INTO r FROM public.order_refunds x WHERE x.store_id = NEW.store_id AND x.id = NEW.refund_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'payments.refund_line_exceeds: the refund of this line is not in this store' USING ERRCODE = 'check_violation';
   END IF;
-  -- The order row first: every refund of this order takes turns here.
   SELECT x.tax_registered, x.tax_inclusive INTO o FROM public.orders x WHERE x.store_id = NEW.store_id AND x.id = r.order_id FOR UPDATE;
   SELECT y.order_id, y.quantity, y.unit_price_minor, y.line_total_minor, y.discount_share_minor, y.tax_minor INTO l
     FROM public.order_lines y WHERE y.store_id = NEW.store_id AND y.id = NEW.line_id;
@@ -57,13 +57,16 @@ BEGIN
     RAISE EXCEPTION 'payments.refund_line_exceeds: more of a line refunded than was ordered' USING ERRCODE = 'check_violation';
   END IF;
   IF o.tax_registered THEN
+    -- a taxed order, partial refund or return: the net paid share, whatever the refund is for
     net := l.line_total_minor - l.discount_share_minor + CASE WHEN o.tax_inclusive THEN 0 ELSE l.tax_minor END;
     expected := div(2 * net * (earlier + NEW.quantity) + l.quantity, 2 * l.quantity) - div(2 * net * earlier + l.quantity, 2 * l.quantity);
-    IF NEW.amount_minor <> expected THEN
-      RAISE EXCEPTION 'payments.refund_line_amount: a line of a taxed order is refunded at its net paid share' USING ERRCODE = 'check_violation';
-    END IF;
-  ELSIF NEW.amount_minor <> l.unit_price_minor * NEW.quantity THEN
-    RAISE EXCEPTION 'payments.refund_line_amount: a line is refunded at its unit price times the quantity' USING ERRCODE = 'check_violation';
+  ELSIF r.return_id IS NULL THEN
+    expected := l.unit_price_minor * NEW.quantity;
+  ELSE
+    expected := public.order_line_net_amount(NEW.store_id, NEW.line_id, earlier::integer, NEW.quantity);
+  END IF;
+  IF NEW.amount_minor <> expected THEN
+    RAISE EXCEPTION 'payments.refund_line_amount: a line is refunded at its unit price times the quantity (a return at its net value; a taxed order at its net paid share)' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END

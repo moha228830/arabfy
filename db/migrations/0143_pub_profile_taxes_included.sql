@@ -7,3 +7,9 @@ SELECT p.store_id, p.name_ar, p.name_en, p.currency, p.locales, p.primary_locale
        (SELECT m.content_type FROM media_objects m WHERE m.store_id = p.store_id AND m.id = p.logo_media_id) AS logo_content_type,
        coalesce((SELECT t.registered AND t.prices_include_tax FROM store_tax_settings t WHERE t.store_id = p.store_id), false) AS taxes_included
 FROM store_profile p;
+
+-- A page now reads the store's tax settings (through the profile view), so a change to them moves the pages' revision like any other (0018).
+CREATE CONSTRAINT TRIGGER store_revision_ins_del AFTER INSERT OR DELETE ON store_tax_settings
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION store_revision_bump();
+CREATE CONSTRAINT TRIGGER store_revision_upd AFTER UPDATE ON store_tax_settings
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM NEW.*) EXECUTE FUNCTION store_revision_bump();

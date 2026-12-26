@@ -55,6 +55,13 @@ describe('taxes_included', () => {
     expect(none.body).toContain('بدون ضريبة مضمّنة|cart-excl');
   });
 
+  it('a page kept for the store changes when its tax settings do (the revision moves with them)', async () => {
+    const name = await shopWith('tax-moves', { registered: true, inclusive: true });
+    expect((await h.get(storeHost(name), '/')).body).toContain('شامل الضريبة|cart-incl');
+    await h.td.admin.query("UPDATE store_tax_settings SET prices_include_tax = false WHERE store_id = (SELECT id FROM stores WHERE subdomain = $1)", [name]);
+    expect((await h.get(storeHost(name), '/')).body).toContain('بدون ضريبة مضمّنة|cart-excl');
+  });
+
   it('never gives a theme a total_tax on the cart', async () => {
     const res = await h.get(storeHost(await shopWith('tax-nototal', { registered: true, inclusive: true })), '/');
     expect(res.body).not.toContain('total_tax');

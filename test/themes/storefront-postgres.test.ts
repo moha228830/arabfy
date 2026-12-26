@@ -155,6 +155,7 @@ describe('shop', () => {
       email: 'hi@alpha.test',
       phone: undefined,
       whatsapp: '+96550000000',
+      taxesIncluded: false,
     });
     expect((await (await open(a, 'en')).data.shop()).name).toBe('Alpha Shop');
   });

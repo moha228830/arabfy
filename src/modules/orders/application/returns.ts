@@ -6,6 +6,7 @@ import { AppError } from '../../../kernel/errors.ts';
 import { isCollected } from '../domain/machines.ts';
 import { refundable } from '../domain/ledger.ts';
 import type { OrderView } from '../domain/types.ts';
+import { lineRefund } from './refunds.ts';
 import { DISPOSITIONS, RETURNED, returnableQuantity, returnLineAmount, type Disposition, type ReturnView } from '../domain/returns.ts';
 import { SHIPPED } from '../domain/shipments.ts';
 import { applyAction } from './actions.ts';
@@ -103,6 +104,13 @@ function everythingBack(order: OrderView, returns: readonly ReturnView[]): boole
   });
 }
 
+/** What the units of a returned line are worth to the shopper: for an order of a registered store its net paid share (as a partial refund gives it back), else the net value. */
+function returnAmount(order: OrderView, lines: Parameters<typeof returnLineAmount>[1], lineId: string, earlier: number, quantity: number): bigint {
+  const line = order.lines.find((l) => l.id === lineId);
+  if (order.tax !== undefined && line !== undefined) return lineRefund(order, line, earlier, quantity);
+  return returnLineAmount(BigInt(order.discountMinor), lines, lineId, earlier, quantity);
+}
+
 async function refundFor(
   ctx: OrdersContext,
   tx: MoveTransaction,
@@ -117,7 +125,7 @@ async function refundFor(
     .filter((r) => r.receivedQuantity > 0)
     .map((r) => {
       const earlier = prior.reduce((sum, p) => sum + (p.lines.find((l) => l.lineId === r.orderLineId)?.quantity ?? 0), 0);
-      return { line: r, earlier, amount: returnLineAmount(BigInt(order.discountMinor), lines, r.orderLineId, earlier, r.receivedQuantity) };
+      return { line: r, earlier, amount: returnAmount(order, lines, r.orderLineId, earlier, r.receivedQuantity) };
     });
   if (parts.length === 0) return null;
   const shipping = BigInt(ret.refundShippingMinor);
@@ -177,7 +185,7 @@ export async function receiveReturn(ctx: OrdersContext, actor: Actor | undefined
       const prior = await tx.refundsOf(order.id);
       for (const r of received) {
         const earlier = prior.filter((p) => p.id !== refund.refundId).reduce((sum, p) => sum + (p.lines.find((l) => l.lineId === r.orderLineId)?.quantity ?? 0), 0);
-        if (r.receivedQuantity > 0) amounts.set(r.orderLineId, returnLineAmount(BigInt(order.discountMinor), lines, r.orderLineId, earlier, r.receivedQuantity));
+        if (r.receivedQuantity > 0) amounts.set(r.orderLineId, returnAmount(order, lines, r.orderLineId, earlier, r.receivedQuantity));
       }
     }
     await tx.receiveReturn(returnId, received.map((r) => ({ ...r, refundMinor: amounts.get(r.orderLineId) ?? 0n })), refund);

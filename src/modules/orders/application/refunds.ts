@@ -28,7 +28,7 @@ const shareOf = (amount: bigint, part: bigint, whole: bigint): bigint => (whole 
  * gives back the line's net paid amount (its total less its share of the order discount, plus its tax when prices were exclusive), in
  * proportion to the units, half up on the units refunded so far: the refunds of a line add up to exactly what was paid for it.
  */
-function lineRefund(order: OrderView, line: OrderView['lines'][number], before: number, quantity: number): bigint {
+export function lineRefund(order: OrderView, line: OrderView['lines'][number], before: number, quantity: number): bigint {
   const tax = line.tax;
   if (order.tax === undefined || tax === undefined) return BigInt(line.unitPriceMinor) * BigInt(quantity);
   const net = BigInt(line.lineTotalMinor) - BigInt(tax.discountShareMinor) + (order.tax.inclusive ? 0n : BigInt(tax.taxMinor));

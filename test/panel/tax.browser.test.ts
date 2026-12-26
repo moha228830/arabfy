@@ -126,7 +126,7 @@ describe('INV-11: the tax screen', () => {
 
 describe('INV-11: the order page', () => {
   it('shows VAT inside the total when prices include it, with the invoice and its credit note', async () => {
-    world.order = detail({ totalMinor: '14500', tax: { rate: '15', inclusive: true, taxMinor: '1891', addedMinor: '0' } });
+    world.order = detail({ totalMinor: '14500', tax: { rate: '15', inclusive: true, taxMinor: '1891', addedMinor: '0', deliveryMinor: '0' } });
     await openPanelAt(page, rig, storeId, 'orders/o1');
     await page.getByText(ar('order.tax.included', { rate: '15' })).waitFor();
     const card = page.getByRole('region', { name: ar('order.tax.title') });
@@ -135,7 +135,7 @@ describe('INV-11: the order page', () => {
   });
 
   it('shows VAT as its own line when it is added to the prices', async () => {
-    world.order = detail({ totalMinor: '16391', tax: { rate: '15', inclusive: false, taxMinor: '1891', addedMinor: '1891' } });
+    world.order = detail({ totalMinor: '16391', tax: { rate: '15', inclusive: false, taxMinor: '1891', addedMinor: '1891', deliveryMinor: '0' } });
     await openPanelAt(page, rig, storeId, 'orders/o1');
     await page.getByText(ar('order.tax.added', { rate: '15' })).waitFor();
     expect(await page.getByText(ar('order.tax.included', { rate: '15' })).count()).toBe(0);
