@@ -113,6 +113,10 @@ function factOf(status: string): TrackingFact | undefined {
 
 const sleep = (ms: number): Promise<void> => (ms === 0 ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, ms)));
 
+const down = (status: number): void => {
+  if (status >= 500 || status === 401 || status === 403) throw new Error('oto did not answer');
+};
+
 function carrierOf(runtime: AppRuntime): Carrier {
   const base = (): string => {
     const environment = runtime.settings['environment'];
@@ -128,10 +132,6 @@ function carrierOf(runtime: AppRuntime): Carrier {
     if (!answer.ok || !token.success) throw new Error('oto refused the refresh token');
     return { authorization: `Bearer ${token.data.access_token}` };
   }
-
-  const down = (status: number): void => {
-    if (status >= 500 || status === 401 || status === 403) throw new Error('oto did not answer');
-  };
 
   async function statusOf(auth: Record<string, string>, orderId: string): Promise<{ readonly status: string; readonly tracking: string } | undefined> {
     const answer = await runtime.http.request({ method: 'POST', url: `${base()}/orderStatus`, headers: auth, json: { orderId } });

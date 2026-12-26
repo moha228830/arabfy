@@ -1,3 +1,5 @@
+// oxlint-disable eslint/no-underscore-dangle
+// oxlint-disable unicorn/consistent-function-scoping
 // Bosta's server as its public documentation describes it (docs.bosta.co): the key goes in `Authorization` as it is (no Bearer); a
 // delivery is created with POST /deliveries (type 10 is a delivery, `cod` in pounds up to 30000, the address with a first line of
 // more than five characters), and answers its `_id` and `trackingNumber`; labels come from the mass-AWB call as base64 PDF; a
@@ -124,7 +126,7 @@ export function bostaStub(apiKey = 'bosta-key-for-the-stub-only', now: () => Dat
       const d = deliveries.get(waybill);
       stamp = options.timeStamp ?? Math.max(stamp + 1000, now().getTime());
       const payload = options.raw ?? { _id: d?._id ?? 'x', trackingNumber: waybill, state: options.bodyState ?? state, type: 'SEND', cod: d !== undefined && d.cod > 0 && state === 45 ? d.cod : undefined, timeStamp: stamp, businessReference: d?.businessReference ?? '', numberOfAttempts: 1 };
-      return { body: bytes(payload), headers: options.headers ?? { 'content-type': 'application/json', ...(d?.webhookCustomHeaders ?? {}) } };
+      return { body: bytes(payload), headers: options.headers ?? { 'content-type': 'application/json', ...d?.webhookCustomHeaders } };
     },
     say(waybill, fact) {
       const d = deliveries.get(waybill);

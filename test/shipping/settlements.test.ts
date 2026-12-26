@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/consistent-function-scoping
 // CAR-12: the cash a carrier collected on delivery. The merchant sees what each carrier owes, records what it paid, and the database
 // itself refuses what no code may do: a parcel settled twice, a parcel of another carrier or not collected, more than was collected.
 import { sql } from 'kysely';
@@ -129,7 +130,7 @@ describe('CAR-12: the database refuses it too', () => {
     try {
       await run;
     } catch (error) {
-      return String((error as Error).message) + String((error as { cause?: unknown }).cause ?? '');
+      return (error instanceof Error ? error.message : '') + JSON.stringify(error, Object.getOwnPropertyNames(error));
     }
     return 'no refusal';
   };

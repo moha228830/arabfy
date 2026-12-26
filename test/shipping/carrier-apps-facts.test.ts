@@ -16,7 +16,7 @@ interface Case {
 
 const CASES: readonly Case[] = [
   { app: 'bosta', currency: 'EGP', say: (r, w, f) => r.bosta.say(w, f), forge: (n) => ({ ...n, headers: {} }), enable: (r) => r.enableBosta() },
-  { app: 'oto', currency: 'SAR', say: (r, w, f) => r.oto.say(w, f), forge: (n) => ({ ...n, body: n.body.toString().replace(/"signature":"[^"]*"/u, '"signature":"forged"') }), enable: (r) => r.enableOto() },
+  { app: 'oto', currency: 'SAR', say: (r, w, f) => r.oto.say(w, f), forge: (n) => ({ ...n, body: Buffer.from(Buffer.from(n.body).toString().replace(/"signature":"[^"]*"/u, '"signature":"forged"')) }), enable: (r) => r.enableOto() },
 ];
 
 describe.each(CASES)('CAR-11: facts from $app', (c) => {

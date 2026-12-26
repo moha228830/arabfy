@@ -171,7 +171,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
   // The answers of requests that carried an Idempotency-Key (SCL-16); the background sweeps what has expired.
   const idempotency = createPostgresIdempotency({ db, clock: systemClock });
-  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (options) => orders.sweepTracking(options) }, payments: payments.payments, apps: appsFramework.apps, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
+  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, apps: appsFramework.apps, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const mediaStorage = createMediaStorage(config.media);
   const media = createMediaService({

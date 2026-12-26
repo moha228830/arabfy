@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/consistent-function-scoping
 // CAR-4 to CAR-6 for Bosta (spec 18.7.1), against a stand-in server that speaks Bosta's documented API: the key as the Authorization
 // header, a delivery of type 10 with `cod` in pounds, the reference asked for before a delivery is made, the label as base64 PDF,
 // and notifications with no signature, only the header the store's own secret was sent in.
@@ -182,11 +183,11 @@ describe('Bosta: the label, the cancellation and the state', () => {
     stub.failNext(1);
     const down = await bosta.create(runtime).createShipment(parcelOf('ref-d')).then(() => undefined, (e: unknown) => e);
     expect(down).toBeInstanceOf(Error);
-    expect(String(down instanceof Error ? down.message : '')).not.toContain(stub.apiKey);
+    expect((down instanceof Error ? down.message : '')).not.toContain(stub.apiKey);
     const wrong = bosta.create(bostaRuntime(stub, { secrets: { api_key: 'wrong-wrong-wrong-wrong' } }));
     const refused = await wrong.createShipment(parcelOf('ref-e')).then(() => undefined, (e: unknown) => e);
     expect(refused).toBeInstanceOf(Error);
-    expect(String(refused instanceof Error ? refused.message : '')).not.toContain('wrong-wrong');
+    expect((refused instanceof Error ? refused.message : '')).not.toContain('wrong-wrong');
   });
 
   it('verifies the key without making a delivery', async () => {

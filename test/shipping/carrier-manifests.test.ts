@@ -27,16 +27,16 @@ describe('CAR-2: the carrier manifests', () => {
       aramex: ['username', 'password', 'account_number', 'account_pin'],
     } as const;
     for (const [id, keys] of Object.entries(secrets)) {
-      expect(byId(id).fields.filter((f) => f.secret).map((f) => f.key).sort()).toEqual([...keys].sort());
+      expect(byId(id).fields.filter((f) => f.secret).map((f) => f.key).toSorted()).toEqual([...keys].toSorted());
       const open = byId(id).fields.filter((f) => !f.secret).map((f) => f.key);
       for (const key of open) expect(key).not.toMatch(/key|token|secret|password|pin/u);
     }
   });
 
   it('may reach their own carrier\'s hosts and nobody else', () => {
-    expect(byId('bosta').hosts.sort()).toEqual(['app.bosta.co', 'stg-app.bosta.co']);
-    expect(byId('oto').hosts.sort()).toEqual(['api.tryoto.com', 'staging-api.tryoto.com']);
-    expect(byId('aramex').hosts.sort()).toEqual(['ws.aramex.net', 'ws.dev.aramex.net']);
+    expect(byId('bosta').hosts.toSorted()).toEqual(['app.bosta.co', 'stg-app.bosta.co']);
+    expect(byId('oto').hosts.toSorted()).toEqual(['api.tryoto.com', 'staging-api.tryoto.com']);
+    expect(byId('aramex').hosts.toSorted()).toEqual(['ws.aramex.net', 'ws.dev.aramex.net']);
     const all = SHIPPING_APPS.flatMap((a) => a.manifest.hosts);
     expect(new Set(all).size).toBe(all.length);
   });

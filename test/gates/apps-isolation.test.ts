@@ -1,5 +1,6 @@
 // APP-5 (spec 18.4): the gate that keeps an app away from the database, a module's inside, the keys' vault, the disk and the
 // network, seen on small trees that break it and on the real apps of this repository.
+import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { check, run } from '../../tools/gates/apps-isolation.gate.ts';
 import { makeTree, removeTrees } from './tree.ts';
@@ -35,6 +36,11 @@ describe('the apps isolation gate', () => {
   });
 
   it('passes the real apps of this repository', async () => {
+    expect(await run()).toEqual([]);
+  });
+
+  it('CAR-15: the gate looks at the three carrier apps, which pass it', async () => {
+    for (const app of ['bosta', 'aramex', 'oto']) expect(existsSync(`src/apps/${app}/${app}.ts`), app).toBe(true);
     expect(await run()).toEqual([]);
   });
 });

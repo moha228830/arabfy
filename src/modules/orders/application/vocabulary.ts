@@ -4,3 +4,4 @@ export type { OrderAction } from '../domain/machines.ts';
 // The words of the parcels and returns (spec 18.7), for the same reason.
 export { SHIPMENT_BUTTONS } from '../domain/shipments.ts';
 export { DISPOSITIONS } from '../domain/returns.ts';
+export { MAX_SETTLEMENT_PARCELS } from '../domain/settlements.ts';

@@ -39,7 +39,7 @@ async function harness(currency?: 'EGP'): Promise<Harness> {
     async call(token, method, url, body) {
       const headers: Record<string, string> = token === undefined ? {} : { authorization: `Bearer ${token}` };
       const response = await fx.server.app.inject({ method, url, headers, ...(body === undefined ? {} : { payload: body }) });
-      const type = String(response.headers['content-type'] ?? '');
+      const type = response.headers['content-type'] ?? '';
       const json = type.includes('json') && response.body !== '' ? BODY.parse(JSON.parse(response.body)) : {};
       return { status: response.statusCode, body: json, type, raw: response.rawPayload };
     },

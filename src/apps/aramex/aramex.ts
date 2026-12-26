@@ -68,6 +68,8 @@ const wcfDate = (at: Date): string => `/Date(${String(at.getTime())}+0000)/`;
 const millisOf = (text: string | undefined): number => Number(/\/Date\((-?\d+)/u.exec(text ?? '')?.[1] ?? 0);
 const safeLabel = (url: string | null | undefined): string => (typeof url === 'string' && url.startsWith('https://') ? url : '');
 
+const waybillOf = (waybill: string, labelUrl: string): CarrierWaybill => ({ waybill, trackingNumber: waybill, courierName: 'Aramex', labelUrl });
+
 function carrierOf(runtime: AppRuntime): Carrier {
   const host = (): string => {
     const environment = runtime.settings['environment'];
@@ -100,8 +102,6 @@ function carrierOf(runtime: AppRuntime): Carrier {
     const parsed = LABEL.safeParse(await call('Shipping', 'PrintLabel', { ShipmentNumber: waybill, ProductGroup: 'DOM', OriginEntity: settingOf(runtime, 'account_entity'), LabelInfo: { ReportID: 9201, ReportType: 'URL' } }));
     return parsed.success && parsed.data.HasErrors !== true ? safeLabel(parsed.data.ShipmentLabel?.LabelURL) : '';
   }
-
-  const waybillOf = (waybill: string, labelUrl: string): CarrierWaybill => ({ waybill, trackingNumber: waybill, courierName: 'Aramex', labelUrl });
 
   return {
     async createShipment(parcel: CarrierParcel): Promise<CarrierWaybill> {

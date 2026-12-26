@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/consistent-function-scoping
 // CAR-4, CAR-5, CAR-7 and CAR-8 for OTO (spec 18.7.1), against a stand-in server that speaks OTO's documented API: a refresh token
 // exchanged for an access token, createOrder with createShipment, an asynchronous shipment answered by /print, orderStatus,
 // cancelShipment, and the `orderStatus` webhook signed with HMAC-SHA256 over `orderId:status:timestamp`.
@@ -115,7 +116,7 @@ describe('CAR-8: OTO makes the shipment after it has answered', () => {
     expect(await carrier.waybillOf?.(STORE, 'ref-p')).toMatchObject({ trackingNumber: '', labelUrl: '' });
     stub.setPrintDelay(0);
     const done = await carrier.waybillOf?.(STORE, 'ref-p');
-    expect(done).toMatchObject({ waybill: 'ref-p', labelUrl: expect.stringMatching(/^https:\/\//u) as string });
+    expect(done).toMatchObject({ waybill: 'ref-p', labelUrl: expect.stringMatching(/^https:\/\//u) });
     expect(done?.trackingNumber).toMatch(/^OTO/u);
     expect(stub.orders.size).toBe(1);
   });
@@ -177,11 +178,11 @@ describe('OTO: the label, the cancellation and the state', () => {
     stub.failNext(1);
     const down = await oto.create(runtime).createShipment(saudiParcel('ref-d')).then(() => undefined, (e: unknown) => e);
     expect(down).toBeInstanceOf(Error);
-    expect(String(down instanceof Error ? down.message : '')).not.toContain(stub.refreshToken);
+    expect((down instanceof Error ? down.message : '')).not.toContain(stub.refreshToken);
     const wrong = oto.create(otoRuntime(stub, { secrets: { refresh_token: 'wrong-wrong-wrong-wrong' } }));
     const refused = await wrong.createShipment(saudiParcel('ref-e')).then(() => undefined, (e: unknown) => e);
     expect(refused).toBeInstanceOf(Error);
-    expect(String(refused instanceof Error ? refused.message : '')).not.toContain('wrong-wrong');
+    expect((refused instanceof Error ? refused.message : '')).not.toContain('wrong-wrong');
   });
 
   it('verifies the refresh token without making an order', async () => {

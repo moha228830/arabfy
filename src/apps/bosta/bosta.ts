@@ -108,6 +108,8 @@ interface Read {
   readonly cod: number;
 }
 
+const waybillOf = (tracking: string): CarrierWaybill => ({ waybill: tracking, trackingNumber: tracking, courierName: 'Bosta', labelUrl: '' });
+
 function carrierOf(runtime: AppRuntime): Carrier {
   const base = (): string => {
     const environment = runtime.settings['environment'];
@@ -125,8 +127,6 @@ function carrierOf(runtime: AppRuntime): Carrier {
     const { _id, trackingNumber, state, cod } = parsed.data;
     return { id: _id, tracking: String(trackingNumber), state: typeof state === 'number' ? state : state.code, cod: cod ?? 0 };
   }
-
-  const waybillOf = (tracking: string): CarrierWaybill => ({ waybill: tracking, trackingNumber: tracking, courierName: 'Bosta', labelUrl: '' });
 
   async function existing(reference: string): Promise<string | undefined> {
     const answer = await runtime.http.request({ method: 'GET', url: `${base()}/deliveries?businessReference=${encodeURIComponent(reference)}&limit=1`, headers: headers() });

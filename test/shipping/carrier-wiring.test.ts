@@ -3,6 +3,7 @@
 // failure reaches the merchant as one plain refusal that carries nothing the carrier said.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SHIPPING_APPS } from '../../src/apps/catalogue.ts';
+import { isAppError } from '../../src/kernel/errors.ts';
 import { refusal } from '../apps/kit.ts';
 import { createCarrierRig, OTO_FIELDS, type CarrierRig } from './stubs/carrier-rig.ts';
 
@@ -24,7 +25,7 @@ async function confirmedParcel() {
 
 describe('CAR-1: which carriers there are', () => {
   it('has Bosta, Aramex and OTO in the catalogue and no stand-in carrier', () => {
-    expect(SHIPPING_APPS.map((a) => a.manifest.id).sort()).toEqual(['aramex', 'bosta', 'oto']);
+    expect(SHIPPING_APPS.map((a) => a.manifest.id).toSorted()).toEqual(['aramex', 'bosta', 'oto']);
     expect(SHIPPING_APPS.every((a) => a.manifest.kind === 'shipping')).toBe(true);
   });
 
@@ -75,7 +76,7 @@ describe('CAR-1: a waybill through an enabled carrier', () => {
     try {
       await t.carrierOrders.createWaybill(t.staff, p.orderId, p.shipmentId, 'oto');
     } catch (error) {
-      code = (error as { code?: string }).code ?? '';
+      code = isAppError(error) ? error.code : '';
       message = JSON.stringify(error, Object.getOwnPropertyNames(error));
     }
     expect(code).toBe('orders.carrier_failed');

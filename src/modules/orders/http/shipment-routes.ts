@@ -3,9 +3,8 @@
 import { z } from 'zod';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
-import { DISPOSITIONS, SHIPMENT_BUTTONS } from '../application/vocabulary.ts';
+import { DISPOSITIONS, MAX_SETTLEMENT_PARCELS, SHIPMENT_BUTTONS } from '../application/vocabulary.ts';
 import type { OrdersService } from '../application/service.ts';
-import { MAX_SETTLEMENT_PARCELS } from '../domain/settlements.ts';
 
 export type ShipmentsApi = Pick<
   OrdersService,

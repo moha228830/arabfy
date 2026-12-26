@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/consistent-function-scoping
 // Aramex's server as its own service description (WSDL and XSD at ws.aramex.net) and its JSON endpoints describe it: every call is a
 // POST of a JSON body with a `ClientInfo` (user, password, account number, pin, entity, country) to
 // /ShippingAPI.V2/<Service>/Service_1_0.svc/json/<Operation>; CreateShipments takes `Shipments` (a shipment with `Details` holding

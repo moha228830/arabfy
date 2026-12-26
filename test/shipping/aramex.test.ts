@@ -15,12 +15,14 @@ function setup(settings: Record<string, string> = {}) {
 
 const ops = (stub: ReturnType<typeof aramexStub>): string[] => stub.requests.map((r) => r.path.split('/').at(-1) ?? '');
 
+const firstOf = (value: unknown): Record<string, unknown> => asObject(Array.isArray(value) ? value[0] : undefined);
+
 describe('CAR-4: Aramex makes one waybill for one reference', () => {
   it('asks for the reference before it makes a shipment and answers the same waybill and label the second time', async () => {
     const { stub, carrier } = setup();
     const first = await carrier.createShipment(saudiParcel('ref-1'));
     expect(first.waybill).toMatch(/^44/u);
-    expect(first).toMatchObject({ trackingNumber: first.waybill, courierName: 'Aramex', labelUrl: expect.stringMatching(/^https:\/\/ws\.aramex\.net\//u) as string });
+    expect(first).toMatchObject({ trackingNumber: first.waybill, courierName: 'Aramex', labelUrl: expect.stringMatching(/^https:\/\/ws\.aramex\.net\//u) });
     const second = await carrier.createShipment(saudiParcel('ref-1'));
     expect(second).toEqual(first);
     expect(stub.madeWith('ref-1')).toBe(1);
@@ -37,7 +39,7 @@ describe('CAR-5: Aramex’s money and address', () => {
     const body = asObject(create?.json);
     expect(body['ClientInfo']).toMatchObject({ UserName: stub.client['UserName'], Password: stub.client['Password'], AccountNumber: '1234567', AccountPin: '654321', AccountEntity: 'RUH', AccountCountryCode: 'SA', Version: 'v1.0' });
     expect(body['LabelInfo']).toEqual({ ReportID: 9201, ReportType: 'URL' });
-    const shipment = asObject((body['Shipments'] as unknown[])[0]);
+    const shipment = firstOf(body['Shipments']);
     expect(shipment['Reference1']).toBe('ref-2');
     expect(asObject(shipment['Details'])).toMatchObject({ Services: 'CODS', CashOnDeliveryAmount: { CurrencyCode: 'SAR', Value: 125.5 }, NumberOfPieces: 1, ProductGroup: 'DOM', PaymentType: 'P' });
     expect(asObject(asObject(shipment['Consignee'])['Contact'])).toMatchObject({ PersonName: 'سعد العلي', PhoneNumber1: '+966500000001' });
@@ -49,7 +51,7 @@ describe('CAR-5: Aramex’s money and address', () => {
   it('sends no cash service and a zero amount for an order that is paid, and refuses a country or currency the account is not in before it calls anyone', async () => {
     const { stub, carrier } = setup();
     await carrier.createShipment(saudiParcel('ref-paid', { cashMinor: 0n }));
-    const details = asObject(asObject(((asObject(stub.requests.find((r) => r.path.endsWith('/CreateShipments'))?.json))['Shipments'] as unknown[])[0])['Details']);
+    const details = asObject(firstOf(asObject(stub.requests.find((r) => r.path.endsWith('/CreateShipments'))?.json)['Shipments'])['Details']);
     expect(details['Services']).toBe('');
     expect(details['CashOnDeliveryAmount']).toEqual({ CurrencyCode: 'SAR', Value: 0 });
     const before = stub.requests.length;
@@ -62,14 +64,14 @@ describe('CAR-5: Aramex’s money and address', () => {
     const { stub, runtime } = setup();
     const failure = await aramex.create(runtime).createShipment(saudiParcel('ref-bad', { recipient: { name: 'x', phone: '+966500000001', city: '', line1: '', line2: '', notes: '' } })).then(() => undefined, (e: unknown) => e);
     expect(failure).toBeInstanceOf(Error);
-    for (const secret of [stub.client['Password'] ?? '', stub.client['AccountPin'] ?? '']) expect(String(failure instanceof Error ? failure.message : '')).not.toContain(secret);
+    for (const secret of [stub.client['Password'] ?? '', stub.client['AccountPin'] ?? '']) expect((failure instanceof Error ? failure.message : '')).not.toContain(secret);
   });
 
   it('takes the account country as the country of both ends for an Egyptian store', async () => {
     const stub = aramexStub({ UserName: 'merchant@example.test', Password: 'aramex-password-for-the-stub', AccountNumber: '1234567', AccountPin: '654321', AccountEntity: 'CAI', AccountCountryCode: 'EG' });
     const carrier = aramex.create(aramexRuntime(stub));
     await carrier.createShipment(saudiParcel('ref-eg', { currency: 'EGP' }));
-    const shipment = asObject(((asObject(stub.requests.find((r) => r.path.endsWith('/CreateShipments'))?.json))['Shipments'] as unknown[])[0]);
+    const shipment = firstOf(asObject(stub.requests.find((r) => r.path.endsWith('/CreateShipments'))?.json)['Shipments']);
     expect(asObject(asObject(shipment['Consignee'])['PartyAddress'])['CountryCode']).toBe('EG');
     expect(asObject(asObject(shipment['Details'])['CashOnDeliveryAmount'])['CurrencyCode']).toBe('EGP');
   });
@@ -126,10 +128,10 @@ describe('CAR-9: Aramex has no notifications and no cancellation, and its update
     stub.failNext(1);
     const down = await aramex.create(runtime).createShipment(saudiParcel('ref-d')).then(() => undefined, (e: unknown) => e);
     expect(down).toBeInstanceOf(Error);
-    expect(String(down instanceof Error ? down.message : '')).not.toContain(stub.client['Password'] ?? '');
+    expect((down instanceof Error ? down.message : '')).not.toContain(stub.client['Password'] ?? '');
     const wrong = aramex.create(aramexRuntime(stub, { secrets: { password: 'wrong-wrong-wrong' } }));
     const refused = await wrong.createShipment(saudiParcel('ref-e')).then(() => undefined, (e: unknown) => e);
     expect(refused).toBeInstanceOf(Error);
-    expect(String(refused instanceof Error ? refused.message : '')).not.toContain('wrong-wrong');
+    expect((refused instanceof Error ? refused.message : '')).not.toContain('wrong-wrong');
   });
 });

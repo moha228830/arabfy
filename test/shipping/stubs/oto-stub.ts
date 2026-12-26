@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/consistent-function-scoping
 // OTO's server as its public documentation describes it (docs.tryoto.com): a refresh token from the dashboard is exchanged at
 // POST /rest/v2/refreshToken for an access token that lasts an hour and goes in `Authorization: Bearer`; createOrder with
 // `createShipment: true` makes the order and, ASYNCHRONOUSLY, its shipment; /print/{orderId} answers the label address and the

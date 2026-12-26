@@ -1,6 +1,7 @@
 // CAR-14: a merchant's carrier keys, tokens and passwords are kept encrypted outside the app's own rows and never come back: not in an
 // answer, not in a refusal, not in the logs, not in the activity log, not in the rows of the app, the notifications or the parcel; and
 // a carrier that fails or refuses them reaches the merchant as one plain code. What the carrier's stand-in saw proves they were used.
+import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CurrencyCode } from '../../src/kernel/money/currencies.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
@@ -12,6 +13,8 @@ import { captureLogs, type LogCapture } from '../security/log-capture.ts';
 import { ACCOUNT_A, createFixture, type Fixture } from '../support/http-fixture.ts';
 import { ARAMEX_FIELDS, OTO_FIELDS, createCarrierRig, type CarrierRig } from './stubs/carrier-rig.ts';
 import { BOSTA_SECRET } from './stubs/carrier-kit.ts';
+
+const FIELDS = z.object({ fields: z.array(z.object({ key: z.string(), secret: z.boolean(), isSet: z.boolean(), value: z.string().nullable() })) });
 
 interface Case {
   readonly app: 'bosta' | 'oto' | 'aramex';
@@ -98,7 +101,7 @@ describe.each(CASES)('CAR-14: the keys of $app never come back', (c) => {
     expect((await call('POST', `${base()}/${c.app}/enable`)).status).toBe(200);
     for (const language of ['en', 'ar']) {
       const one = await call('GET', `${base()}/${c.app}`, undefined, language);
-      const fields = (JSON.parse(one.text) as { fields: { key: string; secret: boolean; isSet: boolean; value: string | null }[] }).fields;
+      const fields = FIELDS.parse(JSON.parse(one.text)).fields;
       for (const field of fields.filter((f) => f.secret)) expect(field).toMatchObject({ isSet: true, value: null });
       expect(fields.filter((f) => !f.secret).every((f) => f.value !== null)).toBe(true);
     }
