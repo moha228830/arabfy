@@ -93,10 +93,22 @@ export function Totals({ order }: { readonly order: OrderBase }): ReactElement {
           </div>
         ) : null,
       )}
+      {order.tax === undefined || order.tax.inclusive ? null : (
+        <div>
+          <dt>{tr('order.tax.added', { rate: order.tax.rate })}</dt>
+          <dd dir="ltr">{formatMinor(order.tax.taxMinor, order.currency, lang)}</dd>
+        </div>
+      )}
       <div className="grand">
         <dt>{tr('order.total')}</dt>
         <dd dir="ltr">{formatMinor(order.totalMinor, order.currency, lang)}</dd>
       </div>
+      {order.tax === undefined || !order.tax.inclusive ? null : (
+        <div>
+          <dt>{tr('order.tax.included', { rate: order.tax.rate })}</dt>
+          <dd dir="ltr">{formatMinor(order.tax.taxMinor, order.currency, lang)}</dd>
+        </div>
+      )}
     </dl>
   );
 }

@@ -14,6 +14,7 @@ import { ProductAddons } from './product-addons.tsx';
 import { ProductDetails } from './product-details.tsx';
 import { ProductFields } from './product-fields.tsx';
 import { ProductSales } from './product-sales.tsx';
+import { ProductTaxClass } from './product-tax.tsx';
 import { ProductImages } from './product-images.tsx';
 import { StockPanel } from './stock.tsx';
 import { VariantExtras } from './variant-extras.tsx';
@@ -108,6 +109,7 @@ function Body({ product, back, onChange }: { readonly product: Product; readonly
       <ErrorNotice error={action.error} />
       <ProductDetails key={`details-${String(product.version)}-${String(version)}`} product={product} onSaved={(saved) => { setVersion((n) => n + 1); onChange(saved); }} />
       <ProductSales key={`sales-${String(product.version)}`} product={product} onSaved={onChange} />
+      <ProductTaxClass key={`tax-${product.id}`} productId={product.id} />
       <ProductImages key={`images-${product.id}`} product={product} />
       <ProductAddons key={`addons-${product.id}`} product={product} />
       <ProductFields key={`fields-${product.id}`} product={product} />

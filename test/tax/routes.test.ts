@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { Actor, } from '../../src/kernel/actor.ts';
-import { createTaxKit, base, type TaxKit } from './kit.ts';
+import { createTaxKit, base, itemsOf, type TaxKit } from './kit.ts';
 
 let kit: TaxKit;
 beforeAll(async () => {
@@ -51,12 +51,12 @@ describe('INV-9: reading the documents', () => {
     await kit.pay(shop, placed.orderId);
     const order = await kit.orders.getOrder(shop.merchant.actor, placed.orderId);
     await kit.orders.refundOrder(shop.merchant.actor, placed.orderId, { lines: [{ lineId: order.lines[0]?.id ?? '', quantity: 1 }] });
-    const list = (await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices`)).body as { items: { id: string; number: string }[] };
-    expect(list.items.map((i) => i.number)).toEqual(['INV-000001']);
-    expect((await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${list.items[0]?.id}`)).body).toMatchObject({ number: 'INV-000001' });
-    const notes = (await kit.panel(shop, 'GET', `${base(shop)}/sales/credit-notes`)).body as { items: { id: string; number: string }[] };
-    expect(notes.items.map((n) => n.number)).toEqual(['CN-000001']);
-    expect((await kit.panel(shop, 'GET', `${base(shop)}/sales/credit-notes/${notes.items[0]?.id}`)).status).toBe(200);
+    const list = itemsOf(await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices`));
+    expect(list.map((i) => i.number)).toEqual(['INV-000001']);
+    expect((await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${list[0]?.id}`)).body).toMatchObject({ number: 'INV-000001' });
+    const notes = itemsOf(await kit.panel(shop, 'GET', `${base(shop)}/sales/credit-notes`));
+    expect(notes.map((n) => n.number)).toEqual(['CN-000001']);
+    expect((await kit.panel(shop, 'GET', `${base(shop)}/sales/credit-notes/${notes[0]?.id}`)).status).toBe(200);
     expect((await kit.panel(shop, 'GET', `${base(shop)}/sales/orders/${placed.orderId}/documents`)).body).toMatchObject({ invoice: { number: 'INV-000001' } });
     const reader = staff(shop.merchant.storeId, 'read_orders');
     await expect(kit.tax.listInvoices(reader, {})).resolves.toBeDefined();
@@ -69,9 +69,8 @@ describe('INV-9: reading the documents', () => {
     const other = await kit.newShop({ registered: true });
     const placed = await kit.place(mine);
     await kit.pay(mine, placed.orderId);
-    const theirs = (await kit.panel(mine, 'GET', `${base(mine)}/sales/invoices`)).body as { items: { id: string }[] };
-    const id = theirs.items[0]?.id ?? '';
-    expect(((await kit.panel(other, 'GET', `${base(other)}/sales/invoices`)).body as { items: unknown[] }).items).toEqual([]);
+    const id = itemsOf(await kit.panel(mine, 'GET', `${base(mine)}/sales/invoices`))[0]?.id ?? '';
+    expect(itemsOf(await kit.panel(other, 'GET', `${base(other)}/sales/invoices`))).toEqual([]);
     expect((await kit.panel(other, 'GET', `${base(other)}/sales/invoices/${id}`)).status).toBe(404);
     expect((await kit.panel(other, 'GET', `${base(other)}/sales/invoices/${id}/print`)).status).toBe(404);
     expect((await kit.panel(other, 'GET', `${base(mine)}/sales/invoices`)).status).toBe(404);

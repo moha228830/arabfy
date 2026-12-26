@@ -287,12 +287,14 @@ function penalty(g: Grid): number {
   return score;
 }
 
+/** The bits before the data: the mode (4) and the length field (8 up to version 9, 16 after). */
+const modeOverhead = (version: number): number => 4 + (version < 10 ? 8 : 16);
+
 /** The code for this text, or the refusal when it is too long for version 15 at level M. */
 export function encodeQr(text: string): QrMatrix {
   const bytes = Buffer.from(text, 'utf8');
   let version = 1;
-  const overhead = (v: number): number => 4 + (v < 10 ? 8 : 16);
-  while (version <= MAX_VERSION && dataCodewords(version) * 8 < overhead(version) + bytes.length * 8) version += 1;
+  while (version <= MAX_VERSION && dataCodewords(version) * 8 < modeOverhead(version) + bytes.length * 8) version += 1;
   if (version > MAX_VERSION) throw new AppError('invalid', 'tax.qr_too_long');
   const words = codewordsOf(bytes, version);
   const order = dataOrder(version);

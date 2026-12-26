@@ -15,13 +15,14 @@ async function invoiceOf(options: Parameters<TaxKit['newShop']>[0]) {
   const placed = await kit.place(shop, { quantity: 2 });
   await kit.pay(shop, placed.orderId);
   const docs = await kit.tax.documentsOfOrder(shop.merchant.actor, placed.orderId);
+  if (docs.invoice === null) throw new Error('the paid order has no invoice');
   return { shop, placed, invoice: docs.invoice };
 }
 
 describe('INV-10: the printed invoice', () => {
   it('is Arabic and right to left by default, with the numbers, the totals and an inline QR', async () => {
     const { shop, invoice } = await invoiceOf({});
-    const reply = await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${invoice?.id}/print`);
+    const reply = await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${invoice.id}/print`);
     const html = String(reply.body);
     expect(reply.status).toBe(200);
     expect(String(reply.headers['content-type'])).toContain('text/html');
@@ -35,7 +36,7 @@ describe('INV-10: the printed invoice', () => {
 
   it('is English and left to right on request', async () => {
     const { shop, invoice } = await invoiceOf({});
-    const html = String((await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${invoice?.id}/print?lang=en`)).body);
+    const html = String((await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${invoice.id}/print?lang=en`)).body);
     expect(html).toContain('dir="ltr"');
     expect(html).toContain('Simplified Tax Invoice');
     expect(html).toContain('Al Noor Trading');
@@ -43,7 +44,7 @@ describe('INV-10: the printed invoice', () => {
 
   it('an Egyptian invoice has no QR', async () => {
     const { shop, invoice } = await invoiceOf({ currency: 'EGP' });
-    const html = String((await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${invoice?.id}/print`)).body);
+    const html = String((await kit.panel(shop, 'GET', `${base(shop)}/sales/invoices/${invoice.id}/print`)).body);
     expect(html).not.toContain('<svg');
     expect(html).toContain('123456789');
   });
@@ -52,7 +53,7 @@ describe('INV-10: the printed invoice', () => {
     const { shop, invoice } = await invoiceOf({});
     // The invoice is frozen, so the hostile text goes through the view, as a name that reached it would.
     const { invoiceHtml } = await import('../../src/modules/tax/http/invoice-html.ts');
-    const html = invoiceHtml({ ...(invoice as NonNullable<typeof invoice>), buyer: { name: '<script>alert(1)</script>"&', phone: '1', address: 'x' } }, 'ar');
+    const html = invoiceHtml({ ...invoice, buyer: { name: '<script>alert(1)</script>"&', phone: '1', address: 'x' } }, 'ar');
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
     expect(shop.merchant.storeId).toBeTruthy();

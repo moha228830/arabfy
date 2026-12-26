@@ -14,6 +14,7 @@ import { OrderPayments } from './order-payments.tsx';
 import { OrderReturns } from './order-returns.tsx';
 import { OrderShipments, showsParcels } from './order-shipments.tsx';
 import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, deliveryText, methodName, statusWord, zoneText } from './order-parts.tsx';
+import { OrderDocumentsCard } from './tax-documents.tsx';
 
 export function OrderScreen({ orderId }: { readonly orderId: string }): ReactElement {
   const { api } = usePanel();
@@ -110,6 +111,7 @@ export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactEle
         <LinesTable order={order} />
         <Totals order={order} />
       </section>
+      <OrderDocumentsCard orderId={order.id} taxed={order.tax !== undefined} version={String(order.version)} />
       <div className="grid">
         <section className="card" aria-label={tr('order.customer')}>
           <h2>{tr('order.customer')}</h2>

@@ -52,7 +52,7 @@ async function scratch(storeId: string, fn: (run: (text: string, params?: unknow
 
 /** A copy of an order's row, as a new order, with these columns changed. */
 const copyOf = (id: string, changes: string): string[] => [
-  'CREATE TEMP TABLE copy_of AS SELECT * FROM orders WHERE id = ' + `'${id}'`,
+  `CREATE TEMP TABLE copy_of AS SELECT * FROM orders WHERE id = '${id}'`,
   `UPDATE copy_of SET id = gen_random_uuid(), number = number + 1000000, tracking_token = gen_random_uuid()::text, ${changes}`,
   'INSERT INTO orders SELECT * FROM copy_of',
 ];

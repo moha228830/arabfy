@@ -61,17 +61,17 @@ export function withQr(invoice: StoredInvoice): InvoiceView {
   return { ...invoice, qr: { payload, svg: qrSvg(payload) } };
 }
 
+async function viewOf(tx: TaxTx): Promise<TaxSettingsView> {
+  const currency = await tx.currency();
+  const saved = await tx.settings();
+  return { ...(saved ?? defaultSettings(currency)), currency, supported: isCurrencyCode(currency) && countryOf(currency) !== null, updatedAt: saved?.updatedAt ?? null };
+}
+
 export function createTaxService(deps: TaxDeps): TaxService {
   const clock = deps.clock ?? systemClock;
   async function asActor<T>(actor: Actor | undefined, scope: Scope, fn: (tx: TaxTx, who: Actor, at: Date) => Promise<T>): Promise<T> {
     const checked = requireScope(actor, actor?.storeId ?? '', scope);
     return deps.repository.inStore(checked.storeId, (tx) => fn(tx, checked, clock.now()));
-  }
-
-  async function viewOf(tx: TaxTx): Promise<TaxSettingsView> {
-    const currency = await tx.currency();
-    const saved = await tx.settings();
-    return { ...(saved ?? defaultSettings(currency)), currency, supported: isCurrencyCode(currency) && countryOf(currency) !== null, updatedAt: saved?.updatedAt ?? null };
   }
 
   return {

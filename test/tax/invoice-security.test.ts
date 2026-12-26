@@ -21,7 +21,7 @@ async function paidWithNote() {
 }
 
 /** A statement run as the application's own database role, in the shop's own transaction. */
-async function asApp(storeId: string, text: string): Promise<unknown> {
+async function asApp(storeId: string, text: string): Promise<{ readonly rows: readonly { readonly n: number }[] }> {
   const client = await kit.admin.connect();
   try {
     await client.query('BEGIN');
@@ -70,7 +70,7 @@ describe('INV-8: isolation', () => {
     await expect(kit.tax.getCreditNote(otherActor, note?.id ?? '')).rejects.toMatchObject({ code: 'tax.credit_note_not_found' });
     expect(await kit.tax.documentsOfOrder(otherActor, placed.orderId)).toEqual({ invoice: null, creditNotes: [] });
     // and the same at the table: the other store's transaction reads no row of this store's
-    const seen = (await asApp(other.merchant.storeId, `SELECT count(*)::int AS n FROM invoices WHERE store_id = '${shop.merchant.storeId}'`)) as { rows: { n: number }[] };
+    const seen = (await asApp(other.merchant.storeId, `SELECT count(*)::int AS n FROM invoices WHERE store_id = '${shop.merchant.storeId}'`));
     expect(seen.rows[0]?.n).toBe(0);
     const writes = asApp(other.merchant.storeId, `INSERT INTO document_counters (store_id, kind, last_number) VALUES ('${shop.merchant.storeId}', 'invoice', 1)`);
     await expect(writes).rejects.toThrow(/row-level security|violates/u);

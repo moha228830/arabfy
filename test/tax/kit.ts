@@ -3,6 +3,7 @@
 // of a currency with or without tax, place orders, move them, and read what the database kept.
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import { z } from 'zod';
 import type { InjectOptions } from 'fastify';
 import type { Actor } from '../../src/kernel/actor.ts';
 import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
@@ -83,6 +84,10 @@ const egyptPhone = (): string => {
   egyptSerial += 1;
   return `+20109${String(10000000 + egyptSerial * 7919).slice(-7)}`;
 };
+
+const ITEMS = z.object({ items: z.array(z.object({ id: z.string(), number: z.string().optional() })) });
+/** The ids and numbers in a page of documents a route answered with. */
+export const itemsOf = (reply: Reply): readonly { readonly id: string; readonly number?: string | undefined }[] => ITEMS.parse(reply.body).items;
 
 export const TAX_NUMBER = { SAR: '300000000000003', EGP: '123456789' } as const;
 export const base = (shop: TaxShop): string => `/v1/stores/${shop.merchant.storeId}`;
