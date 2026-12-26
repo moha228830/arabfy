@@ -78,6 +78,12 @@ export interface TaxKit {
   close(): Promise<void>;
 }
 
+let egyptSerial = 0;
+const egyptPhone = (): string => {
+  egyptSerial += 1;
+  return `+20109${String(10000000 + egyptSerial * 7919).slice(-7)}`;
+};
+
 export const TAX_NUMBER = { SAR: '300000000000003', EGP: '123456789' } as const;
 export const base = (shop: TaxShop): string => `/v1/stores/${shop.merchant.storeId}`;
 
@@ -151,7 +157,7 @@ export async function createTaxKit(): Promise<TaxKit> {
         ip: freshIp(),
         channel: 'online_store',
         language: 'ar',
-        customer: { name: 'سعد العتيبي', phone: o.phone ?? freshPhone() },
+        customer: { name: 'سعد العتيبي', phone: o.phone ?? (shop.currency === 'EGP' ? egyptPhone() : freshPhone()) },
         address: { city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4' },
         request: {
           lines: o.lines ?? [{ variantId: o.variantId ?? shop.variantId, quantity: o.quantity ?? 1 }],
