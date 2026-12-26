@@ -11,12 +11,16 @@ import { ErrorNotice } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useStore } from '../ui/context.tsx';
 
+const PARCEL_ACTIONS: readonly OrderAction[] = ['prepare', 'ship', 'deliver', 'retry', 'fail', 'back'];
+
 export function OrderActions({ order, role, onChanged, initialOpen }: { readonly order: OrderDetail; readonly role: string; readonly onChanged: (order: OrderDetail) => void; readonly initialOpen?: OrderAction }): ReactElement {
   const { api, tr, notify } = usePanel();
   const store = useStore();
   const [open, setOpen] = useState<OrderAction | undefined>(initialOpen);
   const action = useAction();
-  const visible = visibleActions(order.allowedActions, role);
+  // An order in more than one parcel moves by its parcels' own buttons (the card above): the order-wide delivery buttons would ask the server to move them all.
+  const split = order.shipments.filter((p) => p.status !== 'cancelled').length > 1;
+  const visible = visibleActions(order.allowedActions, role).filter((which) => !split || !PARCEL_ACTIONS.includes(which));
 
   async function send(which: OrderAction, body: ReturnType<typeof actionBody>): Promise<void> {
     const done = await action.run(() => api.orders.perform(store.id, order.id, which, body));

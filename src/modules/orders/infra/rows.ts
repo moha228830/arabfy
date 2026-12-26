@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
 import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
-import { isChannel, type Channel, type Language, type OrderLineAddon, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
+import { isChannel, type Channel, type DeliveryView, type Language, type OrderLineAddon, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type ShipmentView, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
   return new AppError('internal', 'orders.unreadable_row', { details: { what } });
@@ -45,6 +45,17 @@ export interface OrderRow {
   readonly zone_name_ar: string;
   readonly zone_name_en: string;
   readonly zone_fee_minor: string | null;
+  readonly delivery_method_name_ar: string;
+  readonly delivery_method_name_en: string;
+  readonly delivery_rate_kind: string;
+  readonly fulfilment_mode: string;
+  readonly pickup_location_id: string | null;
+  readonly pickup_name_ar: string;
+  readonly pickup_name_en: string;
+  readonly pickup_address: string;
+  readonly slot_date: string | null;
+  readonly slot_starts: string | null;
+  readonly slot_ends: string | null;
   readonly payment_method_name_ar: string;
   readonly payment_method_name_en: string;
   readonly coupon_id: string | null;
@@ -133,7 +144,20 @@ function returnOf(row: ReturnRow | undefined): ReturnOutcome | null {
   return { kind: pick(['undelivered', 'after_delivery'] as const, row.kind, 'return_kind'), restocked: row.restocked, refundMinor: row.refund_minor, reason: row.reason, at: row.created_at };
 }
 
-export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined): OrderView {
+const RATE_KINDS: readonly DeliveryView['rateKind'][] = ['fixed', 'weight', 'value', 'pickup'];
+
+export function deliveryOf(row: Pick<OrderRow, 'delivery_rate_kind' | 'fulfilment_mode' | 'delivery_method_name_ar' | 'delivery_method_name_en' | 'pickup_location_id' | 'pickup_name_ar' | 'pickup_name_en' | 'pickup_address' | 'slot_date' | 'slot_starts' | 'slot_ends'>): DeliveryView {
+  const rateKind = RATE_KINDS.find((k) => k === row.delivery_rate_kind) ?? 'fixed';
+  return {
+    mode: row.fulfilment_mode === 'pickup' ? 'pickup' : 'delivery',
+    method: { ar: row.delivery_method_name_ar, en: row.delivery_method_name_en },
+    rateKind,
+    pickup: row.pickup_location_id === null ? null : { locationId: row.pickup_location_id, name: { ar: row.pickup_name_ar, en: row.pickup_name_en }, address: row.pickup_address },
+    slot: row.slot_date === null || row.slot_starts === null || row.slot_ends === null ? null : { date: row.slot_date, starts: row.slot_starts, ends: row.slot_ends },
+  };
+}
+
+export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined, shipments: readonly ShipmentView[]): OrderView {
   return {
     id: row.id,
     number: Number(row.number),
@@ -152,6 +176,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: Retu
     zoneId: row.zone_id,
     zoneName: { ar: row.zone_name_ar, en: row.zone_name_en },
     zoneFeeMinor: row.zone_fee_minor,
+    delivery: deliveryOf(row),
     paymentMethodName: { ar: row.payment_method_name_ar, en: row.payment_method_name_en },
     couponId: row.coupon_id,
     customer: { name: row.contact_name, phone: row.phone, email: row.contact_email },
@@ -159,6 +184,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: Retu
     address: { city: row.city, line1: row.line1, line2: row.line2, notes: row.notes },
     courier: { name: row.courier_name, trackingNumber: row.courier_tracking },
     lines: lines.map(lineOf),
+    shipments,
     confirmDeadline: row.confirm_deadline,
     confirmedAt: row.confirmed_at,
     completedAt: row.completed_at,

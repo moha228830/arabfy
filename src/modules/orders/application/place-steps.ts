@@ -108,7 +108,7 @@ export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], curr
     sums === quote.subtotalMinor &&
     total === quote.totalMinor &&
     [quote.subtotalMinor, quote.discountMinor, quote.deliveryMinor, quote.codFeeMinor, quote.totalMinor].every((m) => m >= 0n) &&
-    isUuid(quote.zoneId) &&
+    (isUuid(quote.zoneId) || (quote.delivery?.mode === 'pickup' && quote.zoneId === '')) &&
     zoneKept;
   if (!sound) throw new AppError('internal', 'orders.quote_invalid');
 }

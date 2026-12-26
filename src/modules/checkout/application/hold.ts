@@ -18,7 +18,9 @@ import { priceLine } from './line-pricing.ts';
 import { isUuid } from '../domain/refs.ts';
 import { chooseDiscounts } from './discounts.ts';
 import type { CheckoutHold, HoldPort, Quote, QuoteRequest } from '../domain/quote.ts';
-import type { HoldData, HoldDataFactory, VariantFacts, ZoneRecord } from './ports.ts';
+import { cartWeightGrams } from '../domain/rates.ts';
+import { chooseDelivery } from './delivery.ts';
+import type { HoldData, HoldDataFactory, VariantFacts } from './ports.ts';
 
 export interface HoldDeps<Scope> {
   readonly data: HoldDataFactory<Scope>;
@@ -37,7 +39,7 @@ function checkLines(request: QuoteRequest): void {
   }
 }
 
-async function pricedLines(data: HoldData, request: QuoteRequest): Promise<readonly PricedLine[]> {
+async function pricedLines(data: HoldData, request: QuoteRequest): Promise<{ readonly lines: readonly PricedLine[]; readonly weightGrams: bigint }> {
   const ids = request.lines.map((l) => l.variantId);
   // An id that is not even a UUID names nothing; the database is not asked.
   const found = new Map<string, VariantFacts>();
@@ -45,19 +47,15 @@ async function pricedLines(data: HoldData, request: QuoteRequest): Promise<reado
   const facts = [...found.values()];
   const groups = await data.addonGroups([...new Set(facts.map((f) => f.productId))]);
   const cap = await data.lineQuantityCap();
-  return request.lines.map((line) => {
+  const weighed: { quantity: number; soldByWeight: boolean; weightGrams: number | null }[] = [];
+  const lines = request.lines.map((line) => {
     const f = found.get(line.variantId.toLowerCase());
     if (f === undefined) throw new AppError('invalid', 'checkout.variant_unknown');
-    return priceLine(f, groups, line, cap);
+    const priced = priceLine(f, groups, line, cap);
+    weighed.push({ quantity: line.quantity, soldByWeight: f.rule.soldByWeight, weightGrams: f.weightGrams });
+    return priced;
   });
-}
-
-async function deliveryZone(data: HoldData, zoneId: string): Promise<ZoneRecord> {
-  // A store with no active zone accepts no order, whatever zone is named (spec 10.1).
-  if ((await data.activeZoneCount()) === 0) throw new AppError('invalid', 'checkout.no_zones');
-  const zone = isUuid(zoneId) ? await data.zone(zoneId) : undefined;
-  if (zone === undefined || !zone.active) throw new AppError('invalid', 'checkout.zone_unknown');
-  return zone;
+  return { lines, weightGrams: cartWeightGrams(weighed) };
 }
 
 /** The fee of cash on delivery is the cod row's: the row being there at all is what charges it. */
@@ -87,12 +85,14 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
   return {
     async priceAndHold(orderId, request): Promise<Quote> {
       checkLines(request);
-      const lines = await pricedLines(data, request);
-      const zone = await deliveryZone(data, request.zoneId);
+      const { lines, weightGrams } = await pricedLines(data, request);
       const currency = await data.currency();
       if (currency === undefined || !isCurrencyCode(currency)) throw new AppError('internal', 'checkout.store_currency_missing');
       const setup = await data.paymentSetup();
       const now = clock.now();
+      const subtotalMinor = lines.reduce((sum, l) => sum + l.unitPriceMinor * BigInt(l.quantity), 0n);
+      const delivery = await chooseDelivery(data, request, { weightGrams, subtotalMinor }, now);
+      const zone = delivery.zone;
       const choice = await chooseDiscounts(data, {
         typed: request.couponCode,
         phone: request.customerPhone,
@@ -106,13 +106,14 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
       const quote = computeQuote({
         currency,
         lines,
-        zone: { id: zone.id, nameAr: zone.nameAr, nameEn: zone.nameEn, feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor },
+        zone,
         discounts: choice.rules,
         collections: choice.collections,
         paymentMethod: request.paymentMethod,
         cod: codTermsOf(setup),
       });
       requireOffered(setup, quote, request);
+      if (delivery.slot !== undefined && !(await data.bookSlot({ orderId, slotId: delivery.slot.id, at: now }))) throw new AppError('conflict', 'checkout.slot_full');
       if (quote.couponId !== null) {
         const refused = await data.holdDiscounts({
           orderId,
@@ -125,11 +126,12 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
         if (refused === 'already_held') throw new AppError('conflict', 'checkout.coupon_already_held');
         if (refused !== undefined) throw new AppError('conflict', refused.why === 'used_up' ? 'checkout.coupon_used_up' : 'checkout.coupon_customer_limit');
       }
-      return quote;
+      return { ...quote, delivery: delivery.snapshot };
     },
 
     async releaseHold(orderId): Promise<void> {
       await data.releaseCoupon(orderId, clock.now());
+      await data.releaseSlot(orderId, clock.now());
     },
   };
 }

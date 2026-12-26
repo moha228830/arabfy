@@ -30,6 +30,7 @@ import { getPaymentMethods, savePaymentMethods, type PaymentMethodsInput, type P
 import { AppError } from '../../../kernel/errors.ts';
 import { detectAbandonedCarts, listAbandonedCarts, recoverCart, saveCartContact, type AbandonedList, type ContactInput, type Detected, type RecoverInput } from './abandoned.ts';
 import { sweepIdleCarts, type Swept } from './sweeper.ts';
+import { createShippingSetup, type ShippingSetup } from './shipping-setup.ts';
 
 /** What the merchant's routes use. Every use case takes the actor first (spec 15.1). */
 export interface MerchantCheckout {
@@ -66,6 +67,8 @@ export interface StorefrontCheckout {
 }
 
 export interface CheckoutService extends MerchantCheckout, StorefrontCheckout {
+  /** The merchant's methods, areas, pickup locations and slots (spec 18.7). */
+  readonly shipping: ShippingSetup;
   /** Deletes carts idle for 30 days. Unscheduled: the worker will call it. */
   sweepIdleCarts(): Promise<Swept>;
   /** Marks the carts with a contact that nobody finished as abandoned, a small batch per store in turn (a background job). */
@@ -75,6 +78,7 @@ export interface CheckoutService extends MerchantCheckout, StorefrontCheckout {
 export function createCheckoutService(deps: CheckoutDeps): CheckoutService {
   const ctx = contextOf(deps);
   return {
+    shipping: createShippingSetup(ctx),
     listCoupons: (actor, input) => listCoupons(ctx, actor, input),
     getCoupon: (actor, id) => getCoupon(ctx, actor, id),
     createCoupon: (actor, input) => createCoupon(ctx, actor, input),

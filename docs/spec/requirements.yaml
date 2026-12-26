@@ -1780,3 +1780,129 @@
   text: "صفحة السلة في كل ثيم بداية فيها نموذج `cart_contact` بحقل الجوال، وإرساله كما يُرسم يحفظ الجوال على سلة المتسوّق"
   tests:
     - test/themes/cart-contact-form.test.ts
+
+- id: SHP-1
+  milestone: m21
+  text: "الرسم الثابت وبالوزن وبقيمة الطلب والحد المجاني تعطي الرسم الصحيح عند حافة كل شريحة، وسلة خارج الشرائح المغلقة لا تُعرض لها الطريقة"
+  tests:
+    - test/shipping/rates.test.ts
+
+- id: SHP-2
+  milestone: m21
+  text: "كل منطقة موجودة تعطي الرسم نفسه الذي كانت تعطيه على مئات السلال المختلفة، بالحساب القديم وبالجديد"
+  tests:
+    - test/shipping/zone-compat.test.ts
+
+- id: SHP-3
+  milestone: m21
+  text: "المنطقة تُختار من عنوان المتسوّق بأضيق نطاق يطابقه (بلد، منطقة، مدينة)، والحساب في الخادم، والطلب يحفظ اسم الطريقة ونوع سعرها ورسمها بعد تغييرها"
+  tests:
+    - test/shipping/zone-address.test.ts
+
+- id: SHP-4
+  milestone: m21
+  text: "الشحنة لا تحمل أكثر من سطر الطلب ناقصًا ما في غيرها، وسطر يُقسَّم على شحنات، وحالة التوصيل في الطلب تُشتق من الشحنات في الحالات الجزئية"
+  tests:
+    - test/shipping/shipments.test.ts
+
+- id: SHP-5
+  milestone: m21
+  text: "ترحيل الشحنات يعطي كل طلب موجود شحنة واحدة بحالته ومحاولاته ومندوبه، ويعمل مرتين بالنتيجة نفسها ولا يمس الطلب"
+  tests:
+    - test/shipping/backfill.test.ts
+
+- id: SHP-6
+  milestone: m21
+  text: "نموذج الآلات الشامل بالشحنات: لا حالة بلا مخرج، وكل حالة تبلغ نهاية، والثوابت تصمد، والكود وقاعدة البيانات والنموذج الخارجي متطابقة"
+  tests:
+    - test/orders/model.test.ts
+
+- id: SHP-7
+  milestone: m21
+  text: "النقد يُحصَّل لكل شحنة بعد تسليمها وحدها، وتحصيل الطلب يُسجَّل حين تكتمل الشحنات كلها، وقاعدة البيانات ترفض تحصيل شحنة لم تُسلَّم"
+  tests:
+    - test/shipping/cod-per-shipment.test.ts
+
+- id: SHP-8
+  milestone: m21
+  text: "الاستلام من المتجر بساعات العمل بلا رسم توصيل، والطلب يحفظ الموقع، ولا يُقبل خارج ساعات العمل"
+  tests:
+    - test/shipping/pickup.test.ts
+
+- id: SHP-9
+  milestone: m21
+  text: "فتحة لا تُحجز فوق سعتها تحت طلبات متوازية، والحجز يعود مرة واحدة عند انتهاء الطلب قبل التسليم"
+  tests:
+    - test/shipping/slots.test.ts
+
+- id: SHP-10
+  milestone: m21
+  text: "النسخة الوهمية من واجهة شركة الشحن تمر على اختبار العقد: إنشاء وإلغاء وحالة وتفسير إشعار"
+  tests:
+    - test/shipping/carrier-contract.test.ts
+
+- id: SHP-11
+  milestone: m21
+  text: "واقعة من الشركة لا ترجع بشحنة إلى الخلف ولا تقفز فوق قواعد الأساس، والمكرر لا يغيّر شيئًا"
+  tests:
+    - test/shipping/carrier-events.test.ts
+
+- id: SHP-12
+  milestone: m21
+  text: "أزرار الطلب القديمة تعمل على الشحنات وتعطي النتيجة القديمة، والشحنة الفاشلة ثلاثًا مع شحنة مسلَّمة تعود للتاجر وتُفتح لها مسودة"
+  tests:
+    - test/shipping/legacy-actions.test.ts
+
+- id: SHP-13
+  milestone: m21
+  text: "صفحة الإتمام تعرض طرق المنطقة برسمها والاستلام وفتحاته، وصفحة التتبع تعرض كل شحنة"
+  tests:
+    - test/checkout-pages/shipping-pages.test.ts
+
+- id: SHP-14
+  milestone: m21
+  text: "مسارات الشحن والشحنات والإرجاع تطلب صلاحية الطلبات أو الإعدادات ولا ترى متجرًا آخر"
+  tests:
+    - test/shipping/routes.test.ts
+
+- id: SHP-15
+  milestone: m21
+  text: "شاشة الشحن تضبط الطرق والنطاقات والاستلام والفتحات بالعربية والإنجليزية"
+  tests:
+    - test/panel/shipping.browser.test.ts
+
+- id: SHP-16
+  milestone: m21
+  text: "صفحة الطلب تنشئ الشحنات وتحرّكها وتطلب الإرجاع وتستلمه وتردّ المال بالعربية والإنجليزية"
+  tests:
+    - test/panel/order-shipments.browser.test.ts
+
+- id: RTN-1
+  milestone: m21
+  text: "الإرجاع يُطلب لسطور سُلّمت فقط ولا تزيد كميته على المسلَّم ناقصًا المطلوب قبل، والمتزامنان يمرر أحدهما إن لم تتسع الكمية"
+  tests:
+    - test/shipping/returns-request.test.ts
+
+- id: RTN-2
+  milestone: m21
+  text: "الطلب يُقبل أو يُرفض بسبب، ويُستلم، ولا يُستلم ما لم يُقبل، ولا ينتقل إلا للأمام"
+  tests:
+    - test/shipping/returns-flow.test.ts
+
+- id: RTN-3
+  milestone: m21
+  text: "السطر المستلم يعود للمخزون أو يُشطب، والمال يُردّ بالسطور المستلمة وحدها ولا يزيد على ثمنها ولا على المحصَّل"
+  tests:
+    - test/shipping/returns-refund.test.ts
+
+- id: RTN-4
+  milestone: m21
+  text: "«مُرتجَع» لا تبلغه إلا حين يعود كل ما سُلّم، ومسار `return_after` القديم يبقى ويكتب إرجاعًا مكتملًا"
+  tests:
+    - test/shipping/returns-outcome.test.ts
+
+- id: RTN-5
+  milestone: m21
+  text: "مسارات الإرجاع تطلب صلاحية الطلبات ولا ترى متجرًا آخر"
+  tests:
+    - test/shipping/returns-routes.test.ts

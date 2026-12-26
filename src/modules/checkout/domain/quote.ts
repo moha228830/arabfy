@@ -34,6 +34,14 @@ export interface QuoteRequest {
   readonly paymentMethod: PaymentMethod;
   /** As typed by the shopper; matched case-insensitively. */
   readonly couponCode?: string;
+  /** The delivery method of the zone the shopper picked; none means the zone's own default method (spec 18.7). */
+  readonly methodId?: string;
+  /** Where the shopper is: the zone is chosen from it when no zone is named (spec 18.7). */
+  readonly address?: { readonly country?: string; readonly region?: string; readonly city?: string };
+  /** The order is collected from a store location: no zone and no delivery fee. */
+  readonly pickup?: { readonly locationId: string };
+  /** The slot (a day and a window) the shopper booked, for a delivery or for the pickup. */
+  readonly slotId?: string;
   /**
    * The shopper's phone as the order carries it (normalised). The discounts that depend on who is buying (first order only, a
    * segment, a limit for one customer) read it; without it they are given the benefit of the doubt (the preview has no phone yet).
@@ -44,6 +52,19 @@ export interface QuoteRequest {
    * A merchant's own entry (the panel, the till) is not held to what the storefront offers.
    */
   readonly shopper?: boolean;
+}
+
+/** How the order is fulfilled, as it was when the quote was made: the order keeps all of it (spec 18.7). */
+export interface DeliverySnapshot {
+  readonly mode: 'delivery' | 'pickup';
+  /** The method's id; null for the zone's own default method and for a pickup. */
+  readonly methodId: string | null;
+  readonly methodNameAr: string;
+  readonly methodNameEn: string;
+  readonly rateKind: 'fixed' | 'weight' | 'value' | 'pickup';
+  readonly pickup: { readonly locationId: string; readonly nameAr: string; readonly nameEn: string; readonly address: string } | null;
+  /** Dates as YYYY-MM-DD, times as HH:MM. */
+  readonly slot: { readonly id: string; readonly date: string; readonly starts: string; readonly ends: string } | null;
 }
 
 /** One add-on as an order line keeps it: the names and the price difference as they were when the order was made. */
@@ -96,6 +117,8 @@ export interface Quote {
   readonly zoneNameEn: string;
   /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
   readonly zoneFeeMinor: bigint;
+  /** The delivery method, rate kind, pickup and slot the order is made with; absent from a quote that predates them. */
+  readonly delivery?: DeliverySnapshot;
   /** The discount the order is filed under: the code the shopper typed if it applied, else the first applied. */
   readonly couponId: string | null;
   /** Every discount that applied, with what each took off (spec 18.6). */

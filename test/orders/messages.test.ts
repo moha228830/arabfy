@@ -17,11 +17,11 @@ const INTERNAL = new Set(['orders.unreadable_row', 'orders.vanished', 'orders.qu
 async function codes(): Promise<string[]> {
   const found = new Set<string>();
   for (const file of (await listFilesRecursive(ROOT)).filter((f) => f.endsWith('.ts') && !f.includes(join('http', 'messages')))) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/AppError\('[a-z_]+',\s*'((?:orders|payments)\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
-    for (const match of readFileSync(file, 'utf8').matchAll(/invalid\('((?:orders|payments)\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/AppError\('[a-z_]+',\s*'((?:orders|payments|returns)\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/invalid\('((?:orders|payments|returns)\.[a-z_]+)'/gu)) found.add(match[1] ?? '');
     // The table of what the database raises, in infra/errors.ts: its answers.
-    for (const match of readFileSync(file, 'utf8').matchAll(/\['[a-z_.]+', '[a-z_]+', '((?:orders|payments)\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
-    for (const match of readFileSync(file, 'utf8').matchAll(/\['conflict', '((?:orders|payments)\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/\['[a-z_.]+', '[a-z_]+', '((?:orders|payments|returns)\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
+    for (const match of readFileSync(file, 'utf8').matchAll(/\['conflict', '((?:orders|payments|returns)\.[a-z_]+)'\]/gu)) found.add(match[1] ?? '');
   }
   return [...found].filter((c) => !INTERNAL.has(c) && !Object.hasOwn(KERNEL_MESSAGES.en, c)).toSorted();
 }

@@ -2,6 +2,7 @@
 // unit, written as a string in anything that crosses the wire (it can outgrow a
 // JSON number) and kept as a bigint inside a use case.
 import type { FulfilmentStatus, OrderAction, OrderStatus, PaymentMethod, PaymentStatus } from './machines.ts';
+import type { ShipmentAction, ShipmentStatus } from './shipments.ts';
 
 export type { PaymentMethod };
 export type Language = 'ar' | 'en';
@@ -90,6 +91,8 @@ export interface OrderView {
   /** The zone and the method as they were named and priced the day the order was placed (ORD-27). */
   readonly zoneName: { readonly ar: string; readonly en: string };
   readonly zoneFeeMinor: string | null;
+  /** How the order is fulfilled, as it was placed (spec 18.7): the method and its rate kind, a pickup location, a slot. */
+  readonly delivery: DeliveryView;
   readonly paymentMethodName: { readonly ar: string; readonly en: string };
   readonly couponId: string | null;
   readonly customer: { readonly name: string; readonly phone: string; readonly email: string };
@@ -97,6 +100,8 @@ export interface OrderView {
   readonly address: { readonly city: string; readonly line1: string; readonly line2: string; readonly notes: string };
   readonly courier: { readonly name: string; readonly trackingNumber: string };
   readonly lines: readonly OrderLineView[];
+  /** The parcels of the order (spec 18.7); the delivery status above is derived from them. */
+  readonly shipments: readonly ShipmentView[];
   readonly confirmDeadline: Date;
   readonly confirmedAt: Date | null;
   readonly completedAt: Date | null;
@@ -111,9 +116,42 @@ export interface OrderView {
   readonly phoneReturns: number;
 }
 
+export interface ShipmentLineView {
+  readonly orderLineId: string;
+  readonly quantity: number;
+}
+
+export interface ShipmentView {
+  readonly id: string;
+  readonly number: number;
+  readonly status: ShipmentStatus;
+  readonly attempts: number;
+  /** The cash of this parcel is collected (cash on delivery only). */
+  readonly cashCollected: boolean;
+  /** What the courier collects for this parcel on delivery: the order's total shared by the value of its lines; '0' when it is not cash on delivery or the parcel is out of the order. */
+  readonly dueMinor: string;
+  readonly courier: { readonly name: string; readonly trackingNumber: string };
+  readonly carrierApp: string;
+  readonly waybill: string;
+  readonly labelUrl: string;
+  readonly lines: readonly ShipmentLineView[];
+}
+
+export interface DeliveryView {
+  readonly mode: 'delivery' | 'pickup';
+  readonly method: { readonly ar: string; readonly en: string };
+  /** Orders placed before rates existed read as a fixed rate. */
+  readonly rateKind: 'fixed' | 'weight' | 'value' | 'pickup';
+  readonly pickup: { readonly locationId: string; readonly name: { readonly ar: string; readonly en: string }; readonly address: string } | null;
+  /** Date as YYYY-MM-DD, times as HH:MM. */
+  readonly slot: { readonly date: string; readonly starts: string; readonly ends: string } | null;
+}
+
 /** An order with what the panel needs to decide: which actions it may take now, and whether it is late. */
 export interface OrderDetail extends OrderView {
   readonly allowedActions: readonly OrderAction[];
+  /** What each shipment may do now, by its id. */
+  readonly shipmentActions: Readonly<Record<string, readonly ShipmentAction[]>>;
   /** Completed a week ago or more: corrections are closed (ORD-24). */
   readonly correctionsClosed: boolean;
   /** Confirmed and untouched for seven days (spec 10.3): shown as late, never ended by itself. */
@@ -233,6 +271,15 @@ export interface PlacedOrder {
   readonly paymentInstructions: string | null;
 }
 
+/** One parcel as the shopper sees it on the tracking page (spec 18.7): where it stands, who carries it, what is in it. No cash, no label. */
+export interface TrackedShipment {
+  readonly number: number;
+  readonly status: ShipmentStatus;
+  readonly courierName: string;
+  readonly trackingNumber: string;
+  readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number }[];
+}
+
 /** What the tracking page may show (spec 10.4): the state, the items and the zone, never the full address. */
 export interface TrackingView {
   readonly number: number;
@@ -248,6 +295,10 @@ export interface TrackingView {
   /** What the merchant typed when handing the order to a courier; empty when nothing was typed. */
   readonly courierName: string;
   readonly trackingNumber: string;
+  /** How it reaches the shopper: the method, or the place to collect it from, and the window. */
+  readonly delivery: DeliveryView;
+  /** The parcels still in the order (one the merchant cancelled or merged away is not listed). */
+  readonly shipments: readonly TrackedShipment[];
   readonly lines: readonly { readonly titleAr: string; readonly titleEn: string; readonly variantTitleAr: string; readonly variantTitleEn: string; readonly quantity: number; readonly unitPriceMinor: string; readonly addons?: readonly OrderLineAddon[]; readonly note?: string }[];
 }
 

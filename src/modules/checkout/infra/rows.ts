@@ -26,6 +26,7 @@ export interface VariantRow {
   readonly max_quantity: number | null;
   readonly unit_ar: string;
   readonly unit_en: string;
+  readonly weight_grams: number | null;
 }
 
 export function variantOf(row: VariantRow): VariantFacts {
@@ -47,6 +48,7 @@ export function variantOf(row: VariantRow): VariantFacts {
     rule: { soldByWeight: row.sold_by_weight, step: row.quantity_step, min: row.min_quantity, max: row.max_quantity },
     unitAr: row.unit_ar,
     unitEn: row.unit_en,
+    weightGrams: row.weight_grams,
   };
 }
 

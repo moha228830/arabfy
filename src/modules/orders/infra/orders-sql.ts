@@ -7,6 +7,7 @@ import type { OrdersTransaction } from '../application/ports.ts';
 import { CONFIRM_LATE_HOURS } from '../domain/machines.ts';
 import { methodsCollecting } from '../domain/payment-methods.ts';
 import type { HistoryEntry } from '../domain/types.ts';
+import { readShipments } from './shipments-sql.ts';
 import { orderOf, summaryOf, type LineRow, type OrderRow, type ReturnRow, type SummaryRow } from './rows.ts';
 
 type OrderMethods = Pick<OrdersTransaction, 'lockOrder' | 'order' | 'moveOrder' | 'recordReturn' | 'orders' | 'history' | 'collectionList'>;
@@ -21,6 +22,8 @@ function orderSelect(storeId: string): RawBuilder<unknown> {
     SELECT o.id, o.number::text AS number, o.channel, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.delivery_attempts, o.currency,
            o.subtotal_minor::text AS subtotal_minor, o.discount_minor::text AS discount_minor, o.delivery_minor::text AS delivery_minor,
            o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor, o.zone_id, o.zone_name_ar, o.zone_name_en, o.zone_fee_minor::text AS zone_fee_minor,
+           o.delivery_method_name_ar, o.delivery_method_name_en, o.delivery_rate_kind, o.fulfilment_mode, o.pickup_location_id, o.pickup_name_ar, o.pickup_name_en, o.pickup_address,
+           to_char(o.slot_date, 'YYYY-MM-DD') AS slot_date, to_char(o.slot_starts, 'HH24:MI') AS slot_starts, to_char(o.slot_ends, 'HH24:MI') AS slot_ends,
            o.payment_method_name_ar, o.payment_method_name_en, o.coupon_id, o.phone, o.contact_name, o.contact_email,
            o.language, o.courier_name, o.courier_tracking, o.confirm_deadline, o.confirmed_at, o.completed_at, o.refund_minor::text AS refund_minor,
            o.refunded_at, o.restocked, o.version, o.created_at, o.updated_at, a.city, a.line1, a.line2, a.notes,
@@ -40,7 +43,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
         FROM order_lines WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY position`.execute(tx);
     const returned = await sql<ReturnRow>`
       SELECT kind, restocked, refund_minor::text AS refund_minor, reason, created_at FROM order_returns WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid`.execute(tx);
-    return orderOf(row, lines.rows, returned.rows[0]);
+    return orderOf(row, lines.rows, returned.rows[0], await readShipments(tx, storeId, orderId, lock));
   }
 
   return {
@@ -49,7 +52,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
 
     async moveOrder(move) {
       await sql`
-        SELECT set_config('app.order_action', ${move.action}, true), set_config('app.order_reason', ${move.reason}, true),
+        SELECT set_config('app.order_action', ${move.action}, true), set_config('app.order_reason', ${move.reason}, true), set_config('app.order_label', ${move.label ?? ''}, true),
                set_config('app.order_actor_kind', ${move.who.kind}, true), set_config('app.order_actor_id', ${move.who.id}, true)`.execute(tx);
       const refunds = move.refundedAt !== null;
       const courier = move.courier;
@@ -62,7 +65,7 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
                courier_tracking = CASE WHEN ${courier !== null}::boolean THEN ${courier?.trackingNumber ?? ''} ELSE courier_tracking END
          WHERE store_id = ${storeId} AND id = ${move.orderId}::uuid`.execute(tx);
       // A stray update after this one names no action, and the database refuses it.
-      await sql`SELECT set_config('app.order_action', '', true), set_config('app.order_reason', '', true)`.execute(tx);
+      await sql`SELECT set_config('app.order_action', '', true), set_config('app.order_reason', '', true), set_config('app.order_label', '', true)`.execute(tx);
       if (updated.numAffectedRows !== 1n) throw new Error('the order to move was not found');
     },
 

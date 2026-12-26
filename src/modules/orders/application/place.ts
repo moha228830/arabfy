@@ -10,8 +10,8 @@ import { isPaymentMethod, paidOnline } from '../domain/payment-methods.ts';
 import type { PlacedOrder, Who } from '../domain/types.ts';
 import type { QuoteRequest } from './checkout.ts';
 import { canonical } from './canonical.ts';
-import { isUuid, type OrdersContext } from './context.ts';
-import { cleanAddress, cleanCustomer, mergeLines, requireChannel, requireIp, requireKey, requireLanguage } from './input.ts';
+import { type OrdersContext } from './context.ts';
+import { cleanAddress, cleanCustomer, mergeLines, requireChannel, requireDelivery, requireIp, requireKey, requireLanguage } from './input.ts';
 import type { AddressInput, CustomerInput } from '../domain/types.ts';
 import { announceCreated, autoConfirm, checkCaps, checkNotBlocked, claimKey, finishKey, insertOrder, priceAndHold, reserveStock, type Placement } from './place-steps.ts';
 
@@ -43,7 +43,7 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
   const language = requireLanguage(input.language);
   const ip = requireIp(input.ip);
   const lines = mergeLines(input.request.lines);
-  if (!isUuid(input.request.zoneId)) throw new AppError('invalid', 'orders.zone_invalid');
+  requireDelivery(input.request);
   if (!isPaymentMethod(input.request.paymentMethod)) throw new AppError('invalid', 'orders.payment_method_invalid');
   // Money taken through a gateway makes its order only once it arrives: that is the payments module's hold (spec 18.3).
   if (paidOnline(input.request.paymentMethod)) throw new AppError('invalid', 'orders.payment_method_invalid');

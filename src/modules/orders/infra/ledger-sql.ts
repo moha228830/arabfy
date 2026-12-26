@@ -89,9 +89,9 @@ export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods 
 
     async addRefund(refund, who) {
       await sql`
-        INSERT INTO order_refunds (store_id, id, order_id, amount_minor, shipping_minor, reason, actor_kind, actor_id, at)
+        INSERT INTO order_refunds (store_id, id, order_id, amount_minor, shipping_minor, reason, actor_kind, actor_id, at, return_id)
         VALUES (${storeId}, ${refund.id}::uuid, ${refund.orderId}::uuid, ${refund.amountMinor.toString()}::bigint, ${refund.shippingMinor.toString()}::bigint, ${refund.reason},
-                ${who.kind}, ${who.id}, ${at}::timestamptz)`.execute(tx);
+                ${who.kind}, ${who.id}, ${at}::timestamptz, ${refund.returnId ?? null}::uuid)`.execute(tx);
       for (const line of refund.lines) {
         await sql`
           INSERT INTO order_refund_lines (store_id, refund_id, line_id, quantity, amount_minor, restock)

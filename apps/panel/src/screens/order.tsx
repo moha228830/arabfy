@@ -11,7 +11,9 @@ import { useLoad } from '../ui/use-load.ts';
 import { OrderActions } from './order-actions.tsx';
 import { OrderCustomerCard } from './order-customer.tsx';
 import { OrderPayments } from './order-payments.tsx';
-import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, methodName, statusWord, zoneText } from './order-parts.tsx';
+import { OrderReturns } from './order-returns.tsx';
+import { OrderShipments, showsParcels } from './order-shipments.tsx';
+import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, deliveryText, methodName, statusWord, zoneText } from './order-parts.tsx';
 
 export function OrderScreen({ orderId }: { readonly orderId: string }): ReactElement {
   const { api } = usePanel();
@@ -35,6 +37,8 @@ function Body({ order, onChanged }: { readonly order: OrderDetail; readonly onCh
       <OrderActions key={`${order.id}|${String(order.version)}|${order.status}|${order.fulfilmentStatus}|${order.paymentStatus}`} order={order} role={store.role} onChanged={onChanged} />
       <OrderTools order={order} />
       <OrderFacts order={order} />
+      {showsParcels(order) ? <OrderShipments key={`parcels|${order.id}|${String(order.version)}`} order={order} onChanged={onChanged} /> : null}
+      {order.shipments.some((p) => p.status === 'delivered') ? <OrderReturns key={`returns|${order.id}`} order={order} onOrder={onChanged} /> : null}
       <OrderCustomerCard orderId={order.id} currency={order.currency} cashOnDelivery={order.paymentMethod === 'cod'} />
       <OrderPayments key={`${order.id}|${String(order.version)}`} order={order} />
       <History key={`${order.id}|${String(order.version)}|${order.status}`} orderId={order.id} />
@@ -89,6 +93,7 @@ export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactEle
           <Fact label={tr('order.placed')}>{placed}</Fact>
           <Fact label={tr('order.method')}>{methodName(order, lang)}</Fact>
           <Fact label={tr('order.zone')}>{zoneText(order, lang)}</Fact>
+          <Fact label={tr('shp.order.delivery')}>{deliveryText(order, lang)}</Fact>
           <Fact label={tr('order.attempts')}>{order.deliveryAttempts === 0 ? '' : String(order.deliveryAttempts)}</Fact>
           <Fact label={tr('order.courier')}>{[order.courier.name, order.courier.trackingNumber].filter((part) => part !== '').join(' · ')}</Fact>
         </dl>

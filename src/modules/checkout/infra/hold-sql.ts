@@ -9,6 +9,7 @@ import type { HoldData } from '../application/ports.ts';
 import type { AddonGroupFacts } from '../domain/addons.ts';
 import { DEFAULT_LINE_QUANTITY_CAP } from '../domain/totals.ts';
 import { paymentSetup } from './payment-sql.ts';
+import { shippingReads, slotHold } from './shipping-sql.ts';
 import { COUPON_COLUMNS, couponOf, variantOf, zoneOf, type CouponRow, type VariantRow, type ZoneRow } from './rows.ts';
 
 const ZONE_COLUMNS = sql.raw('id, name_ar, name_en, fee_amount::text AS fee_amount, free_threshold::text AS free_threshold, active, archived_at, created_at, updated_at');
@@ -39,6 +40,8 @@ function groupsOf(rows: readonly AddonRow[]): readonly AddonGroupFacts[] {
 
 export function holdMethods(tx: Tx, storeId: string): HoldData {
   return {
+    ...shippingReads(tx, storeId),
+    ...slotHold(tx, storeId),
     async currency() {
       const r = await sql<{ currency: string }>`SELECT currency FROM store_profile WHERE store_id = ${storeId}`.execute(tx);
       return r.rows[0]?.currency;
@@ -51,7 +54,7 @@ export function holdMethods(tx: Tx, storeId: string): HoldData {
                v.title_ar AS variant_title_ar, v.title_en AS variant_title_en, v.sku,
                v.price_amount::text AS price_amount, v.available,
                p.preorder, to_char(p.preorder_expected_on, 'YYYY-MM-DD') AS preorder_expected_on, p.sold_by_weight, p.quantity_step, p.min_quantity,
-               p.max_quantity, p.unit_ar, p.unit_en,
+               p.max_quantity, p.unit_ar, p.unit_en, v.weight_grams,
                (SELECT i.src FROM catalog_product_images i
                  WHERE i.store_id = v.store_id AND i.product_id = v.product_id
                  ORDER BY i.position, i.id LIMIT 1) AS image_src

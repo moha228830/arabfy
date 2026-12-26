@@ -23,6 +23,8 @@ import type {
 } from '../domain/types.ts';
 import type { HoldPort, Quote } from './checkout.ts';
 import type { OrderRefunds, PaymentLedger } from './ledger-ports.ts';
+import type { ReturnStore } from './return-ports.ts';
+import type { ShipmentStore } from './shipment-ports.ts';
 
 /** What the transaction stamps on every change it makes: who, when, and (for a move) what and why. */
 export interface WorkContext {
@@ -59,7 +61,9 @@ export interface OrderMove {
   readonly orderId: string;
   /** Who made the move: the history keeps it. */
   readonly who: Who;
-  readonly action: OrderAction;
+  readonly action: OrderAction | 'sync';
+  /** The button behind a sync, for the history (a sync is caused by a shipment's move). */
+  readonly label?: string | undefined;
   readonly reason: string;
   readonly status: OrderStatus;
   readonly fulfilment: FulfilmentStatus;
@@ -152,7 +156,7 @@ export interface EventSink {
 }
 
 /** What a move of the order's machines needs: the order, the stock, the coupon, the events and the ledger. */
-export type MoveTransaction = OrderStore & StockPort & HoldPort & EventSink & PaymentLedger;
+export type MoveTransaction = OrderStore & StockPort & HoldPort & EventSink & PaymentLedger & ShipmentStore & OrderRefunds & ReturnStore;
 
 /** Everything a use case may ask inside the one transaction `inStore` opens; each use case names the part it uses. */
 export type OrdersTransaction = OrderSettingsPort &
@@ -165,7 +169,9 @@ export type OrdersTransaction = OrderSettingsPort &
   ShopperPrivacy &
   EventSink &
   PaymentLedger &
-  OrderRefunds;
+  OrderRefunds &
+  ShipmentStore &
+  ReturnStore;
 
 export interface OrdersRepository {
   inStore<T>(storeId: string, context: WorkContext, fn: (tx: OrdersTransaction) => Promise<T>): Promise<T>;

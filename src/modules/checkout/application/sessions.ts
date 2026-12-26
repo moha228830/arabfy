@@ -10,7 +10,7 @@ import type { PlaceOrderInput, PlacedOrder } from '../../orders/index.ts';
 import { isPaymentMethod, showsInstructions } from '../../orders/index.ts';
 import type { PaymentMethod } from '../domain/quote.ts';
 import { hashToken, viewOf, type CartNotice } from './cart.ts';
-import { previewQuote, type PageLine, type PageTotals, type PageZone, type Selection } from './quote-preview.ts';
+import { previewQuote, type PageDelivery, type PageLine, type PageTotals, type PageZone, type Selection } from './quote-preview.ts';
 import type { ErrorKind } from '../../../kernel/errors.ts';
 import type { SessionRepository, SessionRecord, SessionTx } from './session-ports.ts';
 import type { StoreDirectory } from './ports.ts';
@@ -38,6 +38,8 @@ export interface CheckoutView {
   readonly lines: readonly PageLine[];
   readonly notices: readonly CartNotice[];
   readonly zones: readonly PageZone[];
+  /** The ways to get the goods: the zone's methods, the pickup locations, the windows (spec 18.7). */
+  readonly delivery: PageDelivery;
   readonly methods: readonly PaymentMethod[];
   /** The zone and the method the totals are for. */
   readonly zoneId: string | undefined;
@@ -61,6 +63,10 @@ export interface PlaceForm {
   readonly line2: string;
   readonly notes: string;
   readonly zoneId: string;
+  /** The zone's delivery method ('' is its own), the pickup location ('' is delivery) and the window ('' is none). */
+  readonly methodId: string;
+  readonly pickupId: string;
+  readonly slotId: string;
   readonly method: string;
   readonly coupon: string;
   /** The total the page showed, in minor units. Compared with the server's, never charged. */
@@ -78,6 +84,11 @@ export interface PlaceRequest {
 export interface PlacedPage {
   readonly subdomain: string;
   readonly order: PlacedOrder;
+}
+
+/** The page's quote was made for the delivery the form carries: the same zone and method, or the same pickup location. */
+function sameDelivery(quote: CheckoutView, form: PlaceForm): boolean {
+  return quote.delivery.mode === 'pickup' ? quote.delivery.pickupId === form.pickupId.toLowerCase() : quote.zoneId === form.zoneId.toLowerCase() && quote.delivery.methodId === form.methodId.toLowerCase();
 }
 
 const notFound = (): AppError => new AppError('not_found', 'checkout.session_not_found');
@@ -148,6 +159,7 @@ async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string,
     lines: preview.lines,
     notices: preview.notices,
     zones: preview.zones,
+    delivery: preview.delivery,
     methods: preview.methods,
     zoneId: preview.zone?.id,
     method: preview.method,
@@ -187,11 +199,11 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
     if (method === undefined) throw new AppError('invalid', 'orders.payment_method_invalid');
     if (!used) {
       if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
-      if ((await tx.activeZones()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
+      if ((await tx.activeZones()).length === 0 && (await tx.pickupLocations()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
       // What the shopper saw is what they pay: the same quote, now. A method the store does not offer for this total is refused; a total they saw that is not this one stops the order.
-      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, method, coupon: form.coupon, phone: form.phone }, now);
+      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, methodId: form.methodId, pickupId: form.pickupId, slotId: form.slotId, method, coupon: form.coupon, phone: form.phone }, now);
       if (!quote.methods.includes(method)) throw new AppError('invalid', showsInstructions(method) ? 'pages.manual_unavailable' : 'pages.method_unavailable');
-      if (form.seenTotal !== '' && quote.couponError === undefined && quote.zoneId === form.zoneId.toLowerCase() && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {
+      if (form.seenTotal !== '' && quote.couponError === undefined && sameDelivery(quote, form) && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {
         throw new AppError('conflict', 'pages.total_changed');
       }
     }
@@ -204,7 +216,14 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
       language: request.language,
       customer: { name: form.name, phone: form.phone, email: form.email },
       address: { city: form.city, line1: form.line1, line2: form.line2, notes: form.notes },
-      request: { lines: session.lines, zoneId: form.zoneId, paymentMethod: method, ...(form.coupon.trim() === '' ? {} : { couponCode: form.coupon.trim() }) },
+      request: {
+        lines: session.lines,
+        zoneId: form.zoneId,
+        paymentMethod: method,
+        ...(form.coupon.trim() === '' ? {} : { couponCode: form.coupon.trim() }),
+        ...(form.pickupId === '' ? (form.methodId === '' ? {} : { methodId: form.methodId }) : { pickup: { locationId: form.pickupId } }),
+        ...(form.slotId === '' ? {} : { slotId: form.slotId }),
+      },
     });
     if (!used) {
       await tx.consumeSession(session.id, key, now);

@@ -60,6 +60,12 @@ async function seed(id: string, s: OrderState, now: Date): Promise<boolean> {
         WHERE id = $1 AND total_minor > 0 AND (($3 IN ('collected', 'refunded') AND k.kind = 'capture') OR ($3 = 'refunded' AND k.kind = 'refund'))`,
       [id, now, s.payment],
     );
+    // The order's parcel follows the order (spec 18.7): the same delivery status, attempts and cash, or cancelled when the order ended before delivery.
+    await client.query(
+      `UPDATE shipments SET status = CASE WHEN $2 IN ('rejected', 'expired', 'cancelled') THEN 'cancelled' ELSE $3 END, attempts = CASE WHEN $2 IN ('rejected', 'expired', 'cancelled') THEN 0 ELSE $4::smallint END,
+              cash_collected = $5::boolean WHERE order_id = $1`,
+      [id, s.status, s.fulfilment, s.attempts, s.method === 'cod' && s.fulfilment === 'delivered' && (s.payment === 'collected' || s.status === 'returned') && !['rejected', 'expired', 'cancelled'].includes(s.status)],
+    );
     await client.query('COMMIT');
     return true;
   } catch (e: unknown) {

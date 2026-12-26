@@ -15,7 +15,7 @@ const RIYADH = '33333333-3333-4333-8333-333333333333';
 const JEDDAH = '44444444-4444-4444-8444-444444444444';
 
 function variant(id: string, over: Partial<VariantFacts> = {}): VariantFacts {
-  return { variantId: id, productId: `p-${id}`, productHandle: 'p', published: true, titleAr: 'قميص', titleEn: 'Shirt', variantTitleAr: '', variantTitleEn: '', sku: null, priceMinor: 4500n, available: null, imageSrc: null, preorder: false, preorderExpectedOn: null, rule: { soldByWeight: false, step: 1, min: 1, max: null }, unitAr: '', unitEn: '', ...over };
+  return { variantId: id, productId: `p-${id}`, productHandle: 'p', published: true, titleAr: 'قميص', titleEn: 'Shirt', variantTitleAr: '', variantTitleEn: '', sku: null, priceMinor: 4500n, available: null, imageSrc: null, preorder: false, preorderExpectedOn: null, rule: { soldByWeight: false, step: 1, min: 1, max: null }, unitAr: '', unitEn: '', weightGrams: null, ...over };
 }
 
 function zone(id: string, nameEn: string, feeMinor: bigint): ZoneRecord {
@@ -44,6 +44,12 @@ function reads(setup: Setup = {}): PreviewReads {
     segmentRules: () => Promise.resolve(new Map()),
     customerUses: () => Promise.resolve(new Map()),
     collectionsOf: () => Promise.resolve(new Map()),
+    zoneAreas: () => Promise.resolve([]),
+    methodsOfZone: () => Promise.resolve([]),
+    pickupLocation: () => Promise.resolve(undefined),
+    pickupLocations: () => Promise.resolve([]),
+    slot: () => Promise.resolve(undefined),
+    openSlots: () => Promise.resolve([]),
   };
 }
 

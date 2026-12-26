@@ -6,6 +6,7 @@ import { PageHead } from '../ui/parts.tsx';
 import { PaymentMethodsSection } from './payment-methods.tsx';
 import { CouponsSection } from './coupons.tsx';
 import { OrderSettingsSection } from './order-settings.tsx';
+import { PickupSection } from './pickup.tsx';
 import { ZonesSection } from './zones.tsx';
 
 export function DiscountsScreen(): ReactElement {
@@ -24,6 +25,7 @@ export function ShippingScreen(): ReactElement {
     <>
       <PageHead title={tr('shipping.title')} />
       <ZonesSection />
+      <PickupSection />
     </>
   );
 }

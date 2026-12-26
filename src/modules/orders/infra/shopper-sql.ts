@@ -2,8 +2,11 @@
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { OrdersTransaction } from '../application/ports.ts';
+import { SHIPMENT_STATUSES } from '../domain/shipments.ts';
 import type { TrackingView } from '../domain/types.ts';
-import { addonsOf, fulfilmentStatus, orderStatus, paymentMethod, paymentStatus } from './rows.ts';
+import { addonsOf, deliveryOf, fulfilmentStatus, orderStatus, paymentMethod, paymentStatus, pick, type OrderRow } from './rows.ts';
+
+type DeliveryRow = Pick<OrderRow, 'delivery_rate_kind' | 'fulfilment_mode' | 'delivery_method_name_ar' | 'delivery_method_name_en' | 'pickup_location_id' | 'pickup_name_ar' | 'pickup_name_en' | 'pickup_address' | 'slot_date' | 'slot_starts' | 'slot_ends'>;
 
 type ShopperMethods = Pick<OrdersTransaction, 'blocked' | 'block' | 'unblock' | 'track' | 'eraseShopper'>;
 
@@ -61,8 +64,10 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         const r = await sql<{ n: string }>`SELECT count(*) AS n FROM order_tracking_failures WHERE store_id = ${storeId} AND subject = ${subject} AND at > ${since}::timestamptz`.execute(tx);
         if (Number(r.rows[0]?.n ?? 0) >= limit.misses) return { kind: 'limited' };
       }
-      const found = await sql<{ id: string; number: string; status: string; fulfilment_status: string; payment_status: string; payment_method: string; currency: string; total_minor: string; zone_id: string | null; zone_name_ar: string; zone_name_en: string; created_at: Date; courier_name: string; courier_tracking: string }>`
-        SELECT id, number::text AS number, status, fulfilment_status, payment_status, payment_method, currency, total_minor::text AS total_minor, zone_id, zone_name_ar, zone_name_en, created_at, courier_name, courier_tracking
+      const found = await sql<{ id: string; number: string; status: string; fulfilment_status: string; payment_status: string; payment_method: string; currency: string; total_minor: string; zone_id: string | null; zone_name_ar: string; zone_name_en: string; created_at: Date; courier_name: string; courier_tracking: string } & DeliveryRow>`
+        SELECT id, number::text AS number, status, fulfilment_status, payment_status, payment_method, currency, total_minor::text AS total_minor, zone_id, zone_name_ar, zone_name_en, created_at, courier_name, courier_tracking,
+               delivery_method_name_ar, delivery_method_name_en, delivery_rate_kind, fulfilment_mode, pickup_location_id, pickup_name_ar, pickup_name_en, pickup_address,
+               to_char(slot_date, 'YYYY-MM-DD') AS slot_date, to_char(slot_starts, 'HH24:MI') AS slot_starts, to_char(slot_ends, 'HH24:MI') AS slot_ends
           FROM orders WHERE store_id = ${storeId}
            AND ${'token' in query ? sql`tracking_token = ${query.token}` : sql`number = ${query.number} AND phone = ${query.phone}`}`.execute(tx);
       const row = found.rows[0];
@@ -73,6 +78,14 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
       const lines = await sql<{ title_ar: string; title_en: string; variant_title_ar: string; variant_title_en: string; quantity: number; unit_price_minor: string; addons: unknown; note: string }>`
         SELECT title_ar, title_en, variant_title_ar, variant_title_en, quantity, unit_price_minor::text AS unit_price_minor, addons, note
           FROM order_lines WHERE store_id = ${storeId} AND order_id = ${row.id}::uuid ORDER BY position`.execute(tx);
+      const parcels = await sql<{ id: string; number: number; status: string; courier_name: string; courier_tracking: string }>`
+        SELECT id, number, status, courier_name, courier_tracking FROM shipments
+         WHERE store_id = ${storeId} AND order_id = ${row.id}::uuid AND status <> 'cancelled' AND redraft_id IS NULL ORDER BY number`.execute(tx);
+      const parcelLines = await sql<{ shipment_id: string; title_ar: string; title_en: string; variant_title_ar: string; variant_title_en: string; quantity: number }>`
+        SELECT sl.shipment_id, l.title_ar, l.title_en, l.variant_title_ar, l.variant_title_en, sl.quantity
+          FROM shipment_lines sl JOIN order_lines l ON l.store_id = sl.store_id AND l.id = sl.order_line_id
+         WHERE sl.store_id = ${storeId} AND sl.shipment_id IN (SELECT id FROM shipments WHERE store_id = ${storeId} AND order_id = ${row.id}::uuid)
+         ORDER BY l.position`.execute(tx);
       const view: TrackingView = {
         number: Number(row.number),
         status: orderStatus(row.status),
@@ -86,6 +99,14 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         createdAt: row.created_at,
         courierName: row.courier_name,
         trackingNumber: row.courier_tracking,
+        delivery: deliveryOf(row),
+        shipments: parcels.rows.map((p) => ({
+          number: p.number,
+          status: pick(SHIPMENT_STATUSES, p.status, 'shipment status'),
+          courierName: p.courier_name,
+          trackingNumber: p.courier_tracking,
+          lines: parcelLines.rows.filter((l) => l.shipment_id === p.id).map((l) => ({ titleAr: l.title_ar, titleEn: l.title_en, variantTitleAr: l.variant_title_ar, variantTitleEn: l.variant_title_en, quantity: l.quantity })),
+        })),
         lines: lines.rows.map((l) => {
           const addons = addonsOf(l.addons);
           return { titleAr: l.title_ar, titleEn: l.title_en, variantTitleAr: l.variant_title_ar, variantTitleEn: l.variant_title_en, quantity: l.quantity, unitPriceMinor: l.unit_price_minor, ...(addons.length === 0 ? {} : { addons }), ...(l.note === '' ? {} : { note: l.note }) };

@@ -2,6 +2,7 @@
 // a way to make the payment provider of one store from what the framework hands it. An app is given its settings, its keys, one
 // guarded door out and a clock: it never sees the database, a module's infrastructure or the disk (the gate `apps-isolation`).
 import type { AppManifest, AppRuntime, VerifyOutcome } from '../modules/apps/index.ts';
+import type { Carrier } from '../modules/orders/index.ts';
 import type { PaymentProvider } from '../modules/payments/index.ts';
 
 export interface PaymentApp {
@@ -9,5 +10,14 @@ export interface PaymentApp {
   /** The provider of one store. Made for each use and thrown away: it keeps nothing. */
   create(runtime: AppRuntime): PaymentProvider;
   /** Asks the provider whether the keys are good, without moving money. */
+  verify(runtime: AppRuntime): Promise<VerifyOutcome>;
+}
+
+/** What a carrier app is to the framework (spec 18.7): the same shape as a payment app, with a carrier in place of the provider. */
+export interface ShippingApp {
+  readonly manifest: AppManifest;
+  /** The carrier of one store. Made for each use and thrown away: it keeps nothing. */
+  create(runtime: AppRuntime): Carrier;
+  /** Asks the carrier whether the keys are good, without making a waybill. */
   verify(runtime: AppRuntime): Promise<VerifyOutcome>;
 }

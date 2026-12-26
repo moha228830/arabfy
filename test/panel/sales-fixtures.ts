@@ -59,6 +59,9 @@ export function detail(over: Record<string, unknown> = {}): Record<string, unkno
     createdAt: AT,
     updatedAt: AT,
     phoneReturns: 0,
+    delivery: { mode: 'delivery', method: { ar: '', en: '' }, rateKind: 'fixed', pickup: null, slot: null },
+    shipments: [] as unknown[],
+    shipmentActions: {},
     allowedActions: ['prepare', 'ship', 'cancel'],
     correctionsClosed: false,
     overdue: false,
@@ -83,7 +86,7 @@ export const BLOCKED = { id: 'b1', phone: '+966500000009', reason: 'مرتجعا
 
 /** The order sheet as the server sends it: the order without what the buttons need (`allowedActions`, `correctionsClosed`, `overdue`). */
 export function sheetOf(over: Record<string, unknown> = {}): Record<string, unknown> {
-  const { allowedActions: _actions, correctionsClosed: _closed, overdue: _overdue, ...order } = detail(over);
+  const { allowedActions: _actions, correctionsClosed: _closed, overdue: _overdue, shipmentActions: _buttons, ...order } = detail(over);
   return { order, notAnInvoice: { ar: 'ليست فاتورة ضريبية', en: 'Not a tax invoice' } };
 }
 

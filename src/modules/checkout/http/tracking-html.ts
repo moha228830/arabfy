@@ -18,6 +18,28 @@ export function cardCodeOf(view: Pick<TrackedPage['view'], 'status' | 'fulfilmen
   return `pages.status.${shopperStage(view.status, view.fulfilmentStatus)}`;
 }
 
+/** How the order reaches the shopper: the method, or the place to collect it from, and the window when one was booked. */
+function deliveryHtml(view: TrackedPage['view'], language: Language, say: Say): string {
+  const d = view.delivery;
+  const where = d.mode === 'pickup' && d.pickup !== null ? `${say('pages.pickup_at')}: ${pick(language, d.pickup.name.ar, d.pickup.name.en)}${d.pickup.address === '' ? '' : ` (${d.pickup.address})`}` : d.method.ar === '' && d.method.en === '' ? '' : `${say('pages.delivery_via')}: ${pick(language, d.method.ar, d.method.en)}`;
+  const when = d.slot === null ? '' : `${say('pages.window')}: ${d.slot.date} ${d.slot.starts}-${d.slot.ends}`;
+  return [where, when].filter((p) => p !== '').map((p) => `<p class="delivery">${esc(p)}</p>`).join('\n');
+}
+
+/** Each parcel of an order that went in more than one: where it stands, who carries it, what is in it. */
+function parcelsHtml(view: TrackedPage['view'], language: Language, say: Say): string {
+  if (view.shipments.length < 2) return '';
+  const items = view.shipments.map((p) => {
+    const carrier = [p.courierName === '' ? '' : `${say('pages.courier')}: ${p.courierName}`, p.trackingNumber === '' ? '' : `${say('pages.shipment_number')}: ${p.trackingNumber}`].filter((x) => x !== '');
+    const things = p.lines.map((l) => {
+      const variant = pick(language, l.variantTitleAr, l.variantTitleEn);
+      return `<li>${esc(pick(language, l.titleAr, l.titleEn))}${variant === '' ? '' : ` <span class="muted">${esc(variant)}</span>`} <span class="muted">&times; ${l.quantity}</span></li>`;
+    });
+    return `<li class="parcel"><strong>${esc(say('pages.parcel'))} ${p.number}</strong> &middot; <span class="parcel-status">${esc(say(`pages.fulfilment.${p.status}`))}</span>${carrier.length === 0 ? '' : `<br><span class="muted">${carrier.map(esc).join(' &middot; ')}</span>`}<ul class="lines">${things.join('')}</ul></li>`;
+  });
+  return `<section class="card" aria-label="${esc(say('pages.parcels'))}">\n<h2>${esc(say('pages.parcels'))}</h2>\n<ul class="parcels">\n${items.join('\n')}\n</ul>\n</section>\n`;
+}
+
 export function trackingPageHtml(page: TrackedPage, language: Language, say: Say): string {
   const { view } = page;
   const lines = view.lines.map((l) => {
@@ -35,12 +57,13 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
 <p class="muted">${esc(say(`pages.fulfilment.${view.fulfilmentStatus}`))} &middot; ${esc(say(`pages.payment_status.${view.paymentStatus}`))} &middot; ${esc(say(`pages.method.${view.paymentMethod}`))}</p>
 ${courier}</section>
 ${instructions}
-<section class="card">
+${parcelsHtml(view, language, say)}<section class="card">
 <h2>${esc(say('pages.items'))}</h2>
 <ul class="lines">
 ${lines.join('\n')}
 </ul>
 ${zone}
+${deliveryHtml(view, language, say)}
 <table class="totals"><tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency, language))}</td></tr></table>
 </section>
 <p><a href="/track/${esc(page.subdomain)}?lang=${language}">${esc(say('pages.track_link'))}</a></p>`;

@@ -7,6 +7,7 @@ import { isPaymentMethod } from '../domain/payment-methods.ts';
 import { isChannel } from '../domain/types.ts';
 import type { Quote, QuotedLine, RequestedLine } from './checkout.ts';
 import type { Placement } from './place-steps.ts';
+import type { QuoteRequest } from './checkout.ts';
 
 const MONEY = z.string().regex(/^\d{1,18}$/u);
 const LINE = z.strictObject({
@@ -40,6 +41,11 @@ const SNAPSHOT = z.strictObject({
     zoneId: z.string(),
     paymentMethod: z.string().refine(isPaymentMethod),
     couponCode: z.string().optional(),
+    // Added with shipping (m21): a hold kept before it has none of them.
+    methodId: z.string().optional(),
+    address: z.strictObject({ country: z.string().optional(), region: z.string().optional(), city: z.string().optional() }).optional(),
+    pickup: z.strictObject({ locationId: z.string() }).optional(),
+    slotId: z.string().optional(),
   }),
   quote: z.strictObject({
     currency: z.string().refine(isCurrencyCode),
@@ -53,6 +59,17 @@ const SNAPSHOT = z.strictObject({
     zoneNameAr: z.string(),
     zoneNameEn: z.string(),
     zoneFeeMinor: MONEY,
+    delivery: z
+      .strictObject({
+        mode: z.enum(['delivery', 'pickup']),
+        methodId: z.string().nullable(),
+        methodNameAr: z.string(),
+        methodNameEn: z.string(),
+        rateKind: z.enum(['fixed', 'weight', 'value', 'pickup']),
+        pickup: z.strictObject({ locationId: z.string(), nameAr: z.string(), nameEn: z.string(), address: z.string() }).nullable(),
+        slot: z.strictObject({ id: z.string(), date: z.string(), starts: z.string(), ends: z.string() }).nullable(),
+      })
+      .optional(),
     couponId: z.string().nullable(),
     // Added with the discount engine (m23): a snapshot kept before it has none.
     discounts: z
@@ -64,6 +81,21 @@ const SNAPSHOT = z.strictObject({
 export type OrderSnapshot = z.infer<typeof SNAPSHOT>;
 
 /** The request and the quote of a placement as JSON the hold keeps. */
+/** The delivery part of a request as the snapshot keeps it: only what was named. */
+export function requestDeliveryOf(request: {
+  readonly methodId?: string | undefined;
+  readonly address?: { readonly country?: string | undefined; readonly region?: string | undefined; readonly city?: string | undefined } | undefined;
+  readonly pickup?: { readonly locationId: string } | undefined;
+  readonly slotId?: string | undefined;
+}): Pick<QuoteRequest, 'methodId' | 'address' | 'pickup' | 'slotId'> {
+  return {
+    ...(request.methodId === undefined ? {} : { methodId: request.methodId }),
+    ...(request.address === undefined ? {} : { address: { ...(request.address.country === undefined ? {} : { country: request.address.country }), ...(request.address.region === undefined ? {} : { region: request.address.region }), ...(request.address.city === undefined ? {} : { city: request.address.city }) } }),
+    ...(request.pickup === undefined ? {} : { pickup: { locationId: request.pickup.locationId } }),
+    ...(request.slotId === undefined ? {} : { slotId: request.slotId }),
+  };
+}
+
 export function snapshotOf(placement: Placement, quote: Quote): OrderSnapshot {
   const { couponCode } = placement.request;
   return {
@@ -75,7 +107,7 @@ export function snapshotOf(placement: Placement, quote: Quote): OrderSnapshot {
     ip: placement.ip,
     customer: placement.customer,
     address: { city: placement.address.city, line1: placement.address.line1, line2: placement.address.line2 ?? '', notes: placement.address.notes ?? '' },
-    request: { lines: placement.request.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, ...(l.addonOptionIds === undefined ? {} : { addonOptionIds: [...l.addonOptionIds] }), ...(l.note === undefined ? {} : { note: l.note }), ...(l.ceiling === undefined ? {} : { ceiling: l.ceiling }) })), zoneId: placement.request.zoneId, paymentMethod: placement.request.paymentMethod, ...(couponCode === undefined ? {} : { couponCode }) },
+    request: { lines: placement.request.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, ...(l.addonOptionIds === undefined ? {} : { addonOptionIds: [...l.addonOptionIds] }), ...(l.note === undefined ? {} : { note: l.note }), ...(l.ceiling === undefined ? {} : { ceiling: l.ceiling }) })), zoneId: placement.request.zoneId, paymentMethod: placement.request.paymentMethod, ...(couponCode === undefined ? {} : { couponCode }), ...requestDeliveryOf(placement.request) },
     quote: {
       currency: quote.currency,
       lines: quote.lines.map(({ addons, ...l }) => ({ ...l, unitPriceMinor: l.unitPriceMinor.toString(), lineTotalMinor: l.lineTotalMinor.toString(), ...(addons === undefined ? {} : { addons: addons.map((a) => ({ ...a, deltaMinor: a.deltaMinor.toString() })) }) })),
@@ -88,6 +120,7 @@ export function snapshotOf(placement: Placement, quote: Quote): OrderSnapshot {
       zoneNameAr: quote.zoneNameAr,
       zoneNameEn: quote.zoneNameEn,
       zoneFeeMinor: quote.zoneFeeMinor.toString(),
+      ...(quote.delivery === undefined ? {} : { delivery: quote.delivery }),
       couponId: quote.couponId,
       discounts: quote.discounts.map((d) => ({ ...d, amountMinor: d.amountMinor.toString() })),
     },
@@ -147,6 +180,7 @@ export function quoteOf(snapshot: OrderSnapshot): Quote {
     zoneNameAr: q.zoneNameAr,
     zoneNameEn: q.zoneNameEn,
     zoneFeeMinor: BigInt(q.zoneFeeMinor),
+    ...(q.delivery === undefined ? {} : { delivery: q.delivery }),
     couponId: q.couponId,
     discounts: q.discounts.map((d) => ({ ...d, amountMinor: BigInt(d.amountMinor) })),
   };
