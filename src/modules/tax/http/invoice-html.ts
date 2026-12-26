@@ -2,7 +2,7 @@
 // escaped; the QR is the module's own inline SVG, so the page needs no outside service. Light only: it is made for paper.
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { formatMoneyFor } from '../../../kernel/money/display.ts';
-import type { CreditNoteView, InvoiceView } from '../domain/types.ts';
+import type { CreditNoteView, InvoiceView } from '../application/shapes.ts';
 
 export type PrintLanguage = 'ar' | 'en';
 

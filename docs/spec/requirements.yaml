@@ -2012,3 +2012,129 @@
   text: "شاشة تسويات الشركات تعرض ما لم يُسوَّ لكل شركة وتسجّل تسوية وترفض الزائد، وشاشة التطبيقات تعرض الشركات الثلاث بحقولها وعنوان الإشعار"
   tests:
     - test/panel/carrier-settlements.browser.test.ts
+
+- id: TAX-1
+  milestone: m24
+  text: "الأسعار الشاملة وغير الشاملة تعطي الضريبة بالقانونين، والتقريب نصفًا إلى الأعلى عند حدوده، والمجموع لا يتغير مع الشاملة"
+  tests:
+    - test/tax/calc.test.ts
+
+- id: TAX-2
+  milestone: m24
+  text: "خصم الطلب يُوزَّع على السطور بأكبر باقٍ فتجمع الأجزاء الخصم تمامًا، والوعاء = المجموع − النصيب"
+  tests:
+    - test/tax/calc.test.ts
+
+- id: TAX-3
+  milestone: m24
+  text: "السطر المعفى بلا ضريبة، والتوصيل ورسم الدفع عند الاستلام يخضعان بحسب العلمين، والريال والجنيه، وعملة غيرهما بلا ضريبة"
+  tests:
+    - test/tax/calc.test.ts
+
+- id: TAX-4
+  milestone: m24
+  text: "لسلال عشوائية القيد محقَّق والضريبة لا تزيد على المجموع ولا عدد عائم في الحساب"
+  tests:
+    - test/tax/calc.property.test.ts
+
+- id: TAX-5
+  milestone: m24
+  text: "إعدادات الضريبة تُحقَّق بالدولة (الرقم والنسبة والعملة) ولها أصول، ولا يُسجَّل متجر بعملة غير مدعومة"
+  tests:
+    - test/tax/settings.test.ts
+
+- id: TAX-6
+  milestone: m24
+  text: "قاعدة البيانات ترفض طلبًا جديدًا يكسر القيد، وتقبل القديم (ضريبته صفر)، ولا تسمح بتعديل نسخة الضريبة بعد الإنشاء"
+  tests:
+    - test/tax/order-guard.test.ts
+
+- id: TAX-7
+  milestone: m24
+  text: "طلب المتجر غير المسجَّل ضريبته صفر ولا فاتورة له"
+  tests:
+    - test/tax/order-guard.test.ts
+
+- id: TAX-8
+  milestone: m24
+  text: "عرض الإتمام والطلب المُنشأ يعطيان الأرقام نفسها، للشاملة وغير الشاملة"
+  tests:
+    - test/tax/quote-order.test.ts
+
+- id: TAX-9
+  milestone: m24
+  text: "مسارات إعدادات الضريبة وصنف المنتج تطلب الصلاحية ولا ترى متجرًا آخر، ومسارات قراءة الطلب تحمل حقول الضريبة"
+  tests:
+    - test/tax/routes.test.ts
+
+- id: TAX-10
+  milestone: m24
+  text: "صفحة الإتمام وصفحة تتبّع الطلب تعرضان سطر الضريبة بالعربية والإنجليزية، ولا سطر لمتجر غير مسجّل"
+  tests:
+    - test/tax/quote-order.test.ts
+
+- id: INV-1
+  milestone: m24
+  text: "الفاتورة تصدر مرة واحدة حين يُدفع الطلب أو يُحصَّل نقده، ولا تصدر مرتين تحت حدثين معًا، ولا لمتجر غير مسجَّل"
+  tests:
+    - test/tax/invoice-issue.test.ts
+
+- id: INV-2
+  milestone: m24
+  text: "الأرقام متسلسلة بلا فجوة تحت طلبات متوازية وعبر معاملة تُرجَع"
+  tests:
+    - test/tax/invoice-numbers.test.ts
+
+- id: INV-3
+  milestone: m24
+  text: "نسخة الفاتورة المجمّدة تبقى بعد تغيير اسم المنتج وبعد مسح بيانات المتسوّق"
+  tests:
+    - test/tax/invoice-frozen.test.ts
+
+- id: INV-4
+  milestone: m24
+  text: "الرمز TLV له متجه معروف، وطول اسم البائع العربي بالبايتات، ويفكّ إلى حقوله، ورسم الرمز يُقرأ راجعًا"
+  tests:
+    - test/tax/qr.test.ts
+
+- id: INV-5
+  milestone: m24
+  text: "كل استرداد (جزئي ثم الباقي، وإرجاع، وإلغاء بعد الدفع) يصدر إشعارًا واحدًا، ولا إشعار قبل الفاتورة"
+  tests:
+    - test/tax/credit-notes.test.ts
+
+- id: INV-6
+  milestone: m24
+  text: "مجموع الإشعارات لا يتجاوز الفاتورة مبلغًا وضريبة حتى تحت استردادين متزامنين"
+  tests:
+    - test/tax/credit-notes.test.ts
+
+- id: INV-7
+  milestone: m24
+  text: "الفاتورة والإشعار لا يُعدَّلان ولا يُحذفان من دور التطبيق"
+  tests:
+    - test/tax/invoice-security.test.ts
+
+- id: INV-8
+  milestone: m24
+  text: "متجر آخر لا يقرأ الفاتورة ولا الإشعار (عزل الصفوف)"
+  tests:
+    - test/tax/invoice-security.test.ts
+
+- id: INV-9
+  milestone: m24
+  text: "مسارات الفواتير والإشعارات تطلب نطاق `read_orders` ولا ترى متجرًا آخر"
+  tests:
+    - test/tax/routes.test.ts
+
+- id: INV-10
+  milestone: m24
+  text: "صفحة الفاتورة المطبوعة بالعربية من اليمين وفيها الرمز والمجاميع وتهرب النصوص"
+  tests:
+    - test/tax/print.test.ts
+
+- id: INV-11
+  milestone: m24
+  text: "شاشة إعدادات الضريبة وقائمة الفواتير وصفحة الطباعة في اللوحة، بالعربية والإنجليزية"
+  tests:
+    - test/panel/tax.browser.test.ts

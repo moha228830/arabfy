@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
-import { TAX_CLASSES } from '../domain/settings.ts';
+import { TAX_CLASSES } from '../application/shapes.ts';
 import type { TaxService } from '../application/service.ts';
 import { creditNoteHtml, invoiceHtml, type PrintLanguage } from './invoice-html.ts';
 

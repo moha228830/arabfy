@@ -45,7 +45,7 @@ beforeAll(async () => {
     calls.push(call);
     if (call.path === '/tax/settings' && call.method === 'GET') return json(route, 200, world.settings);
     if (call.path === '/tax/settings' && call.method === 'PUT') {
-      world.settings = { ...world.settings, ...recordOf(call.body), supported: true, currency: 'SAR' } as typeof SETTINGS;
+      world.settings = { ...world.settings, ...recordOf(call.body), supported: true, currency: 'SAR' };
       return json(route, 200, world.settings);
     }
     if (call.path.startsWith('/tax/product-classes/') && call.method === 'PUT') {

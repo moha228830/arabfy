@@ -85,7 +85,9 @@ CREATE TABLE credit_notes (
   tax_minor bigint NOT NULL,
   PRIMARY KEY (store_id, id),
   FOREIGN KEY (store_id, invoice_id) REFERENCES invoices (store_id, id),
-  FOREIGN KEY (store_id, refund_transaction_id) REFERENCES payment_transactions (store_id, id),
+  -- No foreign key to payment_transactions: the ledger refuses TRUNCATE with its own error (payments.ledger_immutable), and a table another
+  -- table references cannot be truncated at all, so the ledger would answer with the database's error instead. The note is written by the
+  -- trigger that fires on the ledger row itself, so the id it keeps is always a row that exists, and the ledger is append only.
   CONSTRAINT credit_notes_refund_key UNIQUE (store_id, refund_transaction_id),
   CONSTRAINT credit_notes_seq_key UNIQUE (store_id, seq),
   CONSTRAINT credit_notes_number_check CHECK (number = 'CN-' || lpad(seq::text, 6, '0')),
