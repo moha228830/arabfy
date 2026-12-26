@@ -65,6 +65,8 @@ import { createPostgresOrders } from './modules/orders/infra/postgres-orders.ts'
 import { createOrdersService, type OrdersService } from './modules/orders/index.ts';
 import { CHECKOUT_MESSAGES } from './modules/checkout/http/messages.ts';
 import { merchantRoutes as checkoutRoutes } from './modules/checkout/http/merchant-routes.ts';
+import { shippingRoutes } from './modules/checkout/http/shipping-routes.ts';
+import { shipmentRoutes } from './modules/orders/http/shipment-routes.ts';
 import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
 import { createPostgresSessions } from './modules/checkout/infra/postgres-sessions.ts';
 import { composeM23 } from './compose/m23.ts';
@@ -201,7 +203,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), ordersRoutes({ orders }), ...m23.plugins, ...appsFramework.plugins, ...payments.plugins, ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), shippingRoutes({ checkout }), ordersRoutes({ orders }), shipmentRoutes({ orders }), ...m23.plugins, ...appsFramework.plugins, ...payments.plugins, ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).

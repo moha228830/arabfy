@@ -7,6 +7,7 @@ import { postgresHoldData } from '../../src/modules/checkout/infra/postgres-chec
 import { createFakeCarrier, type FakeCarrier } from '../../src/modules/orders/infra/fake-carrier.ts';
 import { createPostgresOrders } from '../../src/modules/orders/infra/postgres-orders.ts';
 import { createShippingKind } from '../../src/apps/shipping-kind.ts';
+import type { AppManifest, AppRuntime } from '../../src/modules/apps/index.ts';
 import { createShippingRig, type ShippingRig } from './kit.ts';
 
 let t: ShippingRig;
@@ -25,7 +26,8 @@ afterAll(async () => {
   await t.close();
 });
 
-const APP = 'fake-carrier';
+const APP = 'fake_carrier';
+const WORDS = { ar: 'نص', en: 'text' };
 
 async function withWaybill(method: 'cod' | 'manual' = 'cod') {
   const v = await t.variant({ priceMinor: 2000n });
@@ -143,9 +145,9 @@ describe('SHP-11: a tracking event moves a parcel only through the base rules', 
 
   it('is read and applied through the apps framework\'s kind adapter: a signed notification reaches the parcel, a forged one does not', async () => {
     const p = await withWaybill();
-    const kind = createShippingKind([{ manifest: { id: APP } as never, create: () => carrier, verify: () => Promise.resolve({ kind: 'ok' }) as never }], orders);
-    const manifest = { id: APP, kind: 'shipping' } as never;
-    const runtime = {} as never;
+    const manifest: AppManifest = { id: APP, kind: 'shipping', name: WORDS, description: WORDS, fields: [], events: [], plans: ['growth'], countries: ['SA'], currencies: ['SAR'], hosts: ['carrier.example.test'] };
+    const runtime: AppRuntime = { storeId: t.shop.storeId, appId: APP, settings: {}, secrets: {}, http: { request: () => Promise.reject(new Error('no network in this test')) }, now: () => new Date(), notifyUrl: 'https://example.test/notify' };
+    const kind = createShippingKind([{ manifest, create: () => carrier, verify: () => Promise.resolve({ ok: true }) }], orders);
     const read = await kind.read(manifest, runtime, carrier.say(p.waybill, 'picked_up', 'via-kind'));
     expect(read?.eventKey).toBe('via-kind');
     await expect(kind.read(manifest, runtime, carrier.forge(p.waybill, 'delivered'))).rejects.toThrow();

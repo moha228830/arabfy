@@ -3,6 +3,7 @@
 // The waybill and its label are saved on the parcel; the parcel's state moves only by the parcel's table, never by this file.
 import type { Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
+import { COD_METHOD } from '../domain/payment-methods.ts';
 import type { Carrier, CarrierParcel } from '../domain/carrier.ts';
 import { SHIPPED } from '../domain/shipments.ts';
 import type { OrderDetail, OrderView, ShipmentView } from '../domain/types.ts';
@@ -35,7 +36,7 @@ function parcelOf(storeId: string, order: OrderView, shipment: ShipmentView): Ca
     orderNumber: order.number,
     recipient: { name: order.customer.name, phone: order.customer.phone, city: order.address.city, line1: order.address.line1, line2: order.address.line2, notes: order.address.notes },
     items,
-    cashMinor: order.paymentMethod === 'cod' && !shipment.cashCollected ? BigInt(shipment.dueMinor) : 0n,
+    cashMinor: order.paymentMethod === COD_METHOD && !shipment.cashCollected ? BigInt(shipment.dueMinor) : 0n,
     currency: order.currency,
     weightGrams: 0,
   };

@@ -43,7 +43,7 @@ describe('RTN-2: the steps of a return', () => {
     await t.orders.decideReturn(t.staff, o.orderId, ret.id, { approve: true });
     await expect(t.orders.receiveReturn(t.staff, o.orderId, ret.id, { lines: [] })).rejects.toMatchObject({ code: 'returns.lines_invalid' });
     await expect(t.orders.receiveReturn(t.staff, o.orderId, ret.id, { lines: [{ lineId: line, receivedQuantity: 2, disposition: 'restock' }] })).rejects.toMatchObject({ code: 'returns.received_invalid' });
-    await expect(t.orders.receiveReturn(t.staff, o.orderId, ret.id, { lines: [{ lineId: line, receivedQuantity: 1, disposition: 'sell' as 'restock' }] })).rejects.toMatchObject({ code: 'returns.disposition_invalid' });
+    await expect(t.orders.receiveReturn(t.staff, o.orderId, ret.id, { lines: [Object.assign({ lineId: line, receivedQuantity: 1, disposition: 'restock' as const }, { disposition: 'sell' })] })).rejects.toMatchObject({ code: 'returns.disposition_invalid' });
     expect((await t.orders.listReturns(t.staff, o.orderId))[0]?.status).toBe('approved');
   });
 

@@ -3,7 +3,8 @@
 // goes and the database refuses any other state. A cash-on-delivery order is collected once every parcel that stayed has its cash.
 import { AppError } from '../../../kernel/errors.ts';
 import type { Actor } from '../../../kernel/actor.ts';
-import { TRANSITIONS, type OrderAction } from '../domain/machines.ts';
+import { TRANSITIONS, isCollected, type OrderAction } from '../domain/machines.ts';
+import { COD_METHOD } from '../domain/payment-methods.ts';
 import {
   SHIPMENT_BUTTONS,
   SHIPPED,
@@ -47,7 +48,7 @@ export async function syncOrder(
   const next = orderAfterSync(state, order.shipments);
   if (next.fulfilment === state.fulfilment && next.attempts === state.attempts) return order;
   const returning = next.status === 'returned';
-  const refunding = returning && state.payment === 'collected';
+  const refunding = returning && isCollected(state.payment);
   if (refunding && input.refundedToCustomer !== true) throw new AppError('invalid', 'orders.refund_required');
   const back = TRANSITIONS.find((t) => t.action === 'back' && t.fromPayment.includes(state.payment));
   const money = returning && back !== undefined ? planMoney(order, 'back', back, await tx.ledgerEntries(order.id), undefined) : undefined;
@@ -134,7 +135,7 @@ export async function moveParcel(
   }
   let current = await locked(tx, orderId);
   current = await syncOrder(ctx, tx, current, by, request.action, { refundedToCustomer: request.refundedToCustomer, reason }, at);
-  if (current.paymentMethod === 'cod' && current.paymentStatus === 'pending' && current.status === 'confirmed' && allCashIn(current.shipments)) {
+  if (current.paymentMethod === COD_METHOD && current.paymentStatus === 'pending' && current.status === 'confirmed' && allCashIn(current.shipments)) {
     current = await applyAction(ctx, tx, current, 'collect' satisfies OrderAction, {}, at, by);
   }
   return current;

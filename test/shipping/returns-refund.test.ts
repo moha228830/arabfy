@@ -22,7 +22,8 @@ async function receive(orderId: string, lines: readonly { lineId: string; quanti
 describe('RTN-3: the refund of a return', () => {
   it('restocks what is restocked, writes off the rest, and refunds the lines that came back at their price', async () => {
     const o = await deliveredOrder(t, { lines: [{ priceMinor: 3000n, quantity: 2 }, { priceMinor: 1000n, quantity: 3 }] });
-    const [a, b] = o.lineIds as [string, string];
+    const a = o.lineIds[0] ?? '';
+    const b = o.lineIds[1] ?? '';
     const before = [await level(o.variantIds[0] ?? ''), await level(o.variantIds[1] ?? '')];
     const done = await receive(o.orderId, [{ lineId: a, quantity: 2 }, { lineId: b, quantity: 1 }], [
       { lineId: a, receivedQuantity: 1, disposition: 'restock' },
@@ -41,7 +42,8 @@ describe('RTN-3: the refund of a return', () => {
 
   it('refunds at the net price when the order had a discount, to the minor unit, and every part adds up', async () => {
     const o = await deliveredOrder(t, { lines: [{ priceMinor: 1000n, quantity: 3 }, { priceMinor: 700n, quantity: 1 }], discountMinor: 1001n });
-    const [a, b] = o.lineIds as [string, string];
+    const a = o.lineIds[0] ?? '';
+    const b = o.lineIds[1] ?? '';
     const first = await receive(o.orderId, [{ lineId: a, quantity: 1 }], [{ lineId: a, receivedQuantity: 1, disposition: 'restock' }]);
     const second = await receive(o.orderId, [{ lineId: a, quantity: 2 }, { lineId: b, quantity: 1 }], [
       { lineId: a, receivedQuantity: 2, disposition: 'restock' },
@@ -68,7 +70,8 @@ describe('RTN-3: the refund of a return', () => {
 
   it('refunds nothing for a line that did not come back, and still closes the return', async () => {
     const o = await deliveredOrder(t, { lines: [{ priceMinor: 2000n, quantity: 2 }, { priceMinor: 500n, quantity: 1 }] });
-    const [a, b] = o.lineIds as [string, string];
+    const a = o.lineIds[0] ?? '';
+    const b = o.lineIds[1] ?? '';
     const done = await receive(o.orderId, [{ lineId: a, quantity: 1 }, { lineId: b, quantity: 1 }], [
       { lineId: a, receivedQuantity: 0, disposition: 'write_off' },
       { lineId: b, receivedQuantity: 1, disposition: 'restock' },

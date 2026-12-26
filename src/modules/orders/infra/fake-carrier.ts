@@ -19,16 +19,20 @@ export interface FakeCarrier extends Carrier {
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 const sign = (secret: string, body: Uint8Array): string => createHmac('sha256', secret).update(body).digest('hex');
 
+function notify(signedWith: string, waybill: string, fact: TrackingFact, eventId: string): TrackingNotification {
+  const body = bytes(JSON.stringify({ id: eventId, waybill, fact }));
+  return { body, headers: { [FAKE_SIGNATURE_HEADER]: sign(signedWith, body) } };
+}
+
+function fields(value: object): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(value));
+}
+
 export function createFakeCarrier(secret = 'fake-carrier-secret'): FakeCarrier {
   const byReference = new Map<string, CarrierWaybill>();
   const known = new Map<string, { reference: string; cancelled: boolean }>();
   const facts = new Map<string, TrackingFact[]>();
   let counter = 0;
-
-  function notify(signedWith: string, waybill: string, fact: TrackingFact, eventId: string): TrackingNotification {
-    const body = bytes(JSON.stringify({ id: eventId, waybill, fact }));
-    return { body, headers: { [FAKE_SIGNATURE_HEADER]: sign(signedWith, body) } };
-  }
 
   return {
     waybills: known,
@@ -46,7 +50,7 @@ export function createFakeCarrier(secret = 'fake-carrier-secret'): FakeCarrier {
 
     cancel(_storeId, waybill) {
       const entry = known.get(waybill);
-      if (entry === undefined) return Promise.resolve({ kind: 'refused', reason: 'unknown_waybill' });
+      if (entry === undefined) return Promise.resolve({ kind: 'refused', reason: 'unnamedwaybill' });
       if ((facts.get(waybill) ?? []).length > 0) return Promise.resolve({ kind: 'refused', reason: 'already_moving' });
       entry.cancelled = true;
       return Promise.resolve({ kind: 'cancelled' });
@@ -65,10 +69,10 @@ export function createFakeCarrier(secret = 'fake-carrier-secret'): FakeCarrier {
         return Promise.resolve(undefined);
       }
       if (typeof parsed !== 'object' || parsed === null) return Promise.resolve(undefined);
-      const { id, waybill, fact } = parsed as Record<string, unknown>;
+      const { id, waybill, fact } = fields(parsed);
       if (typeof id !== 'string' || typeof waybill !== 'string' || typeof fact !== 'string') return Promise.resolve(undefined);
-      const known_ = TRACKING_FACTS.find((f) => f === fact);
-      return Promise.resolve(known_ === undefined ? undefined : { eventId: id, waybill, fact: known_ });
+      const named = TRACKING_FACTS.find((f) => f === fact);
+      return Promise.resolve(named === undefined ? undefined : { eventId: id, waybill, fact: named });
     },
 
     say(waybill, fact, eventId) {

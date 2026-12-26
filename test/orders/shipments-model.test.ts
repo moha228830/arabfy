@@ -43,7 +43,7 @@ const UNITS = 2;
 const MAX_PARCELS = 5;
 const parcelKey = (p: Parcel): string => `${p.status}.${String(p.attempts)}.${String(p.cash)}.${String(p.units)}.${String(p.redrafted)}`;
 /** Parcels are a set: two worlds that differ only by the order of their parcels are one state. */
-const normal = (w: World): World => ({ ...w, parcels: [...w.parcels].sort((a, b) => parcelKey(a).localeCompare(parcelKey(b))) });
+const normal = (w: World): World => ({ ...w, parcels: w.parcels.toSorted((a, b) => parcelKey(a).localeCompare(parcelKey(b))) });
 const key = (w: World): string => `${w.status}/${w.payment}/${w.method}/${String(w.late)}/${normal(w).parcels.map(parcelKey).join(',')}`;
 const isCod = (w: World): boolean => w.method === 'cod';
 const isOpen = (p: Parcel): boolean => p.status !== 'cancelled' && p.status !== 'returned_to_merchant';
@@ -175,7 +175,10 @@ describe('SHP-6: the order with its parcels, every reachable state', () => {
     let grew = true;
     while (grew) {
       grew = false;
-      for (const [k, v] of reachable) if (!endsAt.has(k) && v.next.some((n) => endsAt.has(n))) (endsAt.add(k), (grew = true));
+      for (const [k, v] of reachable) if (!endsAt.has(k) && v.next.some((n) => endsAt.has(n))) {
+        endsAt.add(k);
+        grew = true;
+      }
     }
     const trapped = [...reachable.keys()].filter((k) => !endsAt.has(k));
     expect(trapped).toEqual([]);
@@ -204,7 +207,7 @@ describe('SHP-6: the code and the database say the same', () => {
     const rows = await t.sql<{ action: string; from_status: string[]; to_status: string; attempts_delta: number; attempts_below: number | null; needs_cash: boolean | null; cash: string; correction: boolean }>(
       'SELECT action, from_status, to_status, attempts_delta, attempts_below, needs_cash, cash, correction FROM shipment_transitions ORDER BY action',
     );
-    const code = SHIPMENT_TRANSITIONS.map((r) => ({ action: r.action, from_status: [...r.fromStatus], to_status: r.toStatus, attempts_delta: r.attemptsDelta, attempts_below: r.attemptsBelow, needs_cash: r.needsCash, cash: r.cash, correction: r.correction })).sort((a, b) => a.action.localeCompare(b.action));
+    const code = SHIPMENT_TRANSITIONS.map((r) => ({ action: r.action, from_status: [...r.fromStatus], to_status: r.toStatus, attempts_delta: r.attemptsDelta, attempts_below: r.attemptsBelow, needs_cash: r.needsCash, cash: r.cash, correction: r.correction })).toSorted((a, b) => a.action.localeCompare(b.action));
     expect(rows).toEqual(code);
   });
 

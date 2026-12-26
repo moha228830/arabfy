@@ -3,6 +3,7 @@
 // still refundable. When everything delivered is back, the order itself becomes «returned» by its own table (return_after), once.
 import type { Actor } from '../../../kernel/actor.ts';
 import { AppError } from '../../../kernel/errors.ts';
+import { isCollected } from '../domain/machines.ts';
 import { refundable } from '../domain/ledger.ts';
 import type { OrderView } from '../domain/types.ts';
 import { DISPOSITIONS, RETURNED, returnableQuantity, returnLineAmount, type Disposition, type ReturnView } from '../domain/returns.ts';
@@ -63,7 +64,7 @@ export async function requestReturn(ctx: OrdersContext, actor: Actor | undefined
   return asActor(ctx, actor, 'write_orders', async (tx, who) => {
     const order = await lockedOrder(tx, orderId);
     if (order.status !== 'confirmed' && order.status !== 'completed') throw new AppError('conflict', 'returns.order_not_returnable');
-    if (order.paymentStatus !== 'collected') throw new AppError('conflict', 'returns.not_collected');
+    if (!isCollected(order.paymentStatus)) throw new AppError('conflict', 'returns.not_collected');
     if (request.lines.length === 0 || request.lines.length > MAX_RETURN_LINES || new Set(request.lines.map((l) => l.lineId)).size !== request.lines.length) throw new AppError('invalid', 'returns.lines_invalid');
     const returns = await tx.returnsOf(order.id);
     for (const asked of request.lines) {
@@ -159,7 +160,7 @@ export async function receiveReturn(ctx: OrdersContext, actor: Actor | undefined
     const returns = await tx.returnsOf(order.id);
     const ret = returnIn(returns, returnId);
     if (ret.status !== RETURNED.approved) throw new AppError('conflict', 'returns.transition_refused');
-    if (order.paymentStatus !== 'collected') throw new AppError('conflict', 'returns.not_collected');
+    if (!isCollected(order.paymentStatus)) throw new AppError('conflict', 'returns.not_collected');
     const said = new Map(input.lines.map((l) => [l.lineId, l]));
     if (said.size !== input.lines.length || said.size !== ret.lines.length) throw new AppError('invalid', 'returns.lines_invalid');
     const received: ReceivedLine[] = ret.lines.map((asked) => {

@@ -2,7 +2,8 @@
 // reach moves by the shipment table, and the result must be what the order's table says. If the parcels disagree with the button
 // (one is out and another failed, and the button says "delivered"), nothing moves and the merchant is told to use the parcel buttons.
 import { AppError } from '../../../kernel/errors.ts';
-import type { OrderAction, OrderState } from '../domain/machines.ts';
+import { isCollected, type OrderAction, type OrderState } from '../domain/machines.ts';
+import { COD_METHOD } from '../domain/payment-methods.ts';
 import { MIRRORED, SHIPMENT_BUTTONS, SHIPPED, applyShipmentTransition, deriveFulfilment, mayGoBack, shipmentTransitionFor, type ShipmentAction, type ShipmentFacts } from '../domain/shipments.ts';
 import type { OrderView, ShipmentView, Who } from '../domain/types.ts';
 import type { ShipmentStore } from './shipment-ports.ts';
@@ -20,7 +21,7 @@ export async function mirrorOrderAction(
 ): Promise<void> {
   const shipAction = MIRRORED[action];
   if (shipAction === undefined) return;
-  if ((shipAction === 'collect_cash' || shipAction === 'uncollect_cash') && order.paymentMethod !== 'cod') return;
+  if ((shipAction === 'collect_cash' || shipAction === 'uncollect_cash') && order.paymentMethod !== COD_METHOD) return;
   const after: ShipmentFacts[] = [];
   for (const shipment of order.shipments) {
     const state = { status: shipment.status, attempts: shipment.attempts, cash: shipment.cashCollected };
@@ -65,8 +66,8 @@ export function shipmentActionsOf(order: OrderView, shipment: ShipmentView, late
     if (transition === undefined) return false;
     if (order.status === 'completed' && !transition.correction) return false;
     if (transition.correction && late) return false;
-    if (transition.cash !== 'keep' && order.paymentMethod !== 'cod') return false;
-    if (action === 'uncollect_cash' && order.paymentStatus === 'collected') return false;
+    if (transition.cash !== 'keep' && order.paymentMethod !== COD_METHOD) return false;
+    if (action === 'uncollect_cash' && isCollected(order.paymentStatus)) return false;
     if (action === 'back' && !mayGoBack(order.shipments, index)) return false;
     return true;
   });

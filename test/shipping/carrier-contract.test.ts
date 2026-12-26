@@ -89,7 +89,7 @@ for (const { name, make } of cases) {
       const w = await h.carrier.createShipment(parcel('ref-x'));
       const note = h.said(w.waybill, 'cash_collected');
       const event = await h.carrier.parseTracking(note);
-      expect(Object.keys(event ?? {}).sort()).toEqual(['eventId', 'fact', 'waybill']);
+      expect(Object.keys(event ?? {}).toSorted()).toEqual(['eventId', 'fact', 'waybill']);
     });
   });
 }

@@ -1,6 +1,7 @@
 // SHP-5: the orders that exist before shipments get the one shipment they always had, in the same state, and the orders are not
 // touched. The backfill can run again and then writes nothing.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ActionInput } from '../../src/modules/orders/index.ts';
 import { createShippingRig, type ShippingRig } from './kit.ts';
 
 let t: ShippingRig;
@@ -11,10 +12,10 @@ afterAll(async () => {
   await t.close();
 });
 
-async function orderIn(steps: readonly { action: string; extra?: object }[], method: 'cod' | 'manual' = 'cod'): Promise<string> {
+async function orderIn(steps: readonly { action: Parameters<ShippingRig['orders']['perform']>[2]['action']; extra?: ActionInput }[], method: 'cod' | 'manual' = 'cod'): Promise<string> {
   const v = await t.variant();
   const placed = await t.place({ lines: [{ variantId: v.variantId, quantity: 1 }], method });
-  for (const step of steps) await t.orders.perform(t.staff, placed.orderId, { action: step.action as 'confirm', ...step.extra });
+  for (const step of steps) await t.orders.perform(t.staff, placed.orderId, { action: step.action, ...step.extra });
   return placed.orderId;
 }
 
