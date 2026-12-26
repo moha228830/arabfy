@@ -308,6 +308,13 @@ export interface TrackedShipment {
 }
 
 /** What the tracking page may show (spec 10.4): the state, the items and the zone, never the full address. */
+/** The tax line of an order a shopper tracks (spec 18.8); absent when the store was not registered. */
+export interface TrackedTax {
+  readonly rate: string;
+  readonly inclusive: boolean;
+  readonly taxMinor: string;
+}
+
 export interface TrackingView {
   readonly number: number;
   readonly status: OrderStatus;
@@ -316,6 +323,7 @@ export interface TrackingView {
   readonly paymentMethod: PaymentMethod;
   readonly currency: string;
   readonly totalMinor: string;
+  readonly tax?: TrackedTax;
   readonly zoneId: string | null;
   readonly zoneName: { readonly ar: string; readonly en: string };
   readonly createdAt: Date;

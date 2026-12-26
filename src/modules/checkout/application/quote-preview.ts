@@ -63,6 +63,8 @@ export interface PageTotals {
   readonly deliveryMinor: string;
   readonly codFeeMinor: string;
   readonly totalMinor: string;
+  /** The tax the total carries (spec 18.8); absent for a store that is not registered. */
+  readonly tax?: { readonly rate: string; readonly inclusive: boolean; readonly taxMinor: string };
 }
 
 /** What the shopper picked on the page, as typed: a zone, a method, a coupon code. Anything may be missing or wrong. */
@@ -216,7 +218,7 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
     totals:
       quote === undefined
         ? undefined
-        : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString() },
+        : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString(), ...(quote.tax === undefined ? {} : { tax: { rate: quote.tax.rate, inclusive: quote.tax.inclusive, taxMinor: quote.tax.taxMinor.toString() } }) },
     whatsapp: facts.whatsappNumber,
     couponError: couponErrorOf(choice?.typedError, selection.coupon, quote),
   };

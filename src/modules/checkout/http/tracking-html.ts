@@ -64,7 +64,7 @@ ${lines.join('\n')}
 </ul>
 ${zone}
 ${deliveryHtml(view, language, say)}
-<table class="totals"><tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency, language))}</td></tr></table>
+<table class="totals">${view.tax === undefined ? '' : `<tr class="tax"><td>${esc(say(view.tax.inclusive ? 'pages.tax_included' : 'pages.tax_added'))} ${esc(view.tax.rate)}%</td><td>${esc(amount(view.tax.taxMinor, view.currency, language))}</td></tr>`}<tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency, language))}</td></tr></table>
 </section>
 <p><a href="/track/${esc(page.subdomain)}?lang=${language}">${esc(say('pages.track_link'))}</a></p>`;
   return shell({ language, title: `${say('pages.order_number')} #${view.number}`, shopName: pick(language, page.shop.nameAr, page.shop.nameEn), subdomain: page.subdomain, body });

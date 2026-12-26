@@ -63,6 +63,7 @@ export type {
   OrderSummary,
   OrderView,
   OrderTaxView,
+  TrackedTax,
   OrderLineTaxView,
   PlacedOrder,
   TrackingView,

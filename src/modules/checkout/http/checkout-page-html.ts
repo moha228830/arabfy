@@ -45,12 +45,13 @@ function totalsHtml(input: CheckoutPageInput): string {
   const { view, say, language } = input;
   const t = view.totals;
   if (t === undefined) return '';
-  const row = (label: string, minor: string, cls = ''): string => `<tr${cls === '' ? '' : ` class="${cls}"`}><td>${esc(say(label))}</td><td>${esc(minor.startsWith('-') ? '-' + amount(minor.slice(1), view.currency, language) : amount(minor, view.currency, language))}</td></tr>`;
+  const row = (label: string, minor: string, cls = '', suffix = ''): string => `<tr${cls === '' ? '' : ` class="${cls}"`}><td>${esc(say(label))}${suffix === '' ? '' : ` ${esc(suffix)}`}</td><td>${esc(minor.startsWith('-') ? '-' + amount(minor.slice(1), view.currency, language) : amount(minor, view.currency, language))}</td></tr>`;
   return `<table class="totals">
 ${row('pages.subtotal', t.subtotalMinor)}
 ${t.discountMinor === '0' ? '' : row('pages.discount', '-' + t.discountMinor)}
 ${row('pages.delivery', t.deliveryMinor)}
 ${t.codFeeMinor === '0' ? '' : row('pages.cod_fee', t.codFeeMinor)}
+${t.tax === undefined ? '' : row(t.tax.inclusive ? 'pages.tax_included' : 'pages.tax_added', t.tax.taxMinor, 'tax', `${t.tax.rate}%`)}
 ${row('pages.total', t.totalMinor, 'grand')}
 </table>
 <p class="muted">${esc(say('pages.totals_note'))}</p>`;
