@@ -22,9 +22,24 @@ export interface CarrierRig extends ShippingRig {
   readonly aramex: AramexStub;
   /** Install, set up and enable a carrier app for the shop. */
   enableOto(): Promise<void>;
+  enableAramex(): Promise<void>;
 }
 
 export const OTO_FIELDS = (stub: OtoStub): Record<string, string> => ({ refresh_token: stub.refreshToken, webhook_secret: stub.secretKey, environment: 'test', delivery_option_id: '5521', pickup_location_code: 'WH-1' });
+
+export const ARAMEX_FIELDS = (stub: AramexStub): Record<string, string> => ({
+  username: stub.client['UserName'] ?? '',
+  password: stub.client['Password'] ?? '',
+  account_number: stub.client['AccountNumber'] ?? '',
+  account_pin: stub.client['AccountPin'] ?? '',
+  account_entity: stub.client['AccountEntity'] ?? '',
+  account_country_code: stub.client['AccountCountryCode'] ?? '',
+  sender_name: 'متجر التجربة',
+  sender_phone: '+966500000099',
+  sender_city: 'الرياض',
+  sender_address: 'شارع العليا، مبنى 12',
+  environment: 'test',
+});
 
 export async function createCarrierRig(): Promise<CarrierRig> {
   const t = await createShippingRig();
@@ -64,6 +79,11 @@ export async function createCarrierRig(): Promise<CarrierRig> {
       await composition.apps.install(t.staff, 'oto');
       await composition.apps.configure(t.staff, 'oto', OTO_FIELDS(oto));
       await composition.apps.enable(t.staff, 'oto');
+    },
+    async enableAramex() {
+      await composition.apps.install(t.staff, 'aramex');
+      await composition.apps.configure(t.staff, 'aramex', ARAMEX_FIELDS(aramex));
+      await composition.apps.enable(t.staff, 'aramex');
     },
   });
 }
