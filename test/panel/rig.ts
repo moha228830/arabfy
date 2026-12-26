@@ -28,6 +28,7 @@ import { mediaImagesOf } from '../catalog/kit.ts';
 import { compatRoutes, merchantPage, previewFrameSource } from '../../src/modules/compat/http/routes.ts';
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
 import { composePanelHome } from '../../src/compose/panel-home.ts';
+import { composeM24 } from '../../src/compose/m24.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
 import { notificationsRoutes } from '../../src/modules/notifications/http/notifications-routes.ts';
 import { createPostgresNotifications } from '../../src/modules/notifications/infra/create-notifications.ts';
@@ -150,7 +151,7 @@ export async function startPanelRig(): Promise<PanelRig> {
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
     audit: NO_AUDIT,
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
@@ -170,6 +171,8 @@ export async function startPanelRig(): Promise<PanelRig> {
   await server.register(mediaRoutes({ media, urls }));
   // The panel home's numbers and the general settings, composed as src/main.ts composes them.
   for (const plugin of composePanelHome({ db, stores, urls, clock })) await server.register(plugin);
+  // The tax settings and documents, composed as src/main.ts composes them (the product and order screens ask for them).
+  for (const plugin of composeM24({ db, clock }).plugins) await server.register(plugin);
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
