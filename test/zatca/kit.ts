@@ -122,3 +122,14 @@ export async function createZatcaKit(): Promise<ZatcaKit> {
   };
   return kit;
 }
+
+/** The code of the refusal a call ends in, or `no refusal`. */
+export async function codeOf(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string') return error.code;
+    throw error;
+  }
+  return 'no refusal';
+}

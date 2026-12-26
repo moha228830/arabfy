@@ -23,6 +23,8 @@ export interface FakeZatca extends StubServer {
   /** The secrets this server handed out, for a test that looks for them in the open. */
   readonly secrets: string[];
   setOtp(otp: string): void;
+  /** Forgets the queued answers (a test file that shares one database between its tests starts each from a clean gateway). */
+  reset(): void;
 }
 
 const json = (status: number, body: unknown): StubAnswer => ({ status, json: body });
@@ -148,6 +150,10 @@ export function fakeZatca(): FakeZatca {
           hold = undefined;
         },
       };
+    },
+    reset: () => {
+      reportQueue.length = 0;
+      checkQueue.length = 0;
     },
     setOtp: (next: string) => {
       otp = next;
