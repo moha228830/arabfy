@@ -21,7 +21,7 @@ function setup(baseCurrency = 'KWD', settings: Record<string, string> = {}) {
 }
 
 /** The region of the account that keeps its money in a currency. */
-const REGION_OF: Readonly<Record<string, string>> = { KWD: 'kw', BHD: 'kw', OMR: 'kw', JOD: 'kw', SAR: 'sa', AED: 'ae', QAR: 'qa', EGP: 'eg' };
+const REGION_OF: Readonly<Record<string, string>> = { KWD: 'kw', BHD: 'kw', OMR: 'kw', SAR: 'sa', AED: 'ae', QAR: 'qa', EGP: 'eg' };
 
 async function started(request: PaymentRequest = REQUEST, baseCurrency = request.currency, settings: Record<string, string> = {}) {
   const s = setup(baseCurrency, { region: REGION_OF[request.currency] ?? 'kw', ...settings });
@@ -37,8 +37,8 @@ describe('PAY-17: MyFatoorah — what the app is', () => {
   it('has an acceptable manifest for the eight countries and currencies it serves, with both languages and no Latin name inside Arabic text', () => {
     const { manifest } = myfatoorah;
     expect(manifestProblems(manifest)).toEqual([]);
-    expect([...manifest.countries].toSorted()).toEqual(['AE', 'BH', 'EG', 'JO', 'KW', 'OM', 'QA', 'SA']);
-    expect([...manifest.currencies].toSorted()).toEqual(['AED', 'BHD', 'EGP', 'JOD', 'KWD', 'OMR', 'QAR', 'SAR']);
+    expect([...manifest.countries].toSorted()).toEqual(['AE', 'BH', 'EG', 'KW', 'OM', 'QA', 'SA']);
+    expect([...manifest.currencies].toSorted()).toEqual(['AED', 'BHD', 'EGP', 'KWD', 'OMR', 'QAR', 'SAR']);
     expect(manifest.kind).toBe('payment');
     expect(manifest.method).toBe('card');
     expect(manifest.name.ar).toBe('ماي فاتورة');

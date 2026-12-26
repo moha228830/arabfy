@@ -1,7 +1,7 @@
 // MyFatoorah's server as its public documentation describes it (docs.myfatoorah.com): the v3 create-payment call that makes an
 // invoice with a hosted payment page, the v3 invoice read, the v2 payment-status and refund-status questions keyed by the invoice
 // number, the v2 refund, and the webhook (version 2) signed with HMAC-SHA256 over the fields the docs list for each event.
-// Amounts travel as decimals in the currency's own number of digits (three for KWD, BHD, OMR and JOD); the stub refuses more.
+// Amounts travel as decimals in the currency's own number of digits (three for KWD, BHD and OMR); the stub refuses more.
 import { createHmac } from 'node:crypto';
 import { asObject, stubServer, type StubAnswer, type StubRequest, type StubServer } from './stub-http.ts';
 import type { IncomingNotification } from '../../../src/modules/payments/index.ts';
@@ -70,7 +70,7 @@ export interface WebhookOptions {
   readonly creationDate?: string;
 }
 
-const DIGITS: Readonly<Record<string, number>> = { KWD: 3, BHD: 3, OMR: 3, JOD: 3, SAR: 2, AED: 2, QAR: 2, EGP: 2 };
+const DIGITS: Readonly<Record<string, number>> = { KWD: 3, BHD: 3, OMR: 3, SAR: 2, AED: 2, QAR: 2, EGP: 2 };
 const HOSTS = ['apitest.myfatoorah.com', 'api.myfatoorah.com', 'api-sa.myfatoorah.com', 'api-ae.myfatoorah.com', 'api-qa.myfatoorah.com', 'api-eg.myfatoorah.com'];
 
 const failure = (status: number, message: string, errors: { Name: string; Error: string }[] | null = null): StubAnswer => ({ status, json: { IsSuccess: false, Message: message, ValidationErrors: errors, Data: null } });

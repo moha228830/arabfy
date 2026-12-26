@@ -6,10 +6,12 @@ import type { ForwardStore } from '../application/ports.ts';
 export function forwardMethods(tx: Tx, storeId: string): ForwardStore {
   return {
     async claimForward(ledgerId, at) {
-      // Taking a row moves its next try on by a growing wait, so a worker that dies with it hands it back after the wait. An earlier
+      // Taking a row moves its next try on by a growing wait, so a worker that dies with it hands it back after the wait. The wait is
+      // never shorter than 90 seconds, longer than the longest call an app may make (MAX_APP_CALL_MS, a minute): a slow refund still
+      // on its way is never taken by a second worker and sent twice (no gateway gives a refund key that would stop it). An earlier
       // refund of the same order that is still waiting goes first: the gateway is told them in the order they were made.
       const taken = await sql<{ order_id: string; attempts: number }>`
-        UPDATE payment_refund_forwards f SET attempts = attempts + 1, next_attempt_at = ${at}::timestamptz + LEAST(interval '1 hour', interval '30 seconds' * power(2, attempts))
+        UPDATE payment_refund_forwards f SET attempts = attempts + 1, next_attempt_at = ${at}::timestamptz + GREATEST(interval '90 seconds', LEAST(interval '1 hour', interval '30 seconds' * power(2, attempts)))
          WHERE f.store_id = ${storeId} AND f.ledger_id = ${ledgerId}::uuid AND f.status = 'pending' AND f.next_attempt_at <= ${at}::timestamptz
            AND NOT EXISTS (SELECT 1 FROM payment_refund_forwards e
                             WHERE e.store_id = f.store_id AND e.order_id = f.order_id AND e.status = 'pending' AND (e.created_at, e.ledger_id) < (f.created_at, f.ledger_id))

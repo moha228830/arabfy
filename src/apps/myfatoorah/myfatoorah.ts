@@ -37,7 +37,7 @@ const LIVE_HOSTS: Readonly<Record<string, string>> = {
 
 /** The currencies an account of each region keeps its money in. */
 const REGION_CURRENCIES: Readonly<Record<string, readonly string[]>> = {
-  kw: ['KWD', 'BHD', 'OMR', 'JOD'],
+  kw: ['KWD', 'BHD', 'OMR'],
   sa: ['SAR'],
   ae: ['AED'],
   qa: ['QAR'],
@@ -96,8 +96,8 @@ export const MYFATOORAH_MANIFEST: AppManifest = {
   ],
   events: ['PAYMENT_STATUS_CHANGED', 'REFUND_STATUS_CHANGED'],
   plans: ['starter', 'growth', 'scale'],
-  countries: ['SA', 'KW', 'AE', 'QA', 'BH', 'OM', 'EG', 'JO'],
-  currencies: ['SAR', 'KWD', 'AED', 'QAR', 'BHD', 'OMR', 'EGP', 'JOD'],
+  countries: ['SA', 'KW', 'AE', 'QA', 'BH', 'OM', 'EG'],
+  currencies: ['SAR', 'KWD', 'AED', 'QAR', 'BHD', 'OMR', 'EGP'],
   hosts: [MYFATOORAH_TEST_HOST, ...Object.values(LIVE_HOSTS)],
 };
 
@@ -285,6 +285,8 @@ function provider(runtime: AppRuntime): PaymentProvider {
       const answer = await runtime.http.request({
         method: 'POST',
         url: `${target().base}/v2/MakeRefund`,
+        // MakeRefund answered in about 12 seconds on the test account, past the door's 10: it is given longer.
+        timeoutMs: 45_000,
         headers,
         json: {
           KeyType: 'InvoiceId',

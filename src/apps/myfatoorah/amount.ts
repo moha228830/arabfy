@@ -1,10 +1,10 @@
 // Money at MyFatoorah's door. Inside this program money is whole minor units (`bigint`); MyFatoorah's API speaks decimals in the
-// currency's own number of digits (three for KWD, BHD, OMR and JOD, two for the rest of the countries it serves). The change
+// currency's own number of digits (three for KWD, BHD and OMR, two for the rest of the countries it serves). The change
 // happens here and nowhere else, so no decimal ever reaches the rest of the code.
 import { minorAsNumber } from '../common.ts';
 
 /** How many digits follow the point in each currency MyFatoorah serves. */
-const DIGITS: Readonly<Record<string, number>> = { KWD: 3, BHD: 3, OMR: 3, JOD: 3, SAR: 2, AED: 2, QAR: 2, EGP: 2 };
+const DIGITS: Readonly<Record<string, number>> = { KWD: 3, BHD: 3, OMR: 3, SAR: 2, AED: 2, QAR: 2, EGP: 2 };
 
 export function digitsOf(currency: string): number | undefined {
   return Object.hasOwn(DIGITS, currency) ? DIGITS[currency] : undefined;

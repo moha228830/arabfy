@@ -14,6 +14,9 @@ export interface AppRequest {
   readonly headers?: Readonly<Record<string, string>>;
   /** Sent as JSON. */
   readonly json?: unknown;
+  /** A longer deadline for this one call, for an endpoint the provider documents as slow (a gateway refund). At most
+   *  MAX_APP_CALL_MS; a call that asks for more is refused. The deadline is raised, never lowered below the door's own. */
+  readonly timeoutMs?: number;
 }
 
 export interface AppResponse {
@@ -35,6 +38,8 @@ export interface AppHttpDeps {
 }
 
 const MAX_BYTES = 256 * 1024;
+/** The longest any one app call may hold its door open. */
+export const MAX_APP_CALL_MS = 60_000;
 
 function readJson(bytes: Uint8Array): unknown {
   if (bytes.byteLength === 0) return undefined;
@@ -47,7 +52,16 @@ function readJson(bytes: Uint8Array): unknown {
 
 /** The client of one app: `provider` names its breaker, `hosts` are the only hosts it may call. */
 export function createAppHttp(deps: AppHttpDeps, provider: string, hosts: readonly string[]): AppHttp {
-  const client = deps.calls.client(`app:${provider}`, { timeoutMs: deps.timeoutMs ?? 10_000 });
+  const base = deps.timeoutMs ?? 10_000;
+  const client = deps.calls.client(`app:${provider}`, { timeoutMs: base });
+  // One more client for the calls that ask for a longer deadline, made on first use. It shares the breaker's name, so a
+  // provider that is unwell is unwell for both.
+  let slow: { readonly ms: number; readonly client: typeof client } | undefined;
+  function clientFor(ms: number): typeof client {
+    if (ms <= base) return client;
+    if (slow?.ms !== ms) slow = { ms, client: deps.calls.client(`app:${provider}`, { timeoutMs: ms }) };
+    return slow.client;
+  }
   return {
     async request(request) {
       let url: URL;
@@ -58,10 +72,13 @@ export function createAppHttp(deps: AppHttpDeps, provider: string, hosts: readon
       }
       // The host is compared whole: `api.example.com.evil.test` and `evil.test/api.example.com` are not `api.example.com`.
       if (url.protocol !== 'https:' || !hosts.includes(url.hostname) || url.username !== '' || url.password !== '') throw new AppError('internal', 'apps.outbound_refused');
+      const asked = request.timeoutMs;
+      if (asked !== undefined && !(Number.isInteger(asked) && asked > 0 && asked <= MAX_APP_CALL_MS)) throw new AppError('internal', 'apps.outbound_refused');
+      const ms = Math.max(base, asked ?? 0);
       const body = request.json === undefined ? undefined : new TextEncoder().encode(JSON.stringify(request.json));
       const headers = { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...request.headers };
-      const answer = await client.call(
-        (signal) => deps.fetch(url, { method: request.method, headers, ...(body === undefined ? {} : { body }), signal, maxBytes: MAX_BYTES, keepErrorBody: true, timeoutMs: deps.timeoutMs ?? 10_000 }),
+      const answer = await clientFor(ms).call(
+        (signal) => deps.fetch(url, { method: request.method, headers, ...(body === undefined ? {} : { body }), signal, maxBytes: MAX_BYTES, keepErrorBody: true, timeoutMs: ms }),
         { unwell: (r) => r.status >= 500 },
       );
       return { status: answer.status, ok: answer.ok, json: readJson(answer.bytes) };
