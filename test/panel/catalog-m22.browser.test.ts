@@ -9,6 +9,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { arabicOfItsOwn, expectNoSidewaysScroll, openPanelAt, signUpWithStore } from './m18-kit.ts';
+import { callStore, listOf, rowsOf, type Reply } from './m22-kit.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
 
 const SHOTS = fileURLToPath(new URL('./__shots__/', import.meta.url));
@@ -24,34 +25,11 @@ let productId = '';
 let collectionId = '';
 const problems: string[] = [];
 
-interface Reply {
-  readonly status: number;
-  readonly body: Record<string, unknown>;
-}
-
-/** One call to /v1 as the signed-in page makes it, to seed and to check from the outside what the screens did. */
-async function call(method: string, path: string, body?: unknown): Promise<Reply> {
-  return page.evaluate(
-    async ([verb, url, payload]) => {
-      const reply = await fetch(url ?? '', {
-        method: verb,
-        headers: { authorization: `Bearer ${localStorage.getItem('nobel.session') ?? ''}`, 'content-type': 'application/json' },
-        ...(payload === undefined ? {} : { body: payload }),
-      });
-      const text = await reply.text();
-      return { status: reply.status, body: text === '' ? {} : (JSON.parse(text) as Record<string, unknown>) };
-    },
-    [method, `/v1/stores/${storeId}${path}`, body === undefined ? undefined : JSON.stringify(body)] as const,
-  );
-}
-
-const array = (value: unknown): readonly Record<string, unknown>[] => (Array.isArray(value) ? (value as Record<string, unknown>[]) : []);
+const call = (method: string, path: string, body?: unknown): Promise<Reply> => callStore(page, storeId, method, path, body);
+const array = rowsOf;
 
 /** The collections of the store: the route answers a list. */
-async function collections(): Promise<readonly Record<string, unknown>[]> {
-  const reply = await page.evaluate(async (url) => (await fetch(url, { headers: { authorization: `Bearer ${localStorage.getItem('nobel.session') ?? ''}` } })).json() as unknown, `/v1/stores/${storeId}/catalog/collections`);
-  return array(reply);
-}
+const collections = (): Promise<readonly Record<string, unknown>[]> => listOf(page, storeId, '/catalog/collections');
 
 async function productOf(): Promise<Record<string, unknown>> {
   return (await call('GET', `/catalog/products/${productId}`)).body;
@@ -169,7 +147,7 @@ describe('the product editor', () => {
     const table = page.getByRole('table', { name: ar('variantx.title') });
     await table.waitFor();
     const first = array((await productOf())['variants'])[0];
-    const name = `${String(first?.['titleAr'])}`;
+    const name = String(first?.['titleAr']);
     await page.getByLabel(ar('variantx.cost', { name })).fill('12.25');
     await page.getByLabel(ar('variantx.barcode', { name })).fill('6281000000017');
     await page.getByLabel(ar('variantx.weight', { name })).fill('350');

@@ -8,6 +8,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { arabicOfItsOwn, expectNoSidewaysScroll, openPanelAt, signUpWithStore } from './m18-kit.ts';
+import { callStore, rowsOf, type Reply } from './m22-kit.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
 
 const SHOTS = fileURLToPath(new URL('./__shots__/', import.meta.url));
@@ -24,20 +25,7 @@ let variantId = '';
 let otherVariantId = '';
 const problems: string[] = [];
 
-async function call(method: string, path: string, body?: unknown): Promise<{ readonly status: number; readonly body: Record<string, unknown> }> {
-  return page.evaluate(
-    async ([verb, url, payload]) => {
-      const reply = await fetch(url ?? '', {
-        method: verb,
-        headers: { authorization: `Bearer ${localStorage.getItem('nobel.session') ?? ''}`, 'content-type': 'application/json' },
-        ...(payload === undefined ? {} : { body: payload }),
-      });
-      const text = await reply.text();
-      return { status: reply.status, body: text === '' ? {} : (JSON.parse(text) as Record<string, unknown>) };
-    },
-    [method, `/v1/stores/${storeId}${path}`, body === undefined ? undefined : JSON.stringify(body)] as const,
-  );
-}
+const call = (method: string, path: string, body?: unknown): Promise<Reply> => callStore(page, storeId, method, path, body);
 
 const rows = (language: 'ar' | 'en' = 'ar'): ReturnType<Page['locator']> => page.getByRole('table', { name: (language === 'ar' ? ar : en)('history.table') }).locator('tbody tr');
 
@@ -68,12 +56,12 @@ describe('the set-up', () => {
     const generated = await call('POST', `/catalog/products/${productId}/variants/generate`, { priceMinor: '2500' });
     expect(generated.status).toBe(200);
     const product = await call('GET', `/catalog/products/${productId}`);
-    const variants = product.body['variants'] as { readonly id: string }[];
-    variantId = variants[0]?.id ?? '';
-    otherVariantId = variants[1]?.id ?? '';
+    const variants = rowsOf(product.body['variants']);
+    variantId = String(variants[0]?.['id']);
+    otherVariantId = String(variants[1]?.['id']);
     for (let n = 1; n <= 55; n += 1) expect((await call('PUT', `/inventory/variants/${variantId}/levels`, { available: n })).status).toBe(200);
-    const level = ((await call('GET', `/inventory/variants/${variantId}`)).body['levels'] as { readonly version: number }[])[0];
-    expect((await call('POST', `/inventory/variants/${variantId}/levels/adjust`, { delta: 4, expectedVersion: level?.version ?? 0 })).status).toBe(200);
+    const level = rowsOf((await call('GET', `/inventory/variants/${variantId}`)).body['levels'])[0];
+    expect((await call('POST', `/inventory/variants/${variantId}/levels/adjust`, { delta: 4, expectedVersion: Number(level?.['version']) })).status).toBe(200);
     expect((await call('PUT', `/inventory/variants/${otherVariantId}/levels`, { available: 7 })).status).toBe(200);
   });
 });
