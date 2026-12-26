@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseSetCookie } from '../../src/kernel/http/cookies.ts';
 import { makeVariant } from './kit.ts';
+import { burgerVia } from './addons-support.ts';
 import { sessionHash, startPages, type Pages, type Shop } from '../checkout-pages/kit.ts';
 
 let kit: Pages;
@@ -72,6 +73,31 @@ describe('ABN-3: the recovery link', () => {
       { variantId: shop.variant.variantId, quantity: 3 },
       { variantId: hat.variantId, quantity: 2 },
     ]);
+  });
+
+  it('brings back each line with its own add-ons and note, the same variant twice included (CAT-14)', async () => {
+    const item = await burgerVia(kit.rig.catalog.catalog, shop.owner, { priceMinor: 4000n });
+    const add = (token: string | undefined, addons: readonly string[], note?: string) =>
+      kit.rig.service.addToCart({ subdomain: shop.subdomain, token, variantId: item.variantId, quantity: 1, addonOptionIds: addons, ...(note === undefined ? {} : { note }) });
+    const first = await add(undefined, [item.option['Large'] ?? '', item.option['Cheese'] ?? '']);
+    const cart = first.token ?? '';
+    await add(cart, [item.option['Medium'] ?? ''], 'no onion');
+    await kit.post(shop.host, '/cart/contact', { phone: '0555123456' }, { headers: { cookie: `__Host-cart=${cart}` } });
+    kit.rig.clock.advance(HOUR + 1000);
+    await kit.rig.service.detectAbandonedCarts();
+    const r = await admin().query<{ recovery_token: string }>('SELECT recovery_token FROM carts WHERE token_hash = $1', [sessionHash(cart)]);
+    const opened = await kit.get(shop.host, `/cart/recover/${r.rows[0]?.recovery_token ?? ''}`);
+    expect(opened.statusCode).toBe(303);
+    const reply = await kit.get(shop.host, '/cart.json', { cookie: cookieOf(opened), accept: 'application/json' });
+    const body: { cart: { lines: { variantId: string; unitPriceMinor: string; note?: string }[] } } = reply.json();
+    // 4000 + Large 500 + Cheese 300, and 4000 + Medium 0 with its note: two lines, each priced with its own add-ons.
+    expect(body.cart.lines.map((l) => [l.variantId, l.unitPriceMinor, l.note ?? ''])).toEqual([
+      [item.variantId, '4800', ''],
+      [item.variantId, '4000', 'no onion'],
+    ]);
+    const listed = await kit.rig.service.listAbandonedCarts(shop.owner, { limit: 50 });
+    const mine = listed.items.find((c) => c.recoveryPath.endsWith(r.rows[0]?.recovery_token ?? '-'));
+    expect(mine?.valueMinor).toBe('8800');
   });
 
   it('a wrong, malformed or missing link is a 404 that shows nothing', async () => {

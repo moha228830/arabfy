@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { OnlineTransaction, WorkContext } from '../../orders/index.ts';
 import type { PaymentsRepository } from '../application/ports.ts';
+import { forwardMethods } from './forward-sql.ts';
 import { holdMethods } from './hold-sql.ts';
 
 export interface OrdersOnTransaction {
@@ -17,7 +18,7 @@ export function createPostgresPayments(db: Database, orders: OrdersOnTransaction
   return {
     async inStore(storeId, context, fn) {
       try {
-        return await db.withStore(storeId, async (tx) => fn({ ...(await orders.on(tx, storeId, context)), ...holdMethods(tx, storeId) }));
+        return await db.withStore(storeId, async (tx) => fn({ ...(await orders.on(tx, storeId, context)), ...holdMethods(tx, storeId), ...forwardMethods(tx, storeId) }));
       } catch (error) {
         throw orders.translate(error);
       }
@@ -31,6 +32,16 @@ export function createPostgresPayments(db: Database, orders: OrdersOnTransaction
         return r.rows;
       });
       return rows.map((r) => ({ storeId: r.store_id, orderId: r.id }));
+    },
+
+    // The same view of the refunds waiting for a gateway (migration 0092).
+    async dueForwards(now, limit) {
+      const rows = await db.withPlatform(async (tx) => {
+        const r = await sql<{ store_id: string; ledger_id: string }>`
+          SELECT store_id, ledger_id FROM payment_refund_forwards WHERE status = 'pending' AND next_attempt_at <= ${now}::timestamptz ORDER BY next_attempt_at, ledger_id LIMIT ${limit}`.execute(tx);
+        return r.rows;
+      });
+      return rows.map((r) => ({ storeId: r.store_id, ledgerId: r.ledger_id }));
     },
   };
 }

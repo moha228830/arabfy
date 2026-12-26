@@ -9,9 +9,10 @@ import { hasIdParam, type DeclaredRoute } from '../../src/kernel/http/routes.ts'
 import { COMPAT_EXPLICIT_COVERAGE } from './compat-routes.ts';
 import { M7_EXPLICIT_COVERAGE } from './m7-routes.ts';
 import { PAYMENTS_EXPLICIT_COVERAGE } from './payments-routes.ts';
+import { APPS_EXPLICIT_COVERAGE } from './apps-routes.ts';
 
 /** Route key -> the test file (relative to the repo root) that asks it from another store. */
-export const EXPLICIT_COVERAGE: Readonly<Record<string, string>> = { ...COMPAT_EXPLICIT_COVERAGE, ...M7_EXPLICIT_COVERAGE, ...PAYMENTS_EXPLICIT_COVERAGE };
+export const EXPLICIT_COVERAGE: Readonly<Record<string, string>> = { ...COMPAT_EXPLICIT_COVERAGE, ...M7_EXPLICIT_COVERAGE, ...PAYMENTS_EXPLICIT_COVERAGE, ...APPS_EXPLICIT_COVERAGE };
 
 export async function coverageProblems(
   routes: readonly DeclaredRoute[],

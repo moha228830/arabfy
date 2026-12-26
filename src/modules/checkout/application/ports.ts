@@ -228,8 +228,12 @@ export interface AbandonedLine {
   readonly variantTitleAr: string;
   readonly variantTitleEn: string;
   readonly quantity: number;
-  /** The price now; the cart keeps none. */
+  /** The price now, the add-ons chosen included; the cart keeps none. */
   readonly unitPriceMinor: bigint;
+  /** What tells this line from another of the same variant: its add-ons and note (spec 18.5). */
+  readonly lineKey: string;
+  readonly addonOptionIds: readonly string[];
+  readonly note: string;
 }
 
 export interface AbandonedSummary {

@@ -30,8 +30,8 @@ export interface HoldStore {
   insertHold(hold: NewHold): Promise<void>;
   /** The hold with its row locked until the transaction ends: a notification and the sweeper take turns here. */
   lockHold(orderId: string): Promise<Hold | undefined>;
-  /** Writes the provider's reference, once. */
-  saveProviderRef(orderId: string, providerRef: string): Promise<void>;
+  /** Writes the provider's reference and the page the shopper was sent to, once. */
+  saveProviderRef(orderId: string, providerRef: string, redirectUrl: string): Promise<void>;
   /** Moves a hold forward; the database refuses any other move. */
   settleHold(orderId: string, status: HoldStatus, reason: string, at: Date): Promise<void>;
   /** How many holds this phone and this address have waiting for money. */
@@ -40,10 +40,35 @@ export interface HoldStore {
   audit(line: AuditLine, at: Date): Promise<void>;
 }
 
-export type PaymentsTransaction = HoldStore & OnlineTransaction;
+/** What a refund of a card order needs to be sent to its gateway (spec 18.4): the ledger row that was written, and the payment it is for. */
+export interface ForwardJob {
+  readonly ledgerId: string;
+  readonly orderId: string;
+  readonly amountMinor: bigint;
+  readonly currency: string;
+  /** The gateway's reference of the capture; null when the order was collected by hand and the gateway knows no payment. */
+  readonly providerRef: string | null;
+  readonly idempotencyKey: string;
+  /** What the gateway was already asked to give back of this payment, before this row. */
+  readonly refundedBeforeMinor: bigint;
+  readonly attempts: number;
+}
+
+/** The refunds waiting to reach a gateway (migration 0092). */
+export interface ForwardStore {
+  /** Takes a due refund for this worker (its next try moves on); undefined when it is done, not due, taken, or an earlier refund of the same order is still waiting. */
+  claimForward(ledgerId: string, at: Date): Promise<ForwardJob | undefined>;
+  finishForward(ledgerId: string, outcome: 'done' | 'refused', result: { readonly providerRef: string | null; readonly reason: string }, at: Date): Promise<void>;
+  /** Whether a payment of this method is still open: a hold waiting for money, or a refund the gateway has not received. */
+  hasOpenWork(method: PaymentMethod): Promise<boolean>;
+}
+
+export type PaymentsTransaction = HoldStore & ForwardStore & OnlineTransaction;
 
 export interface PaymentsRepository {
   inStore<T>(storeId: string, context: WorkContext, fn: (tx: PaymentsTransaction) => Promise<T>): Promise<T>;
   /** The holds whose time is up, across stores (the sweeper's view; it can read nothing else). */
   dueHolds(now: Date, limit: number): Promise<readonly { readonly storeId: string; readonly orderId: string }[]>;
+  /** The refunds due to be sent to a gateway, across stores (the sweeper's view: two ids and nothing more). */
+  dueForwards(now: Date, limit: number): Promise<readonly { readonly storeId: string; readonly ledgerId: string }[]>;
 }

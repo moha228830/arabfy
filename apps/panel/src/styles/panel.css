@@ -219,3 +219,6 @@ progress[data-level='full'] { accent-color: var(--danger); }
 .confirm-dialog h2 { margin: 0; font-size: var(--t-h3, 1.1rem); }
 .confirm-dialog p { margin: 0; color: var(--ink-soft); line-height: 1.6; }
 .confirm-dialog .row { justify-content: flex-end; }
+
+/* Apps (screens/apps.tsx): the line under the title keeps its distance from the first card. */
+.page-hint { margin-block: 0 var(--s4); }

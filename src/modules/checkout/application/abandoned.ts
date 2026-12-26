@@ -103,10 +103,12 @@ export async function recoverCart(ctx: CheckoutContext, input: RecoverInput): Pr
       await tx.createCart({ id: cartId, tokenHash: hashToken(token), at });
     }
     if (cartId !== abandoned.id) {
-      const have = new Map((await tx.lines(cartId)).map((l) => [l.variantId, l.quantity]));
+      // A line is its variant with its add-ons and note (spec 18.5): the same variant with other add-ons is another line.
+      const have = new Set((await tx.lines(cartId)).map((l) => `${l.variantId}|${l.lineKey}`));
       for (const line of abandoned.lines) {
-        if (have.has(line.variantId)) await tx.setLine({ cartId, variantId: line.variantId, quantity: line.quantity, at });
-        else await tx.addToLine({ cartId, variantId: line.variantId, quantity: line.quantity, at });
+        const ref = { cartId, variantId: line.variantId, lineKey: line.lineKey, quantity: line.quantity, at };
+        if (have.has(`${line.variantId}|${line.lineKey}`)) await tx.setLine(ref);
+        else await tx.addToLine({ ...ref, addonOptionIds: line.addonOptionIds, note: line.note });
       }
     }
     await tx.markRecovered(abandoned.id, cartId, at);

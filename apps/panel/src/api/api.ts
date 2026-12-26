@@ -11,6 +11,7 @@ import { createCustomersApi } from './customers-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
+import { createAppsApi } from './apps-api.ts';
 import { createPaymentsApi } from './payments-api.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, PaymentLedger, RefundResult, WhatsappLink, ZonePage, Coupon, Zone, type RefundBody } from './sales-schemas.ts';
@@ -223,6 +224,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),
     ...createPaymentsApi(http),
+    ...createAppsApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),
       adminEntry: () => http.json('GET', '/v1/impersonation', { schema: EntryState }),

@@ -47,6 +47,14 @@ function headersOf(request: FastifyRequest): Record<string, string> {
   return headers;
 }
 
+function queryOf(request: FastifyRequest): Record<string, string> {
+  const query: Record<string, string> = {};
+  if (typeof request.query === 'object' && request.query !== null) {
+    for (const [name, value] of Object.entries(request.query)) if (typeof value === 'string') query[name] = value;
+  }
+  return query;
+}
+
 export interface PaymentsApi {
   readonly payments: Pick<PaymentsService, 'receiveNotification'>;
 }
@@ -62,7 +70,7 @@ export function paymentsRoutes(api: PaymentsApi): RoutePlugin {
         if (!parsed.success) throw new AppError('not_found', 'payments.method_unavailable');
         const params = parsed.data;
         // A path that names no store is answered like a store that has no such hold: nothing happened.
-        await api.payments.receiveNotification({ storeId: params.storeId, method: params.method, body: raw.get(request) ?? Buffer.alloc(0), headers: headersOf(request) });
+        await api.payments.receiveNotification({ storeId: params.storeId, method: params.method, body: raw.get(request) ?? Buffer.alloc(0), headers: headersOf(request), query: queryOf(request) });
         return reply.code(200).send({ received: true });
       },
       { bodyLimit: MAX_BODY_BYTES },

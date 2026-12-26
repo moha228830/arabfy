@@ -9,7 +9,7 @@ import type { RoutePlugin } from '../kernel/http/routes.ts';
 import type { CheckoutHold } from '../modules/checkout/index.ts';
 import { translate } from '../modules/orders/infra/errors.ts';
 import { ordersTransactionOn } from '../modules/orders/infra/postgres-orders.ts';
-import { createPaymentsService, type PaymentProvider, type PaymentsService } from '../modules/payments/index.ts';
+import { createPaymentsService, type InboundHandoff, type PaymentProvider, type PaymentsService, type StoreProviders } from '../modules/payments/index.ts';
 import { PAYMENTS_MESSAGES } from '../modules/payments/http/messages.ts';
 import { paymentsRoutes } from '../modules/payments/http/notify-routes.ts';
 import { BUILTIN_PROVIDERS } from '../modules/payments/infra/builtin-providers.ts';
@@ -27,6 +27,9 @@ export interface PaymentsInput {
   readonly clock: Clock;
   /** Gateways beyond the built-in ones. Production passes none until m20. */
   readonly gateways?: readonly PaymentProvider[] | undefined;
+  /** The gateways stores installed as apps (spec 18.4), and where the legacy notification path hands them over. */
+  readonly storeProviders?: StoreProviders | undefined;
+  readonly inbound?: InboundHandoff | undefined;
   readonly holdMinutes?: number | undefined;
 }
 
@@ -38,6 +41,8 @@ export function composePayments(input: PaymentsInput): PaymentsComposition {
   const payments = createPaymentsService({
     repository,
     providers: [...BUILTIN_PROVIDERS, ...(input.gateways ?? [])],
+    storeProviders: input.storeProviders,
+    inbound: input.inbound,
     clock: input.clock,
     ...(input.holdMinutes === undefined ? {} : { holdMinutes: input.holdMinutes }),
   });

@@ -26,11 +26,14 @@ export type PaymentStart =
   /** The shopper is sent to the provider's page or hosted fields; card data never reaches our servers. */
   | { readonly kind: 'redirect'; readonly url: string; readonly providerRef: string };
 
-/** A notification from the provider's server, after its signature was checked by the provider itself. */
+/**
+ * A notification from the provider's server, after its signature was checked by the provider itself. `occurredAt` is when the
+ * provider says it happened, for a provider that says (the entry of m20 refuses one that is a day old); the fake does not.
+ */
 export type PaymentEvent =
-  | { readonly kind: 'captured'; readonly providerRef: string; readonly orderId: string; readonly amountMinor: bigint; readonly currency: string; readonly eventId: string }
-  | { readonly kind: 'failed'; readonly providerRef: string; readonly orderId: string; readonly reason: string; readonly eventId: string }
-  | { readonly kind: 'refunded'; readonly providerRef: string; readonly orderId: string; readonly amountMinor: bigint; readonly eventId: string };
+  | { readonly kind: 'captured'; readonly providerRef: string; readonly orderId: string; readonly amountMinor: bigint; readonly currency: string; readonly eventId: string; readonly occurredAt?: Date | undefined }
+  | { readonly kind: 'failed'; readonly providerRef: string; readonly orderId: string; readonly reason: string; readonly eventId: string; readonly occurredAt?: Date | undefined }
+  | { readonly kind: 'refunded'; readonly providerRef: string; readonly orderId: string; readonly amountMinor: bigint; readonly eventId: string; readonly occurredAt?: Date | undefined };
 
 export interface RefundRequest {
   readonly storeId: string;
@@ -39,6 +42,11 @@ export interface RefundRequest {
   readonly amountMinor: bigint;
   readonly currency: string;
   readonly idempotencyKey: string;
+  /**
+   * What was already given back of this payment before this refund. A gateway that has no key of its own for a refund uses it to
+   * tell "already done" from "not yet": if it has given back at least this much plus `amountMinor`, this refund was done.
+   */
+  readonly refundedBeforeMinor: bigint;
 }
 
 export type RefundResult = { readonly kind: 'done'; readonly providerRef: string } | { readonly kind: 'offline' } | { readonly kind: 'refused'; readonly reason: string };
@@ -49,6 +57,8 @@ export type PaymentState = 'pending' | 'captured' | 'failed' | 'refunded' | 'unk
 export interface IncomingNotification {
   readonly body: Uint8Array;
   readonly headers: Readonly<Record<string, string>>;
+  /** The query string of the request, for a provider that signs it (a hash in the address). Absent when there is none. */
+  readonly query?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface PaymentProvider {

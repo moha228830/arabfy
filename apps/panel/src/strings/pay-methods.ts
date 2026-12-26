@@ -15,7 +15,7 @@ export const PAY_METHODS = {
   'pmethods.fee': { ar: 'الرسم', en: 'Fee' },
   'pmethods.fee.hint': { ar: 'يُضاف إلى مجموع الطلب. اتركه فارغًا بلا رسم.', en: 'Added to the order total. Leave empty for no fee.' },
   'pmethods.manual.note': { ar: 'لا تُعرض للمشتري قبل أن تكتب تعليمات الدفع أعلاه.', en: 'Not shown to shoppers until you write the payment instructions above.' },
-  'pmethods.card.note': { ar: 'يتطلب بوابة دفع (قريبًا)', en: 'Needs a payment gateway (coming soon)' },
+  'pmethods.card.note': { ar: 'يتطلب بوابة دفع مفعّلة. ثبّتها وفعّلها من التطبيقات.', en: 'Needs an enabled payment gateway. Install and enable one from Apps.' },
   'pmethods.save': { ar: 'احفظ طرق الدفع', en: 'Save the payment methods' },
   'pmethods.saved': { ar: 'حُفظت طرق الدفع', en: 'Payment methods saved' },
   'pmethods.err.amount': { ar: 'اكتب مبلغًا صحيحًا، مثل 10 أو 10.50.', en: 'Write a valid amount, such as 10 or 10.50.' },

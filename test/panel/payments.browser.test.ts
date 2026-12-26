@@ -104,7 +104,7 @@ describe('PAY-9: the payment methods screen', () => {
     expect(await box.isChecked()).toBe(false);
     expect(await box.isDisabled()).toBe(true);
     await card('card').getByText(ar('pmethods.card.note')).waitFor();
-    expect(ar('pmethods.card.note')).toBe('يتطلب بوابة دفع (قريبًا)');
+    expect(ar('pmethods.card.note')).toBe('يتطلب بوابة دفع مفعّلة. ثبّتها وفعّلها من التطبيقات.');
     expect(await card('card').getByRole('textbox').count()).toBe(0);
   });
 

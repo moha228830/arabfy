@@ -25,6 +25,9 @@ interface LineRow {
   readonly variant_title_en: string;
   readonly quantity: number;
   readonly price_amount: string;
+  readonly line_key: string;
+  readonly addon_option_ids: readonly string[];
+  readonly note: string;
 }
 
 const CART_COLUMNS = sql.raw('id, phone, email, abandoned_at, updated_at, recovery_token, recovered_at, recovered_order_id');
@@ -32,7 +35,9 @@ const CART_COLUMNS = sql.raw('id, phone, email, abandoned_at, updated_at, recove
 async function withLines(tx: Tx, storeId: string, rows: readonly CartRow[]): Promise<readonly AbandonedCart[]> {
   if (rows.length === 0) return [];
   const lines = await sql<LineRow>`
-    SELECT l.cart_id, l.variant_id, p.title_ar, p.title_en, v.title_ar AS variant_title_ar, v.title_en AS variant_title_en, l.quantity, v.price_amount::text AS price_amount
+    SELECT l.cart_id, l.variant_id, p.title_ar, p.title_en, v.title_ar AS variant_title_ar, v.title_en AS variant_title_en, l.quantity, l.line_key, l.addon_option_ids, l.note,
+           (v.price_amount + coalesce((SELECT sum(o.price_delta_amount) FROM catalog_addon_options o
+                                        WHERE o.store_id = l.store_id AND o.id = ANY(l.addon_option_ids)), 0))::text AS price_amount
       FROM cart_lines l
       JOIN catalog_variants v ON v.store_id = l.store_id AND v.id = l.variant_id
       JOIN catalog_products p ON p.store_id = v.store_id AND p.id = v.product_id
@@ -48,6 +53,9 @@ async function withLines(tx: Tx, storeId: string, rows: readonly CartRow[]): Pro
       variantTitleEn: row.variant_title_en,
       quantity: row.quantity,
       unitPriceMinor: BigInt(row.price_amount),
+      lineKey: row.line_key,
+      addonOptionIds: row.addon_option_ids,
+      note: row.note,
     };
     by.set(row.cart_id, [...(by.get(row.cart_id) ?? []), line]);
   }
