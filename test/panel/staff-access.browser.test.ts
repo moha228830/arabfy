@@ -156,7 +156,7 @@ describe('the staff member sees what the permission groups reach', () => {
 
   it('the owner still sees every area', async () => {
     await open(owner, '');
-    expect((await sidebar(owner)).length).toBe(18);
+    expect((await sidebar(owner)).length).toBe(19);
   });
 });
 

@@ -25,7 +25,7 @@ export const MOYASAR_MANIFEST: AppManifest = {
   method: 'card',
   name: { ar: 'ميسر', en: 'Moyasar' },
   description: {
-    ar: 'استقبل مدى وفيزا وماستركارد وأبل باي وSTC Pay في متجرك. يذهب المال مباشرة إلى حسابك عند ميسر.',
+    ar: 'استقبل مدى وفيزا وماستركارد وأبل باي وإس تي سي باي في متجرك. يذهب المال مباشرة إلى حسابك عند ميسر.',
     en: 'Take mada, Visa, Mastercard, Apple Pay and STC Pay in your store. The money goes straight to your Moyasar account.',
   },
   fields: [
