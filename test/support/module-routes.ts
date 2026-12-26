@@ -8,6 +8,7 @@
 import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
 import { identityRoutes, type AccountApi } from '../../src/modules/identity/http/account-routes.ts';
 import { catalogRoutes, type CatalogApi } from '../../src/modules/catalog/http/catalog-routes.ts';
+import type { FieldDef } from '../../src/modules/catalog/domain/fields.ts';
 import { mediaRoutes, type MediaApi } from '../../src/modules/media/http/media-routes.ts';
 import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-routes.ts';
 import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
@@ -101,6 +102,8 @@ const PRODUCT: ProductView = {
   updatedAt: WHEN,
 };
 const COLLECTION: CollectionView = { id: ID, handle: 'double', status: 'draft', titleAr: '', titleEn: 'double', descriptionAr: '', descriptionEn: '', productIds: [], parentId: null, kind: 'manual', conditions: null };
+// Every field of an edit is optional, so an empty body reaches the handler: the double answers it like the others.
+const FIELD_DEF: FieldDef = { id: ID, collectionId: ID, key: 'double', position: 0, nameAr: '', nameEn: 'double', type: 'text', choices: [], filterable: false };
 
 const CATALOG_DOUBLE: CatalogApi = {
   createProduct: () => Promise.resolve(PRODUCT),
@@ -128,8 +131,8 @@ const CATALOG_DOUBLE: CatalogApi = {
   getAddons: () => Promise.resolve([]),
   setAddons: () => Promise.resolve([]),
   listFieldDefs: () => Promise.resolve([]),
-  createFieldDef: () => Promise.reject(new Error('unused')),
-  updateFieldDef: () => Promise.reject(new Error('unused')),
+  createFieldDef: () => Promise.resolve(FIELD_DEF),
+  updateFieldDef: () => Promise.resolve(FIELD_DEF),
   deleteFieldDef: () => Promise.resolve(),
   getFieldValues: () => Promise.resolve([]),
   setFieldValues: () => Promise.resolve([]),
