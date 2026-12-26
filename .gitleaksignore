@@ -5,3 +5,5 @@ d3efe0ca55855cb0e1d83a8508d91bd10a5b1f53:test/kernel/hosts.test.ts:generic-api-k
 5910aa898884928570a11b6b66871bb38982f8c6:test/checkout-pages/place.test.ts:generic-api-key:66
 # A fake preview token in a checkout test, not a secret.
 ebeb9f36eaa1c28b7538124d9259d2a9248944ba:test/checkout/preview-checkout.test.ts:generic-api-key:14
+# A made-up MyFatoorah token in a test stub, since replaced by a plainly fake one; not a secret.
+640931af5035295851b962032d0a03d159bb5d8d:test/payments/stubs/myfatoorah-stub.ts:generic-api-key:92
