@@ -7,7 +7,7 @@ import { chromium, type Browser, type BrowserContext, type Page, type Route } fr
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { arabicOfItsOwn, expectNoSidewaysScroll, signUpWithStore } from './m18-kit.ts';
-import { json, type Call } from './m23-kit.ts';
+import { json, recordOf, type Call } from './m23-kit.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
 import { detail } from './sales-fixtures.ts';
 
@@ -57,7 +57,7 @@ async function serve(route: Route): Promise<void> {
   if (path.endsWith('/payments')) return json(route, 200, { currency: 'SAR', entries: [], refunds: [], netCapturedMinor: '14500', refundedMinor: '0', refundableMinor: '14500' });
   if (path === '/sales/orders/o1/returns' && verb === 'GET') return json(route, 200, []);
   if (path === '/sales/orders/o1/shipments/sp1/waybill' && verb === 'POST') {
-    const sent = textOf((JSON.parse(raw ?? '{}') as Record<string, unknown>)['carrierApp']);
+    const sent = textOf(recordOf(calls.at(-1)?.body)['carrierApp']);
     world.carrierApp = sent;
     world.waybill = '20300001';
     world.labelUrl = sent === 'aramex' ? 'https://ws.aramex.net/labels/20300001.pdf' : '';

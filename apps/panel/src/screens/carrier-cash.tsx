@@ -73,11 +73,10 @@ function Owed({ owed, onRecorded }: { readonly owed: CarrierOwed; readonly onRec
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     const minor = majorToMinor(amount, digitsOf(owed.currency));
-    if (picked.length === 0) return setProblem('shp.cash.err.parcels');
-    if (minor === undefined || BigInt(minor) <= 0n) return setProblem('shp.cash.err.amount');
-    if (!DATE.test(date.trim())) return setProblem('shp.cash.err.date');
-    if (BigInt(minor) > pickedSum) return setProblem('shp.cash.err.exceeds');
-    setProblem(undefined);
+    const refused =
+      picked.length === 0 ? 'shp.cash.err.parcels' : minor === undefined || BigInt(minor) <= 0n ? 'shp.cash.err.amount' : !DATE.test(date.trim()) ? 'shp.cash.err.date' : BigInt(minor) > pickedSum ? 'shp.cash.err.exceeds' : undefined;
+    setProblem(refused);
+    if (refused !== undefined || minor === undefined) return;
     const made = await action.run(() => api.settlements.record(store.id, { carrierApp: owed.carrierApp, amountMinor: minor, settledOn: date.trim(), ...(reference.trim() === '' ? {} : { reference: reference.trim() }), shipmentIds: picked.map((p) => p.shipmentId) }));
     if (made === undefined) return;
     notify(tr('shp.cash.recorded'));

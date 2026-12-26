@@ -26,8 +26,10 @@ const PARCELS = [
   { shipmentId: 'sp1', orderId: 'o1', orderNumber: 1001, waybill: '20300001', collectedMinor: '12550' },
   { shipmentId: 'sp2', orderId: 'o2', orderNumber: 1002, waybill: '20300002', collectedMinor: '17450' },
 ];
+const stringOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 const world = {
-  owed: PARCELS as typeof PARCELS,
+  owed: PARCELS,
   settlements: [] as Record<string, unknown>[],
   refuse: false,
 };
@@ -80,7 +82,7 @@ beforeAll(async () => {
       if (world.refuse) return json(route, 409, { code: 'orders.settlement_exceeds', message: 'المبلغ أكبر مما حصّلته الشحنات' });
       const body = recordOf(call.body);
       const ids = Array.isArray(body['shipmentIds']) ? body['shipmentIds'] : [];
-      const made = { id: 'st1', carrierApp: 'bosta', amountMinor: String(body['amountMinor']), currency: 'EGP', settledOn: String(body['settledOn']), reference: String(body['reference'] ?? ''), parcelCount: ids.length, createdAt: '2030-01-06T10:00:00.000Z' };
+      const made = { id: 'st1', carrierApp: 'bosta', amountMinor: stringOf(body['amountMinor']), currency: 'EGP', settledOn: stringOf(body['settledOn']), reference: stringOf(body['reference']), parcelCount: ids.length, createdAt: '2030-01-06T10:00:00.000Z' };
       world.settlements = [made];
       world.owed = world.owed.filter((p) => !ids.includes(p.shipmentId));
       return json(route, 201, made);
