@@ -175,7 +175,7 @@ export function einvoiceMethods(tx: Tx, storeId: string): EinvoiceTx {
 
     async nextPending() {
       const r = await sql<{ document_kind: string; document_id: string; issued_at: Date }>`
-        SELECT document_kind, document_id, issued_at FROM einvoice_pending WHERE store_id = ${storeId} ORDER BY issued_at, document_kind, document_id LIMIT 1`.execute(tx);
+        SELECT document_kind, document_id, issued_at FROM einvoice_pending WHERE store_id = ${storeId} ORDER BY seq LIMIT 1`.execute(tx);
       const row = r.rows[0];
       if (row === undefined) return undefined;
       if (row.document_kind !== 'invoice' && row.document_kind !== 'credit_note') return unreadable('pending');

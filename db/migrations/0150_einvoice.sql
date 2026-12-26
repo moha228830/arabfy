@@ -69,10 +69,12 @@ CREATE TABLE einvoice_pending (
   document_id uuid NOT NULL,
   issued_at timestamptz NOT NULL,
   queued_at timestamptz NOT NULL DEFAULT now(),
+  -- the order the documents were queued in: a credit note is queued after its invoice, so it never takes a place before it, whatever the two clocks said
+  seq bigint GENERATED ALWAYS AS IDENTITY,
   PRIMARY KEY (store_id, document_kind, document_id),
   CONSTRAINT einvoice_pending_kind_check CHECK (document_kind IN ('invoice', 'credit_note'))
 );
-CREATE INDEX einvoice_pending_order_idx ON einvoice_pending (store_id, issued_at, document_kind, document_id);
+CREATE INDEX einvoice_pending_order_idx ON einvoice_pending (store_id, seq);
 ALTER TABLE einvoice_pending ENABLE ROW LEVEL SECURITY;
 ALTER TABLE einvoice_pending FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON einvoice_pending USING (store_id = NULLIF(current_setting('app.store_id', true), '')::uuid) WITH CHECK (store_id = NULLIF(current_setting('app.store_id', true), '')::uuid);
