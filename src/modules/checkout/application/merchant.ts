@@ -11,14 +11,30 @@ import type { CheckoutTx, CouponListed, ZoneRecord } from './ports.ts';
 
 export interface CouponView {
   readonly id: string;
-  readonly code: string;
-  readonly kind: 'percent' | 'fixed';
+  /** None for an automatic discount. */
+  readonly code: string | null;
+  readonly title: string;
+  readonly kind: 'percent' | 'fixed' | 'free_shipping' | 'buy_x_get_y';
   readonly percent: string | null;
   readonly amountMinor: string | null;
+  readonly buyQuantity: number | null;
+  readonly getQuantity: number | null;
+  readonly getPercent: string | null;
+  readonly scope: 'order' | 'collections' | 'products';
+  readonly scopeIds: readonly string[];
+  readonly combinable: boolean;
+  readonly automatic: boolean;
+  readonly active: boolean;
   readonly maxUses: number | null;
-  /** Orders holding the coupon now: redemptions not given back. */
+  /** Orders holding the discount now: uses not given back. */
   readonly usedCount: number;
+  readonly startsAt: Date | null;
   readonly expiresAt: Date | null;
+  readonly minSubtotalMinor: string | null;
+  readonly minQuantity: number | null;
+  readonly firstOrderOnly: boolean;
+  readonly segmentId: string | null;
+  readonly perCustomerLimit: number | null;
   readonly createdAt: Date;
 }
 
@@ -62,12 +78,27 @@ export function couponViewOf(c: CouponListed): CouponView {
   return {
     id: c.id,
     code: c.code,
+    title: c.title,
     kind: c.kind,
     percent: c.percent,
     amountMinor: c.amountMinor === null ? null : c.amountMinor.toString(),
+    buyQuantity: c.buyQuantity,
+    getQuantity: c.getQuantity,
+    getPercent: c.getPercent,
+    scope: c.scope,
+    scopeIds: c.scopeIds,
+    combinable: c.combinable,
+    automatic: c.automatic,
+    active: c.active,
     maxUses: c.maxUses,
     usedCount: c.usedCount,
+    startsAt: c.startsAt,
     expiresAt: c.expiresAt,
+    minSubtotalMinor: c.minSubtotalMinor === null ? null : c.minSubtotalMinor.toString(),
+    minQuantity: c.minQuantity,
+    firstOrderOnly: c.firstOrderOnly,
+    segmentId: c.segmentId,
+    perCustomerLimit: c.perCustomerLimit,
     createdAt: c.createdAt,
   };
 }

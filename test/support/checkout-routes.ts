@@ -9,7 +9,10 @@ import type { CheckoutSettingsView, CouponView, ZoneView } from '../../src/modul
 const WHEN = new Date('2030-01-01T00:00:00.000Z');
 const ID = '99999999-9999-4999-8999-999999999999';
 
-const COUPON: CouponView = { id: ID, code: 'DOUBLE', kind: 'percent', percent: '10', amountMinor: null, maxUses: null, usedCount: 0, expiresAt: null, createdAt: WHEN };
+const COUPON: CouponView = {
+  id: ID, code: 'DOUBLE', title: '', kind: 'percent', percent: '10', amountMinor: null, buyQuantity: null, getQuantity: null, getPercent: null, scope: 'order', scopeIds: [], combinable: false,
+  automatic: false, active: true, maxUses: null, usedCount: 0, startsAt: null, expiresAt: null, minSubtotalMinor: null, minQuantity: null, firstOrderOnly: false, segmentId: null, perCustomerLimit: null, createdAt: WHEN,
+};
 const ZONE: ZoneView = { id: ID, nameAr: '', nameEn: 'double', feeMinor: '0', freeThresholdMinor: null, active: true, createdAt: WHEN };
 const SETTINGS: CheckoutSettingsView = { codFeeEnabled: false, codFeeMinor: '0', activeZones: 1 };
 
@@ -19,6 +22,7 @@ const CHECKOUT_DOUBLE: MerchantApi = {
   createCoupon: () => Promise.resolve(COUPON),
   updateCoupon: () => Promise.resolve(COUPON),
   deleteCoupon: () => Promise.resolve(),
+  listAbandonedCarts: () => Promise.resolve({ items: [], next: undefined, summary: { abandoned: 0, recovered: 0, recoveredOrders: 0 } }),
   listZones: () => Promise.resolve({ items: [ZONE], next: undefined }),
   getZone: () => Promise.resolve(ZONE),
   createZone: () => Promise.resolve(ZONE),

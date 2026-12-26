@@ -1,7 +1,9 @@
 // Database rows read back as the module's typed values. Postgres hands `bigint`
 // columns back as text, and a `numeric` percent as text: both stay exact here.
 import { AppError } from '../../../kernel/errors.ts';
-import type { CouponListed, CouponRecord, VariantFacts, ZoneRecord } from '../application/ports.ts';
+import { sql } from 'kysely';
+import type { DiscountKind, DiscountScope } from '../domain/discounts.ts';
+import type { CouponRecord, VariantFacts, ZoneRecord } from '../application/ports.ts';
 
 export interface VariantRow {
   readonly id: string;
@@ -74,37 +76,75 @@ export function zoneOf(row: ZoneRow): ZoneRecord {
   };
 }
 
+/** The columns of a discount the code reads; `COUPON_COLUMNS` selects exactly these. */
 export interface CouponRow {
   readonly id: string;
-  readonly code: string;
+  readonly code: string | null;
+  readonly title: string;
   readonly kind: string;
   readonly percent: string | null;
   readonly amount: string | null;
+  readonly buy_quantity: number | null;
+  readonly get_quantity: number | null;
+  readonly get_percent: string | null;
+  readonly scope: string;
+  readonly scope_ids: readonly string[];
+  readonly combinable: boolean;
+  readonly automatic: boolean;
+  readonly active: boolean;
   readonly max_uses: number | null;
+  readonly used_count: number;
+  readonly starts_at: Date | null;
   readonly expires_at: Date | null;
+  readonly min_subtotal: string | null;
+  readonly min_quantity: number | null;
+  readonly first_order_only: boolean;
+  readonly segment_id: string | null;
+  readonly per_customer_limit: number | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
 
-export interface ListedCouponRow extends CouponRow {
-  readonly used_count: number;
+export const COUPON_COLUMNS = sql.raw(`id, code, title, kind, percent::text AS percent, amount::text AS amount, buy_quantity, get_quantity, get_percent::text AS get_percent,
+  scope, scope_ids::text[] AS scope_ids, combinable, automatic, active, max_uses, used_count, starts_at, expires_at, min_subtotal::text AS min_subtotal, min_quantity,
+  first_order_only, segment_id, per_customer_limit, created_at, updated_at`);
+
+function kindOf(kind: string): DiscountKind {
+  if (kind === 'percent' || kind === 'fixed' || kind === 'free_shipping' || kind === 'buy_x_get_y') return kind;
+  throw new AppError('internal', 'checkout.coupon_malformed');
+}
+
+function scopeOf(scope: string): DiscountScope {
+  if (scope === 'order' || scope === 'collections' || scope === 'products') return scope;
+  throw new AppError('internal', 'checkout.coupon_malformed');
 }
 
 export function couponOf(row: CouponRow): CouponRecord {
-  if (row.kind !== 'percent' && row.kind !== 'fixed') throw new AppError('internal', 'checkout.coupon_malformed');
   return {
     id: row.id,
     code: row.code,
-    kind: row.kind,
+    title: row.title,
+    kind: kindOf(row.kind),
     percent: row.percent,
     amountMinor: row.amount === null ? null : BigInt(row.amount),
+    buyQuantity: row.buy_quantity,
+    getQuantity: row.get_quantity,
+    getPercent: row.get_percent,
+    scope: scopeOf(row.scope),
+    scopeIds: row.scope_ids,
+    combinable: row.combinable,
+    automatic: row.automatic,
+    active: row.active,
     maxUses: row.max_uses,
+    usedCount: row.used_count,
+    startsAt: row.starts_at,
     expiresAt: row.expires_at,
+    minSubtotalMinor: row.min_subtotal === null ? null : BigInt(row.min_subtotal),
+    minQuantity: row.min_quantity,
+    firstOrderOnly: row.first_order_only,
+    segmentId: row.segment_id,
+    perCustomerLimit: row.per_customer_limit,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-
-export function listedCouponOf(row: ListedCouponRow): CouponListed {
-  return { ...couponOf(row), usedCount: row.used_count };
 }

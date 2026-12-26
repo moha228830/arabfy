@@ -1380,100 +1380,140 @@
   tests:
     - test/panel/order-payments.browser.test.ts
 
-- id: CAT-13
-  milestone: m22
-  text: "مجموعة الإضافات تحفظ حدّها الأدنى والأعلى وإلزاميتها وخياراتها بفرق سعر صفر أو أكثر، ويمكن التعبير عن برغر بإضافات وعن تغليف هدية، والحدود الخاطئة تُرفض"
+- id: CUS-1
+  milestone: m23
+  text: "طلبان بجوال واحد بصيغتين مختلفتين يصنعان عميلًا واحدًا، والجوال نفسه في متجر آخر عميل آخر، وطلبان متزامنان لا يصنعان عميلين"
   tests:
-    - test/catalog/addons.test.ts
+    - test/customers/match.test.ts
 
-- id: CAT-14
-  milestone: m22
-  text: "المتغيّر نفسه بإضافات مختلفة سطران في السلة، وبالإضافات نفسها سطر واحد تُجمع كميته، وتبقى السطور منفصلة في جلسة الدفع والطلب"
+- id: CUS-2
+  milestone: m23
+  text: "صفحة العميل تعرض عناوينه (كل عنوان مرة)، وقائمة طلباته، وعدد الطلبات والإنفاق وآخر طلب محسوبة من الطلبات"
   tests:
-    - test/checkout/addons-cart.test.ts
+    - test/customers/profile.test.ts
 
-- id: CAT-15
-  milestone: m22
-  text: "سطر بإضافات يُسعَّر في الخادم، والسعر المزوّر يُتجاهل، وإضافة من منتج آخر أو متجر آخر تُرفض، وحدّ المجموعة الأدنى والأعلى والإلزام تُفرض"
+- id: CUS-3
+  milestone: m23
+  text: "الملاحظات والوسوم تُحفظ، والموافقة `unknown` ما لم يسجّلها التاجر، وتسجيلها يحفظ وقتها ومصدرها"
   tests:
-    - test/checkout/addons-pricing.test.ts
+    - test/customers/consent.test.ts
 
-- id: CAT-16
-  milestone: m22
-  text: "سطر الطلب يحفظ نسخة الإضافات والملاحظة، وتعديل المنتج لاحقًا يترك الطلب القديم كما هو، وسطران لمتغيّر واحد يبقيان سطرين في الطلب"
+- id: CUS-4
+  milestone: m23
+  text: "الشريحة بقاعدة (عدد الطلبات، الإنفاق، آخر طلب، وسم، مدينة) تعطي الأعضاء أنفسهم في الدالة النقية وفي قائمة SQL"
   tests:
-    - test/orders/addons-snapshot.test.ts
+    - test/customers/segments.test.ts
 
-- id: CAT-17
-  milestone: m22
-  text: "العلامة والوسوم والباركود والوزن وصورة المتغيّر والتكلفة تُحفظ وتُنسخ مع المنتج، والتكلفة لا تظهر في أي ردّ للمتجر ولا كائن ثيم ولا صفحة"
+- id: CUS-5
+  milestone: m23
+  text: "ترحيل ربط الطلبات القديمة بعملائها يعمل مرتين بالنتيجة نفسها ولا يمس نسخة الطلب ولا وقت تحديثه"
   tests:
-    - test/catalog/product-fields.test.ts
-    - test/themes/cost-hidden.test.ts
+    - test/customers/backfill.test.ts
 
-- id: CAT-18
-  milestone: m22
-  text: "البيع بالوزن بخطوة وحدّ أدنى بأعداد صحيحة، والحدّ الأدنى والأعلى لكمية السطر يُفرضان في السلة وفي الطلب"
+- id: CUS-6
+  milestone: m23
+  text: "مسح المتسوّق يمسح اسم العميل وجواله وبريده وعناوينه وملاحظاته ووسومه وموافقته ويُبقي مجاميع الطلبات والفواتير"
   tests:
-    - test/checkout/quantity-rules.test.ts
+    - test/customers/erasure.test.ts
 
-- id: CAT-19
-  milestone: m22
-  text: "وقت النشر والإيقاف يُحترمان في الدقيقة الحدّية في المتجر والسلة والطلب بلا عامل"
+- id: CUS-7
+  milestone: m23
+  text: "مسارات العملاء والشرائح تطلب `read_customers` و`write_customers`، ولا ترى متجرًا آخر"
   tests:
-    - test/catalog/schedule.test.ts
+    - test/customers/routes.test.ts
 
-- id: CAT-20
-  milestone: m22
-  text: "الطلب المسبق يبيع والمخزون صفر حين يُفعَّل فقط، وإلا يبقى الرفض، والمخزون لا ينزل تحت الصفر"
+- id: CUS-8
+  milestone: m23
+  text: "درجة الخطر وأسبابها لعميل له تسليم رُفض ومرتجعات، والعميل الجديد محايد، والدرجة لا تغيّر الطلب ولا تمنعه، ولا درجة لطلب غير الدفع عند الاستلام"
   tests:
-    - test/checkout/preorder.test.ts
+    - test/customers/risk.test.ts
 
-- id: CAT-21
-  milestone: m22
-  text: "تعريف حقل مخصّص لتصنيف بأنواعه الخمسة، وقيمة غير صالحة تُرفض، وتظهر في `product.attributes`، وتصلح فلترًا في المتجر"
+- id: CUS-9
+  milestone: m23
+  text: "شاشة العملاء وصفحة العميل وبطاقته في صفحة الطلب تعمل بالعربية والإنجليزية، وتبقى مقروءة حين يفضّل المتصفح الداكن (اللوحة فاتحة فقط)"
   tests:
-    - test/catalog/field-defs.test.ts
-    - test/themes/attributes.test.ts
+    - test/panel/customers.browser.test.ts
 
-- id: CAT-22
-  milestone: m22
-  text: "تصنيف لا يصير سلفًا لنفسه، والعمق لا يتجاوز 3"
+- id: DSC-1
+  milestone: m23
+  text: "كل كوبون نسبة أو مبلغ موجود يعطي الخصم نفسه بالمحرك الجديد وبالحساب القديم على آلاف السلال العشوائية"
   tests:
-    - test/catalog/collection-tree.test.ts
+    - test/checkout/discount-compat.test.ts
 
-- id: CAT-23
-  milestone: m22
-  text: "التصنيف الذكي يكسب المنتج ويفقده حين يتغيّر وسمه أو سعره أو مخزونه أو حقله"
+- id: DSC-2
+  milestone: m23
+  text: "النسبة والمبلغ والتوصيل المجاني واشترِ س خذ ص تعطي المبلغ الصحيح مقرَّبًا للنصف الأعلى، والخصم لا يتجاوز ما ينطبق عليه"
   tests:
-    - test/catalog/smart-collections.test.ts
+    - test/checkout/discount-kinds.test.ts
 
-- id: CAT-24
-  milestone: m22
-  text: "كل حركة مخزون لها سبب وتظهر في سجلّ المتغيّر بمن فعلها ومتى"
+- id: DSC-3
+  milestone: m23
+  text: "الشروط (الحد الأدنى للمجموع والكمية، وأول طلب، وشريحة العملاء، والتواريخ) تقبل وترفض بالكود الصحيح"
   tests:
-    - test/catalog/stock-history.test.ts
+    - test/checkout/discount-conditions.test.ts
 
-- id: THM-27
-  milestone: m22
-  text: "كائنات الإصدار الفرعي تصل الثيم، والثيم الأساسي يمرّ البوابة ويعرض الإضافات والملاحظة وبيانات المنتج والسلة"
+- id: DSC-4
+  milestone: m23
+  text: "خصم بنطاق تصنيفات أو منتجات يحسب على سطور النطاق وحدها"
   tests:
-    - test/themes/m22-contract.test.ts
+    - test/checkout/discount-scope.test.ts
 
-- id: BLD-25
-  milestone: m22
-  text: "مهارات الاستوديو تذكر كائنات الكتالوج الجديدة وحقول النماذج"
+- id: DSC-5
+  milestone: m23
+  text: "الخصم التلقائي، وقاعدة الجمع (يُجمعون معًا، وغيرهم أفضلهم وحده)، والنتيجة حتمية"
   tests:
-    - test/studio/m22-skills.test.ts
+    - test/checkout/discount-combine.test.ts
 
-- id: UI-18
-  milestone: m22
-  text: "محرّر المنتج فيه الحقول الجديدة ومحرّر الإضافات، وشاشة التصنيفات فيها الأب والشروط، بالعربية والإنجليزية"
+- id: DSC-6
+  milestone: m23
+  text: "حد الاستخدام الكلي وحد العميل الواحد يصمدان تحت طلبات متوازية، ولا قراءة تقفل صف الكوبون"
   tests:
-    - test/panel/catalog-m22.browser.test.ts
+    - test/checkout/discount-usage.test.ts
 
-- id: UI-19
-  milestone: m22
-  text: "شاشة سجلّ المخزون لكل متغيّر"
+- id: DSC-7
+  milestone: m23
+  text: "إلغاء الطلب يعيد الاستخدام مرة واحدة مهما تكرر الإلغاء، والدفع المتأخر يعيده، وإعادة الاحتساب تتبع الصفوف"
   tests:
-    - test/panel/stock-history.browser.test.ts
+    - test/orders/discount-release.test.ts
+
+- id: DSC-8
+  milestone: m23
+  text: "مسارات التاجر تنشئ كل أنواع الخصم وتعدّلها وتردّ المدخل الخاطئ بكود واضح، والكوبونات القديمة تُقرأ كما كانت"
+  tests:
+    - test/checkout/discount-merchant.test.ts
+
+- id: DSC-9
+  milestone: m23
+  text: "شاشة الخصومات تنشئ وتعدّل كل الأنواع والشروط بالعربية والإنجليزية"
+  tests:
+    - test/panel/discounts.browser.test.ts
+
+- id: ABN-1
+  milestone: m23
+  text: "باب جهة الاتصال يحفظ جوال السلة (موحَّدًا) أو بريدها، ويرفض الخاطئ، ولا يقبل من موقع آخر"
+  tests:
+    - test/checkout/cart-contact.test.ts
+
+- id: ABN-2
+  milestone: m23
+  text: "الكشف دفعات لكل متجر بالدور، لا يعرض سلة صارت طلبًا ولا سلة بلا اتصال أو بلا سطور، ولا يؤخر متجرٌ كبير متجرًا صغيرًا"
+  tests:
+    - test/checkout/abandoned-detect.test.ts
+
+- id: ABN-3
+  milestone: m23
+  text: "رابط الاسترداد يعيد السطور إلى سلة المتسوّق، ولا يعمل بعد انتهاء السلة أو برمز خاطئ"
+  tests:
+    - test/checkout/abandoned-recover.test.ts
+
+- id: ABN-4
+  milestone: m23
+  text: "الطلب الذي يأتي من سلة مستردة يُعدّ، والتاجر يرى القائمة وعدد المستردة"
+  tests:
+    - test/checkout/abandoned-count.test.ts
+
+- id: ABN-5
+  milestone: m23
+  text: "شاشة السلال المتروكة تعرض السطور والقيمة والرابط بالعربية والإنجليزية"
+  tests:
+    - test/panel/abandoned.browser.test.ts

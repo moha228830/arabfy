@@ -115,7 +115,7 @@ export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], curr
 
 /** 5. The price and the coupon, by checkout, on this transaction; checked against what was asked for. */
 export async function priceAndHold(tx: HoldPort, placement: Placement, currency: string): Promise<Quote> {
-  const quote = await tx.priceAndHold(placement.orderId, { ...placement.request, shopper: placement.channel === 'online_store' });
+  const quote = await tx.priceAndHold(placement.orderId, { ...placement.request, customerPhone: placement.customer.phone, shopper: placement.channel === 'online_store' });
   assertQuote(quote, placement.request.lines, currency);
   return quote;
 }

@@ -27,6 +27,8 @@ export interface QuoteRequest {
   readonly zoneId: string;
   readonly paymentMethod: PaymentMethod;
   readonly couponCode?: string;
+  /** The shopper's phone as the order carries it (normalised): the discounts about the customer read it. */
+  readonly customerPhone?: string;
   /**
    * The order is the shopper's own, placed on the storefront: the method must be one the store offers (on, inside its limits).
    * A merchant's own entry (the panel, the till) is not held to what the storefront offers.
@@ -51,6 +53,19 @@ export interface QuotedLine {
   readonly unitEn?: string;
 }
 
+export type DiscountKind = 'percent' | 'fixed' | 'free_shipping' | 'buy_x_get_y';
+
+/** One discount that applied to the order, with what it took off (a free delivery: the fee it waived). */
+export interface AppliedDiscount {
+  readonly couponId: string;
+  readonly code: string | null;
+  readonly title: string;
+  readonly kind: DiscountKind;
+  readonly amountMinor: bigint;
+  readonly freeShipping: boolean;
+  readonly viaCode: boolean;
+}
+
 export interface Quote {
   readonly currency: CurrencyCode;
   readonly lines: readonly QuotedLine[];
@@ -66,6 +81,7 @@ export interface Quote {
   /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
   readonly zoneFeeMinor: bigint;
   readonly couponId: string | null;
+  readonly discounts: readonly AppliedDiscount[];
 }
 
 /** The hold, for one store on the order's transaction (see HoldPort in the checkout contract). */

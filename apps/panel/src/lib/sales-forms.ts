@@ -10,7 +10,7 @@ export type Made<T, K extends string> = { readonly ok: true; readonly body: T } 
 const MAX_MINOR_DIGITS = 15;
 
 /** A price in a store's currency as minor-unit text, `undefined` when it is not one the server would take. */
-function priceOf(text: string, currency: string): string | undefined {
+export function priceOf(text: string, currency: string): string | undefined {
   const minor = majorToMinor(text, digitsOf(currency));
   return minor === undefined || minor.length > MAX_MINOR_DIGITS ? undefined : minor;
 }
@@ -38,7 +38,7 @@ export function percentText(value: string): string {
   return value.includes('.') ? value.replace(/\.?0+$/u, '') : value;
 }
 
-function percentOf(text: string): string | undefined {
+export function percentOf(text: string): string | undefined {
   const normal = normaliseNumber(text);
   const match = PERCENT.exec(normal);
   if (match === null) return undefined;
@@ -46,7 +46,7 @@ function percentOf(text: string): string | undefined {
   return basisPoints > 0 && basisPoints <= BASIS_POINTS_IN_FULL ? normal : undefined;
 }
 
-function endOfDay(day: string): string | undefined {
+export function endOfDay(day: string): string | undefined {
   if (!DAY.test(day)) return undefined;
   const at = new Date(`${day}T23:59:59.000Z`);
   return Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== day ? undefined : at.toISOString();

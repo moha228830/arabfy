@@ -137,6 +137,40 @@ export function storefrontCartRoutes(deps: StorefrontCartDeps): FastifyPluginAsy
     app.post('/cart/change', { bodyLimit: BODY_LIMIT_BYTES }, doorFor(deps, 'change'));
     app.post('/cart/update', { bodyLimit: BODY_LIMIT_BYTES }, doorFor(deps, 'update'));
 
+    // The phone or e-mail a shopper leaves so the store can remind them (spec 18.6). Same rules as the other cart doors: the store's own
+    // origin only, and a cart that exists.
+    app.post('/cart/contact', { bodyLimit: BODY_LIMIT_BYTES }, async (request, reply) => {
+      const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
+      if (host.kind !== 'store' && host.kind !== 'preview') return plain(reply, 404, 'Not found');
+      if (fromOtherSite(request, ownOrigin(deps.urls, host))) return plain(reply, 403, 'Forbidden');
+      const fields = fieldsOf(request.body);
+      try {
+        await deps.checkout.saveCartContact({ subdomain: host.subdomain, token: cookieValue(request.headers.cookie), phone: fields.first('phone'), email: fields.first('email') });
+        if (wantsJson(request)) return reply.code(200).send({ ok: true });
+        return reply.code(303).header('location', withLanguage(returnPath(fields.first('return_to'), '/cart'), languageChoice(fields.first('lang')))).send();
+      } catch (error) {
+        if (isAppError(error)) return refuse(request, reply, error);
+        request.log.error({ err: error }, 'checkout.cart.unhandled');
+        return plain(reply, 500, 'Internal error');
+      }
+    });
+
+    // The link in the merchant's reminder: puts the lines of an abandoned cart into this visitor's cart and sends them to it.
+    app.get('/cart/recover/:token', async (request, reply) => {
+      const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
+      if (host.kind !== 'store' && host.kind !== 'preview') return plain(reply, 404, 'Not found');
+      const recovery = typeof request.params === 'object' && request.params !== null && 'token' in request.params && typeof request.params.token === 'string' ? request.params.token : '';
+      try {
+        const result = await deps.checkout.recoverCart({ subdomain: host.subdomain, token: cookieValue(request.headers.cookie), recovery });
+        if (result.token !== undefined) reply.header('set-cookie', buildSetCookie({ kind: 'cart', name: 'cart', value: result.token, maxAgeSeconds: COOKIE_SECONDS }).value);
+        return reply.code(303).header('location', '/cart').send();
+      } catch (error) {
+        if (isAppError(error)) return refuse(request, reply, error);
+        request.log.error({ err: error }, 'checkout.cart.unhandled');
+        return plain(reply, 500, 'Internal error');
+      }
+    });
+
     app.get('/cart.json', async (request, reply) => {
       const host = classifyHost(normalizeHostHeader(request.headers.host), deps.urls);
       if (host.kind !== 'store' && host.kind !== 'preview') return plain(reply, 404, 'Not found');

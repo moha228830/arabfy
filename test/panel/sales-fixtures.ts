@@ -74,7 +74,11 @@ export const HISTORY = [
 export const ORDER_SETTINGS = { confirmTimeoutHours: 24, lineQuantityCap: 10, autoConfirm: false, manualPaymentInstructions: 'حوّل المبلغ إلى الحساب', manualPaymentInstructionsEn: 'Transfer to the account', whatsappButton: false, whatsappNumber: '' };
 
 export const ZONE = { id: 'z1', nameAr: 'جدة', nameEn: 'Jeddah', feeMinor: '1500', freeThresholdMinor: '30000', active: true, createdAt: AT };
-export const COUPON = { id: 'c1', code: 'WELCOME10', kind: 'percent', percent: '10', amountMinor: null, maxUses: 100, usedCount: 3, expiresAt: '2030-12-31T23:59:59.000Z', createdAt: AT };
+export const COUPON = {
+  id: 'c1', code: 'WELCOME10', title: '', kind: 'percent', percent: '10', amountMinor: null, buyQuantity: null, getQuantity: null, getPercent: null, scope: 'order', scopeIds: [] as string[],
+  combinable: false, automatic: false, active: true, maxUses: 100, usedCount: 3, startsAt: null, expiresAt: '2030-12-31T23:59:59.000Z', minSubtotalMinor: null, minQuantity: null,
+  firstOrderOnly: false, segmentId: null, perCustomerLimit: null, createdAt: AT,
+};
 export const BLOCKED = { id: 'b1', phone: '+966500000009', reason: 'مرتجعات متكررة', createdAt: AT };
 
 /** The order sheet as the server sends it: the order without what the buttons need (`allowedActions`, `correctionsClosed`, `overdue`). */

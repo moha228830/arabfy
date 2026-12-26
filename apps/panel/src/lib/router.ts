@@ -32,6 +32,9 @@ export type Route =
   | { readonly screen: 'order'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'order-sheet'; readonly storeId: string; readonly orderId: string }
   | { readonly screen: 'sales-settings'; readonly storeId: string }
+  | { readonly screen: 'customers'; readonly storeId: string }
+  | { readonly screen: 'customer'; readonly storeId: string; readonly customerId: string }
+  | { readonly screen: 'abandoned'; readonly storeId: string }
   | { readonly screen: 'discounts'; readonly storeId: string }
   | { readonly screen: 'shipping'; readonly storeId: string }
   | { readonly screen: 'payment'; readonly storeId: string }
@@ -65,6 +68,11 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   }
   if (area === 'content') return inContent(storeId, first, second, third);
   if (area === 'orders') return inOrders(storeId, first, second, third, query);
+  if (area === 'customers') {
+    if (second !== undefined || third !== undefined) return NOT_FOUND;
+    if (first === undefined) return { screen: 'customers', storeId };
+    return ID.test(first) ? { screen: 'customer', storeId, customerId: first } : NOT_FOUND;
+  }
   if (first !== undefined) return NOT_FOUND;
   if (area === 'collections') return { screen: 'collections', storeId };
   if (area === 'submissions') return { screen: 'submissions', storeId };
@@ -74,6 +82,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'low-stock') return { screen: 'low-stock', storeId };
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'discounts' || area === 'shipping' || area === 'payment') return { screen: area, storeId };
+  if (area === 'abandoned') return { screen: 'abandoned', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
   if (area === 'customize') {
     const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
@@ -162,6 +171,12 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/orders/${route.orderId}`;
     case 'order-sheet':
       return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
+    case 'customers':
+      return `#/stores/${route.storeId}/customers`;
+    case 'customer':
+      return `#/stores/${route.storeId}/customers/${route.customerId}`;
+    case 'abandoned':
+      return `#/stores/${route.storeId}/abandoned`;
     case 'sales-settings':
       return `#/stores/${route.storeId}/settings`;
     case 'store-settings':

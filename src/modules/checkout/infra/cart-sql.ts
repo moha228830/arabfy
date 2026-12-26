@@ -19,7 +19,7 @@ export function cartMethods(tx: Tx, storeId: string): CartData {
     },
 
     async touchCart(cartId, at) {
-      await sql`UPDATE carts SET updated_at = ${at}::timestamptz WHERE store_id = ${storeId} AND id = ${cartId}::uuid`.execute(tx);
+      await sql`UPDATE carts SET updated_at = ${at}::timestamptz, abandoned_at = NULL WHERE store_id = ${storeId} AND id = ${cartId}::uuid`.execute(tx);
     },
 
     async lines(cartId) {

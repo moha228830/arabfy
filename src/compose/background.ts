@@ -51,11 +51,13 @@ export interface BackgroundIntervals {
   readonly liveSweepMs: number;
   /** The sweep of the kept answers of requests that carried an Idempotency-Key, once they have expired (SCL-16). */
   readonly idempotencySweepMs: number;
+  /** The marking of carts left behind with a contact (spec 18.6): a small batch per store, round after round. */
+  readonly abandonedMs: number;
   /** The wait before the first retention pass after start. */
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -77,7 +79,7 @@ export interface BackgroundInput {
   readonly orders: Pick<OrdersService, 'expireDue'>;
   /** The payments module, whose holds the sweep ends. Absent: nothing is swept. */
   readonly payments?: Pick<PaymentsService, 'expireDue'> | undefined;
-  readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'>;
+  readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'> & Partial<Pick<CheckoutService, 'detectAbandonedCarts'>>;
   /** The live preview snapshots, which the sweep clears of what a dead worker left. */
   readonly live: { sweep(): Promise<number> };
   /** The kept answers of idempotent requests, which the sweep clears once they have expired. Absent: nothing is swept. */
@@ -157,6 +159,7 @@ export function composeBackground(input: BackgroundInput): Background {
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
   const { idempotency, payments } = input;
+  const detectAbandoned = input.checkout.detectAbandonedCarts?.bind(input.checkout);
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
     repeating(leases, 'notifications', () => notifications.worker.runOnce(), intervals.workerMs, intervals.workerMs, input.jobRun),
@@ -167,6 +170,7 @@ export function composeBackground(input: BackgroundInput): Background {
     ...(idempotency === undefined ? [] : [repeating(leases, 'idempotency_sweep', () => idempotency.sweep(), intervals.idempotencySweepMs, intervals.idempotencySweepMs, input.jobRun)]),
     repeating(leases, 'retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
     repeating(leases, 'carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
+    ...(detectAbandoned === undefined ? [] : [repeating(leases, 'abandoned_carts', () => detectAbandoned(), intervals.abandonedMs, intervals.abandonedMs, input.jobRun)]),
   ];
   return {
     dispatcher,

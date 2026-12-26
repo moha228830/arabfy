@@ -28,6 +28,7 @@ import {
 } from './merchant.ts';
 import { getPaymentMethods, savePaymentMethods, type PaymentMethodsInput, type PaymentMethodsView } from './payment-methods.ts';
 import { AppError } from '../../../kernel/errors.ts';
+import { detectAbandonedCarts, listAbandonedCarts, recoverCart, saveCartContact, type AbandonedList, type ContactInput, type Detected, type RecoverInput } from './abandoned.ts';
 import { sweepIdleCarts, type Swept } from './sweeper.ts';
 
 /** What the merchant's routes use. Every use case takes the actor first (spec 15.1). */
@@ -46,6 +47,8 @@ export interface MerchantCheckout {
   saveCheckoutSettings(actor: Actor | undefined, input: SettingsInput): Promise<CheckoutSettingsView>;
   listPaymentMethods(actor: Actor | undefined): Promise<PaymentMethodsView>;
   savePaymentMethods(actor: Actor | undefined, input: PaymentMethodsInput): Promise<PaymentMethodsView>;
+  /** The carts left behind with a contact, newest first, and how many of them came back (spec 18.6). */
+  listAbandonedCarts(actor: Actor | undefined, input: PageInput): Promise<AbandonedList>;
 }
 
 /** The storefront's door: a visitor of one store, no actor. */
@@ -54,6 +57,10 @@ export interface StorefrontCheckout {
   changeCart(input: ChangeInput): Promise<CartResult>;
   updateCart(input: UpdateInput): Promise<CartResult>;
   readCart(request: CartRequest): Promise<CartResult>;
+  /** The phone or e-mail a shopper leaves at the cart door. */
+  saveCartContact(input: ContactInput): Promise<void>;
+  /** Brings the lines of an abandoned cart (by its link) into the visitor's cart. */
+  recoverCart(input: RecoverInput): Promise<CartResult>;
   /** The zones a shopper may choose from at checkout: the store's active ones. */
   activeZones(subdomain: string): Promise<readonly ZoneView[]>;
 }
@@ -61,6 +68,8 @@ export interface StorefrontCheckout {
 export interface CheckoutService extends MerchantCheckout, StorefrontCheckout {
   /** Deletes carts idle for 30 days. Unscheduled: the worker will call it. */
   sweepIdleCarts(): Promise<Swept>;
+  /** Marks the carts with a contact that nobody finished as abandoned, a small batch per store in turn (a background job). */
+  detectAbandonedCarts(options?: { readonly batch?: number; readonly budgetMs?: number; readonly olderThanMs?: number }): Promise<Detected>;
 }
 
 export function createCheckoutService(deps: CheckoutDeps): CheckoutService {
@@ -84,6 +93,10 @@ export function createCheckoutService(deps: CheckoutDeps): CheckoutService {
     changeCart: (input) => changeCart(ctx, input),
     updateCart: (input) => updateCart(ctx, input),
     readCart: (request) => readCart(ctx, request),
+    saveCartContact: (input) => saveCartContact(ctx, input),
+    recoverCart: (input) => recoverCart(ctx, input),
+    listAbandonedCarts: (actor, input) => listAbandonedCarts(ctx, actor, input),
+    detectAbandonedCarts: (options) => detectAbandonedCarts(ctx, options),
     async activeZones(subdomain) {
       const store = await ctx.stores.resolve(subdomain);
       if (store === undefined || (store.status !== 'active' && store.status !== 'pending_review')) throw new AppError('not_found', 'store.not_found');

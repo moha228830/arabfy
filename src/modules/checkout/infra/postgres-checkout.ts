@@ -6,13 +6,14 @@
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { CheckoutRepository, CheckoutTx, HoldDataFactory } from '../application/ports.ts';
+import { abandonedMethods } from './abandoned-sql.ts';
 import { cartMethods } from './cart-sql.ts';
 import { translate } from './errors.ts';
 import { holdMethods } from './hold-sql.ts';
 import { merchantMethods } from './merchant-sql.ts';
 
 export function checkoutMethods(tx: Tx, storeId: string): CheckoutTx {
-  return { ...holdMethods(tx, storeId), ...cartMethods(tx, storeId), ...merchantMethods(tx, storeId) };
+  return { ...holdMethods(tx, storeId), ...cartMethods(tx, storeId), ...merchantMethods(tx, storeId), ...abandonedMethods(tx, storeId) };
 }
 
 /** What `createCheckoutHold` is given: the pricing's statements on the order's own transaction. */
@@ -30,6 +31,14 @@ export function createPostgresCheckout(db: Database): CheckoutRepository {
 
     async storesWithIdleCarts(before) {
       const rows = await db.withPlatform(async (tx) => (await sql<{ store_id: string }>`SELECT DISTINCT store_id FROM carts WHERE updated_at < ${before}::timestamptz ORDER BY store_id`.execute(tx)).rows);
+      return rows.map((row) => row.store_id);
+    },
+
+    async storesWithAbandonableCarts(before) {
+      const rows = await db.withPlatform(
+        async (tx) =>
+          (await sql<{ store_id: string }>`SELECT DISTINCT store_id FROM carts WHERE has_contact AND abandoned_at IS NULL AND updated_at < ${before}::timestamptz ORDER BY store_id`.execute(tx)).rows,
+      );
       return rows.map((row) => row.store_id);
     },
   };
