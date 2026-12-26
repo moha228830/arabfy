@@ -7,7 +7,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { arabicOfItsOwn, expectNoSidewaysScroll, openPanelAt, signUpWithStore } from './m18-kit.ts';
-import { json, luminanceOf, recordOf, serveM23, type Call } from './m23-kit.ts';
+import { json, luminanceOf, recordOf, type Call } from './m23-kit.ts';
 import { startPanelRig, type PanelRig } from './rig.ts';
 
 const SHOTS = fileURLToPath(new URL('./__shots__/', import.meta.url));
