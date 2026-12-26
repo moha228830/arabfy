@@ -138,6 +138,7 @@ function build(locale: Locale): StorefrontData {
     whatsapp: SAMPLE_SHOP.whatsapp,
     description: pick(SAMPLE_SHOP.description, locale),
     logo: undefined,
+    taxesIncluded: false,
   };
 
   const searchable = [...published.values()].map((product) => ({

@@ -4,8 +4,9 @@
 import type { CartSnapshot } from '../../domain/render-types.ts';
 import type { Obj } from './theme-files.ts';
 
-export function cartObject(cart: CartSnapshot | undefined, shopCurrency: string): Obj {
-  if (cart === undefined) return { item_count: 0, items: [], total_price: 0, currency: shopCurrency, notices: [] };
+/** `taxes_included` is the shop's: whether the prices on the cart already hold the tax (spec 18.8). There is no `total_tax`: delivery is not known on the cart page. */
+export function cartObject(cart: CartSnapshot | undefined, shopCurrency: string, taxesIncluded: boolean): Obj {
+  if (cart === undefined) return { item_count: 0, items: [], total_price: 0, currency: shopCurrency, taxes_included: taxesIncluded, notices: [] };
   return {
     item_count: cart.itemCount,
     items: cart.items.map((item) => ({
@@ -33,6 +34,7 @@ export function cartObject(cart: CartSnapshot | undefined, shopCurrency: string)
     })),
     total_price: cart.totalPrice,
     currency: cart.currency,
+    taxes_included: taxesIncluded,
     notices: cart.notices.map((notice) => ({ code: notice.code, variant_id: notice.variantId, title: notice.title, max: notice.max ?? 0 })),
   };
 }

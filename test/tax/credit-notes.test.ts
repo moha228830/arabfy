@@ -77,14 +77,14 @@ describe('INV-5: a credit note for each refund', () => {
     expect(listed.creditNotes[0]?.invoiceNumber).toBe(listed.invoice?.number);
   });
 
-  it('exclusive prices: the tax part comes from the invoice\'s proportion of its total', async () => {
+  it('exclusive prices: the refund is the price and its tax, and the note carries the tax of the units refunded', async () => {
     const shop = await kit.newShop({ registered: true, inclusive: false });
     const { placed, invoice, lineId } = await paidOrder(shop);
     expect(invoice).toMatchObject({ totalMinor: '34500', taxMinor: '4500', taxAddedMinor: '4500' });
     await kit.orders.refundOrder(shop.merchant.actor, placed.orderId, { lines: [{ lineId, quantity: 1 }] });
     const notes = await notesOf(placed.orderId);
-    // 10000 of 34500, times 4500 of tax = 1304.35 -> 1304
-    expect(notes[0]).toMatchObject({ total_minor: '10000', tax_minor: '1304' });
+    // one of three units: 10000 and its tax 1500 (a third of 4500)
+    expect(notes[0]).toMatchObject({ total_minor: '11500', tax_minor: '1500' });
   });
 
   it('no note before the invoice: a refund of an order of an unregistered store, or before it was paid, writes none', async () => {

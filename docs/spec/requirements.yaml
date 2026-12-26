@@ -2109,6 +2109,18 @@
   tests:
     - test/tax/credit-notes.test.ts
 
+- id: INV-12
+  milestone: m24
+  text: "الاسترداد الجزئي لطلب خاضع يردّ صافي ما دُفع (مع الخصم والضريبة غير الشاملة، وآخر الوحدات تأخذ الباقي)، وضريبة الإشعار من المردود: معفى صفر، وخاضع حصة سطره، وتوصيل حصته، والإغلاق يأخذ الباقي"
+  tests:
+    - test/tax/refund-tax.test.ts
+
+- id: TAX-11
+  milestone: m24
+  text: "`shop.taxes_included` و`cart.taxes_included` صحيحان لمتجر مسجَّل بأسعار شاملة فقط، ولا `total_tax`"
+  tests:
+    - test/themes/taxes-included.test.ts
+
 - id: INV-7
   milestone: m24
   text: "الفاتورة والإشعار لا يُعدَّلان ولا يُحذفان من دور التطبيق"

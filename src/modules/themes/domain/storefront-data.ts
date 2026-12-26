@@ -37,6 +37,8 @@ export interface ShopView {
   readonly description: string;
   /** The logo saved in the store's profile, as a picture on the media host; undefined when there is none (or no media host is known). */
   readonly logo: ImageView | undefined;
+  /** The store is registered for tax and its prices already include it (spec 18.8); false for a store that is not registered. */
+  readonly taxesIncluded: boolean;
 }
 
 export interface VariantView {

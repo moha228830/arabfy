@@ -30,14 +30,14 @@
 
 | الكائن | الحقول |
 | --- | --- |
-| `shop` | `name` و`currency` و`locale` و`locales` و`email` و`phone` و`whatsapp` |
+| `shop` | `name` و`currency` و`locale` و`locales` و`email` و`phone` و`whatsapp` و`taxes_included` (م24: صحيح فقط لمتجر مسجَّل في الضريبة أسعاره شاملة لها) |
 | `product` | `id` و`handle` و`title` و`description` و`url` و`images` و`featured_image` و`options` و`variants` و`selected_or_first_available_variant` و`available` و`price` و`price_min` و`price_max` و`compare_at_price` و`suggested` و`fields.<x>` |
 | المتغير | `id` و`title` و`options` و`price` و`compare_at_price` و`sku` و`available` |
 | `collection` | `id` و`handle` و`title` و`description` و`url` و`image` و`products` و`products_count` و`suggested` و`fields.<x>` |
 | `collections` | `collections['handle']` أو `collections.handle` لتصنيف واحد، و`{% for c in collections %}` للكل (مرقَّمة) |
 | `content` | `content.<type>` قائمة إدخالات مرقَّمة، ولكل إدخال `id` وحقوله باسمها |
 | `page` | `handle` و`title` و`content` و`paragraphs` (قائمة الفقرات: كتل يفصل بينها سطر فارغ) و`url` و`suggested` |
-| `cart` | `item_count` و`items` و`total_price` و`currency` (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
+| `cart` | `item_count` و`items` و`total_price` و`currency` و`taxes_included` (م24، مثل `shop.taxes_included`؛ ولا `total_tax` لأن التوصيل غير معروف في صفحة السلة) (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
 | `search` | `terms` و`results` و`results_count` (مرقَّمة) |
 | `settings` | قيم `config/settings_data.json` تحت `current` |
 | `request` | `locale` و`path` و`host` و`page_type` |
@@ -141,3 +141,7 @@
 - **طلب مسبق:** `product.preorder` صحيح يعني أن المنتج يُباع ولو نفد مخزونه؛ يعرض الثيم الإشعار وتاريخ `product.preorder_expected_on` إن وُجد.
 - **المرشّحات:** صفحة التصنيف تقبل في العنوان `filter.<key>` بالصيغة `filter.<key>=<قيمة>` (ولرقم `filter.<key>.min` و`filter.<key>.max`)؛ ونموذج GET يرسل حقول `filter.param` يرشّح وحده. مفتاح غير مرشّح للتصنيف يُهمَل.
 - **الجدولة:** منتج له `publish_at` أو `unpublish_at` يظهر في الثيم ويغيب بمرور الوقت من غير أن يتغيّر شيء في الثيم؛ وذاكرة الصفحات تُحدَّث عند الدقيقة نفسها.
+
+## إضافة م24 (الضريبة)
+
+- `shop.taxes_included` و`cart.taxes_included`: منطقيان، صحيحان فقط حين يكون المتجر مسجَّلًا في الضريبة وأسعاره تشملها، ويكتب الثيم منهما «شامل الضريبة». إضافتان لا تكسران ثيمًا قائمًا (الثيم القديم لا يقرؤهما). **لا `cart.total_tax`:** مجموع الضريبة يحتاج التوصيل وهو غير معروف في صفحة السلة؛ سطر الضريبة الكامل في صفحة الإتمام وحالة الطلب. الاختبار: `test/themes/taxes-included.test.ts`.

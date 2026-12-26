@@ -266,6 +266,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
         whatsapp: row.whatsapp ?? undefined,
         description: pickText(locale, row.description_ar, row.description_en),
         logo: logoOf(row, storeId, pickText(locale, row.name_ar, row.name_en), mediaOrigin),
+        taxesIncluded: row.taxes_included,
       };
     },
 

@@ -230,7 +230,7 @@ describe('THM-8: each object has the fields of the contract and no others', () =
   const PRODUCT_M22 = ['addon_groups', 'attribute', 'attributes', 'brand', 'has_addons', 'max_quantity', 'min_quantity', 'preorder', 'preorder_expected_on', 'quantity_step', 'sold_by_weight', 'tags', 'unit'];
   const VARIANT = ['available', 'barcode', 'compare_at_price', 'id', 'image', 'options', 'price', 'sku', 'title', 'weight'];
   const COLLECTION = ['children', 'description', 'fields', 'filters', 'handle', 'id', 'image', 'parent', 'products', 'products_count', 'suggested', 'title', 'url'];
-  const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'logo', 'name', 'phone', 'whatsapp', 'whatsapp_digits'];
+  const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'logo', 'name', 'phone', 'taxes_included', 'whatsapp', 'whatsapp_digits'];
   const IMAGE = ['alt', 'height', 'src', 'width'];
 
   it('a product, its variants and its pictures', async () => {
@@ -250,7 +250,7 @@ describe('THM-8: each object has the fields of the contract and no others', () =
     const objects = jsonObjects((await h.get(storeHost('objects-shop'), '/collections/shelf')).body);
     onlyKeys(withKeys(objects, 'products_count'), COLLECTION);
     onlyKeys(withKeys(objects, 'name', 'currency', 'locales'), SHOP);
-    expect(Object.keys(withKeys(objects, 'item_count')).toSorted()).toEqual(['currency', 'item_count', 'items', 'notices', 'total_price']);
+    expect(Object.keys(withKeys(objects, 'item_count')).toSorted()).toEqual(['currency', 'item_count', 'items', 'notices', 'taxes_included', 'total_price']);
     expect(Object.keys(withKeys(objects, 'page_type')).toSorted()).toEqual(['host', 'locale', 'page_type', 'path']);
     expect(Object.keys(withKeys(objects, 'root_url')).toSorted()).toEqual(['all_products_collection_url', 'cart_url', 'collections_url', 'root_url', 'search_url']);
     // The renderer is not told the host it was reached on.

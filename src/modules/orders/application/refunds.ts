@@ -20,6 +20,25 @@ interface Plan {
   readonly lines: readonly (RefundLineView & { readonly variantId: string })[];
 }
 
+/** Half up, in whole minor units: round(amount * part / whole). */
+const shareOf = (amount: bigint, part: bigint, whole: bigint): bigint => (whole === 0n ? 0n : (2n * amount * part + whole) / (2n * whole));
+
+/**
+ * What `quantity` more units of a line give back. An order of a store that is not registered gives back the unit price. A taxed order
+ * gives back the line's net paid amount (its total less its share of the order discount, plus its tax when prices were exclusive), in
+ * proportion to the units, half up on the units refunded so far: the refunds of a line add up to exactly what was paid for it.
+ */
+function lineRefund(order: OrderView, line: OrderView['lines'][number], before: number, quantity: number): bigint {
+  const tax = line.tax;
+  if (order.tax === undefined || tax === undefined) return BigInt(line.unitPriceMinor) * BigInt(quantity);
+  const net = BigInt(line.lineTotalMinor) - BigInt(tax.discountShareMinor) + (order.tax.inclusive ? 0n : BigInt(tax.taxMinor));
+  const whole = BigInt(line.quantity);
+  return shareOf(net, BigInt(before + quantity), whole) - shareOf(net, BigInt(before), whole);
+}
+
+/** The most delivery a refund may give back: the delivery fee, and its tax when prices were exclusive. */
+const shippingCap = (order: OrderView): bigint => BigInt(order.deliveryMinor) + (order.tax === undefined || order.tax.inclusive ? 0n : BigInt(order.tax.deliveryMinor));
+
 /** What the refund is, or the refusal. `prior` is every refund the order already has. */
 function plan(order: OrderView, prior: readonly RefundView[], refundableNow: bigint, input: RefundInput): Plan {
   if (input.lines.length === 0) throw new AppError('invalid', 'payments.refund_lines_required');
@@ -37,11 +56,11 @@ function plan(order: OrderView, prior: readonly RefundView[], refundableNow: big
     seen.add(asked.lineId);
     if (!Number.isInteger(asked.quantity) || asked.quantity < 1) throw new AppError('invalid', 'payments.refund_quantity_invalid');
     if (asked.quantity + (refundedBefore.get(line.id) ?? 0) > line.quantity) throw new AppError('conflict', 'payments.refund_quantity_exceeds');
-    lines.push({ lineId: line.id, variantId: line.variantId, quantity: asked.quantity, amountMinor: (BigInt(line.unitPriceMinor) * BigInt(asked.quantity)).toString(), restock: asked.restock === true });
+    lines.push({ lineId: line.id, variantId: line.variantId, quantity: asked.quantity, amountMinor: lineRefund(order, line, refundedBefore.get(line.id) ?? 0, asked.quantity).toString(), restock: asked.restock === true });
   }
   if (input.shippingMinor !== undefined && !DIGITS.test(input.shippingMinor)) throw new AppError('invalid', 'payments.refund_shipping_invalid');
   const shipping = BigInt(input.shippingMinor ?? '0');
-  if (shipping + shippingBefore > BigInt(order.deliveryMinor)) throw new AppError('conflict', 'payments.refund_shipping_exceeds');
+  if (shipping + shippingBefore > shippingCap(order)) throw new AppError('conflict', 'payments.refund_shipping_exceeds');
   const amount = lines.reduce((sum, l) => sum + BigInt(l.amountMinor), 0n) + shipping;
   if (amount === 0n) throw new AppError('invalid', 'payments.refund_amount_zero');
   if (amount > refundableNow) throw new AppError('conflict', 'payments.refund_exceeds');

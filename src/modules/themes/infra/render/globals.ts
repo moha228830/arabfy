@@ -87,10 +87,11 @@ export function buildGlobals(env: RenderEnv): Obj {
       logo: shop.logo === undefined ? undefined : { ...shop.logo },
       // The number alone, for a wa.me link: the merchant may have written it with a plus, spaces or dashes.
       whatsapp_digits: (shop.whatsapp ?? '').replace(/\D/gu, ''),
+      taxes_included: shop.taxesIncluded,
     })),
   );
   memoGetter(globals, 'cart', () =>
-    env.shop().then((shop) => cartObject(request.cart, shop.currency)),
+    env.shop().then((shop) => cartObject(request.cart, shop.currency, shop.taxesIncluded)),
   );
   memoGetter(globals, 'product', () => (base === 'product' && handle !== undefined ? loadProduct(env, handle) : undefined));
   memoGetter(globals, 'collection', () => (base === 'collection' && handle !== undefined ? loadCollection(env, handle) : undefined));

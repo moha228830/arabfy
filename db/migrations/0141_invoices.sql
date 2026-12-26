@@ -175,8 +175,8 @@ CREATE TRIGGER orders_issue_invoice AFTER UPDATE ON orders FOR EACH ROW
   WHEN (OLD.payment_status <> 'collected' AND NEW.payment_status = 'collected' AND NEW.tax_registered)
   EXECUTE FUNCTION orders_issue_invoice();
 
--- The credit note, written with the refund's own ledger row. The tax is the refund's share of the invoice's frozen tax (half up), and
--- the note that takes the last of the total takes the last of the tax; the sums are checked again here, under the order's lock.
+-- The credit note, written with the refund's own ledger row. The tax is the tax of what was refunded (lines and delivery, from the frozen
+-- order), and the note that takes the last of the total takes the last of the tax; the sums are checked again here, under the order's lock.
 CREATE FUNCTION payment_transactions_credit_note() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog
@@ -192,6 +192,9 @@ DECLARE
   note_reason text;
   copied jsonb := '[]'::jsonb;
   ship bigint := 0;
+  ship_cap bigint;
+  ship_before bigint;
+  ord record;
 BEGIN
   IF NEW.kind <> 'refund' THEN RETURN NULL; END IF;
   SELECT * INTO inv FROM public.invoices i WHERE i.store_id = NEW.store_id AND i.order_id = NEW.order_id;
@@ -202,12 +205,30 @@ BEGIN
   IF done_total + NEW.amount_minor > inv.total_minor THEN
     RAISE EXCEPTION 'tax.credit_exceeds: the credit notes of an invoice never add up to more than the invoice' USING ERRCODE = 'check_violation';
   END IF;
-  IF inv.total_minor = 0 OR done_tax >= inv.tax_minor THEN
-    part_tax := 0;
-  ELSIF done_total + NEW.amount_minor >= inv.total_minor THEN
-    part_tax := inv.tax_minor - done_tax;
+  -- The tax is the tax of WHAT was refunded: each line's frozen tax in proportion to the units given back (half up on the units refunded so
+  -- far, so the last units take the remainder), the delivery's tax in proportion to the delivery given back, nothing for an exempt line.
+  -- A note that closes the order, or that takes the last of the total, takes all the tax not yet credited.
+  IF NEW.refund_id IS NULL OR done_total + NEW.amount_minor >= inv.total_minor THEN
+    part_tax := greatest(inv.tax_minor - done_tax, 0);
   ELSE
-    part_tax := least((2 * inv.tax_minor * NEW.amount_minor + inv.total_minor) / (2 * inv.total_minor), inv.tax_minor - done_tax);
+    SELECT coalesce(sum(div(2 * l.tax_minor::numeric * (p.before + f.quantity) + l.quantity, 2 * l.quantity)
+                      - div(2 * l.tax_minor::numeric * p.before + l.quantity, 2 * l.quantity)), 0)::bigint
+      INTO part_tax
+      FROM public.order_refund_lines f
+      JOIN public.order_lines l ON l.store_id = f.store_id AND l.id = f.line_id
+      CROSS JOIN LATERAL (SELECT coalesce(sum(z.quantity), 0) AS before FROM public.order_refund_lines z
+                           WHERE z.store_id = f.store_id AND z.line_id = f.line_id AND z.refund_id <> f.refund_id) p
+     WHERE f.store_id = NEW.store_id AND f.refund_id = NEW.refund_id;
+    SELECT o.delivery_minor, o.tax_delivery_minor, o.tax_inclusive INTO ord FROM public.orders o WHERE o.store_id = NEW.store_id AND o.id = NEW.order_id;
+    ship_cap := ord.delivery_minor + CASE WHEN ord.tax_inclusive THEN 0 ELSE ord.tax_delivery_minor END;
+    SELECT coalesce(sum(x.shipping_minor), 0)::bigint INTO ship_before FROM public.order_refunds x
+     WHERE x.store_id = NEW.store_id AND x.order_id = NEW.order_id AND x.id <> NEW.refund_id;
+    SELECT shipping_minor INTO ship FROM public.order_refunds x WHERE x.store_id = NEW.store_id AND x.id = NEW.refund_id;
+    IF ship_cap > 0 AND ship > 0 THEN
+      part_tax := part_tax + div(2 * ord.tax_delivery_minor::numeric * (ship_before + ship) + ship_cap, 2 * ship_cap)::bigint
+                           - div(2 * ord.tax_delivery_minor::numeric * ship_before + ship_cap, 2 * ship_cap)::bigint;
+    END IF;
+    part_tax := least(part_tax, greatest(inv.tax_minor - done_tax, 0));
   END IF;
   IF done_tax + part_tax > inv.tax_minor THEN
     RAISE EXCEPTION 'tax.credit_exceeds: the credit notes of an invoice never carry more tax than the invoice' USING ERRCODE = 'check_violation';

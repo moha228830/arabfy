@@ -100,6 +100,7 @@ function build(storeId: string, locale: Locale, calls: Int32Array | undefined): 
         whatsapp: undefined,
         description: storeId === 'described' ? 'We sell hand-made soap.' : '',
         logo: undefined,
+        taxesIncluded: false,
       });
     },
     product: (handle) => {

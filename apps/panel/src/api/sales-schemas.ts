@@ -71,7 +71,7 @@ export const OrderBase = z.object({
   codFeeMinor: MONEY,
   totalMinor: MONEY,
   /** The tax of the order as it was frozen at placement; absent for a store that was not registered. */
-  tax: z.object({ rate: z.string(), inclusive: z.boolean(), taxMinor: MONEY, addedMinor: MONEY }).optional(),
+  tax: z.object({ rate: z.string(), inclusive: z.boolean(), taxMinor: MONEY, addedMinor: MONEY, deliveryMinor: MONEY }).optional(),
   customer: z.object({ name: z.string(), phone: z.string(), email: z.string() }),
   language: z.string(),
   address: z.object({ city: z.string(), line1: z.string(), line2: z.string(), notes: z.string() }),
