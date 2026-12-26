@@ -189,13 +189,13 @@ function CollectionEditor({ collection, all, onSaved }: { readonly collection: C
             </option>
           ))}
         </SelectField>
-        <SelectField label={tr('tree.kind')} value={kind} onChange={(value) => setKind(value === 'smart' ? 'smart' : 'manual')}>
+        <SelectField label={tr('tree.kind')} value={kind} onChange={(value) => { setKind(value === 'smart' ? 'smart' : 'manual'); if (value === 'smart' && rules.length === 0) setRules([NEW_RULE]); }}>
           <option value="manual">{tr('tree.kind.manual')}</option>
           <option value="smart">{tr('tree.kind.smart')}</option>
         </SelectField>
         {kind === 'smart' ? (
           <>
-            <SmartRules match={match} rules={rules.length === 0 ? [NEW_RULE] : rules} defs={defs.load.state === 'ready' ? defs.load.data : []} currency={store.currency} onMatch={setMatch} onRules={(next) => { setRuleBad(false); setRules(next); }} />
+            <SmartRules match={match} rules={rules} defs={defs.load.state === 'ready' ? defs.load.data : []} currency={store.currency} onMatch={setMatch} onRules={(next) => { setRuleBad(false); setRules(next); }} />
             {ruleBad ? <p className="notice error" role="alert">{tr('smart.invalid')}</p> : null}
           </>
         ) : null}
