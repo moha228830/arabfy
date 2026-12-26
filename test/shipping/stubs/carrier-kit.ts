@@ -50,3 +50,27 @@ export function otoRuntime(stub: OtoStub, overrides: { secrets?: Record<string, 
 
 export const saudiParcel = (reference: string, over: Partial<CarrierParcel> = {}): CarrierParcel =>
   parcelOf(reference, { currency: 'SAR', recipient: { name: 'سعد العلي', phone: '+966500000001', city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4', line2: 'حي الورود', notes: '' }, ...over });
+
+import { aramex } from '../../../src/apps/aramex/aramex.ts';
+import type { AramexStub } from './aramex-stub.ts';
+
+export function aramexRuntime(stub: AramexStub, overrides: { secrets?: Record<string, string>; settings?: Record<string, string> } = {}): AppRuntime {
+  return {
+    storeId: STORE,
+    appId: 'aramex',
+    settings: {
+      environment: 'test',
+      account_entity: stub.client['AccountEntity'] ?? '',
+      account_country_code: stub.client['AccountCountryCode'] ?? '',
+      sender_name: 'متجر التجربة',
+      sender_phone: '+966500000099',
+      sender_city: 'الرياض',
+      sender_address: 'شارع العليا، مبنى 12',
+      ...overrides.settings,
+    },
+    secrets: { username: stub.client['UserName'] ?? '', password: stub.client['Password'] ?? '', account_number: stub.client['AccountNumber'] ?? '', account_pin: stub.client['AccountPin'] ?? '', ...overrides.secrets },
+    http: stub.http(aramex.manifest.hosts, 'aramex'),
+    now: () => new Date('2030-01-01T00:00:00.000Z'),
+    notifyUrl: `https://arabfy.test/v1/apps/${STORE}/aramex/notify`,
+  };
+}
