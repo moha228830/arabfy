@@ -175,7 +175,7 @@ describe('ORD-31: each step of placing an order', () => {
     const hold = { priceAndHold: (orderId: string, req: QuoteRequest) => (asked.push([orderId, req]), Promise.resolve(quote)), releaseHold: () => Promise.resolve() };
     expect(await priceAndHold(hold, placement, 'SAR')).toBe(quote);
     // An order placed on the storefront is the shopper's own: checkout holds it to what the store offers.
-    expect(asked).toEqual([[ORDER, { ...request, shopper: true }]]);
+    expect(asked).toEqual([[ORDER, { ...request, shopper: true, customerPhone: placement.customer.phone }]]);
     const lying = { ...hold, priceAndHold: () => Promise.resolve({ ...quote, totalMinor: 1n }) };
     expect(await refusal(() => priceAndHold(lying, placement, 'SAR'))).toBe('orders.quote_invalid');
   });
