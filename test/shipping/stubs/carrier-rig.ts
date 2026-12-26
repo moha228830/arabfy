@@ -4,11 +4,13 @@ import { createCheckoutHold } from '../../../src/modules/checkout/index.ts';
 import { postgresHoldData } from '../../../src/modules/checkout/infra/postgres-checkout.ts';
 import { createOrdersService, type OrdersService } from '../../../src/modules/orders/index.ts';
 import { createPostgresOrders } from '../../../src/modules/orders/infra/postgres-orders.ts';
+import type { CurrencyCode } from '../../../src/kernel/money/currencies.ts';
 import { composeApps, type AppsComposition } from '../../../src/compose/apps.ts';
 import type { GuardedFetch } from '../../../src/kernel/http/fetch-guard.ts';
 import { createProviderCalls } from '../../../src/kernel/providers/provider-calls.ts';
 import { ringOf } from '../../apps/kit.ts';
 import { createShippingRig, type ShippingRig } from '../kit.ts';
+import { BOSTA_SECRET } from './carrier-kit.ts';
 import { ARAMEX_HOSTS, aramexStub, type AramexStub } from './aramex-stub.ts';
 import { BOSTA_HOSTS, bostaStub, type BostaStub } from './bosta-stub.ts';
 import { OTO_HOSTS, otoStub, type OtoStub } from './oto-stub.ts';
@@ -23,6 +25,7 @@ export interface CarrierRig extends ShippingRig {
   /** Install, set up and enable a carrier app for the shop. */
   enableOto(): Promise<void>;
   enableAramex(): Promise<void>;
+  enableBosta(): Promise<void>;
 }
 
 export const OTO_FIELDS = (stub: OtoStub): Record<string, string> => ({ refresh_token: stub.refreshToken, webhook_secret: stub.secretKey, environment: 'test', delivery_option_id: '5521', pickup_location_code: 'WH-1' });
@@ -41,8 +44,10 @@ export const ARAMEX_FIELDS = (stub: AramexStub): Record<string, string> => ({
   environment: 'test',
 });
 
-export async function createCarrierRig(): Promise<CarrierRig> {
-  const t = await createShippingRig();
+export async function createCarrierRig(currency?: CurrencyCode): Promise<CarrierRig> {
+  const t = await createShippingRig(currency);
+  // The orders module reads the currency of the store row and the checkout that of its profile: a shop in another currency has both.
+  if (currency !== undefined) await t.sql('UPDATE stores SET currency = $2 WHERE id = $1', [t.shop.storeId, currency]);
   const now = (): Date => t.rig.clock.now();
   const bosta = bostaStub('bosta-key-for-the-stub-only', now);
   const oto = otoStub(undefined, undefined, now);
@@ -79,6 +84,11 @@ export async function createCarrierRig(): Promise<CarrierRig> {
       await composition.apps.install(t.staff, 'oto');
       await composition.apps.configure(t.staff, 'oto', OTO_FIELDS(oto));
       await composition.apps.enable(t.staff, 'oto');
+    },
+    async enableBosta() {
+      await composition.apps.install(t.staff, 'bosta');
+      await composition.apps.configure(t.staff, 'bosta', { api_key: bosta.apiKey, webhook_secret: BOSTA_SECRET, business_location_id: 'loc-0001', environment: 'test' });
+      await composition.apps.enable(t.staff, 'bosta');
     },
     async enableAramex() {
       await composition.apps.install(t.staff, 'aramex');
