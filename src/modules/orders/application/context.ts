@@ -6,13 +6,20 @@ import { requireScope, type Actor, type Scope } from '../../../kernel/actor.ts';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { newId } from '../../../kernel/ids.ts';
+import type { Carrier } from '../domain/carrier.ts';
 import type { OrdersRepository, OrdersTransaction } from './ports.ts';
+
+/** The carrier of a store's installed carrier app (spec 18.7), or undefined when the store has none by that id. Built by the composition root. */
+export interface CarrierDirectory {
+  carrierFor(storeId: string, carrierApp: string): Promise<Carrier | undefined>;
+}
 
 export interface OrdersDeps {
   readonly repository: OrdersRepository;
   readonly clock?: Clock;
   readonly newId?: () => string;
   readonly random?: (size: number) => Uint8Array;
+  readonly carriers?: CarrierDirectory;
 }
 
 export interface OrdersContext {
@@ -20,10 +27,11 @@ export interface OrdersContext {
   readonly clock: Clock;
   readonly newId: () => string;
   readonly random: (size: number) => Uint8Array;
+  readonly carriers: CarrierDirectory | undefined;
 }
 
 export function contextOf(deps: OrdersDeps): OrdersContext {
-  return { repository: deps.repository, clock: deps.clock ?? systemClock, newId: deps.newId ?? newId, random: deps.random ?? randomBytes };
+  return { repository: deps.repository, clock: deps.clock ?? systemClock, newId: deps.newId ?? newId, random: deps.random ?? randomBytes, carriers: deps.carriers };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;

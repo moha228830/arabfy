@@ -95,44 +95,55 @@ function shipmentIn(order: OrderView, shipmentId: string): ShipmentView {
   return found;
 }
 
-/** One move of one parcel: its table decides, the order follows. */
+/** One move of one parcel inside the caller's transaction: its table decides, the order follows. Returns the order after it. */
+export async function moveParcel(
+  ctx: Pick<OrdersContext, 'newId'>,
+  tx: MoveTransaction,
+  by: Who,
+  owner: boolean,
+  at: Date,
+  orderId: string,
+  shipmentId: string,
+  request: ShipmentRequest,
+): Promise<OrderView> {
+  const order = await locked(tx, orderId);
+  const shipment = shipmentIn(order, shipmentId);
+  const state = { status: shipment.status, attempts: shipment.attempts, cash: shipment.cashCollected };
+  const transition = shipmentTransitionFor(state, request.action);
+  const late = stateOf(order, at).late;
+  if (transition === undefined || !shipmentActionsOf(order, shipment, late).includes(request.action)) {
+    throw new AppError('conflict', 'orders.shipment_transition_refused', { details: { action: request.action, status: shipment.status, orderStatus: order.status } });
+  }
+  if (CORRECTIONS.includes(request.action)) {
+    if (!owner) throw new AppError('forbidden', 'orders.owner_only');
+    if ((request.reason ?? '').trim() === '') throw new AppError('invalid', 'orders.reason_required');
+  }
+  const reason = words(request.reason, 500);
+  const index = order.shipments.findIndex((s) => s.id === shipmentId);
+  const redraft = request.action === 'back' && needsRedraft(order.shipments, index);
+  const moved = applyShipmentTransition(state, transition);
+  const courier =
+    request.action === 'ship' || request.action === 'retry'
+      ? { name: words(request.courierName, 120) || shipment.courier.name, trackingNumber: words(request.trackingNumber, 120) || shipment.courier.trackingNumber }
+      : null;
+  await tx.moveShipment({ shipmentId, who: by, action: request.action, reason, status: moved.status, attempts: moved.attempts, cash: moved.cash, courier });
+  if (redraft) {
+    const draftId = ctx.newId();
+    await tx.insertShipment({ id: draftId, orderId: order.id, lines: shipment.lines });
+    await tx.setRedraft(shipmentId, draftId);
+  }
+  let current = await locked(tx, orderId);
+  current = await syncOrder(ctx, tx, current, by, request.action, { refundedToCustomer: request.refundedToCustomer, reason }, at);
+  if (current.paymentMethod === 'cod' && current.paymentStatus === 'pending' && current.status === 'confirmed' && allCashIn(current.shipments)) {
+    current = await applyAction(ctx, tx, current, 'collect' satisfies OrderAction, {}, at, by);
+  }
+  return current;
+}
+
+/** One move of one parcel by the merchant's button. */
 export async function performShipment(ctx: OrdersContext, actor: Actor | undefined, orderId: string, shipmentId: string, request: ShipmentRequest): Promise<OrderDetail> {
   if (!SHIPMENT_BUTTONS.includes(request.action)) throw new AppError('invalid', 'orders.shipment_action_unknown');
-  return asActor(ctx, actor, 'write_orders', async (tx, who, at) => {
-    const by: Who = { kind: who.kind, id: who.id };
-    const order = await locked(tx, orderId);
-    const shipment = shipmentIn(order, shipmentId);
-    const state = { status: shipment.status, attempts: shipment.attempts, cash: shipment.cashCollected };
-    const transition = shipmentTransitionFor(state, request.action);
-    const late = stateOf(order, at).late;
-    if (transition === undefined || !shipmentActionsOf(order, shipment, late).includes(request.action)) {
-      throw new AppError('conflict', 'orders.shipment_transition_refused', { details: { action: request.action, status: shipment.status, orderStatus: order.status } });
-    }
-    if (CORRECTIONS.includes(request.action)) {
-      if (who.kind !== 'owner') throw new AppError('forbidden', 'orders.owner_only');
-      if ((request.reason ?? '').trim() === '') throw new AppError('invalid', 'orders.reason_required');
-    }
-    const reason = words(request.reason, 500);
-    const index = order.shipments.findIndex((s) => s.id === shipmentId);
-    const redraft = request.action === 'back' && needsRedraft(order.shipments, index);
-    const moved = applyShipmentTransition(state, transition);
-    const courier =
-      request.action === 'ship' || request.action === 'retry'
-        ? { name: words(request.courierName, 120) || shipment.courier.name, trackingNumber: words(request.trackingNumber, 120) || shipment.courier.trackingNumber }
-        : null;
-    await tx.moveShipment({ shipmentId, who: by, action: request.action, reason, status: moved.status, attempts: moved.attempts, cash: moved.cash, courier });
-    if (redraft) {
-      const draftId = ctx.newId();
-      await tx.insertShipment({ id: draftId, orderId: order.id, lines: shipment.lines });
-      await tx.setRedraft(shipmentId, draftId);
-    }
-    let current = await locked(tx, orderId);
-    current = await syncOrder(ctx, tx, current, by, request.action, { refundedToCustomer: request.refundedToCustomer, reason }, at);
-    if (current.paymentMethod === 'cod' && current.paymentStatus === 'pending' && current.status === 'confirmed' && allCashIn(current.shipments)) {
-      current = await applyAction(ctx, tx, current, 'collect' satisfies OrderAction, {}, at, by);
-    }
-    return detailOf(current, at);
-  });
+  return asActor(ctx, actor, 'write_orders', async (tx, who, at) => detailOf(await moveParcel(ctx, tx, { kind: who.kind, id: who.id }, who.kind === 'owner', at, orderId, shipmentId, request), at));
 }
 
 /** Takes part of a draft parcel into a new draft: the lines and quantities named leave the first and make the second. */

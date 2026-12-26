@@ -1,5 +1,6 @@
 // What the shipment use cases need from storage (spec 18.7), inside the one transaction of the order's store.
 import type { ShipmentAction, ShipmentStatus } from '../domain/shipments.ts';
+import type { TrackingFact } from '../domain/carrier.ts';
 import type { ShipmentView, Who } from '../domain/types.ts';
 
 /** One move of a shipment, written as its table says it ends (the database checks it again). */
@@ -23,6 +24,15 @@ export interface CarrierFacts {
   readonly courierName: string;
 }
 
+export interface CarrierEventRow {
+  readonly carrierApp: string;
+  readonly eventId: string;
+  readonly shipmentId: string | null;
+  readonly fact: TrackingFact;
+  readonly outcome: 'applied' | 'ignored' | 'refused';
+  readonly detail: string;
+}
+
 export interface ShipmentStore {
   /** The shipments of the order with their lines, the rows locked until this transaction ends. */
   shipmentsOf(orderId: string): Promise<readonly ShipmentView[]>;
@@ -37,4 +47,11 @@ export interface ShipmentStore {
   saveCarrier(shipmentId: string, facts: CarrierFacts): Promise<void>;
   /** The shipment of this store that holds this waybill of this carrier, or undefined. */
   shipmentByWaybill(carrierApp: string, waybill: string): Promise<{ readonly orderId: string; readonly shipmentId: string } | undefined>;
+  /** How many parcels of the store are with this carrier and not finished (unfulfilled and preparing ones with a waybill count: removing the app would strand them). */
+  openCarrierParcels(carrierApp: string): Promise<number>;
+  /** What became of a carrier's notification that was taken before, or undefined when it is new. */
+  carrierEvent(carrierApp: string, eventId: string): Promise<'applied' | 'ignored' | 'refused' | undefined>;
+  recordCarrierEvent(row: CarrierEventRow): Promise<void>;
+  /** Runs `fn` so that what it wrote is undone when it throws, and the transaction goes on (a savepoint). */
+  attempt<T>(fn: () => Promise<T>): Promise<T>;
 }

@@ -67,6 +67,7 @@ export async function readShipments(tx: Tx, storeId: string, orderId: string, lo
 }
 
 export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStore {
+  let savepoints = 0;
   return {
     shipmentsOf: (orderId) => readShipments(tx, storeId, orderId, true),
 
@@ -120,6 +121,38 @@ export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStor
         SELECT order_id, id FROM shipments WHERE store_id = ${storeId} AND carrier_app = ${carrierApp} AND waybill = ${waybill} LIMIT 1`.execute(tx);
       const row = r.rows[0];
       return row === undefined ? undefined : { orderId: row.order_id, shipmentId: row.id };
+    },
+
+    async openCarrierParcels(carrierApp) {
+      const r = await sql<{ n: string }>`
+        SELECT count(*)::text AS n FROM shipments WHERE store_id = ${storeId} AND carrier_app = ${carrierApp} AND status IN ('unfulfilled', 'preparing', 'out_for_delivery', 'delivery_failed')`.execute(tx);
+      return Number(r.rows[0]?.n ?? 0);
+    },
+
+    async carrierEvent(carrierApp, eventId) {
+      const r = await sql<{ outcome: 'applied' | 'ignored' | 'refused' }>`SELECT outcome FROM shipment_carrier_events WHERE store_id = ${storeId} AND carrier_app = ${carrierApp} AND event_id = ${eventId}`.execute(tx);
+      return r.rows[0]?.outcome;
+    },
+
+    async recordCarrierEvent(row) {
+      await sql`
+        INSERT INTO shipment_carrier_events (store_id, carrier_app, event_id, shipment_id, fact, outcome, detail, at)
+        VALUES (${storeId}, ${row.carrierApp}, ${row.eventId}, ${row.shipmentId}::uuid, ${row.fact}, ${row.outcome}, ${row.detail}, ${at}::timestamptz)
+        ON CONFLICT (store_id, carrier_app, event_id) DO NOTHING`.execute(tx);
+    },
+
+    async attempt(fn) {
+      savepoints += 1;
+      const name = sql.raw(`attempt_${String(savepoints)}`);
+      await sql`SAVEPOINT ${name}`.execute(tx);
+      try {
+        const done = await fn();
+        await sql`RELEASE SAVEPOINT ${name}`.execute(tx);
+        return done;
+      } catch (error) {
+        await sql`ROLLBACK TO SAVEPOINT ${name}`.execute(tx);
+        throw error;
+      }
     },
   };
 }
