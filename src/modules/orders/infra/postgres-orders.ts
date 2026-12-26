@@ -13,6 +13,7 @@ import { ledgerMethods } from './ledger-sql.ts';
 import { orderMethods } from './orders-sql.ts';
 import { placeMethods } from './place-sql.ts';
 import { returnMethods } from './returns-sql.ts';
+import { settlementMethods } from './settlements-sql.ts';
 import { shipmentMethods } from './shipments-sql.ts';
 import { shopperMethods } from './shopper-sql.ts';
 import { lateStockMethods } from './online-sql.ts';
@@ -36,6 +37,7 @@ export async function ordersTransactionOn(tx: Tx, storeId: string, context: Work
     ...orderMethods(tx, storeId, context.at),
     ...ledgerMethods(tx, storeId, context.at),
     ...shipmentMethods(tx, storeId, context.at),
+    ...settlementMethods(tx, storeId, context.at),
     ...returnMethods(tx, storeId, context.at),
     ...shopperMethods(tx, storeId, context.who, context.at),
     ...lateStockMethods(tx, storeId, context.at),
@@ -65,6 +67,24 @@ export function createPostgresOrders(db: Database, checkout: CheckoutHold<Tx>, c
         return r.rows;
       });
       return rows.map((r) => ({ storeId: r.store_id, orderId: r.id }));
+    },
+
+    // The sweep sees, across stores, the few columns of the open parcels with a waybill (migration 0120) and nothing more.
+    async dueCarrierPolls(query) {
+      const rows = await db.withPlatform(async (tx) => {
+        const r = await sql<{ store_id: string; id: string; carrier_app: string; waybill: string; pending: boolean }>`
+          SELECT store_id, id, carrier_app, waybill, pending FROM (
+            SELECT store_id, id, carrier_app, waybill, courier_tracking = '' AS pending, carrier_polled_at, coalesce(carrier_waybill_at, created_at) AS made,
+                   row_number() OVER (PARTITION BY store_id ORDER BY coalesce(carrier_polled_at, 'epoch'::timestamptz), id) AS place
+              FROM shipments
+             WHERE waybill <> '' AND status IN ('unfulfilled', 'preparing', 'out_for_delivery', 'delivery_failed')
+               AND (carrier_app = ANY(${[...query.apps]}::text[]) OR courier_tracking = '')
+               AND coalesce(carrier_waybill_at, created_at) > ${query.now}::timestamptz - make_interval(secs => ${query.maxAgeMs / 1000}::double precision)
+               AND (carrier_polled_at IS NULL OR carrier_polled_at <= ${query.now}::timestamptz - make_interval(secs => ${query.everyMs / 1000}::double precision))
+          ) due WHERE place <= ${query.perStore} ORDER BY coalesce(carrier_polled_at, 'epoch'::timestamptz), id LIMIT ${query.limit}`.execute(tx);
+        return r.rows;
+      });
+      return rows.map((r) => ({ storeId: r.store_id, shipmentId: r.id, carrierApp: r.carrier_app, waybill: r.waybill, pending: r.pending }));
     },
   };
 }

@@ -63,6 +63,8 @@ describe('APP-9: the merchant’s routes', () => {
       apps: [
         { id: 'moyasar', state: 'not_installed', installable: true },
         { id: 'myfatoorah', state: 'not_installed', installable: true },
+        { id: 'aramex', state: 'not_installed', installable: true },
+        { id: 'oto', state: 'not_installed', installable: true },
       ],
     });
     expect((await call(owner, 'POST', `${base()}/moyasar/install`)).status).toBe(201);

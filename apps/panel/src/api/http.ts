@@ -48,6 +48,8 @@ export interface Http {
   json<T>(method: Method, path: string, options: CallOptions & { readonly schema: z.ZodType<T> }): Promise<T>;
   empty(method: Method, path: string, options?: CallOptions): Promise<void>;
   upload<T>(path: string, options: UploadOptions<T>): Promise<T>;
+  /** A file the server hands over (a carrier's label): the bytes, read with the session the page holds. */
+  file(path: string): Promise<Blob>;
 }
 
 const Problem = z.object({ code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional() });
@@ -107,6 +109,9 @@ export function createHttp(deps: HttpDeps): Http {
       const contentType = options.contentType === '' ? 'application/octet-stream' : options.contentType;
       const response = await send('POST', path, { headers: { 'content-type': contentType, 'x-filename': encodeURIComponent(options.filename) }, body: options.bytes });
       return parsed(response, options.schema);
+    },
+    async file(path) {
+      return (await send('GET', path, {})).blob();
     },
   };
 }

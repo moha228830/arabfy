@@ -86,7 +86,7 @@ export function AppCard({ app, onChange }: { readonly app: AppView; readonly onC
         </div>
       ) : null}
       {app.state === 'configured' ? <p className="hint">{tr('apps.enableNote')}</p> : null}
-      {app.state === 'paused' ? <p className="hint">{tr('apps.pausedNote')}</p> : null}
+      {app.state === 'paused' ? <p className="hint">{tr(app.kind === 'shipping' ? 'apps.pausedNote.shipping' : 'apps.pausedNote')}</p> : null}
       {app.state === 'enabled' || app.state === 'installed' || app.state === 'configured' ? <p className="hint">{tr('apps.removeNote')}</p> : null}
       <ErrorNotice error={action.error} />
       {confirm.dialog}
@@ -140,7 +140,7 @@ function Settings({ app, onSaved }: { readonly app: AppView; readonly onSaved: (
           hint={f.secret && f.isSet ? tr('apps.field.keep') : f.help?.[lang]}
         />
       ))}
-      <TextField label={tr('apps.notify.title')} value={app.notifyUrl} onChange={() => undefined} dir="ltr" disabled hint={tr('apps.notify.hint')} />
+      <TextField label={tr('apps.notify.title')} value={app.notifyUrl} onChange={() => undefined} dir="ltr" disabled hint={tr(app.kind === 'shipping' ? 'apps.notify.hint.shipping' : 'apps.notify.hint')} />
       <ErrorNotice error={action.error} />
       <button type="submit" className="primary" disabled={action.busy}>
         {tr('apps.save')}

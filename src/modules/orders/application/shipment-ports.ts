@@ -52,6 +52,8 @@ export interface ShipmentStore {
   /** What became of a carrier's notification that was taken before, or undefined when it is new. */
   carrierEvent(carrierApp: string, eventId: string): Promise<'applied' | 'ignored' | 'refused' | undefined>;
   recordCarrierEvent(row: CarrierEventRow): Promise<void>;
+  /** Claims a parcel for the tracking sweep: true for the one worker that finds it not asked about within `everyMs`, false for every other at once. */
+  claimCarrierPoll(shipmentId: string, everyMs: number): Promise<boolean>;
   /** Runs `fn` so that what it wrote is undone when it throws, and the transaction goes on (a savepoint). */
   attempt<T>(fn: () => Promise<T>): Promise<T>;
 }

@@ -3,12 +3,12 @@
 import { z } from 'zod';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
-import { DISPOSITIONS, SHIPMENT_BUTTONS } from '../application/vocabulary.ts';
+import { DISPOSITIONS, MAX_SETTLEMENT_PARCELS, SHIPMENT_BUTTONS } from '../application/vocabulary.ts';
 import type { OrdersService } from '../application/service.ts';
 
 export type ShipmentsApi = Pick<
   OrdersService,
-  'performShipment' | 'splitShipment' | 'mergeShipments' | 'createWaybill' | 'cancelWaybill' | 'refreshTracking' | 'requestReturn' | 'decideReturn' | 'receiveReturn' | 'listReturns'
+  'performShipment' | 'splitShipment' | 'mergeShipments' | 'createWaybill' | 'cancelWaybill' | 'refreshTracking' | 'printLabel' | 'carrierSettlements' | 'recordSettlement' | 'requestReturn' | 'decideReturn' | 'receiveReturn' | 'listReturns'
 >;
 
 const ID = z.string().max(64);
@@ -28,6 +28,13 @@ const RETURN = z.strictObject({
   lines: z.array(z.strictObject({ lineId: ID, quantity: z.number().int().min(1).max(1000) })).min(1).max(50),
   reason: TEXT.optional(),
   refundShipping: z.boolean().optional(),
+});
+const SETTLEMENT = z.strictObject({
+  carrierApp: z.string().min(1).max(60),
+  amountMinor: z.string().max(20),
+  settledOn: z.string().max(10),
+  reference: z.string().max(120).optional(),
+  shipmentIds: z.array(ID).min(1).max(MAX_SETTLEMENT_PARCELS),
 });
 const DECISION = z.strictObject({ note: TEXT.optional() });
 const RECEIVE = z.strictObject({
@@ -65,6 +72,16 @@ export function shipmentRoutes({ orders }: { readonly orders: ShipmentsApi }): R
       const { orderId, shipmentId } = parseInput(PARCEL, request.params);
       return orders.refreshTracking(actor, orderId, shipmentId);
     });
+    // The label of a waybill whose carrier hands it over as a file (Bosta): a PDF, shown in the browser.
+    routes.get(`${BASE}/shipments/:shipmentId/label`, READ, async ({ actor, request, reply }) => {
+      const { orderId, shipmentId } = parseInput(PARCEL, request.params);
+      const label = await orders.printLabel(actor, orderId, shipmentId);
+      return reply.type(label.contentType).header('content-disposition', 'inline; filename="label.pdf"').header('cache-control', 'private, no-store').send(Buffer.from(label.bytes));
+    });
+
+    // What each carrier owes for the cash it collected, and the payments the merchant records (spec 18.7.1).
+    routes.get('/v1/stores/:storeId/sales/carrier-settlements', READ, ({ actor }) => orders.carrierSettlements(actor));
+    routes.post('/v1/stores/:storeId/sales/carrier-settlements', WRITE, async ({ actor, request, reply }) => reply.code(201).send(await orders.recordSettlement(actor, parseInput(SETTLEMENT, request.body))));
 
     routes.get(`${BASE}/returns`, READ, ({ actor, request }) => orders.listReturns(actor, parseInput(ORDER, request.params).orderId));
     routes.post(`${BASE}/returns`, WRITE, async ({ actor, request, reply }) => {

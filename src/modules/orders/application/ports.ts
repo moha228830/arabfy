@@ -24,6 +24,7 @@ import type {
 import type { HoldPort, Quote } from './checkout.ts';
 import type { OrderRefunds, PaymentLedger } from './ledger-ports.ts';
 import type { ReturnStore } from './return-ports.ts';
+import type { SettlementStore } from './settlement-ports.ts';
 import type { ShipmentStore } from './shipment-ports.ts';
 
 /** What the transaction stamps on every change it makes: who, when, and (for a move) what and why. */
@@ -171,10 +172,35 @@ export type OrdersTransaction = OrderSettingsPort &
   PaymentLedger &
   OrderRefunds &
   ShipmentStore &
+  SettlementStore &
   ReturnStore;
 
 export interface OrdersRepository {
   inStore<T>(storeId: string, context: WorkContext, fn: (tx: OrdersTransaction) => Promise<T>): Promise<T>;
   /** The orders waiting for confirmation whose time is up, across stores (the worker's view; it can read nothing else). */
   dueOrders(now: Date, limit: number): Promise<readonly { readonly storeId: string; readonly orderId: string }[]>;
+  /**
+   * The open parcels the tracking sweep should ask a carrier about, across stores (the worker's view): parcels of the carriers named
+   * (those that send no notifications), and parcels whose waybill is still pending, that were not asked about in the last `everyMs`,
+   * at most `perStore` for each store and `limit` in all, oldest asked first. A parcel past `maxAgeMs` from its waybill is not listed.
+   */
+  dueCarrierPolls(input: CarrierPollQuery): Promise<readonly DueCarrierPoll[]>;
+}
+
+export interface CarrierPollQuery {
+  readonly apps: readonly string[];
+  readonly now: Date;
+  readonly everyMs: number;
+  readonly maxAgeMs: number;
+  readonly perStore: number;
+  readonly limit: number;
+}
+
+export interface DueCarrierPoll {
+  readonly storeId: string;
+  readonly shipmentId: string;
+  readonly carrierApp: string;
+  readonly waybill: string;
+  /** The waybill has no tracking number yet (a carrier that makes it after answering). */
+  readonly pending: boolean;
 }

@@ -20,6 +20,7 @@ const UNIQUE_VIOLATION = '23505';
 
 const UNIQUE: Readonly<Record<string, readonly [AppError['kind'], string]>> = {
   order_blocklist_phone_key: ['conflict', 'orders.phone_already_blocked'],
+  carrier_settlement_parcel_once: ['conflict', 'orders.settlement_parcel_invalid'],
 };
 
 // `<code>: <detail>` raised by the triggers of 0017 and by the stock functions of 0011.
@@ -34,6 +35,8 @@ const RAISED: readonly (readonly [string, AppError['kind'], string])[] = [
   ['payments.refund_line_exceeds', 'conflict', 'payments.refund_quantity_exceeds'],
   ['payments.refund_line_amount', 'conflict', 'payments.refund_line_amount'],
   ['payments.refund_mismatch', 'conflict', 'payments.refund_mismatch'],
+  ['orders.settlement_exceeds', 'conflict', 'orders.settlement_exceeds'],
+  ['orders.settlement_parcel_invalid', 'conflict', 'orders.settlement_parcel_invalid'],
   ['catalog.out_of_stock', 'conflict', 'orders.out_of_stock'],
   ['catalog.variant_not_found', 'invalid', 'orders.variant_not_found'],
   ['catalog.stock_invalid', 'invalid', 'orders.lines_invalid'],

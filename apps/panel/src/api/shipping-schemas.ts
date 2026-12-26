@@ -141,3 +141,20 @@ export interface ReturnBody {
 export interface ReceiveBody {
   readonly lines: readonly { readonly lineId: string; readonly receivedQuantity: number; readonly disposition: 'restock' | 'write_off' }[];
 }
+
+/** What a carrier collected on delivery and has not paid yet, and the payments the merchant recorded (spec 18.7.1). */
+export const OwedParcel = z.object({ shipmentId: z.string(), orderId: z.string(), orderNumber: z.number(), waybill: z.string(), collectedMinor: MONEY });
+export const CarrierOwed = z.object({ carrierApp: z.string(), currency: z.string(), owedMinor: MONEY, parcels: z.array(OwedParcel) });
+export const Settlement = z.object({ id: z.string(), carrierApp: z.string(), amountMinor: MONEY, currency: z.string(), settledOn: z.string(), reference: z.string(), parcelCount: z.number(), createdAt: z.string() });
+export type Settlement = z.infer<typeof Settlement>;
+export const CarrierSettlements = z.object({ carriers: z.array(CarrierOwed), settlements: z.array(Settlement) });
+export type CarrierSettlements = z.infer<typeof CarrierSettlements>;
+export type CarrierOwed = z.infer<typeof CarrierOwed>;
+
+export interface SettlementBody {
+  readonly carrierApp: string;
+  readonly amountMinor: string;
+  readonly settledOn: string;
+  readonly reference?: string;
+  readonly shipmentIds: readonly string[];
+}

@@ -1906,3 +1906,109 @@
   text: "مسارات الإرجاع تطلب صلاحية الطلبات ولا ترى متجرًا آخر"
   tests:
     - test/shipping/returns-routes.test.ts
+
+- id: CAR-1
+  milestone: m21
+  text: "نوع الشحن موصول والكتالوج فيه بوسطة وأرامكس وOTO وحدها بلا النسخة الوهمية، والمتجر بلا تطبيق شحن يعمل بحقول المندوب اليدوية كما كان، وإنشاء البوليصة بتطبيق مثبَّت يحفظ البوليصة على الشحنة"
+  tests:
+    - test/shipping/carrier-wiring.test.ts
+
+- id: CAR-2
+  milestone: m21
+  text: "بيان كل تطبيق مقبول بلغتين، مفاتيحه سرّية وحقوله وحدود الاتصال معلنة، وتطبيق أرامكس وحده `push: false`"
+  tests:
+    - test/shipping/carrier-manifests.test.ts
+
+- id: CAR-3
+  milestone: m21
+  text: "كل تطبيق من الثلاثة يمر على اختبار العقد نفسه أمام خادم بديل يتكلم واجهة شركته الموثّقة"
+  tests:
+    - test/shipping/carrier-contract.test.ts
+
+- id: CAR-4
+  milestone: m21
+  text: "السؤال مرتين بالمرجع نفسه يصنع بوليصة واحدة عند كل شركة (بوسطة وأرامكس بالسؤال عن المرجع قبل الإنشاء، وOTO بمرجع الطلب)"
+  tests:
+    - test/shipping/bosta.test.ts
+    - test/shipping/aramex.test.ts
+    - test/shipping/oto.test.ts
+
+- id: CAR-5
+  milestone: m21
+  text: "النقد والعملة يُرسلان بصيغة كل شركة (بوسطة بالجنيه، وأرامكس بـMoney، وOTO بـ`amount_due`)، والطلب المدفوع يُرسل نقدًا صفرًا"
+  tests:
+    - test/shipping/bosta.test.ts
+    - test/shipping/aramex.test.ts
+    - test/shipping/oto.test.ts
+
+- id: CAR-6
+  milestone: m21
+  text: "إشعار بوسطة بلا ترويسة سرّ المتجر يُرفض، وإشعار بالترويسة لا تؤكد بوسطة حالته لا يُبلغ بشيء، وإشعار مؤكَّد يحرّك الشحنة مرة واحدة"
+  tests:
+    - test/shipping/bosta.test.ts
+
+- id: CAR-7
+  milestone: m21
+  text: "إشعار OTO بتوقيع خاطئ يُرفض، وبطابع زمن قديم يُرفض، وصحيح يحرّك الشحنة، والمكرر يُطبَّق مرة واحدة"
+  tests:
+    - test/shipping/oto.test.ts
+
+- id: CAR-8
+  milestone: m21
+  text: "بوليصة OTO المعلّقة (قبل جهوز الملصق) تعود معلّقة وتكتمل بالتحديث، ورمز الدخول يُطلب لكل استعمال ولا يُحفظ"
+  tests:
+    - test/shipping/oto.test.ts
+
+- id: CAR-9
+  milestone: m21
+  text: "أرامكس بلا إشعارات وبلا إلغاء (يُرفض بسبب)، وأكواده المعروفة تُحوَّل إلى وقائع وغير المعروفة تُتجاهل"
+  tests:
+    - test/shipping/aramex.test.ts
+
+- id: CAR-10
+  milestone: m21
+  text: "المسح الخلفي يحدّث الشحنات المفتوحة لشركات بلا إشعارات، ولا تسأل نسختان عن شحنة واحدة معًا، ويتوقف عن الشحنة بعد تسليمها وبعد ثلاثين يومًا"
+  tests:
+    - test/shipping/tracking-sweep.test.ts
+
+- id: CAR-11
+  milestone: m21
+  text: "واقعة من أي تطبيق من الثلاثة لا ترجع بشحنة إلى الخلف ولا تقفز فوق قواعد الأساس"
+  tests:
+    - test/shipping/carrier-apps-facts.test.ts
+
+- id: CAR-12
+  milestone: m21
+  text: "التسوية لا تزيد على ما حُصِّل، والشحنة لا تُسوَّى مرتين (فحص في قاعدة البيانات)، وما لم يُسوَّ يظهر لكل شركة على حدة"
+  tests:
+    - test/shipping/settlements.test.ts
+
+- id: CAR-13
+  milestone: m21
+  text: "مسارات التسويات تطلب صلاحية الطلبات ولا ترى متجرًا آخر"
+  tests:
+    - test/shipping/settlement-routes.test.ts
+
+- id: CAR-14
+  milestone: m21
+  text: "لا مفتاح ولا رمز ولا سرّ في رسالة خطأ ولا سطر سجل ولا إجابة، عند الثلاثة"
+  tests:
+    - test/shipping/carrier-secrets.test.ts
+
+- id: CAR-15
+  milestone: m21
+  text: "بوابة عزل التطبيقات تمر على التطبيقات الثلاثة، وبوابة الحجم والطبقات"
+  tests:
+    - test/gates/apps-isolation.test.ts
+
+- id: CAR-16
+  milestone: m21
+  text: "بطاقة الشحنة تختار الشركة وتنشئ البوليصة وتعرض الملصق وتحدّث التتبع وتلغي، بالعربية والإنجليزية"
+  tests:
+    - test/panel/carrier-parcel.browser.test.ts
+
+- id: CAR-17
+  milestone: m21
+  text: "شاشة تسويات الشركات تعرض ما لم يُسوَّ لكل شركة وتسجّل تسوية وترفض الزائد، وشاشة التطبيقات تعرض الشركات الثلاث بحقولها وعنوان الإشعار"
+  tests:
+    - test/panel/carrier-settlements.browser.test.ts

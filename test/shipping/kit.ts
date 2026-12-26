@@ -2,6 +2,7 @@
 // with the real hold, a shop with a zone and products, and helpers that place an order the way the storefront does.
 import { randomUUID } from 'node:crypto';
 import { OWNER_SCOPES, type Actor } from '../../src/kernel/actor.ts';
+import type { CurrencyCode } from '../../src/kernel/money/currencies.ts';
 import { createCheckoutHold } from '../../src/modules/checkout/index.ts';
 import { postgresHoldData } from '../../src/modules/checkout/infra/postgres-checkout.ts';
 import { createOrdersService, type OrdersService, type PlaceOrderInput, type PlacedOrder } from '../../src/modules/orders/index.ts';
@@ -31,11 +32,13 @@ export interface PlaceOptions {
   readonly zoneId?: string;
   readonly request?: Partial<PlaceOrderInput['request']>;
   readonly address?: PlaceOrderInput['address'];
+  /** The shopper's phone, when the shop's country is not the default one. */
+  readonly phone?: string;
 }
 
-export async function createShippingRig(): Promise<ShippingRig> {
+export async function createShippingRig(currency?: CurrencyCode): Promise<ShippingRig> {
   const rig = await createCheckoutRig();
-  const shop = await rig.newShop();
+  const shop = await rig.newShop(currency);
   const zoneId = await seedZone(rig, shop, { feeMinor: 500n, nameEn: 'Riyadh' });
   const td = rig.catalog.stores.td;
   // Manual payment is offered once the store wrote its instructions.
@@ -64,7 +67,7 @@ export async function createShippingRig(): Promise<ShippingRig> {
         ip: freshIp(),
         channel: 'online_store',
         language: 'ar',
-        customer: { name: 'سعد', phone: freshPhone() },
+        customer: { name: 'سعد', phone: options.phone ?? freshPhone() },
         address: options.address ?? { city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4' },
         request: { lines: options.lines, zoneId: options.zoneId ?? zoneId, paymentMethod: options.method ?? 'cod', ...options.request },
       };

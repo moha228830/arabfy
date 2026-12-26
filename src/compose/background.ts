@@ -50,6 +50,8 @@ export interface BackgroundIntervals {
   readonly holdSweepMs: number;
   /** The notifications of apps that wait for their work (spec 18.4), and the refunds that wait for their gateway. */
   readonly appsMs: number;
+  /** The tracking sweep of the carriers that send no notifications (spec 18.7.1). */
+  readonly trackingMs: number;
   /** The sweep of live preview snapshots nobody keeps alive (SCL-7). */
   readonly liveSweepMs: number;
   /** The sweep of the kept answers of requests that carried an Idempotency-Key, once they have expired (SCL-16). */
@@ -60,7 +62,7 @@ export interface BackgroundIntervals {
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -84,6 +86,8 @@ export interface BackgroundInput {
   readonly payments?: Pick<PaymentsService, 'expireDue' | 'forwardDue'> | undefined;
   /** The apps' entry, whose recorded notifications the worker does the work of. Absent: nothing is run. */
   readonly apps?: Pick<AppsService, 'runDue'> | undefined;
+  /** The carriers that send no notifications, and what asks them about open parcels (spec 18.7.1). Absent: nothing is swept. */
+  readonly tracking?: { readonly apps: readonly string[]; sweep(options: { readonly apps: readonly string[]; readonly everyMs: number }): Promise<{ readonly asked: number; readonly failed: number }> } | undefined;
   readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'> & Partial<Pick<CheckoutService, 'detectAbandonedCarts'>>;
   /** The live preview snapshots, which the sweep clears of what a dead worker left. */
   readonly live: { sweep(): Promise<number> };
@@ -163,7 +167,7 @@ export function composeBackground(input: BackgroundInput): Background {
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
-  const { idempotency, payments, apps } = input;
+  const { idempotency, payments, apps, tracking } = input;
   const detectAbandoned = input.checkout.detectAbandonedCarts?.bind(input.checkout);
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
@@ -171,6 +175,22 @@ export function composeBackground(input: BackgroundInput): Background {
     repeating(leases, 'expiry', () => input.orders.expireDue(), intervals.expireMs, intervals.expireMs, input.jobRun),
     ...(payments === undefined ? [] : [repeating(leases, 'payment_holds', () => payments.expireDue(), intervals.holdSweepMs, intervals.holdSweepMs, input.jobRun)]),
     ...(apps === undefined ? [] : [repeating(leases, 'app_inbound', () => apps.runDue(), intervals.appsMs, intervals.appsMs, input.jobRun)]),
+    ...(tracking === undefined || tracking.apps.length === 0
+      ? []
+      : [
+          repeating(
+            leases,
+            'carrier_tracking',
+            async () => {
+              const done = await tracking.sweep({ apps: tracking.apps, everyMs: intervals.trackingMs });
+              if (done.failed > 0) logLine('carrier_tracking.failed', { asked: done.asked, failed: done.failed });
+              return done;
+            },
+            intervals.trackingMs,
+            intervals.trackingMs,
+            input.jobRun,
+          ),
+        ]),
     ...(payments === undefined ? [] : [repeating(leases, 'refund_forwards', () => payments.forwardDue(), intervals.appsMs, intervals.appsMs, input.jobRun)]),
     repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
     repeating(leases, 'live_sweep', () => input.live.sweep(), intervals.liveSweepMs, intervals.liveSweepMs, input.jobRun),

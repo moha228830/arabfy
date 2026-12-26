@@ -50,6 +50,8 @@ export interface AppManifest {
   readonly hosts: readonly string[];
   /** For a payment app: the payment method it takes. */
   readonly method?: 'card';
+  /** For a shipping app: false when the carrier sends no notifications, so the base asks it about open parcels on a timer (spec 18.7.1). Absent means it pushes. */
+  readonly push?: boolean;
 }
 
 const ID = /^[a-z][a-z0-9_]{0,39}$/u;
@@ -73,6 +75,7 @@ export function manifestProblems(manifest: AppManifest): string[] {
   if (manifest.name.ar.trim() === '' || manifest.name.en.trim() === '' || manifest.description.ar.trim() === '' || manifest.description.en.trim() === '') say('name and description need both languages');
   if (manifest.kind === 'payment' && manifest.method === undefined) say('a payment app names the method it takes');
   if (manifest.kind !== 'payment' && manifest.method !== undefined) say('only a payment app has a method');
+  if (manifest.kind !== 'shipping' && manifest.push !== undefined) say('only a shipping app says whether it pushes');
   if (manifest.countries.length === 0 || manifest.countries.some((c) => !/^[A-Z]{2}$/u.test(c))) say('countries are ISO codes, at least one');
   if (manifest.currencies.length === 0 || manifest.currencies.some((c) => !/^[A-Z]{3}$/u.test(c))) say('currencies are ISO codes, at least one');
   if (manifest.plans.length === 0) say('at least one plan allows it');

@@ -111,10 +111,22 @@ export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStor
     },
 
     async saveCarrier(shipmentId, facts) {
+      // The waybill's age counts from the moment this waybill was made: completing the same waybill later does not renew it.
       await sql`
         UPDATE shipments SET carrier_app = ${facts.carrierApp}, waybill = ${facts.waybill}, label_url = ${facts.labelUrl},
-               courier_name = ${facts.courierName}, courier_tracking = ${facts.trackingNumber}
+               courier_name = ${facts.courierName}, courier_tracking = ${facts.trackingNumber},
+               carrier_waybill_at = CASE WHEN ${facts.waybill} = '' THEN NULL WHEN waybill = ${facts.waybill} THEN coalesce(carrier_waybill_at, ${at}::timestamptz) ELSE ${at}::timestamptz END,
+               carrier_polled_at = CASE WHEN waybill = ${facts.waybill} THEN carrier_polled_at ELSE NULL END
          WHERE store_id = ${storeId} AND id = ${shipmentId}::uuid`.execute(tx);
+    },
+
+    async claimCarrierPoll(shipmentId, everyMs) {
+      const done = await sql`
+        UPDATE shipments SET carrier_polled_at = ${at}::timestamptz
+         WHERE store_id = ${storeId} AND id = ${shipmentId}::uuid AND waybill <> ''
+           AND status IN ('unfulfilled', 'preparing', 'out_for_delivery', 'delivery_failed')
+           AND (carrier_polled_at IS NULL OR carrier_polled_at <= ${at}::timestamptz - make_interval(secs => ${everyMs / 1000}::double precision))`.execute(tx);
+      return done.numAffectedRows === 1n;
     },
 
     async shipmentByWaybill(carrierApp, waybill) {

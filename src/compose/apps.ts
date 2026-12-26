@@ -1,7 +1,8 @@
 // The apps framework put together (spec 18.4): the merchant's steps and the one notification entry, on Postgres; the apps of
 // src/apps; the keys in the store secrets vault under the keyring outside the database; and the guarded door out each app is given.
 // Payments and apps need each other (an app's notification becomes a payment event; a payment asks which gateway the store has),
-// so the payments service is bound after both exist, and the adapter reaches it through that binding.
+// so the payments service is bound after both exist, and the adapter reaches it through that binding. Orders and the carrier apps
+// are the same: orders ask for a carrier (made here, before orders exist) and a carrier's word is applied by orders (bound after).
 import type { Database } from '../kernel/db/index.ts';
 import type { Clock } from '../kernel/clock.ts';
 import { AppError } from '../kernel/errors.ts';
@@ -12,12 +13,14 @@ import { platformOrigin, type UrlConfig } from '../kernel/http/urls.ts';
 import { createAppHttp } from '../kernel/providers/app-http.ts';
 import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { createSecretStore, type Keyring } from '../kernel/secrets/index.ts';
-import { PAYMENT_APPS } from '../apps/catalogue.ts';
+import { PAYMENT_APPS, SHIPPING_APPS } from '../apps/catalogue.ts';
 import { createPaymentKind, createStoreProviders } from '../apps/payment-kind.ts';
+import { createShippingKind, createStoreCarriers } from '../apps/shipping-kind.ts';
 import { createAppsService, type AppVault, type AppsService } from '../modules/apps/index.ts';
 import { APPS_MESSAGES } from '../modules/apps/http/messages.ts';
 import { appsRoutes } from '../modules/apps/http/routes.ts';
 import { createPostgresApps } from '../modules/apps/infra/postgres-apps.ts';
+import type { CarrierDirectory, OrdersService } from '../modules/orders/index.ts';
 import type { InboundHandoff, PaymentsService, StoreProviders } from '../modules/payments/index.ts';
 
 export interface AppsComposition {
@@ -28,8 +31,12 @@ export interface AppsComposition {
   readonly storeProviders: StoreProviders;
   /** The legacy notification path hands a store's notification to the apps' entry through this. */
   readonly inbound: InboundHandoff;
+  /** The carriers stores installed, as the orders module wants them (spec 18.7.1). */
+  readonly carriers: CarrierDirectory;
   /** Call once the payments service exists. */
   bindPayments(payments: PaymentsService): void;
+  /** Call once the orders service exists: a carrier's notifications are applied through it. */
+  bindOrders(orders: OrdersService): void;
 }
 
 export interface AppsInput {
@@ -55,11 +62,19 @@ export function composeApps(input: AppsInput): AppsComposition {
     if (payments === undefined) throw new Error('the payments service is not bound to the apps yet');
     return payments;
   };
+  let orders: OrdersService | undefined;
+  const ordersBound = (): OrdersService => {
+    if (orders === undefined) throw new Error('the orders service is not bound to the apps yet');
+    return orders;
+  };
   const fetch = input.fetch ?? createGuardedFetch();
   const apps = createAppsService({
     repository: createPostgresApps(input.db),
-    manifests: PAYMENT_APPS.map((a) => a.manifest),
-    kinds: [createPaymentKind(PAYMENT_APPS, { applyEvent: (s, m, e) => bound().applyEvent(s, m, e), hasOpenWork: (s, m) => bound().hasOpenWork(s, m) })],
+    manifests: [...PAYMENT_APPS, ...SHIPPING_APPS].map((a) => a.manifest),
+    kinds: [
+      createPaymentKind(PAYMENT_APPS, { applyEvent: (s, m, e) => bound().applyEvent(s, m, e), hasOpenWork: (s, m) => bound().hasOpenWork(s, m) }),
+      createShippingKind(SHIPPING_APPS, { applyTracking: (s, a, e) => ordersBound().applyTracking(s, a, e), hasOpenCarrierWork: (s, a) => ordersBound().hasOpenCarrierWork(s, a) }),
+    ],
     vault: input.keyring === undefined ? NO_VAULT : createSecretStore({ db: input.db, keyring: input.keyring }),
     httpFor: (manifest) => createAppHttp({ fetch, calls: input.providers }, manifest.id, manifest.hosts),
     publicApi: platformOrigin(input.urls),
@@ -71,6 +86,7 @@ export function composeApps(input: AppsInput): AppsComposition {
     plugins: [appsRoutes({ apps })],
     messages: APPS_MESSAGES,
     storeProviders,
+    carriers: createStoreCarriers(SHIPPING_APPS, (storeId, appId, purpose) => apps.resolveApp(storeId, appId, purpose)),
     inbound: async (storeId, method, raw) => {
       if (method !== 'card') return false;
       const gateway = await apps.resolveGateway(storeId, method, 'settle');
@@ -80,6 +96,9 @@ export function composeApps(input: AppsInput): AppsComposition {
     },
     bindPayments(service) {
       payments = service;
+    },
+    bindOrders(service) {
+      orders = service;
     },
   };
 }

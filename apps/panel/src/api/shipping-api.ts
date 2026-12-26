@@ -4,10 +4,11 @@ import './zod-setup.ts';
 import { z } from 'zod';
 import type { Http } from './http.ts';
 import { OrderDetail } from './sales-schemas.ts';
-import { Area, Location, Method, Return, Slot, type LocationBody, type MethodBody, type ParcelBody, type ReceiveBody, type ReturnBody, type SlotsBody } from './shipping-schemas.ts';
+import { Area, CarrierSettlements, Location, Settlement, Method, Return, Slot, type LocationBody, type SettlementBody, type MethodBody, type ParcelBody, type ReceiveBody, type ReturnBody, type SlotsBody } from './shipping-schemas.ts';
 
 const e = encodeURIComponent;
 const shipping = (storeId: string): string => `/v1/stores/${e(storeId)}/shipping`;
+const sales = (storeId: string): string => `/v1/stores/${e(storeId)}/sales`;
 const order = (storeId: string, orderId: string): string => `/v1/stores/${e(storeId)}/sales/orders/${e(orderId)}`;
 const parcel = (storeId: string, orderId: string, shipmentId: string): string => `${order(storeId, orderId)}/shipments/${e(shipmentId)}`;
 
@@ -38,7 +39,12 @@ export function createShippingApi(http: Http) {
       merge: (storeId: string, orderId: string, shipmentId: string, intoId: string) => http.json('POST', `${parcel(storeId, orderId, shipmentId)}/merge`, { body: { intoId }, schema: OrderDetail }),
       createWaybill: (storeId: string, orderId: string, shipmentId: string, carrierApp: string) => http.json('POST', `${parcel(storeId, orderId, shipmentId)}/waybill`, { body: { carrierApp }, schema: OrderDetail }),
       cancelWaybill: (storeId: string, orderId: string, shipmentId: string) => http.json('DELETE', `${parcel(storeId, orderId, shipmentId)}/waybill`, { schema: OrderDetail }),
+      label: (storeId: string, orderId: string, shipmentId: string) => http.file(`${parcel(storeId, orderId, shipmentId)}/label`),
       refresh: (storeId: string, orderId: string, shipmentId: string) => http.json('POST', `${parcel(storeId, orderId, shipmentId)}/tracking/refresh`, { body: {}, schema: OrderDetail }),
+    },
+    settlements: {
+      list: (storeId: string) => http.json('GET', `${sales(storeId)}/carrier-settlements`, { schema: CarrierSettlements }),
+      record: (storeId: string, body: SettlementBody) => http.json('POST', `${sales(storeId)}/carrier-settlements`, { body, schema: Settlement }),
     },
     returns: {
       list: (storeId: string, orderId: string) => http.json('GET', `${order(storeId, orderId)}/returns`, { schema: z.array(Return) }),

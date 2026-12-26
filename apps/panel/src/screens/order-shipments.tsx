@@ -2,6 +2,7 @@
 // press now. A parcel not yet sent can be split in two or joined to another; a parcel can be given a waybill by a carrier app. The panel
 // works out nothing: the buttons are `shipmentActions`, the cash due of a parcel is the server's.
 import { useState, type FormEvent, type ReactElement } from 'react';
+import type { AppsList } from '../api/apps-api.ts';
 import type { OrderDetail } from '../api/sales-schemas.ts';
 import type { Shipment } from '../api/shipping-schemas.ts';
 import { named, pick, type MessageKey } from '../lib/i18n.ts';
@@ -11,6 +12,7 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField, SelectField, TextField } from '../ui/fields.tsx';
 import { ErrorNotice } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
+import { useLoad } from '../ui/use-load.ts';
 
 /** The parcels that still count: one the merchant cancelled (merged away) is not drawn. */
 export const liveParcels = (order: OrderDetail): readonly Shipment[] => order.shipments.filter((s) => s.status !== 'cancelled');
@@ -46,6 +48,14 @@ function Parcel({ order, parcel, others, onChanged }: { readonly order: OrderDet
   const buttons = order.shipmentActions[parcel.id] ?? [];
   const sendable = ['unfulfilled', 'preparing', 'out_for_delivery', 'delivery_failed'].includes(parcel.status);
   const editable = parcel.status === 'unfulfilled' && ['pending_confirmation', 'confirmed'].includes(order.status);
+
+  async function printLabel(): Promise<void> {
+    const file = await action.run(() => api.parcels.label(store.id, order.id, parcel.id));
+    if (file === undefined) return;
+    const url = URL.createObjectURL(file);
+    window.open(url, '_blank', 'noopener');
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 
   async function done(work: () => Promise<OrderDetail>, message: MessageKey): Promise<void> {
     const result = await action.run(work);
@@ -105,7 +115,14 @@ function Parcel({ order, parcel, others, onChanged }: { readonly order: OrderDet
                     {tr('shp.parcel.label')}
                   </a>
                 </>
-              ) : null}
+              ) : (
+                <>
+                  {' '}
+                  <button type="button" className="link" disabled={action.busy} onClick={() => void printLabel()}>
+                    {tr('shp.parcel.label.print')}
+                  </button>
+                </>
+              )}
             </dd>
           </div>
         )}
@@ -182,8 +199,6 @@ function ParcelForm({ which, order, busy, onSend, onClose }: { readonly which: s
 function Waybill({ order, parcel, busy, onRun }: { readonly order: OrderDetail; readonly parcel: Shipment; readonly busy: boolean; readonly onRun: (work: () => Promise<OrderDetail>) => Promise<void> }): ReactElement {
   const { api, tr } = usePanel();
   const store = useStore();
-  const [app, setApp] = useState('');
-  const [problem, setProblem] = useState(false);
   if (parcel.waybill !== '') {
     return (
       <div className="row" role="group" aria-label={tr('shp.parcel.waybill')}>
@@ -198,9 +213,28 @@ function Waybill({ order, parcel, busy, onRun }: { readonly order: OrderDetail; 
       </div>
     );
   }
+  return <NewWaybill order={order} parcel={parcel} busy={busy} onRun={onRun} />;
+}
+
+/** Asks for a waybill from one of the carrier apps the store has switched on. */
+function NewWaybill({ order, parcel, busy, onRun }: { readonly order: OrderDetail; readonly parcel: Shipment; readonly busy: boolean; readonly onRun: (work: () => Promise<OrderDetail>) => Promise<void> }): ReactElement {
+  const { api, tr, lang } = usePanel();
+  const store = useStore();
+  const loader = useLoad<AppsList>(() => api.apps.list(store.id), store.id);
+  const [app, setApp] = useState('');
+  const [problem, setProblem] = useState(false);
+  const carriers = loader.load.state === 'ready' ? loader.load.data.apps.filter((a) => a.kind === 'shipping' && a.state === 'enabled') : [];
+  if (loader.load.state === 'ready' && carriers.length === 0) return <p className="hint">{tr('shp.parcel.carrier.none')}</p>;
   return (
-    <form className="row" aria-label={tr('shp.parcel.waybill.new')} onSubmit={(event) => { event.preventDefault(); if (app.trim() === '') setProblem(true); else void onRun(() => api.parcels.createWaybill(store.id, order.id, parcel.id, app.trim())); }} noValidate>
-      <TextField label={tr('shp.parcel.carrier')} value={app} onChange={(v) => { setApp(v); setProblem(false); }} dir="ltr" hint={tr('shp.parcel.carrier.hint')} error={problem ? tr('shp.err.carrier') : undefined} />
+    <form className="row" aria-label={tr('shp.parcel.waybill.new')} onSubmit={(event) => { event.preventDefault(); if (app === '') setProblem(true); else void onRun(() => api.parcels.createWaybill(store.id, order.id, parcel.id, app)); }} noValidate>
+      <SelectField label={tr('shp.parcel.carrier')} value={app} onChange={(v) => { setApp(v); setProblem(false); }} error={problem ? tr('shp.err.carrier') : undefined}>
+        <option value="">{tr('shp.slot.choose')}</option>
+        {carriers.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name[lang]}
+          </option>
+        ))}
+      </SelectField>
       <button type="submit" className="bordered" disabled={busy}>
         {tr('shp.parcel.waybill.create')}
       </button>
