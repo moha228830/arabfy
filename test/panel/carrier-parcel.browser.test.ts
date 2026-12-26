@@ -139,13 +139,19 @@ describe('CAR-16: the carrier on the parcel card, in Arabic', () => {
     await form.getByLabel(tr('ar', 'shp.parcel.carrier')).selectOption({ label: 'بوسطة' });
     await form.getByRole('button', { name: tr('ar', 'shp.parcel.waybill.create') }).click();
     await expect.poll(() => lastCall('POST', '/sales/orders/o1/shipments/sp1/waybill')?.body).toEqual({ carrierApp: 'bosta' });
-    await card('ar').getByText('20300001').waitFor();
+    await card('ar').getByText('20300001').first().waitFor();
     expect(await card('ar').getByRole('link', { name: tr('ar', 'shp.parcel.label') }).count()).toBe(0);
-    const opened = context.waitForEvent('page');
+    // The page opens the file it fetched with the session in a window of its own; the test notes the address instead of opening a viewer.
+    await page.evaluate(() => {
+      const opened: string[] = [];
+      Reflect.set(window, 'openedByTest', opened);
+      window.open = (address) => {
+        opened.push(String(address));
+        return null;
+      };
+    });
     await card('ar').getByRole('button', { name: tr('ar', 'shp.parcel.label.print') }).click();
-    const popup = await opened;
-    expect(popup.url()).toMatch(/^blob:/u);
-    await popup.close();
+    await expect.poll(() => page.evaluate(() => String(Reflect.get(window, 'openedByTest')))).toMatch(/^blob:/u);
     expect(lastCall('GET', '/sales/orders/o1/shipments/sp1/label')).toBeDefined();
   });
 
