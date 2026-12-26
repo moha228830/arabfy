@@ -11,9 +11,10 @@ import { cartMethods } from './cart-sql.ts';
 import { translate } from './errors.ts';
 import { holdMethods } from './hold-sql.ts';
 import { merchantMethods } from './merchant-sql.ts';
+import { shippingMerchantMethods } from './shipping-merchant-sql.ts';
 
 export function checkoutMethods(tx: Tx, storeId: string): CheckoutTx {
-  return { ...holdMethods(tx, storeId), ...cartMethods(tx, storeId), ...merchantMethods(tx, storeId), ...abandonedMethods(tx, storeId) };
+  return { ...holdMethods(tx, storeId), ...cartMethods(tx, storeId), ...merchantMethods(tx, storeId), ...abandonedMethods(tx, storeId), ...shippingMerchantMethods(tx, storeId) };
 }
 
 /** What `createCheckoutHold` is given: the pricing's statements on the order's own transaction. */

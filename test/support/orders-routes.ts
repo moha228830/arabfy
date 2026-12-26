@@ -27,6 +27,7 @@ const ORDER: OrderDetail = {
   zoneId: null,
   zoneName: { ar: '', en: '' },
   zoneFeeMinor: null,
+  delivery: { mode: 'delivery', method: { ar: '', en: '' }, rateKind: 'fixed', pickup: null, slot: null },
   paymentMethodName: { ar: 'الدفع عند الاستلام', en: 'Cash on delivery' },
   couponId: null,
   customer: { name: 'double', phone: '+966500000000', email: '' },

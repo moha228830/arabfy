@@ -14,6 +14,10 @@ export type { PaymentMethodInput, PaymentMethodsInput, PaymentMethodsView, Payme
 export type { Swept } from './application/sweeper.ts';
 export { CART_IDLE_DAYS } from './application/sweeper.ts';
 export type { CouponInput, ZoneInput } from './domain/merchant-input.ts';
+export type { ShippingSetup, MethodInput, MethodView, AreaView, LocationInput, SlotInput } from './application/shipping-setup.ts';
+export type { PickupRecord, SlotRecord } from './application/shipping-ports.ts';
+export { RATE_KINDS, bandFee, rateFor, zoneForAddress, cartWeightGrams } from './domain/rates.ts';
+export type { RateBand, MethodTerms } from './domain/rates.ts';
 export { MAX_LINES, MAX_LINE_QUANTITY, computeQuote } from './domain/totals.ts';
 export type { CouponTerms, QuoteInput } from './domain/totals.ts';
 export type { CheckoutHold, HoldPort, PaymentMethod, Quote, QuotedLine, QuoteRequest, RequestedLine } from './domain/quote.ts';

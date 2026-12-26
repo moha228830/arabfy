@@ -75,7 +75,7 @@ const settings = { ...DEFAULT_SETTINGS, lineQuantityCap: 10, confirmTimeoutHours
 function view(over: Partial<OrderView> = {}): OrderView {
   return {
     id: ORDER, number: 1001, channel: 'online_store', status: 'pending_confirmation', fulfilmentStatus: 'unfulfilled', paymentStatus: 'pending', paymentMethod: 'cod', deliveryAttempts: 0,
-    currency: 'SAR', subtotalMinor: '9000', discountMinor: '0', deliveryMinor: '1000', codFeeMinor: '0', totalMinor: '10000', zoneId: ZONE, zoneName: { ar: 'الرياض', en: 'Riyadh' }, zoneFeeMinor: '1000',
+    currency: 'SAR', subtotalMinor: '9000', discountMinor: '0', deliveryMinor: '1000', codFeeMinor: '0', totalMinor: '10000', zoneId: ZONE, zoneName: { ar: 'الرياض', en: 'Riyadh' }, zoneFeeMinor: '1000', delivery: { mode: 'delivery', method: { ar: '', en: '' }, rateKind: 'fixed', pickup: null, slot: null },
     paymentMethodName: paymentMethodRule('cod').name, couponId: null, customer: { name: 'سعد', phone: '+966500000001', email: '' }, language: 'ar',
     address: { city: 'الرياض', line1: 'شارع 1', line2: '', notes: '' }, courier: { name: '', trackingNumber: '' }, lines: [], confirmDeadline: AT, confirmedAt: null, completedAt: null,
     refund: null, restocked: false, returnOutcome: null, version: 1, createdAt: AT, updatedAt: AT, phoneReturns: 0, ...over,

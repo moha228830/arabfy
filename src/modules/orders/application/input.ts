@@ -5,7 +5,7 @@ import { AppError } from '../../../kernel/errors.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { normalizePhoneFor } from '../../../kernel/phone.ts';
 import { isChannel, type AddressInput, type Channel, type CustomerInput, type Language } from '../domain/types.ts';
-import type { RequestedLine } from './checkout.ts';
+import type { QuoteRequest, RequestedLine } from './checkout.ts';
 import { isUuid } from './context.ts';
 
 export const MAX_LINES = 100;
@@ -52,6 +52,17 @@ export function cleanCustomer(customer: CustomerInput, currency: CurrencyCode): 
   const email = clean(customer.email);
   if (email.length > 254 || (email !== '' && !/^[^\s@]+@[^\s@]+$/u.test(email))) throw invalid('orders.email_invalid');
   return { name, phone, email };
+}
+
+/** The zone (or the address that finds it, or a pickup location), the method and the slot, as ids: what the hold checks against the store follows. */
+export function requireDelivery(request: QuoteRequest): void {
+  if (request.pickup !== undefined) {
+    if (!isUuid(request.pickup.locationId)) throw invalid('orders.pickup_invalid');
+  } else if (request.zoneId === '' && request.address !== undefined) {
+    if ([request.address.country, request.address.region, request.address.city].some((v) => (v ?? '').length > 120)) throw invalid('orders.address_invalid');
+  } else if (!isUuid(request.zoneId)) throw invalid('orders.zone_invalid');
+  if (request.methodId !== undefined && request.methodId !== '' && !isUuid(request.methodId)) throw invalid('orders.method_invalid');
+  if (request.slotId !== undefined && !isUuid(request.slotId)) throw invalid('orders.slot_invalid');
 }
 
 export function cleanAddress(address: AddressInput): Required<AddressInput> {

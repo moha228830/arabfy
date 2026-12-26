@@ -27,6 +27,10 @@ export interface QuoteRequest {
   readonly zoneId: string;
   readonly paymentMethod: PaymentMethod;
   readonly couponCode?: string;
+  readonly methodId?: string;
+  readonly address?: { readonly country?: string; readonly region?: string; readonly city?: string };
+  readonly pickup?: { readonly locationId: string };
+  readonly slotId?: string;
   /** The shopper's phone as the order carries it (normalised): the discounts about the customer read it. */
   readonly customerPhone?: string;
   /**
@@ -66,6 +70,16 @@ export interface AppliedDiscount {
   readonly viaCode: boolean;
 }
 
+export interface DeliverySnapshot {
+  readonly mode: 'delivery' | 'pickup';
+  readonly methodId: string | null;
+  readonly methodNameAr: string;
+  readonly methodNameEn: string;
+  readonly rateKind: 'fixed' | 'weight' | 'value' | 'pickup';
+  readonly pickup: { readonly locationId: string; readonly nameAr: string; readonly nameEn: string; readonly address: string } | null;
+  readonly slot: { readonly id: string; readonly date: string; readonly starts: string; readonly ends: string } | null;
+}
+
 export interface Quote {
   readonly currency: CurrencyCode;
   readonly lines: readonly QuotedLine[];
@@ -80,6 +94,7 @@ export interface Quote {
   readonly zoneNameEn: string;
   /** The zone's own fee, not the delivery charge (a free threshold can make that zero). */
   readonly zoneFeeMinor: bigint;
+  readonly delivery?: DeliverySnapshot;
   readonly couponId: string | null;
   readonly discounts: readonly AppliedDiscount[];
 }

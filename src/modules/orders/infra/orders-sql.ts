@@ -21,6 +21,8 @@ function orderSelect(storeId: string): RawBuilder<unknown> {
     SELECT o.id, o.number::text AS number, o.channel, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.delivery_attempts, o.currency,
            o.subtotal_minor::text AS subtotal_minor, o.discount_minor::text AS discount_minor, o.delivery_minor::text AS delivery_minor,
            o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor, o.zone_id, o.zone_name_ar, o.zone_name_en, o.zone_fee_minor::text AS zone_fee_minor,
+           o.delivery_method_name_ar, o.delivery_method_name_en, o.delivery_rate_kind, o.fulfilment_mode, o.pickup_location_id, o.pickup_name_ar, o.pickup_name_en, o.pickup_address,
+           to_char(o.slot_date, 'YYYY-MM-DD') AS slot_date, to_char(o.slot_starts, 'HH24:MI') AS slot_starts, to_char(o.slot_ends, 'HH24:MI') AS slot_ends,
            o.payment_method_name_ar, o.payment_method_name_en, o.coupon_id, o.phone, o.contact_name, o.contact_email,
            o.language, o.courier_name, o.courier_tracking, o.confirm_deadline, o.confirmed_at, o.completed_at, o.refund_minor::text AS refund_minor,
            o.refunded_at, o.restocked, o.version, o.created_at, o.updated_at, a.city, a.line1, a.line2, a.notes,

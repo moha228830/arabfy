@@ -8,6 +8,7 @@ import type { QuantityRule } from '../domain/quantity.ts';
 
 import type { CollectionsOf, DiscountKind, DiscountTerms } from '../domain/discounts.ts';
 import type { ParsedCoupon } from '../domain/merchant-input.ts';
+import type { ShippingMerchantData, ShippingReads, SlotHold } from './shipping-ports.ts';
 
 export type CouponKind = DiscountKind;
 
@@ -34,6 +35,8 @@ export interface VariantFacts {
   /** The unit a weight product counts in; '' for a piece. */
   readonly unitAr: string;
   readonly unitEn: string;
+  /** The variant's weight, for the shipping rate; null when the merchant never gave one. */
+  readonly weightGrams: number | null;
 }
 
 export interface ZoneRecord {
@@ -121,7 +124,7 @@ export interface CodSettings {
 }
 
 /** What the order transaction's pricing reads and writes (the `CheckoutHold`). */
-export interface HoldData extends DiscountReads {
+export interface HoldData extends DiscountReads, ShippingReads, SlotHold {
   /** The store's currency. A store without a profile has none: that is a bug, not a refusal. */
   currency(): Promise<string | undefined>;
   variants(ids: readonly string[]): Promise<readonly VariantFacts[]>;
@@ -261,7 +264,7 @@ export interface AbandonedData {
   markRecoveredOrder(intoCartId: string, orderId: string): Promise<void>;
 }
 
-export interface CheckoutTx extends HoldData, CartData, MerchantData, AbandonedData {}
+export interface CheckoutTx extends HoldData, CartData, MerchantData, AbandonedData, ShippingMerchantData {}
 
 /** How the module's data is reached when no order's transaction is open. */
 export interface CheckoutRepository {

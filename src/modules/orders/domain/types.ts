@@ -90,6 +90,8 @@ export interface OrderView {
   /** The zone and the method as they were named and priced the day the order was placed (ORD-27). */
   readonly zoneName: { readonly ar: string; readonly en: string };
   readonly zoneFeeMinor: string | null;
+  /** How the order is fulfilled, as it was placed (spec 18.7): the method and its rate kind, a pickup location, a slot. */
+  readonly delivery: DeliveryView;
   readonly paymentMethodName: { readonly ar: string; readonly en: string };
   readonly couponId: string | null;
   readonly customer: { readonly name: string; readonly phone: string; readonly email: string };
@@ -109,6 +111,16 @@ export interface OrderView {
   readonly updatedAt: Date;
   /** How many orders this number has had returned: shown as a warning (spec 10.2). */
   readonly phoneReturns: number;
+}
+
+export interface DeliveryView {
+  readonly mode: 'delivery' | 'pickup';
+  readonly method: { readonly ar: string; readonly en: string };
+  /** Orders placed before rates existed read as a fixed rate. */
+  readonly rateKind: 'fixed' | 'weight' | 'value' | 'pickup';
+  readonly pickup: { readonly locationId: string; readonly name: { readonly ar: string; readonly en: string }; readonly address: string } | null;
+  /** Date as YYYY-MM-DD, times as HH:MM. */
+  readonly slot: { readonly date: string; readonly starts: string; readonly ends: string } | null;
 }
 
 /** An order with what the panel needs to decide: which actions it may take now, and whether it is late. */
