@@ -9,6 +9,7 @@ import { blockPhone, getSettings, listBlocked, unblockPhone, updateSettings, typ
 import { eraseShopper } from './erasure.ts';
 import { paymentLedger, refundOrder } from './refunds.ts';
 import type { RefundInput } from '../domain/refunds.ts';
+import { decideReturn, listReturns, receiveReturn, requestReturn, type ReceiveInput, type ReturnRequest } from './returns.ts';
 import { mergeShipments, performShipment, splitShipment, type ShipmentRequest } from './shipments.ts';
 import { trackOrder, type TrackOrderInput } from './shopper.ts';
 
@@ -31,6 +32,11 @@ export function createOrdersService(deps: OrdersDeps) {
     performShipment: (actor: Actor | undefined, orderId: string, shipmentId: string, request: ShipmentRequest) => performShipment(ctx, actor, orderId, shipmentId, request),
     splitShipment: (actor: Actor | undefined, orderId: string, shipmentId: string, parts: readonly { readonly orderLineId: string; readonly quantity: number }[]) => splitShipment(ctx, actor, orderId, shipmentId, parts),
     mergeShipments: (actor: Actor | undefined, orderId: string, fromId: string, intoId: string) => mergeShipments(ctx, actor, orderId, fromId, intoId),
+    /** Spec 18.7: returns of delivered lines, decided and received by the merchant. */
+    requestReturn: (actor: Actor | undefined, orderId: string, request: ReturnRequest) => requestReturn(ctx, actor, orderId, request),
+    decideReturn: (actor: Actor | undefined, orderId: string, returnId: string, decision: { readonly approve: boolean; readonly note?: string | undefined }) => decideReturn(ctx, actor, orderId, returnId, decision),
+    receiveReturn: (actor: Actor | undefined, orderId: string, returnId: string, input: ReceiveInput) => receiveReturn(ctx, actor, orderId, returnId, input),
+    listReturns: (actor: Actor | undefined, orderId: string) => listReturns(ctx, actor, orderId),
     /** Spec 18.3: a partial refund by lines, and the ledger of the order's payments. */
     refundOrder: (actor: Actor | undefined, orderId: string, input: RefundInput) => refundOrder(ctx, actor, orderId, input),
     paymentLedger: (actor: Actor | undefined, orderId: string) => paymentLedger(ctx, actor, orderId),

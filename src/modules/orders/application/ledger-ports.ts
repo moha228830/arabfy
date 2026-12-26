@@ -24,6 +24,8 @@ export interface NewRefund {
   readonly amountMinor: bigint;
   readonly shippingMinor: bigint;
   readonly reason: string;
+  /** The return this refund pays; its lines are then worth their net price (migration 0106). */
+  readonly returnId?: string | undefined;
   readonly lines: readonly (RefundLineView & { readonly variantId: string })[];
 }
 

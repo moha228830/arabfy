@@ -31,6 +31,8 @@ export interface ActionInput {
   readonly refundedToCustomer?: boolean | undefined;
   /** For a return after delivery: does the stock go back. */
   readonly restock?: boolean | undefined;
+  /** For a return after delivery that came back line by line (spec 18.7): the stock was put back (or written off) as it came, so none goes back now. */
+  readonly restockedAlready?: boolean | undefined;
   readonly courierName?: string | undefined;
   readonly trackingNumber?: string | undefined;
   /** Wipes the saved courier before the fields sent with it are written (ORD-26: leaving a field empty keeps it). */
@@ -161,7 +163,7 @@ export async function applyAction(
       id: ctx.newId(),
       orderId: order.id,
       kind: action === 'return_after' ? 'after_delivery' : 'undelivered',
-      restocked: transition.stock === 'release' || restock,
+      restocked: input.restockedAlready ?? (transition.stock === 'release' || restock),
       refundMinor: transition.refund === 'required' ? order.totalMinor : '0',
       reason,
     });

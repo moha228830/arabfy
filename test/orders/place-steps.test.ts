@@ -94,7 +94,7 @@ function transaction(over: Partial<OrdersTransaction> = {}): OrdersTransaction {
     reserve: nope('reserve'), release: nope('release'),
     priceAndHold: nope('priceAndHold'), releaseHold: nope('releaseHold'),
     nextNumber: nope('nextNumber'), insertOrder: nope('insertOrder'), lockOrder: nope('lockOrder'), order: nope('order'), moveOrder: nope('moveOrder'), recordReturn: nope('recordReturn'),
-    shipmentsOf: nope('shipmentsOf'), moveShipment: nope('moveShipment'), insertShipment: nope('insertShipment'), setRedraft: nope('setRedraft'), setShipmentLine: nope('setShipmentLine'), saveCarrier: nope('saveCarrier'), shipmentByWaybill: nope('shipmentByWaybill'),
+    shipmentsOf: nope('shipmentsOf'), moveShipment: nope('moveShipment'), insertShipment: nope('insertShipment'), setRedraft: nope('setRedraft'), returnsOf: nope('returnsOf'), insertReturn: nope('insertReturn'), decideReturn: nope('decideReturn'), receiveReturn: nope('receiveReturn'), setShipmentLine: nope('setShipmentLine'), saveCarrier: nope('saveCarrier'), shipmentByWaybill: nope('shipmentByWaybill'),
     orders: nope('orders'), history: nope('history'), collectionList: nope('collectionList'),
     blocked: nope('blocked'), block: nope('block'), unblock: nope('unblock'),
     eraseShopper: nope('eraseShopper'), track: nope('track'),

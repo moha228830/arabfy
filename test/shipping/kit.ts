@@ -77,3 +77,41 @@ export async function createShippingRig(): Promise<ShippingRig> {
   };
   return self;
 }
+
+export interface DeliveredOrder {
+  readonly orderId: string;
+  readonly total: bigint;
+  readonly lineIds: readonly string[];
+  readonly variantIds: readonly string[];
+}
+
+/**
+ * An order placed with these lines (price and quantity each), a discount written into it when asked (the way a coupon would have
+ * made it), confirmed, delivered and collected: completed, with its parcel delivered.
+ */
+export async function deliveredOrder(
+  t: ShippingRig,
+  spec: { readonly lines: readonly { readonly priceMinor: bigint; readonly quantity: number }[]; readonly discountMinor?: bigint; readonly method?: 'cod' | 'manual'; readonly stop?: 'delivered' },
+): Promise<DeliveredOrder> {
+  const made = [];
+  for (const line of spec.lines) made.push(await t.variant({ priceMinor: line.priceMinor, stock: 50 }));
+  const placed = await t.place({ lines: made.map((m, i) => ({ variantId: m.variantId, quantity: spec.lines[i]?.quantity ?? 1 })), method: spec.method ?? 'cod' });
+  if (spec.discountMinor !== undefined) {
+    const client = await t.rig.catalog.stores.td.admin.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL session_replication_role = 'replica'");
+      await client.query('UPDATE orders SET discount_minor = $2, total_minor = total_minor - $2 WHERE id = $1', [placed.orderId, spec.discountMinor.toString()]);
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+  }
+  await t.confirm(placed.orderId);
+  if (spec.method === 'manual') await t.orders.perform(t.staff, placed.orderId, { action: 'collect' });
+  await t.orders.perform(t.staff, placed.orderId, { action: 'ship' });
+  await t.orders.perform(t.staff, placed.orderId, { action: 'deliver' });
+  if (spec.stop !== 'delivered' && spec.method !== 'manual') await t.orders.perform(t.staff, placed.orderId, { action: 'collect' });
+  const detail = await t.orders.getOrder(t.staff, placed.orderId);
+  return { orderId: placed.orderId, total: BigInt(detail.totalMinor), lineIds: detail.lines.map((l) => l.id), variantIds: made.map((m) => m.variantId) };
+}

@@ -12,6 +12,7 @@ import { translate } from './errors.ts';
 import { ledgerMethods } from './ledger-sql.ts';
 import { orderMethods } from './orders-sql.ts';
 import { placeMethods } from './place-sql.ts';
+import { returnMethods } from './returns-sql.ts';
 import { shipmentMethods } from './shipments-sql.ts';
 import { shopperMethods } from './shopper-sql.ts';
 import { lateStockMethods } from './online-sql.ts';
@@ -35,6 +36,7 @@ export async function ordersTransactionOn(tx: Tx, storeId: string, context: Work
     ...orderMethods(tx, storeId, context.at),
     ...ledgerMethods(tx, storeId, context.at),
     ...shipmentMethods(tx, storeId, context.at),
+    ...returnMethods(tx, storeId, context.at),
     ...shopperMethods(tx, storeId, context.who, context.at),
     ...lateStockMethods(tx, storeId, context.at),
     async announce(event) {
