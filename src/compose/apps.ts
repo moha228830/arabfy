@@ -13,13 +13,15 @@ import { platformOrigin, type UrlConfig } from '../kernel/http/urls.ts';
 import { createAppHttp } from '../kernel/providers/app-http.ts';
 import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import { createSecretStore, type Keyring } from '../kernel/secrets/index.ts';
-import { PAYMENT_APPS, SHIPPING_APPS } from '../apps/catalogue.ts';
+import { PAYMENT_APPS, SHIPPING_APPS, TAX_INVOICE_APPS } from '../apps/catalogue.ts';
 import { createPaymentKind, createStoreProviders } from '../apps/payment-kind.ts';
 import { createShippingKind, createStoreCarriers } from '../apps/shipping-kind.ts';
+import { createStoreTaxInvoicers, createTaxInvoiceKind } from '../apps/tax-invoice-kind.ts';
 import { createAppsService, type AppVault, type AppsService } from '../modules/apps/index.ts';
 import { APPS_MESSAGES } from '../modules/apps/http/messages.ts';
 import { appsRoutes } from '../modules/apps/http/routes.ts';
 import { createPostgresApps } from '../modules/apps/infra/postgres-apps.ts';
+import type { TaxInvoicers } from '../modules/einvoice/index.ts';
 import type { CarrierDirectory, OrdersService } from '../modules/orders/index.ts';
 import type { InboundHandoff, PaymentsService, StoreProviders } from '../modules/payments/index.ts';
 
@@ -37,6 +39,10 @@ export interface AppsComposition {
   bindPayments(payments: PaymentsService): void;
   /** Call once the orders service exists: a carrier's notifications are applied through it. */
   bindOrders(orders: OrdersService): void;
+  /** The tax invoice apps stores installed, as the e-invoicing module wants them (spec 18.9). */
+  readonly invoicers: TaxInvoicers;
+  /** Call once the e-invoicing service exists: the app may not be removed while it has work open. */
+  bindEinvoice(einvoice: { hasOpenWork(storeId: string): Promise<boolean> }): void;
 }
 
 export interface AppsInput {
@@ -67,13 +73,19 @@ export function composeApps(input: AppsInput): AppsComposition {
     if (orders === undefined) throw new Error('the orders service is not bound to the apps yet');
     return orders;
   };
+  let einvoice: { hasOpenWork(storeId: string): Promise<boolean> } | undefined;
+  const einvoiceBound = (): { hasOpenWork(storeId: string): Promise<boolean> } => {
+    if (einvoice === undefined) throw new Error('the e-invoicing service is not bound to the apps yet');
+    return einvoice;
+  };
   const fetch = input.fetch ?? createGuardedFetch();
   const apps = createAppsService({
     repository: createPostgresApps(input.db),
-    manifests: [...PAYMENT_APPS, ...SHIPPING_APPS].map((a) => a.manifest),
+    manifests: [...PAYMENT_APPS, ...SHIPPING_APPS, ...TAX_INVOICE_APPS].map((a) => a.manifest),
     kinds: [
       createPaymentKind(PAYMENT_APPS, { applyEvent: (s, m, e) => bound().applyEvent(s, m, e), hasOpenWork: (s, m) => bound().hasOpenWork(s, m) }),
       createShippingKind(SHIPPING_APPS, { applyTracking: (s, a, e) => ordersBound().applyTracking(s, a, e), hasOpenCarrierWork: (s, a) => ordersBound().hasOpenCarrierWork(s, a) }),
+      createTaxInvoiceKind(TAX_INVOICE_APPS, { hasOpenWork: (s) => einvoiceBound().hasOpenWork(s) }),
     ],
     vault: input.keyring === undefined ? NO_VAULT : createSecretStore({ db: input.db, keyring: input.keyring }),
     httpFor: (manifest) => createAppHttp({ fetch, calls: input.providers }, manifest.id, manifest.hosts),
@@ -99,6 +111,10 @@ export function composeApps(input: AppsInput): AppsComposition {
     },
     bindOrders(service) {
       orders = service;
+    },
+    invoicers: createStoreTaxInvoicers(TAX_INVOICE_APPS, (storeId, appId, purpose) => apps.resolveApp(storeId, appId, purpose)),
+    bindEinvoice(service) {
+      einvoice = service;
     },
   };
 }

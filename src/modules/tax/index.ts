@@ -8,7 +8,7 @@ export type { CartForTax, QuoteTax } from './domain/quote-tax.ts';
 export { decimalText, qrPayload, readPayload, tlvBytes } from './domain/qr.ts';
 export type { QrFields } from './domain/qr.ts';
 export { encodeQr, qrSvg } from './domain/qr-matrix.ts';
-export { createTaxService, withQr } from './application/service.ts';
+export { createDocumentSource, createTaxService, withQr } from './application/service.ts';
 export type { TaxDeps, TaxService } from './application/service.ts';
 export type { TaxRepository, TaxTx } from './application/ports.ts';
 export type { CreditNoteView, InvoiceLineView, InvoiceView, OrderDocuments, TaxSettingsView } from './domain/types.ts';

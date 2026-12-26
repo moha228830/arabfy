@@ -3,7 +3,10 @@ import type { CreditNoteView, InvoiceView } from '../domain/types.ts';
 import type { TaxClass, TaxSettings } from '../domain/settings.ts';
 
 /** An invoice as stored: the QR is made from it on the way out, never stored. */
-export type StoredInvoice = Omit<InvoiceView, 'qr'>;
+export type StoredInvoice = Omit<InvoiceView, 'qr'> & {
+  /** The phase-2 QR of the invoice's signed document (spec 18.9), once it is signed; the phase-1 QR is made on the way out. */
+  readonly signedQr?: string | null;
+};
 
 export interface TaxTx {
   /** The store's currency (a store without a profile has none, which is a bug and not a refusal). */

@@ -58,7 +58,7 @@ function viewOf(ctx: AppsContext, storeId: string, manifest: AppManifest, record
     installable,
     notifyUrl: `${ctx.publicApi}/v1/apps/${storeId}/${manifest.id}/notify`,
     events: manifest.events,
-    fields: manifest.fields.map((f) => {
+    fields: manifest.fields.filter((f) => f.managed !== true).map((f) => {
       const hint = live ? record.secretHints[f.key] : undefined;
       return {
         key: f.key,
@@ -133,9 +133,9 @@ export function installApp(ctx: AppsContext, actor: Actor | undefined, appId: st
   });
 }
 
-export async function configureApp(ctx: AppsContext, actor: Actor | undefined, appId: string, given: Readonly<Record<string, string>>): Promise<AppView> {
+export async function configureApp(ctx: AppsContext, actor: Actor | undefined, appId: string, given: Readonly<Record<string, string>>, managed = false): Promise<AppView> {
   const manifest = knownManifest(ctx, appId);
-  const split = splitInput(manifest, given);
+  const split = splitInput(manifest, given, managed);
   // The keys are sealed first: a row that says "a key is set" must never be there without the key.
   const hints: Record<string, string> = {};
   const cleared: string[] = [];
@@ -269,10 +269,11 @@ export async function resolveApp(
   ctx: AppsContext,
   storeId: string,
   appId: string,
-  purpose: 'new' | 'settle',
+  purpose: 'new' | 'settle' | 'setup',
 ): Promise<{ readonly manifest: AppManifest; readonly runtime: AppRuntime } | undefined> {
   const manifest = ctx.manifest(appId);
   if (manifest === undefined) return undefined;
-  const record = await ctx.repository.inStore(storeId, async (tx) => (await tx.installs()).find((i) => i.appId === appId && (purpose === 'new' ? takesNewWork(i.state) : i.state === 'enabled' || i.state === 'paused')));
+  // `setup`: an app still being set up (its own onboarding makes the keys the other steps need) is resolved in any live state.
+  const record = await ctx.repository.inStore(storeId, async (tx) => (await tx.installs()).find((i) => i.appId === appId && (purpose === 'setup' ? i.state !== 'removed' : purpose === 'new' ? takesNewWork(i.state) : i.state === 'enabled' || i.state === 'paused')));
   return record === undefined ? undefined : { manifest, runtime: await runtimeOf(ctx, storeId, manifest, record) };
 }

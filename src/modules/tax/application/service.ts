@@ -49,8 +49,11 @@ function cursorOf(cursor: string | undefined): bigint | undefined {
 }
 
 /** The QR of a Saudi invoice, made from the invoice's own frozen fields; Egypt's has none. */
-export function withQr(invoice: StoredInvoice): InvoiceView {
+export function withQr(stored: StoredInvoice): InvoiceView {
+  const { signedQr, ...invoice } = stored;
   if (invoice.country !== 'SA') return { ...invoice, qr: null };
+  // Once the document is signed the QR is the signed one (tags 1 to 9, phase 2): the one ZATCA holds.
+  if (signedQr !== undefined && signedQr !== null) return { ...invoice, qr: { payload: signedQr, svg: qrSvg(signedQr) } };
   const payload = qrPayload({
     sellerName: invoice.seller.nameAr,
     taxNumber: invoice.taxNumber,
@@ -136,6 +139,27 @@ export function createTaxService(deps: TaxDeps): TaxService {
         const id = known(orderId, 'orders.not_found');
         const invoice = await tx.invoiceOfOrder(id);
         return { invoice: invoice === undefined ? null : withQr(invoice), creditNotes: await tx.creditNotesOfOrder(id) };
+      }),
+  };
+}
+
+/**
+ * For the e-invoicing worker (spec 18.9): an invoice, or a credit note with the invoice it corrects, exactly as they were issued. There is no
+ * actor: the worker acts for no one, and only for a store it already holds a document of.
+ */
+export function createDocumentSource(deps: { readonly repository: TaxRepository }): {
+  read(storeId: string, kind: 'invoice' | 'credit_note', id: string): Promise<{ readonly invoice: InvoiceView; readonly note: CreditNoteView | undefined } | undefined>;
+} {
+  return {
+    read: (storeId, kind, id) =>
+      deps.repository.inStore(storeId, async (tx) => {
+        if (kind === 'invoice') {
+          const invoice = await tx.invoice(id);
+          return invoice === undefined ? undefined : { invoice: { ...invoice, qr: null }, note: undefined };
+        }
+        const note = await tx.creditNote(id);
+        const invoice = note === undefined ? undefined : await tx.invoice(note.invoiceId);
+        return note === undefined || invoice === undefined ? undefined : { invoice: { ...invoice, qr: null }, note };
       }),
   };
 }

@@ -50,6 +50,7 @@ interface InvoiceRow {
   readonly tax_minor: string;
   readonly tax_added_minor: string;
   readonly total_minor: string;
+  readonly signed_qr?: string | null;
 }
 
 interface NoteRow {
@@ -117,6 +118,7 @@ function invoiceOf(r: InvoiceRow): StoredInvoice {
     taxMinor: r.tax_minor,
     taxAddedMinor: r.tax_added_minor,
     totalMinor: r.total_minor,
+    signedQr: r.signed_qr ?? null,
   };
 }
 
@@ -147,7 +149,8 @@ function noteOf(r: NoteRow): CreditNoteView {
 const INVOICE_COLUMNS = sql.raw(`i.id, i.number, i.order_id, i.order_number::text AS order_number, i.issued_at, i.currency, i.payment_method, i.country, i.tax_number,
   i.seller_name_ar, i.seller_name_en, i.seller_address_ar, i.seller_address_en, i.buyer_name, i.buyer_phone, i.buyer_address, i.rate, i.inclusive, i.lines,
   i.subtotal_minor::text AS subtotal_minor, i.discount_minor::text AS discount_minor, i.delivery_minor::text AS delivery_minor, i.delivery_tax_minor::text AS delivery_tax_minor,
-  i.cod_fee_minor::text AS cod_fee_minor, i.cod_fee_tax_minor::text AS cod_fee_tax_minor, i.tax_minor::text AS tax_minor, i.tax_added_minor::text AS tax_added_minor, i.total_minor::text AS total_minor`);
+  i.cod_fee_minor::text AS cod_fee_minor, i.cod_fee_tax_minor::text AS cod_fee_tax_minor, i.tax_minor::text AS tax_minor, i.tax_added_minor::text AS tax_added_minor, i.total_minor::text AS total_minor,
+  (SELECT s.qr FROM einvoice_submissions s WHERE s.store_id = i.store_id AND s.document_kind = 'invoice' AND s.document_id = i.id) AS signed_qr`);
 const NOTE_COLUMNS = sql.raw(`c.id, c.number, c.invoice_id, v.number AS invoice_number, c.order_id, c.kind, c.reason, c.issued_at, c.currency, c.lines,
   c.shipping_minor::text AS shipping_minor, c.total_minor::text AS total_minor, c.tax_minor::text AS tax_minor`);
 
