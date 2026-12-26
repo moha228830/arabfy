@@ -89,6 +89,8 @@ async function chooseDelivery(reads: DeliveryReads, request: QuoteRequest, cart:
     const location = isUuid(request.pickup.locationId) ? await reads.pickupLocation(request.pickup.locationId) : undefined;
     if (location === undefined || !location.active || location.archived) throw new AppError('invalid', 'checkout.pickup_unknown');
     const slot = request.slotId === undefined ? undefined : await checkedSlot(reads, request.slotId, 'pickup', location.id, now);
+    // The hours may have changed since the slot was made: the window is checked against the hours the place keeps NOW.
+    if (slot !== undefined && !opensFor(location.hours, slot.date, slot.starts, slot.ends)) throw new AppError('conflict', 'checkout.slot_outside_hours');
     if (slot === undefined && (await reads.openSlots('pickup', location.id, dayOf(now), 1)).length > 0) throw new AppError('invalid', 'checkout.slot_required');
     return {
       zone: { ...NONE, nameAr: location.nameAr, nameEn: location.nameEn },
