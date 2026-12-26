@@ -59,7 +59,7 @@ export const M22 = {
   'fields.unset': { ar: 'غير محدد', en: 'Not set' },
 
   // Variant details
-  'variantx.title': { ar: 'تفاصيل المتغيرات', en: 'Variant details' },
+  'variantx.title': { ar: 'التكلفة والباركود والوزن', en: 'Cost, barcode and weight' },
   'variantx.hint': { ar: 'التكلفة لك وحدك: لا تظهر للزائر في أي مكان.', en: 'The cost is for you alone: it never shows to a shopper anywhere.' },
   'variantx.col.cost': { ar: 'التكلفة ({currency})', en: 'Cost ({currency})' },
   'variantx.col.barcode': { ar: 'الباركود', en: 'Barcode' },
