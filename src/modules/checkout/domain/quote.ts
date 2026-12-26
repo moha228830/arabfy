@@ -8,6 +8,7 @@
 // coupon (this contract), then the order number (orders).
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { PaymentMethod } from '../../orders/index.ts';
+import type { QuoteTax } from '../../tax/index.ts';
 import type { AppliedDiscount } from './discounts.ts';
 
 // One definition of the methods, orders' (ORD-30): checkout reads the same type and the same rules.
@@ -101,7 +102,7 @@ export interface QuotedLine {
  * The totals, every step rounded to the currency's minor unit, half up (spec 10.1):
  * subtotal, then discount (never below zero), then delivery (the free threshold is
  * compared with the subtotal AFTER the discount), then the COD fee.
- * Invariant: totalMinor = subtotalMinor - discountMinor + deliveryMinor + codFeeMinor, all >= 0.
+ * Invariant: totalMinor = subtotalMinor - discountMinor + deliveryMinor + codFeeMinor + tax.taxAddedMinor (zero without tax), all >= 0.
  */
 export interface Quote {
   readonly currency: CurrencyCode;
@@ -123,6 +124,8 @@ export interface Quote {
   readonly couponId: string | null;
   /** Every discount that applied, with what each took off (spec 18.6). */
   readonly discounts: readonly AppliedDiscount[];
+  /** The tax the quote carries (spec 18.8); absent for a store that is not registered. `totalMinor` already holds what exclusive prices add. */
+  readonly tax?: QuoteTax;
 }
 
 /**

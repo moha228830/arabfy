@@ -3,6 +3,7 @@
 // checked, so a row that drifted from this shape stops the payment instead of making a wrong order.
 import { z } from 'zod';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { QuoteTax } from '../../tax/index.ts';
 import { isPaymentMethod } from '../domain/payment-methods.ts';
 import { isChannel } from '../domain/types.ts';
 import type { Quote, QuotedLine, RequestedLine } from './checkout.ts';
@@ -25,6 +26,17 @@ const LINE = z.strictObject({
   note: z.string().optional(),
   unitAr: z.string().optional(),
   unitEn: z.string().optional(),
+});
+
+const TAX = z.strictObject({
+  rate: z.string(),
+  inclusive: z.boolean(),
+  lines: z.array(z.strictObject({ discountShareMinor: MONEY, taxableMinor: MONEY, taxMinor: MONEY, exempt: z.boolean() })),
+  deliveryTaxMinor: MONEY,
+  codFeeTaxMinor: MONEY,
+  taxMinor: MONEY,
+  taxAddedMinor: MONEY,
+  seller: z.strictObject({ country: z.enum(['SA', 'EG']), taxNumber: z.string(), nameAr: z.string(), nameEn: z.string(), addressAr: z.string(), addressEn: z.string() }),
 });
 
 const SNAPSHOT = z.strictObject({
@@ -75,6 +87,8 @@ const SNAPSHOT = z.strictObject({
     discounts: z
       .array(z.strictObject({ couponId: z.string(), code: z.string().nullable(), title: z.string(), kind: z.enum(['percent', 'fixed', 'free_shipping', 'buy_x_get_y']), amountMinor: MONEY, freeShipping: z.boolean(), viaCode: z.boolean() }))
       .default([]),
+    // Added with tax (m24): a hold kept before it carries none, which is a quote without tax.
+    tax: TAX.optional(),
   }),
 });
 
@@ -123,6 +137,7 @@ export function snapshotOf(placement: Placement, quote: Quote): OrderSnapshot {
       ...(quote.delivery === undefined ? {} : { delivery: quote.delivery }),
       couponId: quote.couponId,
       discounts: quote.discounts.map((d) => ({ ...d, amountMinor: d.amountMinor.toString() })),
+      ...(quote.tax === undefined ? {} : { tax: taxToJson(quote.tax) }),
     },
   };
 }
@@ -183,5 +198,32 @@ export function quoteOf(snapshot: OrderSnapshot): Quote {
     ...(q.delivery === undefined ? {} : { delivery: q.delivery }),
     couponId: q.couponId,
     discounts: q.discounts.map((d) => ({ ...d, amountMinor: BigInt(d.amountMinor) })),
+    ...(q.tax === undefined ? {} : { tax: taxFromJson(q.tax) }),
+  };
+}
+
+function taxToJson(t: QuoteTax): NonNullable<OrderSnapshot['quote']['tax']> {
+  return {
+    rate: t.rate,
+    inclusive: t.inclusive,
+    lines: t.lines.map((l) => ({ discountShareMinor: l.discountShareMinor.toString(), taxableMinor: l.taxableMinor.toString(), taxMinor: l.taxMinor.toString(), exempt: l.exempt })),
+    deliveryTaxMinor: t.deliveryTaxMinor.toString(),
+    codFeeTaxMinor: t.codFeeTaxMinor.toString(),
+    taxMinor: t.taxMinor.toString(),
+    taxAddedMinor: t.taxAddedMinor.toString(),
+    seller: t.seller,
+  };
+}
+
+function taxFromJson(t: NonNullable<OrderSnapshot['quote']['tax']>): QuoteTax {
+  return {
+    rate: t.rate,
+    inclusive: t.inclusive,
+    lines: t.lines.map((l) => ({ discountShareMinor: BigInt(l.discountShareMinor), taxableMinor: BigInt(l.taxableMinor), taxMinor: BigInt(l.taxMinor), exempt: l.exempt })),
+    deliveryTaxMinor: BigInt(t.deliveryTaxMinor),
+    codFeeTaxMinor: BigInt(t.codFeeTaxMinor),
+    taxMinor: BigInt(t.taxMinor),
+    taxAddedMinor: BigInt(t.taxAddedMinor),
+    seller: t.seller,
   };
 }

@@ -88,6 +88,19 @@ function sameAddons(priced: Quote['lines'][number]['addons'], asked: readonly st
   return have.length === want.length && have.every((id, i) => id === want[i]);
 }
 
+/** The tax a quote carries adds up: a share and a tax for each line, the parts make the whole, and only exclusive prices add it to the total. */
+function taxSound(quote: Quote): boolean {
+  const tax = quote.tax;
+  if (tax === undefined) return true;
+  return (
+    tax.lines.length === quote.lines.length &&
+    tax.taxMinor === tax.lines.reduce((sum, l) => sum + l.taxMinor, 0n) + tax.deliveryTaxMinor + tax.codFeeTaxMinor &&
+    tax.taxAddedMinor === (tax.inclusive ? 0n : tax.taxMinor) &&
+    tax.lines.reduce((sum, l) => sum + l.discountShareMinor, 0n) === quote.discountMinor &&
+    tax.taxMinor <= quote.totalMinor
+  );
+}
+
 /** What checkout returned must be what orders asked for: the same variants and quantities, and sums that add up. */
 export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], currency: string): void {
   const sums = quote.lines.reduce((sum, l) => sum + l.lineTotalMinor, 0n);
@@ -100,7 +113,7 @@ export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], curr
         sameAddons(l.addons, wanted[i].addonOptionIds) &&
         l.lineTotalMinor === l.unitPriceMinor * BigInt(l.quantity),
     );
-  const total = quote.subtotalMinor - quote.discountMinor + quote.deliveryMinor + quote.codFeeMinor;
+  const total = quote.subtotalMinor - quote.discountMinor + quote.deliveryMinor + quote.codFeeMinor + (quote.tax?.taxAddedMinor ?? 0n);
   const zoneKept = (quote.zoneNameAr !== '' || quote.zoneNameEn !== '') && quote.zoneNameAr.length <= 100 && quote.zoneNameEn.length <= 100 && quote.zoneFeeMinor >= 0n;
   const sound =
     sameLines &&
@@ -109,7 +122,8 @@ export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], curr
     total === quote.totalMinor &&
     [quote.subtotalMinor, quote.discountMinor, quote.deliveryMinor, quote.codFeeMinor, quote.totalMinor].every((m) => m >= 0n) &&
     (isUuid(quote.zoneId) || (quote.delivery?.mode === 'pickup' && quote.zoneId === '')) &&
-    zoneKept;
+    zoneKept &&
+    taxSound(quote);
   if (!sound) throw new AppError('internal', 'orders.quote_invalid');
 }
 

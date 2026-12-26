@@ -34,6 +34,29 @@ export interface AddressInput {
   readonly notes?: string | undefined;
 }
 
+/** The tax an order of a registered store froze (spec 18.8); every amount is minor units as text. Absent from an order of a store that was not registered. */
+export interface OrderTaxView {
+  readonly rate: string;
+  /** Prices already held the tax. */
+  readonly inclusive: boolean;
+  readonly taxMinor: string;
+  /** What the tax added to the total: all of it for exclusive prices, none for inclusive. */
+  readonly addedMinor: string;
+  readonly linesMinor: string;
+  readonly deliveryMinor: string;
+  readonly codFeeMinor: string;
+  readonly country: string;
+  readonly taxNumber: string;
+  readonly seller: { readonly nameAr: string; readonly nameEn: string; readonly addressAr: string; readonly addressEn: string };
+}
+
+export interface OrderLineTaxView {
+  readonly discountShareMinor: string;
+  readonly taxableMinor: string;
+  readonly taxMinor: string;
+  readonly exempt: boolean;
+}
+
 export interface OrderLineView {
   readonly id: string;
   readonly variantId: string;
@@ -52,6 +75,8 @@ export interface OrderLineView {
   /** The unit of a line sold by weight; absent for a piece. */
   readonly unitAr?: string;
   readonly unitEn?: string;
+  /** What the line carries in tax; absent from an order of a store that was not registered. */
+  readonly tax?: OrderLineTaxView;
 }
 
 /** An add-on as the order kept it: the names and the price difference then, whatever the catalog says now. */
@@ -87,6 +112,8 @@ export interface OrderView {
   readonly deliveryMinor: string;
   readonly codFeeMinor: string;
   readonly totalMinor: string;
+  /** The frozen tax (spec 18.8); absent for a store that was not registered. */
+  readonly tax?: OrderTaxView;
   readonly zoneId: string | null;
   /** The zone and the method as they were named and priced the day the order was placed (ORD-27). */
   readonly zoneName: { readonly ar: string; readonly en: string };

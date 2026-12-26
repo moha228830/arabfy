@@ -62,6 +62,8 @@ export type {
   OrderSheet,
   OrderSummary,
   OrderView,
+  OrderTaxView,
+  OrderLineTaxView,
   PlacedOrder,
   TrackingView,
   WhatsappLink,

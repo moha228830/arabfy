@@ -160,26 +160,33 @@ export function placeMethods(tx: Tx, storeId: string, who: Who, at: Date): Place
     async insertOrder(order) {
       const q = order.quote;
       const d = q.delivery;
+      const tax = q.tax;
+      const linesTax = (tax?.lines ?? []).reduce((sum, l) => sum + l.taxMinor, 0n);
       await sql`
         INSERT INTO orders (store_id, id, number, channel, status, fulfilment_status, payment_status, payment_method, delivery_attempts, currency,
                             subtotal_minor, discount_minor, delivery_minor, cod_fee_minor, total_minor, zone_id, zone_name_ar, zone_name_en, zone_fee_minor,
                             payment_method_name_ar, payment_method_name_en, coupon_id, phone, contact_name, contact_email, language, placed_ip, tracking_token, confirm_deadline, version, created_at, updated_at,
                             delivery_method_id, delivery_method_name_ar, delivery_method_name_en, delivery_rate_kind, fulfilment_mode, pickup_location_id, pickup_name_ar, pickup_name_en, pickup_address,
-                            slot_id, slot_date, slot_starts, slot_ends)
+                            slot_id, slot_date, slot_starts, slot_ends,
+                            tax_registered, tax_rate, tax_inclusive, tax_lines_minor, tax_delivery_minor, tax_cod_fee_minor, tax_minor, tax_added_minor, tax_country, tax_number,
+                            seller_name_ar, seller_name_en, seller_address_ar, seller_address_en)
         VALUES (${storeId}, ${order.id}, ${order.number}, ${order.channel}, 'pending_confirmation', 'unfulfilled', 'pending', ${order.paymentMethod}, 0, ${q.currency},
                 ${q.subtotalMinor.toString()}, ${q.discountMinor.toString()}, ${q.deliveryMinor.toString()}, ${q.codFeeMinor.toString()}, ${q.totalMinor.toString()},
                 ${q.zoneId === '' ? null : q.zoneId}::uuid, ${q.zoneNameAr}, ${q.zoneNameEn}, ${q.zoneFeeMinor.toString()}, ${order.paymentMethodName.ar}, ${order.paymentMethodName.en}, ${q.couponId}, ${order.phone}, ${order.name}, ${order.email}, ${order.language}, ${order.ip}, ${order.trackingToken},
                 ${order.confirmDeadline}::timestamptz, 1, ${at}::timestamptz, ${at}::timestamptz,
                 ${d?.methodId ?? null}::uuid, ${d?.methodNameAr ?? ''}, ${d?.methodNameEn ?? ''}, ${d?.rateKind ?? 'fixed'}, ${d?.mode ?? 'delivery'}, ${d?.pickup?.locationId ?? null}::uuid,
                 ${d?.pickup?.nameAr ?? ''}, ${d?.pickup?.nameEn ?? ''}, ${d?.pickup?.address ?? ''},
-                ${d?.slot?.id ?? null}::uuid, ${d?.slot?.date ?? null}::date, ${d?.slot?.starts ?? null}::time, ${d?.slot?.ends ?? null}::time)`.execute(tx);
+                ${d?.slot?.id ?? null}::uuid, ${d?.slot?.date ?? null}::date, ${d?.slot?.starts ?? null}::time, ${d?.slot?.ends ?? null}::time,
+                ${tax !== undefined}, ${tax?.rate ?? '0'}, ${tax?.inclusive ?? true}, ${linesTax.toString()}, ${(tax?.deliveryTaxMinor ?? 0n).toString()}, ${(tax?.codFeeTaxMinor ?? 0n).toString()}, ${(tax?.taxMinor ?? 0n).toString()}, ${(tax?.taxAddedMinor ?? 0n).toString()}, ${tax?.seller.country ?? ''}, ${tax?.seller.taxNumber ?? ''},
+                ${tax?.seller.nameAr ?? ''}, ${tax?.seller.nameEn ?? ''}, ${tax?.seller.addressAr ?? ''}, ${tax?.seller.addressEn ?? ''})`.execute(tx);
       for (const [index, line] of q.lines.entries()) {
         await sql`
           INSERT INTO order_lines (store_id, id, order_id, position, variant_id, product_id, quantity, unit_price_minor, line_total_minor,
-                                   title_ar, title_en, variant_title_ar, variant_title_en, sku, addons, addons_minor, note, unit_ar, unit_en)
+                                   title_ar, title_en, variant_title_ar, variant_title_en, sku, addons, addons_minor, note, unit_ar, unit_en, discount_share_minor, taxable_minor, tax_minor, tax_exempt)
           VALUES (${storeId}, ${order.lineIds[index] ?? ''}, ${order.id}, ${index}, ${line.variantId}, ${line.productId}, ${line.quantity},
                   ${line.unitPriceMinor.toString()}, ${line.lineTotalMinor.toString()}, ${line.titleAr}, ${line.titleEn}, ${line.variantTitleAr},
-                  ${line.variantTitleEn}, ${line.sku}, ${JSON.stringify(copyOf(line))}::jsonb, ${addonsMinor(line).toString()}::bigint, ${line.note ?? ''}, ${line.unitAr ?? ''}, ${line.unitEn ?? ''})`.execute(tx);
+                  ${line.variantTitleEn}, ${line.sku}, ${JSON.stringify(copyOf(line))}::jsonb, ${addonsMinor(line).toString()}::bigint, ${line.note ?? ''}, ${line.unitAr ?? ''}, ${line.unitEn ?? ''},
+                  ${(tax?.lines[index]?.discountShareMinor ?? 0n).toString()}, ${(tax?.lines[index]?.taxableMinor ?? 0n).toString()}, ${(tax?.lines[index]?.taxMinor ?? 0n).toString()}, ${tax?.lines[index]?.exempt ?? false})`.execute(tx);
       }
       await sql`
         INSERT INTO order_addresses (store_id, order_id, city, line1, line2, notes)

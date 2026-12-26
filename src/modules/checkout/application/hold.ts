@@ -89,6 +89,7 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
       const currency = await data.currency();
       if (currency === undefined || !isCurrencyCode(currency)) throw new AppError('internal', 'checkout.store_currency_missing');
       const setup = await data.paymentSetup();
+      const tax = await data.taxFacts([...new Set(lines.map((l) => l.productId))]);
       const now = clock.now();
       const subtotalMinor = lines.reduce((sum, l) => sum + l.unitPriceMinor * BigInt(l.quantity), 0n);
       const delivery = await chooseDelivery(data, request, { weightGrams, subtotalMinor }, now);
@@ -111,6 +112,7 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
         collections: choice.collections,
         paymentMethod: request.paymentMethod,
         cod: codTermsOf(setup),
+        tax,
       });
       requireOffered(setup, quote, request);
       if (delivery.slot !== undefined && !(await data.bookSlot({ orderId, slotId: delivery.slot.id, at: now }))) throw new AppError('conflict', 'checkout.slot_full');
