@@ -3,6 +3,7 @@
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { ShipmentStore } from '../application/shipment-ports.ts';
+import { COD_METHOD } from '../domain/payment-methods.ts';
 import { SHIPMENT_STATUSES, SHIPPED, shareOfTotal } from '../domain/shipments.ts';
 import { pick } from './rows.ts';
 import type { ShipmentView } from '../domain/types.ts';
@@ -45,7 +46,7 @@ export async function readShipments(tx: Tx, storeId: string, orderId: string, lo
   const earliest = open.map((s) => Math.min(...lines.rows.filter((l) => l.shipment_id === s.id).map((l) => l.position)));
   const first = earliest.indexOf(Math.min(...earliest));
   const due =
-    order?.payment_method === 'cod' && open.length > 0
+    order?.payment_method === COD_METHOD && open.length > 0
       ? shareOfTotal(BigInt(order.total_minor), gross.reduce((a, b) => a + b, 0n), gross, first)
       : open.map(() => 0n);
   return shipments.rows.map((s) => {
