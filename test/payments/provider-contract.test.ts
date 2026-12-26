@@ -9,7 +9,7 @@ import { isPaymentMethod } from '../../src/modules/orders/index.ts';
 import type { IncomingNotification, PaymentProvider, PaymentRequest } from '../../src/modules/payments/index.ts';
 import { cashOnDeliveryProvider, manualTransferProvider } from '../../src/modules/payments/infra/builtin-providers.ts';
 import { createFakeCardProvider } from '../../src/modules/payments/infra/fake-card-provider.ts';
-import { moyasar, moyasarRuntime, moyasarStub, paymob, paymobRuntime, paymobStub } from './stubs/gateway-kit.ts';
+import { moyasar, moyasarRuntime, moyasarStub, myfatoorah, myfatoorahRuntime, myfatoorahStub, paymob, paymobRuntime, paymobStub } from './stubs/gateway-kit.ts';
 
 interface Started {
   readonly providerRef: string;
@@ -100,12 +100,29 @@ function paymobHarness(): Harness {
   };
 }
 
+function myfatoorahHarness(): Harness {
+  const stub = myfatoorahStub();
+  const provider = myfatoorah.create(myfatoorahRuntime(stub));
+  const paid = (what: Happening, settle: 'pay' | 'decline') => (settle === 'pay' ? stub.pay(what.started.providerRef) : stub.decline(what.started.providerRef));
+  return {
+    provider,
+    currency: 'KWD',
+    // An invoice nobody paid yet is open for MyFatoorah; one that never existed is unknown to it.
+    freshStatus: 'pending',
+    captured: (what) => stub.paymentWebhook(what.started.providerRef, paid(what, 'pay')),
+    failed: (what) => stub.paymentWebhook(what.started.providerRef, paid(what, 'decline')),
+    unrecognised: () => stub.otherWebhook(),
+    forged: (what) => stub.paymentWebhook(what.started.providerRef, paid(what, 'pay'), { signature: 'Zm9yZ2VkLXNpZ25hdHVyZQ==' }),
+  };
+}
+
 const CASES: readonly Case[] = [
   { name: 'cash on delivery', make: () => cashOnDeliveryProvider, online: false },
   { name: 'manual transfer', make: () => manualTransferProvider, online: false },
   { name: 'the fake card provider', make: fakeHarness, online: true },
   { name: 'Moyasar (against its documented API)', make: moyasarHarness, online: true },
   { name: 'Paymob (against its documented API)', make: paymobHarness, online: true },
+  { name: 'MyFatoorah (against its documented API)', make: myfatoorahHarness, online: true },
 ];
 
 const REQUEST: PaymentRequest = {

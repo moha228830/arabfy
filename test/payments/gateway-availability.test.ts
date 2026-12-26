@@ -3,7 +3,7 @@
 // hidden from shoppers, cannot be switched on by the merchant, and cannot be paid. One store's gateway is no one else's.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { refusal, closeRig, createAppsRig, makeVariant, MOYASAR_FIELDS, startInput, type AppsRig } from '../apps/kit.ts';
+import { refusal, closeRig, createAppsRig, makeVariant, MOYASAR_FIELDS, MYFATOORAH_FIELDS, startInput, type AppsRig } from '../apps/kit.ts';
 import { startPages, type Pages } from '../checkout-pages/kit.ts';
 
 describe('PAY-14: what a shopper and a merchant see of the card method', () => {
@@ -78,5 +78,45 @@ describe('PAY-14: what a payment can do', () => {
     // Nothing was taken from the stock by the refused tries: only the one that went through holds it.
     const held = await rig.admin.query("SELECT count(*)::int AS n FROM payment_holds WHERE store_id = $1 AND status = 'awaiting'", [rig.shop.storeId]);
     expect(held.rows[0]?.n).toBe(1);
+  });
+});
+
+describe('PAY-17: MyFatoorah is offered by the country of the store', () => {
+  let rig: AppsRig;
+  beforeAll(async () => {
+    rig = await createAppsRig({ production: true });
+  });
+  afterAll(async () => {
+    await closeRig(rig);
+  });
+
+  const setCurrency = (currency: string): Promise<unknown> => rig.admin.query('UPDATE store_profile SET currency = $2 WHERE store_id = $1', [rig.shop.storeId, currency]);
+  const listed = async (): Promise<string[]> => (await rig.composition.apps.list(rig.merchant)).apps.map((a) => a.id);
+
+  it('lists it for a store of a country it serves, and neither lists it nor lets it be installed for a store of another country', async () => {
+    for (const currency of ['KWD', 'SAR', 'AED', 'QAR', 'BHD', 'OMR', 'EGP']) {
+      await setCurrency(currency);
+      expect(await listed(), currency).toContain('myfatoorah');
+    }
+    await setCurrency('USD');
+    expect(await listed()).not.toContain('myfatoorah');
+    expect(await refusal(rig.composition.apps.install(rig.merchant, 'myfatoorah'))).toBe('apps.country_not_served');
+    await setCurrency('SAR');
+  });
+
+  it('does not let the card be paid through it until it is installed, set up and enabled', async () => {
+    await setCurrency('KWD');
+    await rig.admin.query('UPDATE stores SET currency = $2 WHERE id = $1', [rig.shop.storeId, 'KWD']);
+    const variantId = await makeVariant(rig, { stock: 5 });
+    const start = (): Promise<unknown> => rig.payments.startPayment(startInput(rig, { variantId, phone: '55123456' }));
+    expect(await refusal(start())).toBe('payments.method_unavailable');
+    await rig.composition.apps.install(rig.merchant, 'myfatoorah');
+    expect(await refusal(start())).toBe('payments.method_unavailable');
+    await rig.composition.apps.configure(rig.merchant, 'myfatoorah', MYFATOORAH_FIELDS);
+    expect(await refusal(start())).toBe('payments.method_unavailable');
+    await rig.composition.apps.enable(rig.merchant, 'myfatoorah');
+    expect(await refusal(start())).toBe('no refusal');
+    await rig.composition.apps.pause(rig.merchant, 'myfatoorah');
+    expect(await refusal(start())).toBe('payments.method_unavailable');
   });
 });
