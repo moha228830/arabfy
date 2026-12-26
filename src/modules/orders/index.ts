@@ -19,7 +19,7 @@ export type { ActionInput, ActionRequest } from './application/actions.ts';
 export { MERCHANT_ACTIONS } from './application/actions.ts';
 export type { CarrierDirectory } from './application/context.ts';
 export { FACT_STEPS, TRACKING_FACTS } from './domain/carrier.ts';
-export type { CancelResult, Carrier, CarrierParcel, CarrierWaybill, TrackingEvent, TrackingFact, TrackingNotification } from './domain/carrier.ts';
+export type { CancelResult, Carrier, CarrierLabel, CarrierParcel, CarrierWaybill, TrackingEvent, TrackingFact, TrackingNotification } from './domain/carrier.ts';
 export type { ReceiveInput, ReturnRequest } from './application/returns.ts';
 export { DISPOSITIONS, RETURN_STATUSES, returnLineAmount } from './domain/returns.ts';
 export type { Disposition, ReturnLineView, ReturnStatus, ReturnView } from './domain/returns.ts';

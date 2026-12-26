@@ -23,7 +23,7 @@ export interface CarrierWaybill {
   readonly waybill: string;
   readonly trackingNumber: string;
   readonly courierName: string;
-  /** Where the label is: the address of the PDF the carrier holds, or of its page. */
+  /** Where the label is: the address of the PDF the carrier holds, or of its page. Empty when the carrier hands the label over as a file (`Carrier.label`). */
   readonly labelUrl: string;
 }
 
@@ -52,6 +52,19 @@ export interface Carrier {
   status(storeId: string, waybill: string): Promise<readonly TrackingFact[]>;
   /** Reads a notification: checks its signature and says what happened. Undefined for one it does not understand; a bad signature throws. */
   parseTracking(notification: TrackingNotification): Promise<TrackingEvent | undefined>;
+  /**
+   * For a carrier that makes the waybill's tracking number or label after it answered (an asynchronous one answers a PENDING waybill
+   * first: the waybill with no tracking number): asks again for them. Undefined when the carrier does not know the waybill.
+   */
+  waybillOf?(storeId: string, waybill: string): Promise<CarrierWaybill | undefined>;
+  /** For a carrier whose label is a file it hands over, not an address it holds: the label's bytes. Undefined when there is none. */
+  label?(storeId: string, waybill: string): Promise<CarrierLabel | undefined>;
+}
+
+/** A label a carrier hands over as a file. */
+export interface CarrierLabel {
+  readonly contentType: 'application/pdf';
+  readonly bytes: Uint8Array;
 }
 
 /** What each fact asks of a parcel, in order: the moves of the parcel's table that make it true. */
