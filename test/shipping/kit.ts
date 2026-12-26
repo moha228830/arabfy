@@ -38,6 +38,8 @@ export async function createShippingRig(): Promise<ShippingRig> {
   const shop = await rig.newShop();
   const zoneId = await seedZone(rig, shop, { feeMinor: 500n, nameEn: 'Riyadh' });
   const td = rig.catalog.stores.td;
+  // Manual payment is offered once the store wrote its instructions.
+  await td.admin.query("INSERT INTO order_settings (store_id, manual_payment_instructions) VALUES ($1, 'Transfer to the account') ON CONFLICT (store_id) DO UPDATE SET manual_payment_instructions = EXCLUDED.manual_payment_instructions", [shop.storeId]);
   const orders = createOrdersService({ repository: createPostgresOrders(td.db, createCheckoutHold({ data: postgresHoldData, clock: rig.clock }), rig.clock), clock: rig.clock });
   const staff: Actor = { kind: 'staff', id: randomUUID(), storeId: shop.storeId, scopes: new Set(OWNER_SCOPES) };
   const self: ShippingRig = {
