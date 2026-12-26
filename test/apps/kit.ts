@@ -21,7 +21,7 @@ export const MOYASAR_KEY = 'sk_test_AbCdEfGh12345678';
 export const MOYASAR_TOKEN = 'whsec-test-token-0001';
 export const PAYMOB_SECRET = 'egy_sk_test_0123456789abcdef';
 export const PAYMOB_HMAC = 'ABCDEF0123456789ABCDEF0123456789';
-export const MYFATOORAH_TOKEN = 'SK_KWT_rigtoken0123456789abcdefghijklmnopqrstuvwxyz';
+export const MYFATOORAH_TOKEN = 'mf-test-token-for-the-stub-only'; // gitleaks:allow (not a real key)
 export const MYFATOORAH_SECRET = 'mf-rig-webhook-secret-0123456789';
 
 export interface AppsRig extends PaymentsRig {

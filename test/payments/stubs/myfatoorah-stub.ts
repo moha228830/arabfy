@@ -91,7 +91,7 @@ function fits(amount: unknown, currency: string): amount is number {
 
 const decimal = (amount: number, currency: string): string => amount.toFixed(DIGITS[currency] ?? 2);
 
-export function myfatoorahStub(token = 'SK_KWT_test0123456789abcdefghijklmnopqrstuvwxyzABCDEF', webhookSecret = 'mf-webhook-secret-0123456789', baseCurrency = 'KWD', now: () => Date = () => new Date('2030-01-01T00:00:00.000Z')): MyFatoorahStub {
+export function myfatoorahStub(token = 'mf-test-token-for-the-stub-only', webhookSecret = 'mf-webhook-secret-0123456789', baseCurrency = 'KWD', now: () => Date = () => new Date('2030-01-01T00:00:00.000Z')): MyFatoorahStub {
   const invoices = new Map<string, StubInvoice>();
   let refunds = 0;
   let balanceEmpty = false;
