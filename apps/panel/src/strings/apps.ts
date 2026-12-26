@@ -40,7 +40,7 @@ export const APPS = {
   'apps.removeNote': { ar: 'أوقف التطبيق مؤقتًا أولًا ثم احذفه. لا يُحذف ما دام له دفع معلّق أو استرداد لم يصل المزوّد.', en: 'Pause the app first, then remove it. It cannot be removed while it has a pending payment or a refund the provider has not received.' },
   'apps.removeAsk': { ar: 'حذف التطبيق يمسح مفاتيحه من متجرك. هل تريد المتابعة؟', en: 'Removing the app deletes its keys from your store. Do you want to continue?' },
   'apps.removed': { ar: 'حُذف التطبيق', en: 'App removed' },
-  'apps.notify.hint.shipping': { ar: 'إن طلبت شركة الشحن عنوانًا للإشعارات (OTO) فالصقه في لوحتها. بوسطة تستلمه مع كل بوليصة، وأرامكس لا ترسل إشعارات فنسألها نحن كل بضع دقائق.', en: 'If the carrier asks for a notification address (OTO), paste it into its dashboard. Bosta gets it with every waybill, and Aramex sends none, so we ask it every few minutes.' },
+  'apps.notify.hint.shipping': { ar: 'إن طلبت شركة الشحن عنوانًا للإشعارات (مثل أوتو) فالصقه في لوحتها. بوسطة تستلمه مع كل بوليصة، وأرامكس لا ترسل إشعارات فنسألها نحن كل بضع دقائق.', en: 'If the carrier asks for a notification address (OTO), paste it into its dashboard. Bosta gets it with every waybill, and Aramex sends none, so we ask it every few minutes.' },
   'apps.pausedNote.shipping': { ar: 'لا تُنشئ بوالص جديدة، وتبقى الشحنات الجارية تُتابَع.', en: 'It makes no new waybills; parcels already with it are still followed.' },
   'apps.notify.title': { ar: 'عنوان الإشعارات', en: 'Notification address' },
   'apps.notify.hint': { ar: 'الصقه في لوحة المزوّد ليخبرنا بالمدفوعات.', en: 'Paste it into the provider’s dashboard so it can tell us about payments.' },
