@@ -1,13 +1,16 @@
-// A QR Code (model 2) encoder for one thing: a short byte-mode text at error correction level M, versions 1 to 15, so the printed
+// A QR Code (model 2) encoder for one thing: a short byte-mode text at error correction level M, versions 1 to 15 (31 when a caller asks for more room), so the printed
 // invoice carries its code without any outside service (spec 18.8). Follows ISO/IEC 18004: the codewords are split into blocks,
 // each gets Reed-Solomon check bytes over GF(256), the blocks are interleaved and placed in the zigzag, and the best of eight
 // masks (the lowest penalty) is applied with its format information.
 import { AppError } from '../../../kernel/errors.ts';
 
+/** What the invoice's own five-tag code may take (a short text); the phase-2 code of a signed document asks for more (spec 18.9). */
 const MAX_VERSION = 15;
+/** The largest version the tables below reach. */
+export const LARGEST_VERSION = 31;
 // Level M, by version (index 0 is unused): check codewords per block, and the number of blocks.
-const ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24] as const;
-const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10] as const;
+const ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28] as const;
+const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31] as const;
 const FORMAT_LEVEL_M = 0;
 
 export interface QrMatrix {
@@ -291,11 +294,12 @@ function penalty(g: Grid): number {
 const modeOverhead = (version: number): number => 4 + (version < 10 ? 8 : 16);
 
 /** The code for this text, or the refusal when it is too long for version 15 at level M. */
-export function encodeQr(text: string): QrMatrix {
+export function encodeQr(text: string, maxVersion = MAX_VERSION): QrMatrix {
+  const largest = Math.min(maxVersion, LARGEST_VERSION);
   const bytes = Buffer.from(text, 'utf8');
   let version = 1;
-  while (version <= MAX_VERSION && dataCodewords(version) * 8 < modeOverhead(version) + bytes.length * 8) version += 1;
-  if (version > MAX_VERSION) throw new AppError('invalid', 'tax.qr_too_long');
+  while (version <= largest && dataCodewords(version) * 8 < modeOverhead(version) + bytes.length * 8) version += 1;
+  if (version > largest) throw new AppError('invalid', 'tax.qr_too_long');
   const words = codewordsOf(bytes, version);
   const order = dataOrder(version);
   let best: { readonly grid: Grid; readonly mask: number } | undefined;
@@ -320,8 +324,8 @@ export function encodeQr(text: string): QrMatrix {
 }
 
 /** The code as one inline SVG (dark modules as one path), with the quiet zone of four modules. */
-export function qrSvg(text: string, pixels = 160): string {
-  const m = encodeQr(text);
+export function qrSvg(text: string, pixels = 160, maxVersion = MAX_VERSION): string {
+  const m = encodeQr(text, maxVersion);
   const quiet = 4;
   const side = m.size + quiet * 2;
   let path = '';

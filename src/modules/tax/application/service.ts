@@ -4,7 +4,7 @@ import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { qrPayload, decimalText } from '../domain/qr.ts';
-import { qrSvg } from '../domain/qr-matrix.ts';
+import { LARGEST_VERSION, qrSvg } from '../domain/qr-matrix.ts';
 import { checkSettings, countryOf, defaultSettings, type TaxClass, type TaxSettings } from '../domain/settings.ts';
 import type { CreditNoteView, InvoiceView, OrderDocuments, Page, TaxSettingsView } from '../domain/types.ts';
 import type { StoredInvoice, TaxRepository, TaxTx } from './ports.ts';
@@ -53,7 +53,7 @@ export function withQr(stored: StoredInvoice): InvoiceView {
   const { signedQr, ...invoice } = stored;
   if (invoice.country !== 'SA') return { ...invoice, qr: null };
   // Once the document is signed the QR is the signed one (tags 1 to 9, phase 2): the one ZATCA holds.
-  if (signedQr !== undefined && signedQr !== null) return { ...invoice, qr: { payload: signedQr, svg: qrSvg(signedQr) } };
+  if (signedQr !== undefined && signedQr !== null) return { ...invoice, qr: { payload: signedQr, svg: qrSvg(signedQr, 160, LARGEST_VERSION) } };
   const payload = qrPayload({
     sellerName: invoice.seller.nameAr,
     taxNumber: invoice.taxNumber,
