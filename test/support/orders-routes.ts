@@ -35,6 +35,8 @@ const ORDER: OrderDetail = {
   address: { city: '', line1: '', line2: '', notes: '' },
   courier: { name: '', trackingNumber: '' },
   lines: [],
+  shipments: [],
+  shipmentActions: {},
   confirmDeadline: WHEN,
   confirmedAt: null,
   completedAt: null,

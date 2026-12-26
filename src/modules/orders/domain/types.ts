@@ -2,6 +2,7 @@
 // unit, written as a string in anything that crosses the wire (it can outgrow a
 // JSON number) and kept as a bigint inside a use case.
 import type { FulfilmentStatus, OrderAction, OrderStatus, PaymentMethod, PaymentStatus } from './machines.ts';
+import type { ShipmentAction, ShipmentStatus } from './shipments.ts';
 
 export type { PaymentMethod };
 export type Language = 'ar' | 'en';
@@ -99,6 +100,8 @@ export interface OrderView {
   readonly address: { readonly city: string; readonly line1: string; readonly line2: string; readonly notes: string };
   readonly courier: { readonly name: string; readonly trackingNumber: string };
   readonly lines: readonly OrderLineView[];
+  /** The parcels of the order (spec 18.7); the delivery status above is derived from them. */
+  readonly shipments: readonly ShipmentView[];
   readonly confirmDeadline: Date;
   readonly confirmedAt: Date | null;
   readonly completedAt: Date | null;
@@ -111,6 +114,27 @@ export interface OrderView {
   readonly updatedAt: Date;
   /** How many orders this number has had returned: shown as a warning (spec 10.2). */
   readonly phoneReturns: number;
+}
+
+export interface ShipmentLineView {
+  readonly orderLineId: string;
+  readonly quantity: number;
+}
+
+export interface ShipmentView {
+  readonly id: string;
+  readonly number: number;
+  readonly status: ShipmentStatus;
+  readonly attempts: number;
+  /** The cash of this parcel is collected (cash on delivery only). */
+  readonly cashCollected: boolean;
+  /** What the courier collects for this parcel on delivery: the order's total shared by the value of its lines; '0' when it is not cash on delivery or the parcel is out of the order. */
+  readonly dueMinor: string;
+  readonly courier: { readonly name: string; readonly trackingNumber: string };
+  readonly carrierApp: string;
+  readonly waybill: string;
+  readonly labelUrl: string;
+  readonly lines: readonly ShipmentLineView[];
 }
 
 export interface DeliveryView {
@@ -126,6 +150,8 @@ export interface DeliveryView {
 /** An order with what the panel needs to decide: which actions it may take now, and whether it is late. */
 export interface OrderDetail extends OrderView {
   readonly allowedActions: readonly OrderAction[];
+  /** What each shipment may do now, by its id. */
+  readonly shipmentActions: Readonly<Record<string, readonly ShipmentAction[]>>;
   /** Completed a week ago or more: corrections are closed (ORD-24). */
   readonly correctionsClosed: boolean;
   /** Confirmed and untouched for seven days (spec 10.3): shown as late, never ended by itself. */

@@ -20,6 +20,7 @@ import { asActor, knownOrderId, type OrdersContext } from './context.ts';
 import type { Actor } from '../../../kernel/actor.ts';
 import { captureAlreadyTaken, planMoney, writeMoney } from './ledger.ts';
 import type { MoveTransaction } from './ports.ts';
+import { mirrorOrderAction, shipmentActionsOf } from './shipment-mirror.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -59,6 +60,7 @@ export function detailOf(order: OrderView, at: Date): OrderDetail {
   return {
     ...order,
     allowedActions: actionsFrom(state).map((a) => a.action).filter((a) => MERCHANT_ACTIONS.includes(a)),
+    shipmentActions: Object.fromEntries(order.shipments.map((s) => [s.id, shipmentActionsOf(order, s, state.late)])),
     correctionsClosed: state.late,
     overdue: order.status === 'confirmed' && at.getTime() - order.updatedAt.getTime() >= CORRECTION_DAYS * DAY_MS,
   };
@@ -76,7 +78,7 @@ function courierAfter(order: OrderView, input: ActionInput): { readonly name: st
   return { name: words(input.courierName, 120) || kept.name, trackingNumber: words(input.trackingNumber, 120) || kept.trackingNumber };
 }
 
-async function announceMove(tx: Pick<MoveTransaction, 'announce'>, before: OrderView, after: OrderView, action: OrderAction): Promise<void> {
+export async function announceMove(tx: Pick<MoveTransaction, 'announce'>, before: OrderView, after: OrderView, action: string): Promise<void> {
   if (after.status !== before.status) {
     const total = Number(after.totalMinor);
     await tx.announce({
@@ -133,6 +135,8 @@ export async function applyAction(
   const movesMoney = action === 'collect' || action === 'fix_uncollect' || transition.refund === 'required';
   const money = movesMoney ? planMoney(order, action, transition, await tx.ledgerEntries(order.id), input.payment) : undefined;
 
+  const courier = action === 'ship' || action === 'retry' ? courierAfter(order, input) : null;
+  await mirrorOrderAction(tx, order, action, next, courier, who, reason);
   await tx.moveOrder({
     orderId: order.id,
     who,
@@ -144,7 +148,7 @@ export async function applyAction(
     attempts: next.attempts,
     refundedAt: transition.refund === 'required' ? at : null,
     restocked: restock,
-    courier: action === 'ship' || action === 'retry' ? courierAfter(order, input) : null,
+    courier,
   });
 
   if (money !== undefined) await writeMoney(tx, order, money, ctx.newId, who);

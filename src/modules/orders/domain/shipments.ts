@@ -4,7 +4,7 @@
 //
 // A shipment's table of moves is, like the order's, written once. The migration holds the copy the database enforces and
 // test/orders/model.test.ts fails if the two differ, or if either differs from docs/spec/order-model.py.
-import type { FulfilmentStatus } from './machines.ts';
+import { derive, type FulfilmentStatus, type OrderAction, type OrderState } from './machines.ts';
 
 export const SHIPMENT_STATUSES = ['unfulfilled', 'preparing', 'out_for_delivery', 'delivered', 'delivery_failed', 'returned_to_merchant', 'cancelled'] as const;
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
@@ -137,4 +137,33 @@ export function shareOfTotal(totalMinor: bigint, subtotalMinor: bigint, grossMin
   const shares = grossMinor.map((gross) => (totalMinor * gross) / subtotalMinor);
   const left = totalMinor - shares.reduce((sum, s) => sum + s, 0n);
   return shares.map((s, i) => (i === firstIndex ? s + left : s));
+}
+
+/**
+ * The shipment move each old order button makes on every shipment it can reach (the buttons are shortcuts for "all of them").
+ * `collect` is the cash of a cash-on-delivery order, `fix_uncollect` gives it back.
+ */
+export const MIRRORED: Readonly<Partial<Record<OrderAction, ShipmentAction>>> = {
+  prepare: 'prepare',
+  ship: 'ship',
+  deliver: 'deliver',
+  fail: 'fail',
+  retry: 'retry',
+  back: 'back',
+  fix_undeliver: 'undeliver',
+  cancel: 'cancel',
+  reject: 'cancel',
+  expire: 'cancel',
+  collect: 'collect_cash',
+  fix_uncollect: 'uncollect_cash',
+};
+
+/** The moves a merchant makes on one shipment by its own button; `cancel` is the order's (or a merge's), never a button. */
+export const SHIPMENT_BUTTONS: readonly ShipmentAction[] = SHIPMENT_ACTIONS.filter((a) => a !== 'cancel');
+
+/** Where the order goes once its shipments say so: its status and payment by the derived rule of spec 10.3. */
+export function orderAfterSync(order: OrderState, shipments: readonly ShipmentFacts[]): OrderState {
+  const facts = deriveFulfilment(shipments);
+  const next = derive(order.status, facts.fulfilment, order.payment);
+  return { ...order, status: next.status, fulfilment: facts.fulfilment, payment: next.payment, attempts: facts.attempts };
 }

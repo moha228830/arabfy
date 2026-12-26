@@ -9,6 +9,7 @@ import { blockPhone, getSettings, listBlocked, unblockPhone, updateSettings, typ
 import { eraseShopper } from './erasure.ts';
 import { paymentLedger, refundOrder } from './refunds.ts';
 import type { RefundInput } from '../domain/refunds.ts';
+import { mergeShipments, performShipment, splitShipment, type ShipmentRequest } from './shipments.ts';
 import { trackOrder, type TrackOrderInput } from './shopper.ts';
 
 export function createOrdersService(deps: OrdersDeps) {
@@ -26,6 +27,10 @@ export function createOrdersService(deps: OrdersDeps) {
     getOrder: (actor: Actor | undefined, orderId: string) => getOrder(ctx, actor, orderId),
     orderHistory: (actor: Actor | undefined, orderId: string) => orderHistory(ctx, actor, orderId),
     perform: (actor: Actor | undefined, orderId: string, request: ActionRequest) => perform(ctx, actor, orderId, request),
+    /** Spec 18.7: one parcel of an order moves by its own table; a draft parcel is split in two or joined to another. */
+    performShipment: (actor: Actor | undefined, orderId: string, shipmentId: string, request: ShipmentRequest) => performShipment(ctx, actor, orderId, shipmentId, request),
+    splitShipment: (actor: Actor | undefined, orderId: string, shipmentId: string, parts: readonly { readonly orderLineId: string; readonly quantity: number }[]) => splitShipment(ctx, actor, orderId, shipmentId, parts),
+    mergeShipments: (actor: Actor | undefined, orderId: string, fromId: string, intoId: string) => mergeShipments(ctx, actor, orderId, fromId, intoId),
     /** Spec 18.3: a partial refund by lines, and the ledger of the order's payments. */
     refundOrder: (actor: Actor | undefined, orderId: string, input: RefundInput) => refundOrder(ctx, actor, orderId, input),
     paymentLedger: (actor: Actor | undefined, orderId: string) => paymentLedger(ctx, actor, orderId),

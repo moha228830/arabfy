@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
 import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
-import { isChannel, type Channel, type DeliveryView, type Language, type OrderLineAddon, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
+import { isChannel, type Channel, type DeliveryView, type Language, type OrderLineAddon, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type ShipmentView, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
   return new AppError('internal', 'orders.unreadable_row', { details: { what } });
@@ -157,7 +157,7 @@ function deliveryOf(row: OrderRow): DeliveryView {
   };
 }
 
-export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined): OrderView {
+export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined, shipments: readonly ShipmentView[]): OrderView {
   return {
     id: row.id,
     number: Number(row.number),
@@ -184,6 +184,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: Retu
     address: { city: row.city, line1: row.line1, line2: row.line2, notes: row.notes },
     courier: { name: row.courier_name, trackingNumber: row.courier_tracking },
     lines: lines.map(lineOf),
+    shipments,
     confirmDeadline: row.confirm_deadline,
     confirmedAt: row.confirmed_at,
     completedAt: row.completed_at,
