@@ -37,6 +37,7 @@
 
 | المسار (النطاق) | `owner` | `staff:catalog` | `staff:orders` | `staff:content` | `staff:theme` | `staff:settings` | `ai_job` | `platform_admin` | `app` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `DELETE /v1/stores/:storeId/catalog/fields/:defId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/catalog/products/:productId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/catalog/products/:productId/images/:imageId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/content/form-submissions/:submissionId` (`write_content`) | مسموح | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
@@ -51,9 +52,12 @@
 | `DELETE /v1/stores/:storeId/staff/invites/:inviteId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/theme-editor/draft` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/catalog/collections` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/catalog/fields` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/handles/:handle` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/products` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/products/:productId` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/catalog/products/:productId/addons` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/catalog/products/:productId/fields` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/catalog/search` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/checkout-settings` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/content/form-submissions` (`read_content`) | مسموح | ممنوع | ممنوع | مسموح | مسموح | ممنوع | مسموح | مسموح | ممنوع |
@@ -71,6 +75,7 @@
 | `GET /v1/stores/:storeId/export/shoppers` (`read_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/inventory/locations` (`read_inventory`) | مسموح | مسموح | مسموح | ممنوع | ممنوع | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/inventory/variants/:variantId` (`read_inventory`) | مسموح | مسموح | مسموح | ممنوع | ممنوع | ممنوع | مسموح | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/inventory/variants/:variantId/movements` (`read_inventory`) | مسموح | مسموح | مسموح | ممنوع | ممنوع | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/media` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/members` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/notifications` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
@@ -94,10 +99,12 @@
 | `GET /v1/stores/:storeId/theme-editor/presets` (`read_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `PATCH /v1/stores/:storeId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PATCH /v1/stores/:storeId/catalog/collections/:collectionId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PATCH /v1/stores/:storeId/catalog/fields/:defId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PATCH /v1/stores/:storeId/catalog/products/:productId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PATCH /v1/stores/:storeId/catalog/products/:productId/images/:imageId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PATCH /v1/stores/:storeId/catalog/products/:productId/variants/:variantId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/catalog/collections` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/catalog/collections/:collectionId/fields` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/catalog/products` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/catalog/products/:productId/archive` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/catalog/products/:productId/duplicate` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
@@ -145,6 +152,8 @@
 | `POST /v1/stores/:storeId/theme-editor/uploads` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/theme-media` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/collections/:collectionId/products` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PUT /v1/stores/:storeId/catalog/products/:productId/addons` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PUT /v1/stores/:storeId/catalog/products/:productId/fields` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/products/:productId/handle` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/products/:productId/images/order` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/products/:productId/options` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
