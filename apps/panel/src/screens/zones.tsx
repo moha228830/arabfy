@@ -12,6 +12,7 @@ import { CheckField, TextField } from '../ui/fields.tsx';
 import { Empty, ErrorNotice, Loaded } from '../ui/parts.tsx';
 import { useConfirm } from '../ui/confirm.tsx';
 import { useAction } from '../ui/use-action.ts';
+import { ZoneShipping } from './shipping-zone.tsx';
 import { useLoad } from '../ui/use-load.ts';
 
 const PAGE = 100;
@@ -54,7 +55,14 @@ export function ZonesSection(): ReactElement {
                   {tr('products.more')}
                 </button>
               ) : null}
-              {list.items.map((zone) => (zone.id === chosen ? <ZoneEditor key={zone.id} zone={zone} onSaved={() => { setChosen(undefined); changed(); }} /> : null))}
+              {list.items.map((zone) =>
+                zone.id === chosen ? (
+                  <div key={zone.id}>
+                    <ZoneEditor zone={zone} onSaved={() => { setChosen(undefined); changed(); }} />
+                    <ZoneShipping zoneId={zone.id} />
+                  </div>
+                ) : null,
+              )}
             </>
           )}
         </Loaded>

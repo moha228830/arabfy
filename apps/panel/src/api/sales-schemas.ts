@@ -3,6 +3,7 @@
 // text. Statuses are plain words: a status the server adds later is drawn as the word itself, not refused.
 import './zod-setup.ts';
 import { z } from 'zod';
+import { Delivery, NO_DELIVERY, Shipment } from './shipping-schemas.ts';
 
 const DATE = z.string();
 const MONEY = z.string();
@@ -72,6 +73,9 @@ export const OrderBase = z.object({
   address: z.object({ city: z.string(), line1: z.string(), line2: z.string(), notes: z.string() }),
   courier: z.object({ name: z.string(), trackingNumber: z.string() }),
   lines: z.array(OrderLine),
+  /** How it reaches the shopper, and the parcels it is split in (spec 18.7); an order of before reads as plain delivery with none. */
+  delivery: Delivery.default(NO_DELIVERY),
+  shipments: z.array(Shipment).default([]),
   confirmDeadline: DATE,
   confirmedAt: DATE.nullable(),
   completedAt: DATE.nullable(),
@@ -90,6 +94,8 @@ export type OrderBase = z.infer<typeof OrderBase>;
 export const OrderDetail = OrderBase.extend({
   /** What the server lets the merchant do now: the panel draws these and nothing else. */
   allowedActions: z.array(z.string()),
+  /** What each parcel may do now, by its id: the panel draws these buttons and nothing else. */
+  shipmentActions: z.record(z.string(), z.array(z.string())).default({}),
   correctionsClosed: z.boolean(),
   overdue: z.boolean(),
 });

@@ -54,7 +54,7 @@ async function open(target: Shop = shop, query = ''): Promise<{ path: string; pa
 }
 async function lastOrder(target: Shop = shop): Promise<Record<string, unknown>> {
   const r = await kit.rig.catalog.stores.td.admin.query('SELECT id, number::text, total_minor::text, delivery_minor::text, delivery_method_name_en, delivery_rate_kind, fulfilment_mode, pickup_name_en, slot_id, slot_starts::text FROM orders WHERE store_id = $1 ORDER BY number DESC LIMIT 1', [target.storeId]);
-  return r.rows[0] as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(r.rows[0] ?? {}));
 }
 
 describe('SHP-13: the methods of the zone', () => {
@@ -186,17 +186,17 @@ describe('SHP-13: both languages and both directions', () => {
   });
 });
 
-describe('SHP-13: the tracking page', () => {
-  async function placed(target: Shop = shop, quantity = 2): Promise<{ tracking: string; orderId: string }> {
-    const path = await kit.checkout(target, await kit.cart(target, quantity));
-    const key = keyOf((await kit.get(CHECKOUT_HOST, path)).body);
-    const reply = await kit.post(CHECKOUT_HOST, path, { idempotency_key: key, ...DETAILS, phone: freshPhone(), zone_id: target.zoneId, payment_method: 'cod' });
-    const order = await lastOrder(target);
-    return { tracking: String(reply.headers['location']), orderId: String(order['id']) };
-  }
+async function placeOrder(target: Shop = shop, quantity = 2): Promise<{ tracking: string; orderId: string }> {
+  const path = await kit.checkout(target, await kit.cart(target, quantity));
+  const key = keyOf((await kit.get(CHECKOUT_HOST, path)).body);
+  const reply = await kit.post(CHECKOUT_HOST, path, { idempotency_key: key, ...DETAILS, phone: freshPhone(), zone_id: target.zoneId, payment_method: 'cod' });
+  const order = await lastOrder(target);
+  return { tracking: String(reply.headers['location']), orderId: String(order['id']) };
+}
 
+describe('SHP-13: the tracking page', () => {
   it('shows every parcel of an order that went in two, with where each stands and what is in it', async () => {
-    const p = await placed();
+    const p = await placeOrder();
     await kit.orders.perform(shop.owner, p.orderId, { action: 'confirm' });
     const detail = await kit.orders.getOrder(shop.owner, p.orderId);
     const line = detail.lines[0]?.id ?? '';
@@ -218,7 +218,7 @@ describe('SHP-13: the tracking page', () => {
   });
 
   it('lists no parcels for an order that is one, and says how it is delivered', async () => {
-    const p = await placed(shop, 1);
+    const p = await placeOrder(shop, 1);
     const page = (await kit.get(CHECKOUT_HOST, `${p.tracking}?lang=en`)).body;
     expect(page).not.toContain('The parcels of your order');
     expect(page).toContain('Delivery method');

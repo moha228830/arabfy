@@ -13,6 +13,7 @@ import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
 import { createAppsApi } from './apps-api.ts';
 import { createPaymentsApi } from './payments-api.ts';
+import { createShippingApi } from './shipping-api.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, PaymentLedger, RefundResult, WhatsappLink, ZonePage, Coupon, Zone, type RefundBody } from './sales-schemas.ts';
 import { Account, DeleteOutcome, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
@@ -224,6 +225,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     themeEditor: createThemeEditorApi(http),
     ...createHomeApi(http),
     ...createPaymentsApi(http),
+    ...createShippingApi(http),
     ...createAppsApi(http),
     account: {
       me: () => http.json('GET', '/v1/account', { schema: Account }),

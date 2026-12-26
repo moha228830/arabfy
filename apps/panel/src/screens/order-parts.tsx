@@ -138,3 +138,11 @@ export function ReturnOutcomeNote({ order }: { readonly order: OrderBase }): Rea
     </p>
   );
 }
+
+/** How the order reaches the shopper, as it was when it was placed: the method, or the place to collect it from, and the window. */
+export function deliveryText(order: OrderBase, lang: Lang): string {
+  const d = order.delivery;
+  const where = d.mode === 'pickup' && d.pickup !== null ? `${pick(lang, d.pickup.name.ar, d.pickup.name.en)}${d.pickup.address === '' ? '' : ` (${d.pickup.address})`}` : pick(lang, d.method.ar, d.method.en);
+  const when = d.slot === null ? '' : `${d.slot.date} ${d.slot.starts}-${d.slot.ends}`;
+  return [where, when].filter((p) => p !== '').join(' · ');
+}
