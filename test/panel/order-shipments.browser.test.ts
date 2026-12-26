@@ -49,6 +49,11 @@ const MOVES: Record<string, { to: string; next: string[] }> = {
 };
 const FIRST_BUTTONS = ['prepare'];
 
+/** The one carrier app the store has switched on: the waybill form offers it by name, and no one types an app id. */
+const CARRIER_APP = {
+  id: 'fake-carrier', kind: 'shipping', name: { ar: 'ناقل تجريبي', en: 'Test carrier' }, description: { ar: 'شركة شحن', en: 'A carrier' }, countries: ['SA'], currencies: ['SAR'], state: 'enabled', installable: true, fields: [], notifyUrl: '', events: [],
+};
+
 const world = {
   version: 3,
   parcels: [] as Parcel[],
@@ -194,6 +199,7 @@ beforeAll(async () => {
     if (message.type() === 'error' || /Content Security Policy|Refused to/iu.test(message.text())) problems.push(`console ${message.type()}: ${message.text()}`);
   });
   await context.route(/\/v1\/stores\/[^/]+\/sales(\/|\?|$)/u, (route) => serve(route));
+  await context.route(/\/v1\/stores\/[^/]+\/apps$/u, (route) => json(route, 200, { apps: [CARRIER_APP] }));
 });
 
 afterAll(async () => {
@@ -294,7 +300,7 @@ describe('SHP-16: parcels on the order page, in Arabic', () => {
     await form.getByRole('button', { name: tr('ar', 'shp.parcel.waybill.create') }).click();
     await form.getByText(tr('ar', 'shp.err.carrier')).waitFor();
     expect(lastCall('POST', '/sales/orders/o1/shipments/sp3/waybill')).toBeUndefined();
-    await form.getByLabel(tr('ar', 'shp.parcel.carrier')).fill('fake-carrier');
+    await form.getByLabel(tr('ar', 'shp.parcel.carrier')).selectOption({ label: 'ناقل تجريبي' });
     await form.getByRole('button', { name: tr('ar', 'shp.parcel.waybill.create') }).click();
     await expect.poll(() => lastCall('POST', '/sales/orders/o1/shipments/sp3/waybill')?.body).toEqual({ carrierApp: 'fake-carrier' });
     const card = parcelCard('ar', 3);

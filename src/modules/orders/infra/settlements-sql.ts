@@ -2,6 +2,7 @@
 // settlement never exceeds what was collected and that a parcel is settled once are the database's (migration 0121).
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
+import { COD_METHOD } from '../domain/payment-methods.ts';
 import type { SettlementStore } from '../application/settlement-ports.ts';
 
 export function settlementMethods(tx: Tx, storeId: string, at: Date): SettlementStore {
@@ -10,7 +11,7 @@ export function settlementMethods(tx: Tx, storeId: string, at: Date): Settlement
       const rows = await sql<{ id: string; order_id: string; number: string; carrier_app: string; waybill: string; currency: string }>`
         SELECT s.id, s.order_id, o.number::text AS number, s.carrier_app, s.waybill, o.currency
           FROM shipments s JOIN orders o ON o.store_id = s.store_id AND o.id = s.order_id
-         WHERE s.store_id = ${storeId} AND s.carrier_app <> '' AND s.cash_collected AND s.status = 'delivered' AND o.payment_method = 'cod'
+         WHERE s.store_id = ${storeId} AND s.carrier_app <> '' AND s.cash_collected AND s.status = 'delivered' AND o.payment_method = ${COD_METHOD}
            AND (${carrierApp ?? null}::text IS NULL OR s.carrier_app = ${carrierApp ?? null}::text)
            AND NOT EXISTS (SELECT 1 FROM carrier_settlement_parcels p WHERE p.store_id = s.store_id AND p.shipment_id = s.id)
          ORDER BY s.carrier_app, o.number, s.number LIMIT 1000`.execute(tx);

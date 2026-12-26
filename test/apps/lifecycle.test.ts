@@ -18,6 +18,8 @@ describe('APP-2: the life of an app in one store', () => {
     expect(list.apps.map((a) => [a.id, a.state])).toEqual([
       ['moyasar', 'not_installed'],
       ['myfatoorah', 'not_installed'],
+      ['aramex', 'not_installed'],
+      ['oto', 'not_installed'],
     ]);
     // A Saudi store is not offered the Egyptian gateway, and cannot install it by name either.
     expect(await refusal(rig.composition.apps.install(rig.merchant, 'paymob'))).toBe('apps.country_not_served');
