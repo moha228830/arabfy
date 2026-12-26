@@ -4,6 +4,8 @@
 // test/orders/routes.test.ts.
 import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
 import { ordersRoutes, type OrdersApi } from '../../src/modules/orders/http/orders-routes.ts';
+import { shipmentRoutes, type ShipmentsApi } from '../../src/modules/orders/http/shipment-routes.ts';
+import type { ReturnView } from '../../src/modules/orders/index.ts';
 import type { BlockedPhone, OrderDetail, OrderPage, OrderSettings } from '../../src/modules/orders/index.ts';
 
 const WHEN = new Date('2030-01-01T00:00:00.000Z');
@@ -73,4 +75,21 @@ const ORDERS_DOUBLE: OrdersApi = {
   eraseShopper: () => Promise.resolve({ orders: 0 }),
 };
 
-export const ORDERS_ROUTE_PLUGINS: readonly RoutePlugin[] = [ordersRoutes({ orders: ORDERS_DOUBLE })];
+const RETURN: ReturnView = {
+  id: ID, number: 1, status: 'requested', reason: '', decisionNote: '', refundShippingMinor: '0', refundId: null, refundedMinor: '0',
+  requestedBy: { kind: 'owner', id: ID }, requestedAt: WHEN, decidedAt: null, receivedAt: null, lines: [],
+};
+const SHIPMENTS_DOUBLE: ShipmentsApi = {
+  performShipment: () => Promise.resolve(ORDER),
+  splitShipment: () => Promise.resolve(ORDER),
+  mergeShipments: () => Promise.resolve(ORDER),
+  createWaybill: () => Promise.resolve(ORDER),
+  cancelWaybill: () => Promise.resolve(ORDER),
+  refreshTracking: () => Promise.resolve(ORDER),
+  requestReturn: () => Promise.resolve(RETURN),
+  decideReturn: () => Promise.resolve(RETURN),
+  receiveReturn: () => Promise.resolve(RETURN),
+  listReturns: () => Promise.resolve([RETURN]),
+};
+
+export const ORDERS_ROUTE_PLUGINS: readonly RoutePlugin[] = [ordersRoutes({ orders: ORDERS_DOUBLE }), shipmentRoutes({ orders: SHIPMENTS_DOUBLE })];

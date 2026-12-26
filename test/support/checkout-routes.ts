@@ -4,7 +4,8 @@
 // real use cases is asked over HTTP in test/checkout/*.test.ts.
 import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
 import { merchantRoutes, type MerchantApi } from '../../src/modules/checkout/http/merchant-routes.ts';
-import type { CheckoutSettingsView, CouponView, ZoneView } from '../../src/modules/checkout/index.ts';
+import { shippingRoutes } from '../../src/modules/checkout/http/shipping-routes.ts';
+import type { AreaView, CheckoutSettingsView, CouponView, MethodView, ShippingSetup, ZoneView } from '../../src/modules/checkout/index.ts';
 
 const WHEN = new Date('2030-01-01T00:00:00.000Z');
 const ID = '99999999-9999-4999-8999-999999999999';
@@ -34,4 +35,26 @@ const CHECKOUT_DOUBLE: MerchantApi = {
   savePaymentMethods: () => Promise.resolve({ methods: [] }),
 };
 
-export const CHECKOUT_ROUTE_PLUGINS: readonly RoutePlugin[] = [merchantRoutes({ checkout: CHECKOUT_DOUBLE })];
+const METHOD: MethodView = { id: ID, zoneId: ID, nameAr: '', nameEn: 'double', kind: 'fixed', feeMinor: '0', freeThresholdMinor: null, bands: [], active: true, position: 0 };
+const AREA: AreaView = { id: ID, zoneId: ID, country: 'SA', region: '', city: '' };
+const LOCATION = { id: ID, nameAr: '', nameEn: 'double', address: '', phone: '', active: true, archived: false, hours: [] };
+const SLOT = { id: ID, kind: 'delivery', locationId: null, date: '2030-01-01', starts: '09:00', ends: '10:00', capacity: 1, booked: 0, active: true } as const;
+
+const SHIPPING_DOUBLE: ShippingSetup = {
+  listMethods: () => Promise.resolve([METHOD]),
+  createMethod: () => Promise.resolve(METHOD),
+  updateMethod: () => Promise.resolve(METHOD),
+  deleteMethod: () => Promise.resolve(),
+  listAreas: () => Promise.resolve([AREA]),
+  addArea: () => Promise.resolve(AREA),
+  removeArea: () => Promise.resolve(),
+  listLocations: () => Promise.resolve([LOCATION]),
+  createLocation: () => Promise.resolve(LOCATION),
+  updateLocation: () => Promise.resolve(LOCATION),
+  deleteLocation: () => Promise.resolve(),
+  listSlots: () => Promise.resolve([SLOT]),
+  createSlots: () => Promise.resolve([SLOT]),
+  updateSlot: () => Promise.resolve(),
+};
+
+export const CHECKOUT_ROUTE_PLUGINS: readonly RoutePlugin[] = [merchantRoutes({ checkout: CHECKOUT_DOUBLE }), shippingRoutes({ checkout: { shipping: SHIPPING_DOUBLE } })];
