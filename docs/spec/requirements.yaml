@@ -1482,6 +1482,63 @@
   tests:
     - test/panel/payments-gateway.browser.test.ts
 
+- id: PAY-17
+  milestone: m20
+  text: "لماي فاتورة بيان ثابت صحيح (الدول الثماني وعملاتها وعناوين الدول والبيئتين وحقول المفاتيح سرية)، ولا تظهر لمتجر دولته لا تخدمها ولا يُسمح بتثبيتها له، وفحص المفتاح لا يحرّك مالًا"
+  tests:
+    - test/payments/myfatoorah.test.ts
+    - test/payments/gateway-availability.test.ts
+    - test/apps/manifest.test.ts
+
+- id: PAY-18
+  milestone: m20
+  text: "بدء الدفع ينشئ دفعة على عنوان دولة الحساب وبيئته ويحوّل المتسوّق إلى صفحة المزوّد المستضافة، بلا بيانات بطاقة، وغير المضبوط أو العملة التي لا تخدمها دولة الحساب يُرفض"
+  tests:
+    - test/payments/myfatoorah.test.ts
+
+- id: PAY-19
+  milestone: m20
+  text: "عملة بثلاث خانات عشرية (دينار كويتي) تُرسل وتُقرأ بالمبلغ الصحيح في البدء والحالة والاسترداد، وعملة بخانتين كذلك، والمال أعداد صحيحة خارج حدّ HTTP"
+  tests:
+    - test/payments/myfatoorah.test.ts
+
+- id: PAY-20
+  milestone: m20
+  text: "الإشعار بتوقيع خاطئ أو بلا توقيع أو بجسم مغيَّر يُرفض، والصحيح يُقرأ مبلغه وطلبه من ردّ المزوّد لا من جسمه، وتكراره لا يغيّر شيئًا"
+  tests:
+    - test/payments/myfatoorah.test.ts
+    - test/payments/provider-contract.test.ts
+
+- id: PAY-21
+  milestone: m20
+  text: "استرداد جزئي ثم الباقي يصل ماي فاتورة مرة واحدة لكل مبلغ ولو أُعيد الطلب، ويُرفض ما فوق المدفوع أو في غير عملة الحساب أو لدفعة لم تُدفع"
+  tests:
+    - test/payments/myfatoorah.test.ts
+
+- id: PAY-22
+  milestone: m20
+  text: "ماي فاتورة تمر باختبار عقد المزوّد نفسه الذي يمر به ميسر وبايموب"
+  tests:
+    - test/payments/provider-contract.test.ts
+
+- id: PAY-23
+  milestone: m20
+  text: "دفع بالبطاقة كاملًا (بدء، فتحويل، فإشعار، فطلب مؤكّد محصَّل، فاسترداد جزئي يصل البوابة مرة واحدة) على خادم ماي فاتورة، بالدينار الكويتي"
+  tests:
+    - test/payments/gateway-checkout.test.ts
+
+- id: PAY-24
+  milestone: m20
+  text: "مفتاح ماي فاتورة وسرّ إشعارها لا يظهران في ردّ ولا سجل ولا صف"
+  tests:
+    - test/apps/secrets.test.ts
+
+- id: PAY-25
+  milestone: m20
+  text: "أداة التجربة الحيّة لماي فاتورة تكلّم عنوانها التجريبي الموثّق وحده، وترفض عنوانًا حيًّا أو غيره، وتقرأ مفتاحها من متغير بيئة ولا تطبعه"
+  tests:
+    - test/payments/myfatoorah-smoke.test.ts
+
 - id: CAT-13
   milestone: m22
   text: "مجموعة الإضافات تحفظ حدّها الأدنى والأعلى وإلزاميتها وخياراتها بفرق سعر صفر أو أكثر، ويمكن التعبير عن برغر بإضافات وعن تغليف هدية، والحدود الخاطئة تُرفض"
