@@ -10,8 +10,11 @@ import { eraseShopper } from './erasure.ts';
 import { paymentLedger, refundOrder } from './refunds.ts';
 import type { TrackingEvent } from '../domain/carrier.ts';
 import type { RefundInput } from '../domain/refunds.ts';
+import { carrierSettlements, recordSettlement } from './settlements.ts';
+import type { SettlementInput } from '../domain/settlements.ts';
+import { sweepCarrierTracking, type SweepOptions } from './tracking-sweep.ts';
 import { applyTracking, hasOpenCarrierWork } from './tracking.ts';
-import { cancelWaybill, createWaybill, refreshTracking } from './waybills.ts';
+import { cancelWaybill, createWaybill, printLabel, refreshTracking } from './waybills.ts';
 import { decideReturn, listReturns, receiveReturn, requestReturn, type ReceiveInput, type ReturnRequest } from './returns.ts';
 import { mergeShipments, performShipment, splitShipment, type ShipmentRequest } from './shipments.ts';
 import { trackOrder, type TrackOrderInput } from './shopper.ts';
@@ -39,8 +42,14 @@ export function createOrdersService(deps: OrdersDeps) {
     createWaybill: (actor: Actor | undefined, orderId: string, shipmentId: string, carrierApp: string) => createWaybill(ctx, actor, orderId, shipmentId, carrierApp),
     cancelWaybill: (actor: Actor | undefined, orderId: string, shipmentId: string) => cancelWaybill(ctx, actor, orderId, shipmentId),
     refreshTracking: (actor: Actor | undefined, orderId: string, shipmentId: string) => refreshTracking(ctx, actor, orderId, shipmentId),
+    printLabel: (actor: Actor | undefined, orderId: string, shipmentId: string) => printLabel(ctx, actor, orderId, shipmentId),
     hasOpenCarrierWork: (storeId: string, carrierApp: string) => hasOpenCarrierWork(ctx, storeId, carrierApp),
     applyTracking: (storeId: string, carrierApp: string, event: TrackingEvent) => applyTracking(ctx, storeId, carrierApp, event),
+    /** Spec 18.7.1, for the worker: asks the carriers that send no notifications about their open parcels. */
+    sweepTracking: (options: SweepOptions) => sweepCarrierTracking(ctx, options),
+    /** Spec 18.7.1: what each carrier owes the merchant for cash on delivery, and the payments the merchant recorded. */
+    carrierSettlements: (actor: Actor | undefined) => carrierSettlements(ctx, actor),
+    recordSettlement: (actor: Actor | undefined, input: SettlementInput) => recordSettlement(ctx, actor, input),
     /** Spec 18.7: returns of delivered lines, decided and received by the merchant. */
     requestReturn: (actor: Actor | undefined, orderId: string, request: ReturnRequest) => requestReturn(ctx, actor, orderId, request),
     decideReturn: (actor: Actor | undefined, orderId: string, returnId: string, decision: { readonly approve: boolean; readonly note?: string | undefined }) => decideReturn(ctx, actor, orderId, returnId, decision),

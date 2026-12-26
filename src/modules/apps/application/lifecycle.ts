@@ -263,3 +263,16 @@ export async function resolveGateway(
   if (manifest === undefined) return undefined;
   return { manifest, runtime: await runtimeOf(ctx, storeId, manifest, record) };
 }
+
+/** For a kind with several apps (shipping): the app of a store by its id, enabled for new work, or enabled or paused to finish what it started. */
+export async function resolveApp(
+  ctx: AppsContext,
+  storeId: string,
+  appId: string,
+  purpose: 'new' | 'settle',
+): Promise<{ readonly manifest: AppManifest; readonly runtime: AppRuntime } | undefined> {
+  const manifest = ctx.manifest(appId);
+  if (manifest === undefined) return undefined;
+  const record = await ctx.repository.inStore(storeId, async (tx) => (await tx.installs()).find((i) => i.appId === appId && (purpose === 'new' ? takesNewWork(i.state) : i.state === 'enabled' || i.state === 'paused')));
+  return record === undefined ? undefined : { manifest, runtime: await runtimeOf(ctx, storeId, manifest, record) };
+}

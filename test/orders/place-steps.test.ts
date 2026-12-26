@@ -94,7 +94,8 @@ function transaction(over: Partial<OrdersTransaction> = {}): OrdersTransaction {
     reserve: nope('reserve'), release: nope('release'),
     priceAndHold: nope('priceAndHold'), releaseHold: nope('releaseHold'),
     nextNumber: nope('nextNumber'), insertOrder: nope('insertOrder'), lockOrder: nope('lockOrder'), order: nope('order'), moveOrder: nope('moveOrder'), recordReturn: nope('recordReturn'),
-    shipmentsOf: nope('shipmentsOf'), moveShipment: nope('moveShipment'), insertShipment: nope('insertShipment'), setRedraft: nope('setRedraft'), carrierEvent: nope('carrierEvent'), openCarrierParcels: nope('openCarrierParcels'), recordCarrierEvent: nope('recordCarrierEvent'), attempt: nope('attempt'), returnsOf: nope('returnsOf'), insertReturn: nope('insertReturn'), decideReturn: nope('decideReturn'), receiveReturn: nope('receiveReturn'), setShipmentLine: nope('setShipmentLine'), saveCarrier: nope('saveCarrier'), shipmentByWaybill: nope('shipmentByWaybill'),
+    shipmentsOf: nope('shipmentsOf'), moveShipment: nope('moveShipment'), insertShipment: nope('insertShipment'), setRedraft: nope('setRedraft'), carrierEvent: nope('carrierEvent'), openCarrierParcels: nope('openCarrierParcels'), recordCarrierEvent: nope('recordCarrierEvent'), attempt: nope('attempt'), returnsOf: nope('returnsOf'), insertReturn: nope('insertReturn'), decideReturn: nope('decideReturn'), receiveReturn: nope('receiveReturn'), setShipmentLine: nope('setShipmentLine'), saveCarrier: nope('saveCarrier'), shipmentByWaybill: nope('shipmentByWaybill'), claimCarrierPoll: nope('claimCarrierPoll'),
+    settlementCandidates: nope('settlementCandidates'), settlementsRecorded: nope('settlementsRecorded'), insertSettlement: nope('insertSettlement'),
     orders: nope('orders'), history: nope('history'), collectionList: nope('collectionList'),
     blocked: nope('blocked'), block: nope('block'), unblock: nope('unblock'),
     eraseShopper: nope('eraseShopper'), track: nope('track'),
@@ -276,6 +277,7 @@ describe('ORD-31: the steps run in the spec\'s order, in one transaction', () =>
     const repository: OrdersRepository = {
       inStore: (_store, _context, fn) => (opened++, fn(tx)),
       dueOrders: () => Promise.resolve([]),
+      dueCarrierPolls: () => Promise.resolve([]),
     };
     const ctx = contextOf({ repository, clock: createFixedClock(AT) });
     const placed = await placeOrder(ctx, { storeId: placement.storeId, checkoutSession: 'session-1', idempotencyKey: 'key-1', ip: '10.0.0.1', channel: 'online_store', language: 'ar', customer: { name: 'سعد', phone: '0500000001' }, address: { city: 'الرياض', line1: 'شارع 1' }, request: { ...request, zoneId: ZONE } });

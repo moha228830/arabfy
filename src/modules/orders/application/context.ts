@@ -9,9 +9,13 @@ import { newId } from '../../../kernel/ids.ts';
 import type { Carrier } from '../domain/carrier.ts';
 import type { OrdersRepository, OrdersTransaction } from './ports.ts';
 
-/** The carrier of a store's installed carrier app (spec 18.7), or undefined when the store has none by that id. Built by the composition root. */
+/**
+ * The carrier of a store's installed carrier app (spec 18.7), or undefined when the store has none by that id. Built by the composition
+ * root. `new` is work that starts (a waybill): only an app that is switched on. `settle` is work already started (cancel, ask, label):
+ * an app that is paused too.
+ */
 export interface CarrierDirectory {
-  carrierFor(storeId: string, carrierApp: string): Promise<Carrier | undefined>;
+  carrierFor(storeId: string, carrierApp: string, purpose?: 'new' | 'settle'): Promise<Carrier | undefined>;
 }
 
 export interface OrdersDeps {

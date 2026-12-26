@@ -3,7 +3,7 @@
 import type { AppsDeps } from './context.ts';
 import { contextOf } from './context.ts';
 import { receiveInbound, runDueInbound, type InboundInput } from './inbound.ts';
-import { configureApp, enableApp, getApp, installApp, listApps, pauseApp, removeApp, resolveGateway, resumeApp } from './lifecycle.ts';
+import { configureApp, enableApp, getApp, installApp, listApps, pauseApp, removeApp, resolveApp, resolveGateway, resumeApp } from './lifecycle.ts';
 import type { Actor } from '../../../kernel/actor.ts';
 
 export function createAppsService(deps: AppsDeps) {
@@ -23,6 +23,8 @@ export function createAppsService(deps: AppsDeps) {
     runDue: (limit?: number) => runDueInbound(ctx, limit),
     /** For payments: the gateway a store has for a method, and what it is given to work. */
     resolveGateway: (storeId: string, method: 'card', purpose: 'new' | 'settle') => resolveGateway(ctx, storeId, method, purpose),
+    /** For orders: a store's carrier app by its id, and what it is given to work. */
+    resolveApp: (storeId: string, appId: string, purpose: 'new' | 'settle') => resolveApp(ctx, storeId, appId, purpose),
   };
 }
 

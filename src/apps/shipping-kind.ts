@@ -43,11 +43,11 @@ export function createShippingKind(apps: readonly ShippingApp[], orders: Pick<Or
 /** The carriers of the stores that installed a carrier app: made from that store's own settings and keys, for one use. */
 export function createStoreCarriers(
   apps: readonly ShippingApp[],
-  resolve: (storeId: string, appId: string) => Promise<{ readonly manifest: AppManifest; readonly runtime: AppRuntime } | undefined>,
+  resolve: (storeId: string, appId: string, purpose: 'new' | 'settle') => Promise<{ readonly manifest: AppManifest; readonly runtime: AppRuntime } | undefined>,
 ): CarrierDirectory {
   return {
-    async carrierFor(storeId, carrierApp) {
-      const found = await resolve(storeId, carrierApp);
+    async carrierFor(storeId, carrierApp, purpose = 'settle') {
+      const found = await resolve(storeId, carrierApp, purpose);
       return found === undefined ? undefined : appOf(apps, found.manifest).create(found.runtime);
     },
   };

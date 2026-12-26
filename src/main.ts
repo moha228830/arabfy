@@ -22,6 +22,7 @@ import { composeMail } from './compose/mail.ts';
 import { createPostgresIdempotency } from './kernel/http/postgres-idempotency.ts';
 import { composeObservability } from './compose/observability.ts';
 import { composeApps } from './compose/apps.ts';
+import { SHIPPING_APPS } from './apps/catalogue.ts';
 import { composePayments } from './compose/payments.ts';
 import { installInboundBody } from './modules/apps/http/routes.ts';
 import { installNotificationBody } from './modules/payments/http/notify-routes.ts';
@@ -155,9 +156,11 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock });
   // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
   // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
-  const orders = createOrdersService({ repository: createPostgresOrders(db, checkoutHold, systemClock), clock: systemClock });
-  const m23 = composeM23({ db, clock: systemClock });
+  // The carrier apps are composed first: the orders service asks them for a store's carrier, and is bound to them after it exists (spec 18.7.1).
   const appsFramework = composeApps({ db, clock: systemClock, urls: config.urls, providers: observe.providers, keyring: config.secrets, fetch: options.appsFetch });
+  const orders = createOrdersService({ repository: createPostgresOrders(db, checkoutHold, systemClock), clock: systemClock, carriers: appsFramework.carriers });
+  appsFramework.bindOrders(orders);
+  const m23 = composeM23({ db, clock: systemClock });
   const payments = composePayments({ db, checkoutHold, clock: systemClock, gateways: options.paymentGateways, holdMinutes: options.paymentHoldMinutes, storeProviders: appsFramework.storeProviders, inbound: appsFramework.inbound });
   appsFramework.bindPayments(payments.payments);
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
@@ -168,7 +171,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
   // The answers of requests that carried an Idempotency-Key (SCL-16); the background sweeps what has expired.
   const idempotency = createPostgresIdempotency({ db, clock: systemClock });
-  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, payments: payments.payments, apps: appsFramework.apps, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
+  const background = composeBackground({ config, db, clock: systemClock, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (options) => orders.sweepTracking(options) }, payments: payments.payments, apps: appsFramework.apps, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const mediaStorage = createMediaStorage(config.media);
   const media = createMediaService({
