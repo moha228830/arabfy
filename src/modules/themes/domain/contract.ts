@@ -94,7 +94,7 @@ export const APP_BLOCK_TYPE = '@app';
 export const RESERVED_BLOCK_TYPES = [APP_BLOCK_TYPE] as const;
 
 /** `{% form '<type>' %}` types the engine implements (§11.3). */
-export const FORM_TYPES = ['cart_add', 'cart_update', 'checkout', 'contact', 'newsletter'] as const;
+export const FORM_TYPES = ['cart_add', 'cart_update', 'cart_contact', 'checkout', 'contact', 'newsletter'] as const;
 export type FormType = (typeof FORM_TYPES)[number];
 
 /** Global objects a template can read (§11.3). Nothing else is in scope. */

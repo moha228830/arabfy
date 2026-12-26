@@ -58,7 +58,11 @@
     "notice_unavailable": "لم يعد «{{ title }}» متاحًا فأُزيل من سلتك.",
     "checkout": "إتمام الطلب",
     "note": "ملاحظة",
-    "notice_addons_changed": "تغيّرت إضافات «{{ title }}» فأُزيل من سلتك. أضِفه من جديد."
+    "notice_addons_changed": "تغيّرت إضافات «{{ title }}» فأُزيل من سلتك. أضِفه من جديد.",
+    "contact_title": "نذكّرك بسلتك",
+    "contact_phone": "رقم الجوال",
+    "contact_hint": "نستخدم الرقم لتذكيرك بسلتك إن لم تكمل الطلب، لا لغير ذلك.",
+    "contact_save": "احفظ الرقم"
   },
   "search": {
     "title": "البحث",

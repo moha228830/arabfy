@@ -71,6 +71,7 @@ export class StyleTag extends Tag {
 const FORM_ACTIONS: Readonly<Record<FormType, string>> = {
   cart_add: '/cart/add',
   cart_update: '/cart/update',
+  cart_contact: '/cart/contact',
   checkout: '/checkout',
   contact: '/contact',
   newsletter: '/newsletter',

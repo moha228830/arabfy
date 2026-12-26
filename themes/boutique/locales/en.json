@@ -58,7 +58,11 @@
     "notice_unavailable": "“{{ title }}” is no longer available and was removed from your cart.",
     "checkout": "Check out",
     "note": "Note",
-    "notice_addons_changed": "The add-ons of “{{ title }}” changed, so it was removed from your cart. Add it again."
+    "notice_addons_changed": "The add-ons of “{{ title }}” changed, so it was removed from your cart. Add it again.",
+    "contact_title": "We can remind you",
+    "contact_phone": "Mobile number",
+    "contact_hint": "We use this number only to remind you of your cart if you do not finish the order.",
+    "contact_save": "Save number"
   },
   "search": {
     "title": "Search",

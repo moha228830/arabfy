@@ -55,6 +55,16 @@
       {%- assign whatsapp_total = cart.total_price | money -%}
       {%- assign whatsapp_text = 'whatsapp.cart_text' | t: items: whatsapp_names, total: whatsapp_total -%}
       {% render 'whatsapp-order', text: whatsapp_text %}
+      {% form 'cart_contact' %}
+        <input type="hidden" name="return_to" value="/cart">
+        <p class="cart__contact-title">{{ 'cart.contact_title' | t }}</p>
+        <div class="field">
+          <label for="cart-contact-phone">{{ 'cart.contact_phone' | t }}</label>
+          <input id="cart-contact-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" dir="ltr" required>
+        </div>
+        <p class="muted">{{ 'cart.contact_hint' | t }}</p>
+        <button class="button button--ghost button--block" type="submit">{{ 'cart.contact_save' | t }}</button>
+      {% endform %}
     {%- endif -%}
   </div>
 </section>

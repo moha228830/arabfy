@@ -1717,3 +1717,9 @@
   text: "شاشة السلال المتروكة تعرض السطور والقيمة والرابط بالعربية والإنجليزية"
   tests:
     - test/panel/abandoned.browser.test.ts
+
+- id: ABN-6
+  milestone: m23
+  text: "صفحة السلة في كل ثيم بداية فيها نموذج `cart_contact` بحقل الجوال، وإرساله كما يُرسم يحفظ الجوال على سلة المتسوّق"
+  tests:
+    - test/themes/cart-contact-form.test.ts

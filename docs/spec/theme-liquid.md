@@ -62,7 +62,7 @@
 
 ## النماذج
 
-`{% form 'cart_add', product %} … {% endform %}` يخرج `<form method="post" action="/cart/add">`، ومعه حقل خفي باسم `form_type` ورمز حماية. الأنواع: `cart_add` و`cart_update` و`checkout` و`contact` و`newsletter`. وحقل المتغير في `cart_add` اسمه `id`. ونموذج `cart_add` الذي أُعطي منتجًا يحمل `data-product-handle` باسم ذلك المنتج: به تميّز البوابة نموذج صفحة المنتج نفسها من نماذج بطاقات المنتجات المجاورة، فلا يُحتسب نموذج منتج آخر شراءً لهذه الصفحة.
+`{% form 'cart_add', product %} … {% endform %}` يخرج `<form method="post" action="/cart/add">`، ومعه حقل خفي باسم `form_type` ورمز حماية. الأنواع: `cart_add` و`cart_update` و`cart_contact` (جوال المتسوّق على سلته، حقله `phone`) و`checkout` و`contact` و`newsletter`. وحقل المتغير في `cart_add` اسمه `id`. ونموذج `cart_add` الذي أُعطي منتجًا يحمل `data-product-handle` باسم ذلك المنتج: به تميّز البوابة نموذج صفحة المنتج نفسها من نماذج بطاقات المنتجات المجاورة، فلا يُحتسب نموذج منتج آخر شراءً لهذه الصفحة.
 
 ## الفلاتر الخاصة بالمحرّك
 
