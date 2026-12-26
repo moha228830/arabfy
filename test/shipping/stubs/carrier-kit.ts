@@ -30,3 +30,23 @@ export const parcelOf = (reference: string, over: Partial<CarrierParcel> = {}): 
   weightGrams: 800,
   ...over,
 });
+
+import { oto } from '../../../src/apps/oto/oto.ts';
+import type { OtoStub } from './oto-stub.ts';
+
+export const OTO_DELIVERY_OPTION = '5521';
+
+export function otoRuntime(stub: OtoStub, overrides: { secrets?: Record<string, string>; settings?: Record<string, string>; now?: () => Date } = {}): AppRuntime {
+  return {
+    storeId: STORE,
+    appId: 'oto',
+    settings: { environment: 'test', delivery_option_id: OTO_DELIVERY_OPTION, pickup_location_code: 'WH-1', ...overrides.settings },
+    secrets: { refresh_token: stub.refreshToken, webhook_secret: stub.secretKey, ...overrides.secrets },
+    http: stub.http(oto.manifest.hosts, 'oto'),
+    now: overrides.now ?? (() => new Date('2030-01-01T00:00:00.000Z')),
+    notifyUrl: `https://arabfy.test/v1/apps/${STORE}/oto/notify`,
+  };
+}
+
+export const saudiParcel = (reference: string, over: Partial<CarrierParcel> = {}): CarrierParcel =>
+  parcelOf(reference, { currency: 'SAR', recipient: { name: 'سعد العلي', phone: '+966500000001', city: 'الرياض', line1: 'شارع الملك فهد، مبنى 4', line2: 'حي الورود', notes: '' }, ...over });
