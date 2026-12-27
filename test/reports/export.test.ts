@@ -46,6 +46,23 @@ describe('the file', () => {
     expect(arabic.text).toContain("'+danger");
   });
 
+  it('writes a negative amount as a number, not as guarded text', async () => {
+    const shop = await kit.newShop();
+    kit.at('2030-05-10T09:00:00Z');
+    const placed = await kit.place(shop, { quantity: 2 });
+    await kit.pay(shop, placed.orderId);
+    const lineId = (await kit.orders.getOrder(shop.merchant.actor, placed.orderId)).lines[0]?.id ?? '';
+    kit.at('2030-06-03T09:00:00Z');
+    await kit.orders.refundOrder(shop.merchant.actor, placed.orderId, { lines: [{ lineId, quantity: 1 }] });
+    await kit.settle();
+    await kit.exports.request(shop.merchant.actor, 'sales', { from: '2030-06-03', to: '2030-06-03', lang: 'en' });
+    await kit.exports.runDue();
+    const link = linkParts((await kit.exports.latest(shop.merchant.actor, 'sales'))?.downloadPath ?? '');
+    const text = Buffer.from((await kit.exports.download(link.storeId, link.id, link.expires, link.signature)).bytes).toString('utf8');
+    expect(text).toContain(',-100.00');
+    expect(text).not.toContain("'-");
+  });
+
   it('the product, order and shopper lists are made the same way, a page at a time', async () => {
     const shop = await kit.newShop();
     for (let i = 0; i < 5; i += 1) await kit.place(shop);
@@ -84,7 +101,8 @@ describe('one at a time, the link and the seven days', () => {
 
     const before = await kit.bucket.keys(`blobs/${storeId}/`);
     expect(before).toHaveLength(1);
-    expect(await kit.exports.sweep()).toBe(0);
+    await kit.exports.sweep();
+    expect(await kit.bucket.keys(`blobs/${storeId}/`)).toEqual(before);
     kit.http.h.clock.advance(7 * 24 * 3_600_000);
     expect(await kit.exports.sweep()).toBeGreaterThan(0);
     expect(await kit.bucket.keys(`blobs/${storeId}/`)).toEqual([]);

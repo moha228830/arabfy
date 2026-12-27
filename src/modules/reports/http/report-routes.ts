@@ -33,7 +33,7 @@ export function reportRoutes({ reports, exports }: ReportRoutesDeps): RoutePlugi
       const access = { kind: 'store', scope, storeParam: 'storeId' } as const;
       routes.post(`/v1/stores/:storeId/report-exports/${kind}`, access, async ({ actor, request, reply }) => {
         const view = await exports.request(actor, kind, parseInput(BODY, request.body ?? {}));
-        return reply.status(202).send({ export: view });
+        return reply.status(201).send({ export: view });
       });
       routes.get(`/v1/stores/:storeId/report-exports/${kind}`, access, async ({ actor, reply }) => {
         const view = await exports.latest(actor, kind);

@@ -65,7 +65,7 @@ describe('the report routes', () => {
     expect((await call('POST', `${base()}/report-exports/sales`, clerk, {})).statusCode).toBe(403);
     expect((await call('GET', `${base()}/report-exports/sales`, clerk)).statusCode).toBe(403);
     expect((await call('POST', `${base()}/report-exports/list-orders`, reader, {})).statusCode).toBe(403);
-    expect((await call('POST', `${base()}/report-exports/list-orders`, clerk, {})).statusCode).toBe(202);
+    expect((await call('POST', `${base()}/report-exports/list-orders`, clerk, {})).statusCode).toBe(201);
     await kit.exports.runDue();
     expect((await call('GET', `${base()}/reports/sales?${RANGE}`, null)).statusCode).toBe(401);
   });
@@ -81,7 +81,7 @@ describe('the report routes', () => {
   it('asks for an export, then downloads it by the signed link without signing in', async () => {
     const token = shop.merchant.owner.sessionToken;
     const asked = await call('POST', `${base()}/report-exports/sales`, token, { from: '2030-04-01', to: '2030-04-30', lang: 'en' });
-    expect(asked.statusCode).toBe(202);
+    expect(asked.statusCode).toBe(201);
     await kit.exports.runDue();
     const ready = (await call('GET', `${base()}/report-exports/sales`, token)).json<{ export: { status: string; downloadPath: string } }>().export;
     expect(ready.status).toBe('ready');
@@ -91,5 +91,8 @@ describe('the report routes', () => {
     expect(file.headers['content-disposition']).toMatch(/^attachment; filename="sales-\d{4}-\d{2}-\d{2}\.csv"$/u);
     expect(file.body).toContain('2030-04-10');
     expect((await call('GET', `${ready.downloadPath}0`, null)).statusCode).toBe(404);
+    // the same signed link with another store's id in the path opens nothing
+    const other = await kit.newShop();
+    expect((await call('GET', ready.downloadPath.replace(shop.merchant.storeId, other.merchant.storeId), null)).statusCode).toBe(404);
   });
 });

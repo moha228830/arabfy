@@ -90,18 +90,19 @@ const line = (cells: readonly Cell[]): string => `${cells.map(cellText).join(','
 
 const sign = (secret: string, id: string, expires: string): string => createHmac('sha256', secret).update(`${id}.${expires}`).digest('hex');
 
-function cellOfColumn(type: string, value: string | undefined, currency: CurrencyCode): Cell {
-  if (value === undefined) return null;
+/** One cell of a report file. An amount is our own digits, so a negative one stays a number: the formula guard is for text people typed. */
+function cellOfColumn(type: string, value: string | undefined, currency: CurrencyCode): string {
+  if (value === undefined) return '';
   if (type === 'money') return formatMoney(money(BigInt(value), currency));
-  if (type === 'number') return BigInt(value);
-  return value;
+  if (type === 'number') return String(BigInt(value));
+  return cellText(value);
 }
 
 function reportCsv(view: ReportView, lang: 'ar' | 'en'): string[] {
   if (!isCurrencyCode(view.currency)) throw new AppError('internal', 'reports.currency_unknown');
   const currency = view.currency;
   const header = line(view.columns.map((c) => headerOf(c.key, lang)));
-  return [header, ...view.rows.map((row: Row) => line(view.columns.map((c) => cellOfColumn(c.type, row[c.key], currency))))];
+  return [header, ...view.rows.map((row: Row) => `${view.columns.map((c) => cellOfColumn(c.type, row[c.key], currency)).join(',')}\r\n`)];
 }
 
 export function createReportExportService(deps: ReportExportDeps): ReportExportService {
