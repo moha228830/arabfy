@@ -36,12 +36,14 @@
 | `read_traffic` | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح |
 | `write_traffic` | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `read_reports` | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
+| `read_activity` | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع |
+| `write_payments` | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 
 ## مسارات المتجر
 
 | المسار (النطاق) | `owner` | `staff:catalog` | `staff:orders` | `staff:content` | `staff:theme` | `staff:settings` | `staff:reports` | `ai_job` | `platform_admin` | `app` | `api_key` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `DELETE /v1/stores/:storeId/apps/:appId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `DELETE /v1/stores/:storeId/apps/:appId` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/catalog/fields/:defId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `DELETE /v1/stores/:storeId/catalog/products/:productId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `DELETE /v1/stores/:storeId/catalog/products/:productId/images/:imageId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
@@ -60,9 +62,12 @@
 | `DELETE /v1/stores/:storeId/shipping/zones/:zoneId/areas/:areaId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `DELETE /v1/stores/:storeId/shipping/zones/:zoneId/methods/:methodId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `DELETE /v1/stores/:storeId/staff/invites/:inviteId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `DELETE /v1/stores/:storeId/staff/roles/:roleId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `DELETE /v1/stores/:storeId/theme-editor/draft` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح |
 | `DELETE /v1/stores/:storeId/webhooks/:endpointId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/abandoned-carts` (`read_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/activity-log` (`read_activity`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع |
+| `GET /v1/stores/:storeId/activity-log/filters` (`read_activity`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/api-keys` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/apps` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/apps/:appId` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | ممنوع |
@@ -150,6 +155,7 @@
 | `GET /v1/stores/:storeId/shipping/slots` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/shipping/zones/:zoneId/areas` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/shipping/zones/:zoneId/methods` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/staff/roles` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/staff/team` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/tax/product-classes` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | ممنوع | مسموح | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/tax/settings` (`read_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | مسموح |
@@ -171,10 +177,10 @@
 | `PATCH /v1/stores/:storeId/webhooks/:endpointId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/api-keys` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/api-keys/:keyId/revoke` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
-| `POST /v1/stores/:storeId/apps/:appId/enable` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
-| `POST /v1/stores/:storeId/apps/:appId/install` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
-| `POST /v1/stores/:storeId/apps/:appId/pause` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
-| `POST /v1/stores/:storeId/apps/:appId/resume` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/apps/:appId/enable` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/apps/:appId/install` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/apps/:appId/pause` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/apps/:appId/resume` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/catalog/collections` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/catalog/collections/:collectionId/fields` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/catalog/products` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
@@ -254,6 +260,7 @@
 | `POST /v1/stores/:storeId/shipping/zones/:zoneId/areas` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/shipping/zones/:zoneId/methods` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/staff/invites` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `POST /v1/stores/:storeId/staff/roles` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/theme-editor/preset` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/theme-editor/preview` (`read_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | مسموح | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/theme-editor/publish` (`write_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح |
@@ -264,7 +271,7 @@
 | `POST /v1/stores/:storeId/webhooks/:endpointId/deliveries/:deliveryId/resend` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/webhooks/:endpointId/rotate-secret` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `POST /v1/stores/:storeId/webhooks/:endpointId/test` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
-| `PUT /v1/stores/:storeId/apps/:appId/settings` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PUT /v1/stores/:storeId/apps/:appId/settings` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/catalog/collections/:collectionId/products` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/catalog/products/:productId/addons` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/catalog/products/:productId/fields` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
@@ -278,12 +285,14 @@
 | `PUT /v1/stores/:storeId/delivery-zones/:zoneId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/inventory/variants/:variantId/levels` (`write_inventory`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/members/:accountId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
-| `PUT /v1/stores/:storeId/payment-methods` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PUT /v1/stores/:storeId/payment-methods` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/policies/:kind` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/sales/segments/:segmentId` (`write_customers`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/sales/settings` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/shipping/pickup/:locationId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/shipping/zones/:zoneId/methods/:methodId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
+| `PUT /v1/stores/:storeId/staff/roles/:roleId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
+| `PUT /v1/stores/:storeId/staff/security` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/starred` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/subdomain` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/tax/product-classes/:productId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
@@ -325,6 +334,7 @@
 | `GET /legal/:lang/:kind` | أي أحد بلا جلسة |
 | `GET /v1/account` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/account/email` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `GET /v1/account/mfa` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/account/stores/:storeId/admin-access` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/admin/allowlist` | مدير المنصة من لوحة المدير |
 | `GET /v1/admin/audit` | مدير المنصة من لوحة المدير |
@@ -367,6 +377,9 @@
 | `POST /v1/account/email/start` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/email/verify` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/logout` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /v1/account/mfa/confirm` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /v1/account/mfa/disable` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
+| `POST /v1/account/mfa/start` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/password` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/account/recovery-codes` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `POST /v1/admin/allowlist` | مدير المنصة من لوحة المدير |

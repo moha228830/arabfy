@@ -6,6 +6,7 @@
 import {
   OWNER_SCOPES,
   SCOPES,
+  UNASSIGNABLE_SCOPES,
   STAFF_GROUP_NAMES,
   scopesOfGroups,
   withImpliedReads,
@@ -40,10 +41,11 @@ export const PLATFORM_ADMIN_STORE_SCOPES: ReadonlySet<Scope> = new Set(SCOPES.fi
 export const APP_DEFAULT_SCOPES: ReadonlySet<Scope> = new Set();
 
 /**
- * The scopes an API key may be given (spec 18.12): everything in the vocabulary except managing the team (the owner's alone)
+ * The scopes an API key may be given (spec 18.12): everything in the vocabulary except managing the team and the payment set-up
+ * (the owner's alone, spec 18.13), the activity log (a person's screen, not a program's)
  * and the studio's build jobs. A key holds the subset its owner ticked; kernel/http/key-access.ts also closes whole areas to it.
  */
-export const KEY_SCOPES: ReadonlySet<Scope> = new Set(SCOPES.filter((s) => !s.endsWith('_staff') && !s.endsWith('_studio')));
+export const KEY_SCOPES: ReadonlySet<Scope> = new Set(SCOPES.filter((s) => !s.endsWith('_staff') && !s.endsWith('_studio') && !UNASSIGNABLE_SCOPES.has(s) && s !== 'read_activity'));
 
 export interface PermissionColumn {
   /** `owner`, `staff:catalog`, `ai_job`, `platform_admin`, `app`. */

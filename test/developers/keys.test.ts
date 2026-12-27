@@ -47,10 +47,10 @@ describe('a new key', () => {
     expect(kept.map((r) => r.body).join('\n')).not.toContain(token.slice(21));
   });
 
-  it('takes a write scope with its read, and neither staff nor studio scopes', async () => {
+  it('takes a write scope with its read, and neither staff, studio, payment set-up nor activity log scopes', async () => {
     const made = await create(['write_products']);
     expect(MADE_KEY.parse(made.body).key.scopes).toEqual(['read_products', 'write_products']);
-    for (const scope of ['read_staff', 'write_staff', 'read_studio', 'write_studio', 'read_everything']) {
+    for (const scope of ['read_staff', 'write_staff', 'read_studio', 'write_studio', 'write_payments', 'read_activity', 'read_everything']) {
       expect((await create([scope])).status, scope).toBe(400);
     }
     expect((await create([])).status).toBe(400);

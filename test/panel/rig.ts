@@ -56,7 +56,6 @@ import { createActivityService } from '../../src/modules/activity/index.ts';
 import { activityRoutes } from '../../src/modules/activity/http/activity-routes.ts';
 import { createPostgresActivityReader } from '../../src/modules/activity/infra/postgres-activity.ts';
 import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
-import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { qrSvg } from '../../src/modules/tax/index.ts';
 import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';

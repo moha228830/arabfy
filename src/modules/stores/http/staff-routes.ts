@@ -2,6 +2,7 @@
 // (the owner's alone, so each is declared with `write_staff`, the one scope no staff group holds), and the two a
 // signed-in account calls with the token of the link it got: what the invitation is, and accepting it.
 import { z } from 'zod';
+import { secretAnswers } from '../../../kernel/http/idempotency.ts';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { StaffService } from '../application/staff.ts';
@@ -30,7 +31,9 @@ export function staffRoutes({ staff, roles }: StaffRoutesDeps): RoutePlugin {
     routes.get('/v1/stores/:storeId/staff/team', OWNER, ({ actor }) => staff.team(actor));
     routes.post('/v1/stores/:storeId/staff/invites', OWNER, async ({ actor, request, reply }) => {
       const created = await staff.invite(actor, parseInput(INVITE, request.body));
-      return reply.code(201).send(created);
+      // The answer carries the invitation link once: never kept for an Idempotency-Key replay (spec 18.12).
+      secretAnswers.add(reply);
+      return reply.code(201).header('cache-control', 'no-store').send(created);
     });
     routes.delete('/v1/stores/:storeId/staff/invites/:inviteId', OWNER, async ({ actor, request }) => {
       await staff.revokeInvite(actor, parseInput(INVITE_PARAMS, request.params));

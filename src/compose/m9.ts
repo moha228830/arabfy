@@ -13,6 +13,7 @@ import { timeZoneOf } from '../modules/overview/index.ts';
 import { isCurrencyCode } from '../kernel/money/currencies.ts';
 import { staffRoutes } from '../modules/stores/http/staff-routes.ts';
 import { createPostgresInvites } from '../modules/stores/infra/postgres-invites.ts';
+import { createPostgresKeyNames } from '../modules/developers/infra/postgres-keys.ts';
 import type { PlatformServices } from './platform.ts';
 
 export interface M9 {
@@ -39,7 +40,8 @@ export function composeM9(input: { readonly urls: UrlConfig; readonly services: 
     reader: createPostgresActivityReader(services.db),
     zoneOf: (currency) => (isCurrencyCode(currency) ? timeZoneOf(currency) : 'UTC'),
     people: (_storeId, ids) => services.identity.emailsOf(ids),
-    ...(input.actorNames === undefined ? {} : { names: input.actorNames }),
+    // An API key's lines carry its name (spec 18.12); a caller may add names for other kinds.
+    names: { api_key: createPostgresKeyNames(services.db), ...input.actorNames },
   });
   return { plugins: [staffRoutes({ staff, roles: services.stores }), activityRoutes({ activity })] };
 }

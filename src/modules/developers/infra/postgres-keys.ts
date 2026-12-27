@@ -61,3 +61,15 @@ export function createPostgresKeys(db: Pick<Database, 'withStore' | 'withPlatfor
       }),
   };
 }
+
+/** The names of a store's API keys, for the activity log (spec 18.13): a revoked key keeps its name there. */
+export function createPostgresKeyNames(db: Pick<Database, 'withStore'>): (storeId: string, ids: readonly string[]) => Promise<ReadonlyMap<string, string>> {
+  return async (storeId, ids) => {
+    const wanted = ids.filter((id) => /^[0-9a-f-]{36}$/iu.test(id));
+    if (wanted.length === 0) return new Map();
+    return db.withStore(storeId, async (tx) => {
+      const r = await sql<{ id: string; name: string }>`SELECT id, name FROM api_keys WHERE store_id = ${storeId}::uuid AND id = ANY(${wanted}::uuid[])`.execute(tx);
+      return new Map(r.rows.map((row) => [row.id, row.name]));
+    });
+  };
+}
