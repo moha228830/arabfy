@@ -23,6 +23,8 @@ export const StoreSummary = z.object({
   role: z.string(),
   /** What the caller may do in the store (spec 3): the panel shows only the areas these reach. */
   scopes: z.array(z.string()),
+  /** The store asks for two-step sign-in and this account has not set it up: nothing of it opens (spec 18.13). */
+  mfaRequired: z.boolean().optional(),
   createdAt: DATE,
 });
 export type StoreSummary = z.infer<typeof StoreSummary>;

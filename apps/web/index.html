@@ -2127,6 +2127,8 @@ button, [role="tab"], a { touch-action: manipulation; }
       </div>
       <input id="email" type="email" placeholder="بريدك الإلكتروني" style="width:100%" autocomplete="email" />
       <input id="password" type="password" placeholder="كلمة المرور" style="width:100%;margin-top:.5rem" autocomplete="current-password" />
+      <!-- The second step, shown only once the platform asks for it (two-step sign-in, spec 18.13). -->
+      <input id="mfa-code" class="hidden" dir="ltr" placeholder="رمز التحقق أو رمز استرجاع" style="width:100%;margin-top:.5rem;letter-spacing:.08em" autocomplete="one-time-code" />
       <button class="primary" id="auth-submit" style="margin-top:.6rem;width:100%;justify-content:center">دخول</button>
       <!-- The other mode, one press away and never a second screen. -->
       <button id="auth-switch" style="margin-top:.35rem;width:100%;justify-content:center;color:var(--ink-soft);font-size:.8rem"></button>
@@ -2161,6 +2163,7 @@ button, [role="tab"], a { touch-action: manipulation; }
       -->
       <input id="recover-code" placeholder="رمز الاستعادة" style="width:100%;margin-top:.5rem;letter-spacing:.08em" autocomplete="one-time-code" />
       <input id="recover-password" type="password" placeholder="كلمة المرور الجديدة" style="width:100%;margin-top:.5rem" autocomplete="new-password" />
+      <input id="recover-mfa-code" class="hidden" dir="ltr" placeholder="رمز التحقق أو رمز استرجاع" style="width:100%;margin-top:.5rem;letter-spacing:.08em" autocomplete="one-time-code" />
       <button class="primary" id="recover-submit" style="margin-top:.6rem;width:100%;justify-content:center">عيّن كلمة المرور</button>
       <button id="recover-cancel" style="margin-top:.35rem;width:100%;justify-content:center;color:var(--ink-soft);font-size:.8rem">الرجوع إلى تسجيل الدخول</button>
     </div>
@@ -4105,6 +4108,25 @@ function showAuth(step, note = '') {
    * becomes a choice somebody made rather than a line nobody wrote.
    */
   authNote(note);
+  forgetMfaCode();
+}
+/** The second step is asked anew every time: nothing of an earlier attempt stays in the field. */
+function forgetMfaCode() {
+  for (const id of ['mfa-code', 'recover-mfa-code']) {
+    $(id).value = '';
+    $(id).classList.add('hidden');
+  }
+}
+/** The platform asked for the second step: the field appears, focused, and the next press sends it. */
+function askMfaCode(id, sentence) {
+  $(id).classList.remove('hidden');
+  $(id).value = '';
+  $(id).focus();
+  authNote(sentence);
+}
+function mfaBody(id) {
+  const code = $(id).value.trim();
+  return code === '' ? {} : { mfaCode: code };
 }
 // The note goes with the gate. Left standing, «جارٍ التحقّق من جلستك…» is still
 // the last thing written on a sheet that a later sign-out reopens, and a stale
@@ -4154,6 +4176,7 @@ $('auth-switch').onclick = () => {
   // أو كلمة المرور غير صحيحة» left standing above «أنشئ حسابك» reads as a
   // rejection of a thing that has not been submitted yet.
   authNote('');
+  forgetMfaCode();
 };
 
 /**
@@ -4196,7 +4219,7 @@ $('auth-submit').onclick = async () => {
   try {
     const { sessionToken, email: confirmed, recoveryCodes } = await api(
       creating ? '/api/auth/register' : '/api/auth/login',
-      { method: 'POST', body: creating ? { email, password, signup: window.nobelSignupSource?.() } : { email, password } },
+      { method: 'POST', body: creating ? { email, password, signup: window.nobelSignupSource?.() } : { email, password, ...mfaBody('mfa-code') } },
     );
     /**
      * Cleared the moment it is spent, and never stored.
@@ -4208,6 +4231,7 @@ $('auth-submit').onclick = async () => {
      * with nothing behind it.
      */
     $('password').value = '';
+    forgetMfaCode();
     state.token = sessionToken;
     state.email = confirmed ?? email;
     accepted = true;
@@ -4244,6 +4268,7 @@ $('auth-submit').onclick = async () => {
      * refused sign-in and after a torn-down one.
      */
     if (accepted && state.token === null) return;
+    if (e.detail === 'mfa_required') return askMfaCode('mfa-code', e.message);
     // The server's sentence first, and the next move under it — but only for a
     // refused credential. A 429 already states the wait and a 400 already names
     // the empty box, and «try the other button» under either is advice that
@@ -4349,13 +4374,14 @@ $('recover-submit').onclick = async () => {
   try {
     const { sessionToken, email: confirmed, remaining } = await api('/api/auth/recover', {
       method: 'POST',
-      body: { email, code, password },
+      body: { email, code, password, ...mfaBody('recover-mfa-code') },
     });
     // Both cleared the moment they are spent. The code is single-use and the
     // password is a credential; neither has any business surviving in the DOM
     // for as long as this tab lives.
     $('recover-code').value = '';
     $('recover-password').value = '';
+    forgetMfaCode();
     state.token = sessionToken;
     state.email = confirmed ?? email;
     accepted = true;
@@ -4377,6 +4403,7 @@ $('recover-submit').onclick = async () => {
     );
   } catch (e) {
     if (accepted && state.token === null) return;
+    if (e.detail === 'mfa_required') return askMfaCode('recover-mfa-code', e.message);
     // The platform's sentence first, the next move under it, and only under a
     // refused code: a 429 already states its wait and a 400 already names the
     // empty box.

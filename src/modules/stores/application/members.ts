@@ -6,10 +6,11 @@ import type { Actor } from '../../../kernel/actor.ts';
 import { parseGroups } from '../domain/groups.ts';
 import { parseUuid, type Member } from '../domain/store.ts';
 import { audit, requireOwner, theStore, type StoresContext } from './context.ts';
+import { readRoleIds } from './roles.ts';
 import type { MemberRecord, StoreTransaction } from './ports.ts';
 
 function toMember(record: MemberRecord): Member {
-  return { accountId: record.accountId, role: record.role, groups: record.groups, createdAt: record.createdAt };
+  return { accountId: record.accountId, role: record.role, groups: record.groups, roleIds: record.roleIds, createdAt: record.createdAt };
 }
 
 function readInput(accountId: string, groups?: readonly string[]) {
@@ -40,7 +41,7 @@ export async function listMembers(ctx: StoresContext, actor: Actor): Promise<rea
 export async function inviteStaff(
   ctx: StoresContext,
   actor: Actor,
-  input: { readonly accountId: string; readonly groups: readonly string[] },
+  input: { readonly accountId: string; readonly groups: readonly string[]; readonly roleIds?: readonly string[] | undefined },
 ): Promise<Member> {
   const owner = requireOwner(actor);
   const { id, groups } = readInput(input.accountId, input.groups);
@@ -48,7 +49,10 @@ export async function inviteStaff(
   return ctx.repository.inStore(owner.storeId, async (tx) => {
     await theStore(tx);
     if ((await tx.member(id)) !== undefined) throw new AppError('conflict', 'store.member_exists');
+    await tx.lockStaff();
+    const roleIds = await readRoleIds(tx, input.roleIds ?? []);
     await tx.addStaff(id, groups, at);
+    await tx.setMemberRoles(id, roleIds);
     await audit(ctx, tx, owner, { action: 'member.invited', entityType: 'member', entityId: id, details: { groups: groups.join(',') } }, at);
     const added = await tx.member(id);
     if (added === undefined) throw new AppError('internal', 'store.member_vanished');
@@ -59,13 +63,18 @@ export async function inviteStaff(
 export async function changeGroups(
   ctx: StoresContext,
   actor: Actor,
-  input: { readonly accountId: string; readonly groups: readonly string[] },
+  input: { readonly accountId: string; readonly groups: readonly string[]; readonly roleIds?: readonly string[] | undefined },
 ): Promise<Member> {
   const owner = requireOwner(actor);
   const { id, groups } = readInput(input.accountId, input.groups);
   return ctx.repository.inStore(owner.storeId, async (tx) => {
     await theStore(tx);
     await staffOf(tx, id);
+    // Absent roles leave the member's own roles as they are.
+    if (input.roleIds !== undefined) {
+      await tx.lockStaff();
+      await tx.setMemberRoles(id, await readRoleIds(tx, input.roleIds));
+    }
     await tx.setGroups(id, groups);
     await audit(ctx, tx, owner, { action: 'member.groups_changed', entityType: 'member', entityId: id, details: { groups: groups.join(',') } }, ctx.clock.now());
     const changed = await tx.member(id);

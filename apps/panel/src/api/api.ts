@@ -8,6 +8,8 @@ import { createBulkApi } from './bulk-api.ts';
 import { createCatalogApi } from './catalog-api.ts';
 import { createStaffApi } from './staff-api.ts';
 import { createDevelopersApi } from './developers-api.ts';
+import { createSecurityApi } from './security-api.ts';
+import { createActivityApi } from './activity-api.ts';
 import { createCustomersApi } from './customers-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
@@ -229,6 +231,8 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     ...createAccountApi(http),
     ...createStaffApi(http),
     developers: createDevelopersApi(http),
+    ...createSecurityApi(http),
+    ...createActivityApi(http),
     ...createCustomersApi(http),
     ...createBulkApi(http),
     ...createCatalogApi(http),

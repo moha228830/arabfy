@@ -2,7 +2,8 @@
 // sender, the identity use cases wired to Postgres with a cheap argon2id, and
 // helpers to look at the raw rows. Every time the code under test sees comes
 // from the fixed clock, so a test moves time by calling advance().
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { createFixedClock, type FixedClock } from '../../src/kernel/clock.ts';
 import { isAppError, type AppError } from '../../src/kernel/errors.ts';
 import type { Principal } from '../../src/kernel/actor.ts';
@@ -66,6 +67,9 @@ export interface Harness {
   readonly identity: Identity;
 }
 
+/** A keyring made up for this run: the second step's secrets are sealed with it (spec 18.13). */
+export const TEST_KEYRING = parseKeyring(`k1:${randomBytes(32).toString('base64')}`, 'k1');
+
 export async function createHarness(): Promise<Harness> {
   const td = await createTestDatabase({ poolMax: 10 });
   const clock = createFixedClock(START);
@@ -74,6 +78,7 @@ export async function createHarness(): Promise<Harness> {
     db: td.db,
     mail,
     clock,
+    secrets: TEST_KEYRING,
     // Cheap enough for hundreds of hashes in a test run; the real defaults are tested on their own.
     hasher: createArgon2Hasher({ memoryKiB: 16, passes: 2, parallelism: 1 }),
   });

@@ -12,4 +12,6 @@ export interface IdentityContext {
   readonly newId: () => string;
   readonly random: RandomBytes;
   readonly attempts: AttemptPolicy;
+  /** Draws the QR of a two-step enrolment (spec 18.13); absent, the panel shows the secret and the address only. */
+  readonly qr?: ((text: string) => string) | undefined;
 }

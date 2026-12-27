@@ -5,7 +5,8 @@
 // Who holds which scope is written once, in kernel/permissions.ts
 // (PERMISSION_COLUMNS), which also renders docs/design/permissions.md and feeds
 // the generated tests. This file only says which column a principal is.
-import type { Actor, Principal, Scope, StaffGroup } from '../../../kernel/actor.ts';
+import { withImpliedReads, type Actor, type Principal, type Scope, type StaffGroup } from '../../../kernel/actor.ts';
+import { AppError } from '../../../kernel/errors.ts';
 import { PERMISSION_COLUMNS } from '../../../kernel/permissions.ts';
 import { parseUuid } from '../domain/store.ts';
 import type { StoresContext } from './context.ts';
@@ -16,9 +17,9 @@ function scopesOfColumn(id: string): ReadonlySet<Scope> {
   return column.scopes;
 }
 
-/** Staff hold the union of their groups' columns (each already carries the reads its writes imply). */
-function scopesOfStaff(groups: readonly StaffGroup[]): ReadonlySet<Scope> {
-  const scopes = new Set<Scope>();
+/** Staff hold the union of their built-in groups' columns and of their own roles' scopes (spec 18.13). */
+export function scopesOfStaff(groups: readonly StaffGroup[], roleScopes: readonly Scope[]): ReadonlySet<Scope> {
+  const scopes = new Set<Scope>(withImpliedReads(roleScopes));
   for (const group of groups) for (const scope of scopesOfColumn(`staff:${group}`)) scopes.add(scope);
   return scopes;
 }
@@ -35,7 +36,9 @@ export async function actorIn(ctx: StoresContext, principal: Principal, storeId:
   const membership = access.membership;
   // A deleted store is gone for its people; a closed one waits for its owner alone.
   if (membership === undefined || access.status === 'deleted') return undefined;
+  if (membership.role !== 'owner' && access.status === 'closed') return undefined;
+  // A member of a store that requires two-step sign-in, without it, is told exactly that and gets nothing else (spec 18.13).
+  if (access.requiresMfa && !(await ctx.accountMfa.enabledAmong([principal.id])).has(principal.id)) throw new AppError('forbidden', 'store.mfa_required');
   if (membership.role === 'owner') return { kind: 'owner', id: principal.id, storeId: id, scopes: scopesOfColumn('owner') };
-  if (access.status === 'closed') return undefined;
-  return { kind: 'staff', id: principal.id, storeId: id, scopes: scopesOfStaff(membership.groups) };
+  return { kind: 'staff', id: principal.id, storeId: id, scopes: scopesOfStaff(membership.groups, membership.roleScopes) };
 }

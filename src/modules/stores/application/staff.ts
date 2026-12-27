@@ -19,6 +19,8 @@ import {
   type Team,
 } from '../domain/invite.ts';
 import { audit, requireOwner, theStore } from './context.ts';
+import { readRoleIds } from './roles.ts';
+import type { AccountMfaStatus } from './role-ports.ts';
 import type { AccountDirectory, InviteLinks, InviteMailer, InviteRepository, InviteRow, InviteTransaction } from './invite-ports.ts';
 
 export interface StaffDeps {
@@ -26,6 +28,8 @@ export interface StaffDeps {
   readonly directory: AccountDirectory;
   readonly mailer: InviteMailer;
   readonly links: InviteLinks;
+  /** Who has two-step sign-in on; without it nobody does (spec 18.13). */
+  readonly accountMfa?: AccountMfaStatus;
   readonly clock?: Clock;
   readonly random?: (size: number) => Uint8Array;
   readonly newId?: () => string;
@@ -34,7 +38,9 @@ export interface StaffDeps {
 export interface StaffService {
   /** The owner's: members with their addresses, open invitations, and the plan's limit. */
   team(actor: Actor | undefined): Promise<Team>;
-  invite(actor: Actor | undefined, input: { readonly email: string; readonly groups: readonly string[] }): Promise<InviteCreated>;
+  invite(actor: Actor | undefined, input: { readonly email: string; readonly groups: readonly string[]; readonly roleIds?: readonly string[] | undefined }): Promise<InviteCreated>;
+  /** The owner's: whether every member of this store must have two-step sign-in (spec 18.13). */
+  setSecurity(actor: Actor | undefined, input: { readonly requireMfa: boolean }): Promise<{ readonly requireMfa: boolean }>;
   revokeInvite(actor: Actor | undefined, input: { readonly inviteId: string }): Promise<void>;
   /** Any signed-in account's: what the link in a mail is about. */
   preview(principal: Principal | undefined, input: { readonly token: string }): Promise<InvitePreview>;
@@ -45,7 +51,7 @@ const hashOf = (token: string): string => createHash('sha256').update(token).dig
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 function viewOf(row: InviteRow): InviteView {
-  return { id: row.id, email: row.email, groups: row.groups, createdAt: row.createdAt, expiresAt: row.expiresAt };
+  return { id: row.id, email: row.email, groups: row.groups, roleIds: row.roleIds, createdAt: row.createdAt, expiresAt: row.expiresAt };
 }
 
 /** An invitation that can no longer be used says why, in its own words. */
@@ -64,6 +70,7 @@ export function createStaffService(deps: StaffDeps): StaffService {
   const random = deps.random ?? ((size: number) => crypto.getRandomValues(new Uint8Array(size)));
   const ids = deps.newId ?? newId;
   const ctx = { newId: ids };
+  const mfa = deps.accountMfa ?? { enabledAmong: () => Promise.resolve(new Set<string>()) };
   const { repository, directory } = deps;
 
   /** The invitation behind a token, in the store it belongs to. */
@@ -81,17 +88,33 @@ export function createStaffService(deps: StaffDeps): StaffService {
   return {
     async team(actor) {
       const owner = requireOwner(actor);
-      const { members, open, limit } = await repository.inStore(owner.storeId, async (tx) => {
+      const { members, open, limit, roles, requireMfa } = await repository.inStore(owner.storeId, async (tx) => {
         await theStore(tx);
-        return { members: await tx.members(), open: await tx.openInvites(clock.now()), limit: await tx.staffLimit() };
+        return { members: await tx.members(), open: await tx.openInvites(clock.now()), limit: await tx.staffLimit(), roles: await tx.roles(), requireMfa: await tx.requiresMfa() };
       });
       const emails = await emailsOf(directory, members.map((m) => m.accountId));
+      const enrolled = await mfa.enabledAmong(members.map((m) => m.accountId));
       return {
-        members: members.map((m) => ({ accountId: m.accountId, email: emails.get(m.accountId), role: m.role, groups: m.groups, createdAt: m.createdAt })),
+        members: members.map((m) => ({ accountId: m.accountId, email: emails.get(m.accountId), role: m.role, groups: m.groups, roleIds: m.roleIds, mfa: enrolled.has(m.accountId), createdAt: m.createdAt })),
         invites: open.map(viewOf),
         used: members.filter((m) => m.role === 'staff').length + open.length,
         limit,
+        roles: roles.map((r) => ({ id: r.id, name: r.name })),
+        requireMfa,
       };
+    },
+
+    async setSecurity(actor, input) {
+      const owner = requireOwner(actor);
+      // Asked for before the store's transaction: identity opens its own.
+      if (input.requireMfa && !(await mfa.enabledAmong([owner.id])).has(owner.id)) throw new AppError('conflict', 'store.mfa_enable_first');
+      const at = clock.now();
+      await repository.inStore(owner.storeId, async (tx) => {
+        await theStore(tx);
+        await tx.setRequiresMfa(input.requireMfa, at);
+        await audit(ctx, tx, owner, { action: input.requireMfa ? 'security.mfa_required' : 'security.mfa_optional', entityType: 'store', entityId: owner.storeId }, at);
+      });
+      return { requireMfa: input.requireMfa };
     },
 
     async invite(actor, input) {
@@ -111,7 +134,7 @@ export function createStaffService(deps: StaffDeps): StaffService {
       const emails = await emailsOf(directory, before.map((m) => m.accountId));
       if (before.some((m) => emails.get(m.accountId)?.toLowerCase() === email)) throw new AppError('conflict', 'staff.already_member');
 
-      const storeName = await repository.inStore(owner.storeId, async (tx) => {
+      const { storeName, roleIds: kept } = await repository.inStore(owner.storeId, async (tx) => {
         const store = await theStore(tx);
         await tx.lockStaff();
         const members = await tx.members();
@@ -121,9 +144,10 @@ export function createStaffService(deps: StaffDeps): StaffService {
         if (limit !== null && members.filter((m) => m.role === 'staff').length + open.length >= limit) {
           throw new AppError('limit', 'plan.staff_limit', { details: { limit } });
         }
-        await tx.insertInvite({ id: inviteId, email, groups, tokenHash: hashOf(token), invitedBy: owner.id, at, expiresAt });
+        const roleIds = await readRoleIds(tx, input.roleIds ?? []);
+        await tx.insertInvite({ id: inviteId, email, groups, roleIds, tokenHash: hashOf(token), invitedBy: owner.id, at, expiresAt });
         await audit(ctx, tx, owner, { action: 'invite.created', entityType: 'invite', entityId: inviteId, details: { groups: groups.join(',') } }, at);
-        return store.name;
+        return { storeName: store.name, roleIds };
       });
 
       const link = deps.links.accept(token);
@@ -132,7 +156,7 @@ export function createStaffService(deps: StaffDeps): StaffService {
         () => true,
         () => false,
       );
-      return { id: inviteId, email, groups, createdAt: at, expiresAt, link, mailed };
+      return { id: inviteId, email, groups, roleIds: kept, createdAt: at, expiresAt, link, mailed };
     },
 
     async revokeInvite(actor, input) {
@@ -154,7 +178,8 @@ export function createStaffService(deps: StaffDeps): StaffService {
       return withToken(input.token, async (tx, row) => {
         const store = await theStore(tx);
         assertOpen(row, at);
-        return { storeName: store.name, email: row.email, groups: row.groups, expiresAt: row.expiresAt };
+        const roleNames = (await tx.roles()).filter((r) => row.roleIds.includes(r.id)).map((r) => r.name);
+        return { storeName: store.name, email: row.email, groups: row.groups, roleNames, expiresAt: row.expiresAt };
       });
     },
 
@@ -171,6 +196,9 @@ export function createStaffService(deps: StaffDeps): StaffService {
         if ((await tx.member(who.id)) !== undefined) throw new AppError('conflict', 'store.member_exists');
         if (!(await tx.spendInvite(row.id, who.id, at))) throw new AppError('conflict', 'staff.invite_used');
         await tx.addStaff(who.id, row.groups, at);
+        // A role deleted since the invitation was sent is no longer there to give.
+        const stillThere = new Set((await tx.roles()).map((r) => r.id));
+        await tx.setMemberRoles(who.id, row.roleIds.filter((id) => stillThere.has(id)));
         await audit(ctx, tx, { kind: 'account', id: who.id }, { action: 'invite.accepted', entityType: 'invite', entityId: row.id, details: { groups: row.groups.join(',') } }, at);
         return { storeId, groups: row.groups };
       });

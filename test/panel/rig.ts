@@ -14,7 +14,6 @@ import Fastify from 'fastify';
 import { systemClock } from '../../src/kernel/clock.ts';
 import { createDatabase } from '../../src/kernel/db/index.ts';
 import { runMigrations } from '../../src/kernel/db/migrate.ts';
-import type { AuditLog } from '../../src/kernel/http/audit.ts';
 import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
 import { createHttpServer, type HttpServer } from '../../src/kernel/http/server.ts';
@@ -53,6 +52,12 @@ import { createDiskDerivatives } from '../../src/modules/media/infra/disk-deriva
 import { createSharpImages } from '../../src/modules/media/infra/sharp-images.ts';
 import { createPostgresMedia } from '../../src/modules/media/infra/postgres-media.ts';
 import { createMediaService } from '../../src/modules/media/index.ts';
+import { createActivityService } from '../../src/modules/activity/index.ts';
+import { activityRoutes } from '../../src/modules/activity/http/activity-routes.ts';
+import { createPostgresActivityReader } from '../../src/modules/activity/infra/postgres-activity.ts';
+import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
+import { parseKeyring } from '../../src/kernel/secrets/index.ts';
+import { qrSvg } from '../../src/modules/tax/index.ts';
 import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
 import { staffRoutes } from '../../src/modules/stores/http/staff-routes.ts';
@@ -82,7 +87,6 @@ const FAKE_HASHER: PasswordHasher = {
   verify: (password, stored) => Promise.resolve(stored !== undefined && stored === fakeHash(password)),
 };
 const NO_MAIL: MailSender = { sendConfirmationCode: () => Promise.resolve() };
-const NO_AUDIT: AuditLog = { append: () => Promise.resolve() };
 const NO_FORM_MAIL = { send: () => Promise.resolve() };
 
 export interface PanelRig {
@@ -119,8 +123,9 @@ export async function startPanelRig(): Promise<PanelRig> {
 
   const db = createDatabase({ database: name });
   const clock = systemClock;
-  const store = createPostgresIdentityStore(db);
-  const identity = createIdentity({ store, hasher: FAKE_HASHER, mail: NO_MAIL, clock, newId: createUuidV7Generator(clock), random: randomBytes, attempts: DEFAULT_ATTEMPT_POLICY });
+  // Made up for this run: the second step's secrets are sealed with it (spec 18.13).
+  const store = createPostgresIdentityStore(db, parseKeyring(`k1:${randomBytes(32).toString('base64')}`, 'k1'));
+  const identity = createIdentity({ store, hasher: FAKE_HASHER, mail: NO_MAIL, clock, newId: createUuidV7Generator(clock), random: randomBytes, attempts: DEFAULT_ATTEMPT_POLICY, qr: (text) => qrSvg(text, 200) });
   const stores = createStoresService({
     repository: createPostgresStores(db, clock),
     clock,
@@ -130,6 +135,7 @@ export async function startPanelRig(): Promise<PanelRig> {
         return r.rows[0]?.confirmed === true;
       },
     },
+    accountMfa: { enabledAmong: (ids) => identity.mfaEnabledAmong(ids) },
   });
   const content = createContentService({ repository: createPostgresContent(db), mailer: NO_FORM_MAIL, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock });
   const blobFolder = await mkdtemp(join(tmpdir(), 'panel-blobs-'));
@@ -166,7 +172,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   const server: HttpServer = createHttpServer({
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
-    audit: NO_AUDIT,
+    audit: createPostgresAudit({ db, clock }),
     messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages)),
   });
   installMediaBody(server.app);
@@ -179,9 +185,13 @@ export async function startPanelRig(): Promise<PanelRig> {
     directory: { emailsOf: (ids) => identity.emailsOf(ids) },
     mailer: { send: () => Promise.resolve() },
     links: { accept: (token) => `http://arabfy.localhost/panel/#/invite/${encodeURIComponent(token)}` },
+    accountMfa: { enabledAmong: (ids) => identity.mfaEnabledAmong(ids) },
     clock,
   });
-  await server.register(staffRoutes({ staff }));
+  await server.register(staffRoutes({ staff, roles: stores }));
+  await server.register(
+    activityRoutes({ activity: createActivityService({ reader: createPostgresActivityReader(db), zoneOf: () => 'Africa/Cairo', people: (_storeId, ids) => identity.emailsOf(ids) }) }),
+  );
   await server.register(catalogRoutes({ catalog }));
   await server.register(contentRoutes({ content }));
   await server.register(mediaRoutes({ media, urls }));

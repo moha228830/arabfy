@@ -9,6 +9,8 @@ import { createStore, type CreateStoreInput } from './create-store.ts';
 import { approveStore, closeStore, deleteClosedStores, pauseStore, reopenStore, resumeStore, suspendStore, unsuspendStore } from './lifecycle.ts';
 import { listMyStores } from './list-stores.ts';
 import { changeGroups, inviteStaff, listMembers, removeMember } from './members.ts';
+import { createRole, deleteRole, listRoles, updateRole, type RoleInput } from './roles.ts';
+import type { Role } from '../domain/roles.ts';
 import { changeSubdomain, renameStore, starStore, updateProfile, type ProfileInput } from './profile.ts';
 import { getProfile, saveProfile, type SaveProfileInput } from './store-settings.ts';
 import { storefrontVisibility, type StorefrontVisibility } from './visibility.ts';
@@ -32,8 +34,13 @@ export interface StoresService extends StoreActorResolver {
   closeStore(actor: Actor): Promise<StoreSummary>;
   reopenStore(actor: Actor): Promise<StoreSummary>;
   listMembers(actor: Actor): Promise<readonly Member[]>;
-  inviteStaff(actor: Actor, input: { readonly accountId: string; readonly groups: readonly string[] }): Promise<Member>;
-  changeGroups(actor: Actor, input: { readonly accountId: string; readonly groups: readonly string[] }): Promise<Member>;
+  inviteStaff(actor: Actor, input: { readonly accountId: string; readonly groups: readonly string[]; readonly roleIds?: readonly string[] | undefined }): Promise<Member>;
+  changeGroups(actor: Actor, input: { readonly accountId: string; readonly groups: readonly string[]; readonly roleIds?: readonly string[] | undefined }): Promise<Member>;
+  // The owner's roles of their own (spec 18.13).
+  listRoles(actor: Actor): Promise<readonly Role[]>;
+  createRole(actor: Actor, input: RoleInput): Promise<Role>;
+  updateRole(actor: Actor, input: RoleInput & { readonly roleId: string }): Promise<Role>;
+  deleteRole(actor: Actor, input: { readonly roleId: string }): Promise<void>;
   removeMember(actor: Actor, input: { readonly accountId: string }): Promise<void>;
   // The platform admin's.
   approveStore(actor: Actor): Promise<StoreSummary>;
@@ -65,6 +72,10 @@ export function createStoresService(deps: StoresDeps): StoresService {
     inviteStaff: (actor, input) => inviteStaff(ctx, actor, input),
     changeGroups: (actor, input) => changeGroups(ctx, actor, input),
     removeMember: (actor, input) => removeMember(ctx, actor, input),
+    listRoles: (actor) => listRoles(ctx, actor),
+    createRole: (actor, input) => createRole(ctx, actor, input),
+    updateRole: (actor, input) => updateRole(ctx, actor, input),
+    deleteRole: (actor, input) => deleteRole(ctx, actor, input),
     approveStore: (actor) => approveStore(ctx, actor),
     suspendStore: (actor, input) => suspendStore(ctx, actor, input),
     unsuspendStore: (actor) => unsuspendStore(ctx, actor),

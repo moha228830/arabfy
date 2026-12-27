@@ -32,18 +32,27 @@ export async function sealLegacyAdminMfa({ db, keyring }: Dependencies): Promise
   }
 }
 
+/** The merchants' second-step secrets (spec 18.13), sealed from the first day: only rotation applies to them. */
+export async function rotateAccountMfa(dependencies: Dependencies): Promise<{ readonly rotated: number }> {
+  return rotateSealed(dependencies, 'account_mfa', 'account_mfa');
+}
+
 /** Re-seals every sealed secret whose key is not the active one. */
-export async function rotateAdminMfa({ db, keyring }: Dependencies): Promise<{ readonly rotated: number }> {
+export async function rotateAdminMfa(dependencies: Dependencies): Promise<{ readonly rotated: number }> {
+  return rotateSealed(dependencies, 'admin_mfa', KIND);
+}
+
+async function rotateSealed({ db, keyring }: Dependencies, table: 'admin_mfa' | 'account_mfa', kind: string): Promise<{ readonly rotated: number }> {
   let rotated = 0;
   for (;;) {
     const moved = await db.withStore(PLATFORM_SCOPE, async (tx) => {
       const rows = (await sql<{ account_id: string; secret_envelope: string; secret_key_id: string }>`
-        SELECT account_id, secret_envelope, secret_key_id FROM admin_mfa WHERE secret_envelope IS NOT NULL AND secret_key_id <> ${keyring.activeId}
+        SELECT account_id, secret_envelope, secret_key_id FROM ${sql.table(table)} WHERE secret_envelope IS NOT NULL AND secret_key_id <> ${keyring.activeId}
          ORDER BY account_id LIMIT ${BATCH} FOR UPDATE SKIP LOCKED`.execute(tx)).rows;
       for (const row of rows) {
         if (!keyring.has(row.secret_key_id)) throw new Error(`cannot rotate the second-step secret of account ${row.account_id}: its key "${row.secret_key_id}" is not in the list`);
-        const envelope = sealPlatformSecret(keyring, KIND, row.account_id, openPlatformSecret(keyring, KIND, row.account_id, row.secret_envelope));
-        await sql`UPDATE admin_mfa SET secret_envelope = ${envelope}, secret_key_id = ${envelopeKeyId(envelope)} WHERE account_id = ${row.account_id}`.execute(tx);
+        const envelope = sealPlatformSecret(keyring, kind, row.account_id, openPlatformSecret(keyring, kind, row.account_id, row.secret_envelope));
+        await sql`UPDATE ${sql.table(table)} SET secret_envelope = ${envelope}, secret_key_id = ${envelopeKeyId(envelope)} WHERE account_id = ${row.account_id}`.execute(tx);
       }
       return rows.length;
     });

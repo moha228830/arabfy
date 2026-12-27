@@ -1307,4 +1307,5 @@ export const PAGE_SCREENS_2 = {
   'تعذّر بناء الموقع': 'Site build failed',
   'تعذّر آخر طلب': 'Last request failed',
   'لا يمكن النشر قبل أن يُبنى موقعك بنجاح': 'You cannot publish until your site has been built successfully',
+  'رمز التحقق أو رمز استرجاع': 'Verification code or recovery code',
 };

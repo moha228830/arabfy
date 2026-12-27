@@ -6,6 +6,10 @@
 
 /** Wrong password, or an address with no account: one sentence for both. */
 export const CREDENTIAL_REFUSAL = 'البريد أو كلمة المرور غير صحيحة';
+/** NEW. The password was right and the account asks for its second step (spec 18.13). */
+export const MFA_ASK = 'اكتب رمز التحقق من تطبيق المصادقة، أو أحد رموز الاسترجاع.';
+/** NEW. */
+export const MFA_WRONG = 'رمز التحقق غير صحيح أو استُعمل من قبل';
 /** Wrong or spent recovery code. */
 export const RECOVERY_REFUSAL = 'البريد أو رمز الاستعادة غير صحيح';
 

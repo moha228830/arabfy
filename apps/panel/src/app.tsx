@@ -42,6 +42,9 @@ import { DiscountsScreen, PaymentScreen, ShippingScreen } from './screens/sales-
 import { InviteScreen, InviteSignIn } from './screens/invite.tsx';
 import { StaffScreen } from './screens/staff.tsx';
 import { DevelopersScreen } from './screens/developers.tsx';
+import { ActivityScreen } from './screens/activity.tsx';
+import { SecurityScreen } from './screens/security.tsx';
+import { StoreLocked } from './screens/store-locked.tsx';
 import { StoreSettingsScreen } from './screens/store-settings.tsx';
 import { SubmissionsScreen } from './screens/submissions.tsx';
 import { ContentScreen, TypeScreen } from './screens/types.tsx';
@@ -131,8 +134,11 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <StaffScreen />;
     case 'developers':
       return <DevelopersScreen />;
+    case 'activity':
+      return <ActivityScreen />;
     case 'customize':
       return <CustomizeScreen confirm={route.confirm} />;
+    case 'security':
     case 'invite':
     case 'stores':
     case 'notFound':
@@ -148,6 +154,7 @@ export function App(): ReactElement {
   const [message, setMessage] = useState<string | undefined>(undefined);
   const langRef = useRef(lang);
   langRef.current = lang;
+  const locked = useRef<() => void>(() => undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // `fetch` is called through an arrow: handed over bare, the browser refuses it as called on the wrong object.
@@ -157,7 +164,7 @@ export function App(): ReactElement {
       token: () => readEntryToken(globalThis.sessionStorage) ?? readToken(globalThis.localStorage),
       language: () => langRef.current,
     };
-    return createApi(createHttp({ ...deps, onUnauthorized: () => setExpired(true) }), createDownload(deps));
+    return createApi(createHttp({ ...deps, onUnauthorized: () => setExpired(true), onStoreLocked: () => locked.current() }), createDownload(deps));
   }, []);
 
   const setLang = useCallback((next: Lang) => {
@@ -194,6 +201,7 @@ export function App(): ReactElement {
   // The notices are read with the orders (lib/access.ts, and the server's scope): an account that may not open them is not asked for them.
   const { unread, refresh: refreshUnread } = useUnread(api, signedIn && !expired && store !== undefined && canOpen(store, 'notifications') ? storeId : undefined, route.screen);
   const reloadStores = stores.reload;
+  locked.current = reloadStores;
   const panel: PanelContextValue = useMemo(() => ({ api, lang, setLang, notify, refreshUnread, refreshStores: reloadStores }), [api, lang, setLang, notify, refreshUnread, reloadStores]);
 
   // An entry opens on the store it is inside, not on a list of stores that has only that one in it.
@@ -205,11 +213,13 @@ export function App(): ReactElement {
   let body: ReactElement;
   if (!signedIn || expired) body = route.screen === 'invite' && !expired ? <InviteSignIn /> : <SignInScreen expired={expired} />;
   else if (route.screen === 'invite') body = <InviteScreen token={route.token} />;
+  else if (route.screen === 'security') body = <SecurityScreen />;
   else if (route.screen === 'notFound') body = <NotFoundScreen />;
   else if (route.screen === 'stores') body = <StoresScreen stores={stores} />;
   else if (stores.load.state === 'loading') body = <Loading />;
   else if (stores.load.state === 'error') body = <LoadFailed error={stores.load.error} onRetry={stores.reload} />;
   else if (store === undefined) body = <NotFoundScreen />;
+  else if (store.mfaRequired === true) body = <StoreLocked name={store.name} />;
   else if (!canOpen(store, route.screen)) body = <NoAccessScreen storeId={store.id} />;
   else body = <StoreContext.Provider value={store}>{screenOf(route, store)}</StoreContext.Provider>;
 

@@ -151,7 +151,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const gateRenderer = createGateRenderPool();
   await Promise.all([renderer.ready(), gateRenderer.ready()]);
   const mail = composeMail(config.mail, logLine, observe.providers);
-  const services = composePlatform(db, mail.confirmations);
+  const services = composePlatform(db, mail.confirmations, config.secrets);
   // Form notices leave by the same transport as the identity module's and the notifications' (MAIL_TRANSPORT, compose/mail.ts).
   const content = createContentService({ repository: createPostgresContent(db), mailer: mail.forms, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
   const mediaRepository = createPostgresMedia(db);

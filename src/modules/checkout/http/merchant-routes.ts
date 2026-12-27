@@ -18,6 +18,8 @@ export interface MerchantRoutesDeps {
 const READ = { kind: 'store', scope: 'read_settings', storeParam: 'storeId' } as const;
 const READ_CUSTOMERS = { kind: 'store', scope: 'read_customers', storeParam: 'storeId' } as const;
 const WRITE = { kind: 'store', scope: 'write_settings', storeParam: 'storeId' } as const;
+// Which ways the store takes money is payment settings: never part of a custom role (spec 18.13).
+const PAYMENTS = { kind: 'store', scope: 'write_payments', storeParam: 'storeId' } as const;
 const BASE = '/v1/stores/:storeId';
 
 const COUPON_PARAMS = z.object({ couponId: z.string().max(64) });
@@ -91,6 +93,6 @@ export function merchantRoutes({ checkout }: MerchantRoutesDeps): RoutePlugin {
     routes.get(`${BASE}/checkout-settings`, READ, ({ actor }) => checkout.getCheckoutSettings(actor));
     routes.put(`${BASE}/checkout-settings`, WRITE, ({ actor, request }) => checkout.saveCheckoutSettings(actor, parseInput(SETTINGS, request.body)));
     routes.get(`${BASE}/payment-methods`, READ, ({ actor }) => checkout.listPaymentMethods(actor));
-    routes.put(`${BASE}/payment-methods`, WRITE, ({ actor, request }) => checkout.savePaymentMethods(actor, parseInput(METHODS, request.body)));
+    routes.put(`${BASE}/payment-methods`, PAYMENTS, ({ actor, request }) => checkout.savePaymentMethods(actor, parseInput(METHODS, request.body)));
   };
 }

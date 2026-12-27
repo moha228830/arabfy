@@ -32,7 +32,7 @@ export function InviteScreen({ token }: { readonly token: string }): ReactElemen
       <Loaded loader={loader}>
         {(invite) => (
           <div className="card">
-            <p>{tr('invite.body', { store: invite.storeName, groups: invite.groups.length === 0 ? tr('staff.nogroup') : invite.groups.map((g) => named(lang, 'staff.group.', g)).join('، ') })}</p>
+            <p>{tr('invite.body', { store: invite.storeName, groups: [...invite.groups.map((g) => named(lang, 'staff.group.', g)), ...invite.roleNames].join('، ') || tr('staff.nogroup') })}</p>
             <p dir="auto">{tr('invite.for', { email: invite.email })}</p>
             <p className="hint">{tr('invite.expires', { date: stamp.format(new Date(invite.expiresAt)) })}</p>
             <ErrorNotice error={action.error} />

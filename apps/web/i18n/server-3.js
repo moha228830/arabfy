@@ -1305,4 +1305,6 @@ export const SERVER_3 = {
   'المستوى الذي كان عليه هذا المشروع لم يعد متاحًا، فانتقل المشروع إلى المستوى الأساسيّ ويعمل عليه الآن، وقد يختلف سعره عن السابق. يمكنك اختيار مستوى آخر من قائمة المستويات متى شئت.': 'The tier this project was on is no longer available, so the project moved to the standard tier and is running on it now; its price may differ from before. You can pick another tier from the tier list at any time.',
   'المستوى الذي كان عليه هذا المشروع لم يعد متاحًا، فانتقل المشروع إلى المستوى الأساسيّ ويعمل عليه الآن، وقد يختلف سعره عن السابق.': 'The tier this project was on is no longer available, so the project moved to the standard tier and is running on it now; its price may differ from before.',
   'لا يمكن بدء البناء الآن: لا يوجد مستوى متاح لهذا المشروع. اختر مستوى من قائمة المستويات إن ظهرت لك، أو تواصل مع الدعم.': 'The build cannot start right now: no tier is available for this project. Pick a tier from the tier list if you see one, or contact support.',
+  'اكتب رمز التحقق من تطبيق المصادقة، أو أحد رموز الاسترجاع.': 'Enter the code from your authenticator app, or one of your recovery codes.',
+  'رمز التحقق غير صحيح أو استُعمل من قبل': 'The verification code is wrong or was already used',
 };

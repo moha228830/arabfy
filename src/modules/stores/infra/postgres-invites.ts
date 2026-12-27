@@ -13,19 +13,21 @@ interface InviteDbRow {
   readonly id: string;
   readonly email: string;
   readonly staff_groups: readonly string[];
+  readonly role_ids: readonly string[];
   readonly created_at: Date;
   readonly expires_at: Date;
   readonly accepted_at: Date | null;
   readonly revoked_at: Date | null;
 }
 
-const COLUMNS = sql`id, email, staff_groups, created_at, expires_at, accepted_at, revoked_at`;
+const COLUMNS = sql`id, email, staff_groups, role_ids::text[] AS role_ids, created_at, expires_at, accepted_at, revoked_at`;
 
 function toRow(row: InviteDbRow): InviteRow {
   return {
     id: row.id,
     email: row.email,
     groups: toStaffGroups(row.staff_groups),
+    roleIds: row.role_ids,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     acceptedAt: row.accepted_at ?? undefined,
@@ -42,11 +44,6 @@ function inviteTransaction(tx: Tx, storeId: string, clock: Clock): InviteTransac
       return r.rows[0]?.cap ?? null;
     },
 
-    async lockStaff() {
-      // The very lock the plan's trigger takes before it counts, so both judge one after the other.
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`plans.staff:${storeId}`}, 0))`.execute(tx);
-    },
-
     async openInvites(now) {
       const r = await sql<InviteDbRow>`
         SELECT ${COLUMNS} FROM store_invites
@@ -61,8 +58,8 @@ function inviteTransaction(tx: Tx, storeId: string, clock: Clock): InviteTransac
         UPDATE store_invites SET revoked_at = ${invite.at}
          WHERE store_id = ${storeId} AND email = ${invite.email} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= ${invite.at}`.execute(tx);
       await sql`
-        INSERT INTO store_invites (store_id, id, email, staff_groups, token_hash, invited_by, created_at, expires_at)
-        VALUES (${storeId}, ${invite.id}, ${invite.email}, ${[...invite.groups]}::text[], ${invite.tokenHash}, ${invite.invitedBy}, ${invite.at}, ${invite.expiresAt})`.execute(tx);
+        INSERT INTO store_invites (store_id, id, email, staff_groups, role_ids, token_hash, invited_by, created_at, expires_at)
+        VALUES (${storeId}, ${invite.id}, ${invite.email}, ${[...invite.groups]}::text[], ${[...invite.roleIds]}::uuid[], ${invite.tokenHash}, ${invite.invitedBy}, ${invite.at}, ${invite.expiresAt})`.execute(tx);
     },
 
     async inviteById(id) {

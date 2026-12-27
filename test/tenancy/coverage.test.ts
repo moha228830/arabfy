@@ -75,6 +75,9 @@ describe('TEN-3: isolation coverage', () => {
       );
       expect(platformTables.rows.map((r) => r.relname)).toEqual([
         'account_audit_log',
+        // The account's second step (spec 18.13): no store, its own grants to the application role only.
+        'account_mfa',
+        'account_mfa_recovery_codes',
         'account_plans',
         'accounts',
         'admin_mfa',

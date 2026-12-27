@@ -13,6 +13,6 @@ export async function answering(reply: FastifyReply, work: () => Promise<unknown
   } catch (error) {
     if (!isRefusal(error)) throw error;
     if (error.retryAfterSeconds !== undefined) void reply.header('retry-after', String(error.retryAfterSeconds));
-    return reply.code(error.status).send({ error: error.message });
+    return reply.code(error.status).send({ error: error.message, ...(error.detail === undefined ? {} : { detail: error.detail }) });
   }
 }

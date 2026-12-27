@@ -106,7 +106,7 @@ function refuseStep(step: AppStep, record: InstallRecord): never {
 }
 
 export function installApp(ctx: AppsContext, actor: Actor | undefined, appId: string): Promise<AppView> {
-  return asActor(ctx, actor, 'write_settings', async (tx, who) => {
+  return asActor(ctx, actor, 'write_payments', async (tx, who) => {
     const manifest = knownManifest(ctx, appId);
     if (!servesCurrency(manifest, await tx.currency())) throw new AppError('invalid', 'apps.country_not_served');
     const { plan, kinds } = await tx.planKinds();
@@ -139,7 +139,7 @@ export async function configureApp(ctx: AppsContext, actor: Actor | undefined, a
   // The keys are sealed first: a row that says "a key is set" must never be there without the key.
   const hints: Record<string, string> = {};
   const cleared: string[] = [];
-  const checkedActor = await asActor(ctx, actor, 'write_settings', (_tx, who) => Promise.resolve(who));
+  const checkedActor = await asActor(ctx, actor, 'write_payments', (_tx, who) => Promise.resolve(who));
   for (const [key, value] of Object.entries(split.secrets)) {
     if (value === '') cleared.push(key);
     else {
@@ -148,7 +148,7 @@ export async function configureApp(ctx: AppsContext, actor: Actor | undefined, a
     }
   }
   for (const key of cleared) await ctx.vault.remove(checkedActor.storeId, secretName(appId, key));
-  return asActor(ctx, actor, 'write_settings', async (tx, who) => {
+  return asActor(ctx, actor, 'write_payments', async (tx, who) => {
     const record = await mustLock(tx, appId);
     if (!canReconfigure(record.state)) refuseStep('configure', record);
     const at = ctx.clock.now();
@@ -175,7 +175,7 @@ async function refuseKeys(ctx: AppsContext, who: Actor, record: InstallRecord, r
 export async function enableApp(ctx: AppsContext, actor: Actor | undefined, appId: string): Promise<AppView> {
   const manifest = knownManifest(ctx, appId);
   const adapter = adapterOf(ctx, manifest);
-  const { record, who } = await asActor(ctx, actor, 'write_settings', async (tx, w) => {
+  const { record, who } = await asActor(ctx, actor, 'write_payments', async (tx, w) => {
     const found = await mustLock(tx, appId);
     if (stateAfter('enable', found.state) === undefined) refuseStep('enable', found);
     const missing = missingFields(manifest, found.settings, new Set(Object.keys(found.secretHints)));
@@ -201,7 +201,7 @@ export async function enableApp(ctx: AppsContext, actor: Actor | undefined, appI
 
 /** A paused app takes new work again. Its keys were checked when it was enabled; they are checked again only by enabling. */
 export function resumeApp(ctx: AppsContext, actor: Actor | undefined, appId: string): Promise<AppView> {
-  return asActor(ctx, actor, 'write_settings', async (tx, who) => {
+  return asActor(ctx, actor, 'write_payments', async (tx, who) => {
     const manifest = knownManifest(ctx, appId);
     const record = await mustLock(tx, appId);
     if (stateAfter('resume', record.state) === undefined) refuseStep('resume', record);
@@ -214,7 +214,7 @@ export function resumeApp(ctx: AppsContext, actor: Actor | undefined, appId: str
 }
 
 export function pauseApp(ctx: AppsContext, actor: Actor | undefined, appId: string): Promise<AppView> {
-  return asActor(ctx, actor, 'write_settings', async (tx, who) => {
+  return asActor(ctx, actor, 'write_payments', async (tx, who) => {
     const manifest = knownManifest(ctx, appId);
     const record = await mustLock(tx, appId);
     if (stateAfter('pause', record.state) === undefined) refuseStep('pause', record);
@@ -228,7 +228,7 @@ export function pauseApp(ctx: AppsContext, actor: Actor | undefined, appId: stri
 export async function removeApp(ctx: AppsContext, actor: Actor | undefined, appId: string): Promise<AppView> {
   const manifest = knownManifest(ctx, appId);
   const adapter = adapterOf(ctx, manifest);
-  const who = await asActor(ctx, actor, 'write_settings', async (tx, w) => {
+  const who = await asActor(ctx, actor, 'write_payments', async (tx, w) => {
     const record = await mustLock(tx, appId);
     if (stateAfter('remove', record.state) === undefined) refuseStep('remove', record);
     return w;

@@ -3,6 +3,7 @@
 //
 // Time: every instant a use case writes or compares comes from its injected
 // clock and is passed in. The store never calls now().
+import type { LiveRecoveryCode, MfaTx } from './mfa-ports.ts';
 import type { AttemptState } from '../domain/attempts.ts';
 import type { SignupMode } from '../domain/rules.ts';
 
@@ -37,11 +38,7 @@ export interface LiveSession {
   readonly isPlatformAdmin: boolean;
 }
 
-/** One unspent code of a sheet: its row and the salted value to check a typed code against. */
-export interface LiveRecoveryCode {
-  readonly id: string;
-  readonly codeHash: string;
-}
+export type { LiveRecoveryCode };
 
 export interface NewConfirmation {
   readonly id: string;
@@ -139,6 +136,8 @@ export interface IdentityTx {
 
 export interface IdentityStore {
   transaction<T>(work: (tx: IdentityTx) => Promise<T>): Promise<T>;
+  /** The statements of two-step sign-in (spec 18.13), a transaction of their own. */
+  mfa<T>(work: (tx: MfaTx) => Promise<T>): Promise<T>;
 }
 
 export interface PasswordHasher {

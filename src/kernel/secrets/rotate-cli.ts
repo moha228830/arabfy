@@ -4,7 +4,7 @@
 // when it reports that nothing is left on it. Safe to run again. Prints a count and nothing else: never a value or a key.
 import { loadConfig } from '../../config.ts';
 import { createDatabase } from '../db/index.ts';
-import { rotateAdminMfa, sealLegacyAdminMfa } from './admin-mfa.ts';
+import { rotateAccountMfa, rotateAdminMfa, sealLegacyAdminMfa } from './admin-mfa.ts';
 import { rotateSecrets } from './rotate.ts';
 
 if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replaceAll('\\', '/').split('/').slice(-1)[0] ?? '')) {
@@ -21,8 +21,9 @@ if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].re
     // The admins' second-step secrets: first any still in plain text (the one-off step), then those on an old key.
     const legacy = await sealLegacyAdminMfa({ db, keyring: secrets });
     const mfa = await rotateAdminMfa({ db, keyring: secrets });
+    const accounts = await rotateAccountMfa({ db, keyring: secrets });
     const report = await rotateSecrets({ db, keyring: secrets, ...(batchSize === undefined ? {} : { batchSize }) });
-    process.stdout.write(`rotated=${String(report.rotated)} admin_mfa_sealed=${String(legacy.sealed)} admin_mfa_rotated=${String(mfa.rotated)} active=${secrets.activeId}\n`);
+    process.stdout.write(`rotated=${String(report.rotated)} admin_mfa_sealed=${String(legacy.sealed)} admin_mfa_rotated=${String(mfa.rotated)} account_mfa_rotated=${String(accounts.rotated)} active=${secrets.activeId}\n`);
   } finally {
     await db.close();
   }
