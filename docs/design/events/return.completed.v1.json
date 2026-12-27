@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "return.completed",
+  "x-version": 1,
+  "description": "What the shopper sent back was received. The entity is the return.",
+  "type": "object",
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

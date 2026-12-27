@@ -12,7 +12,8 @@ import { randomUUID } from 'node:crypto';
 import { runsJobs, type AppConfig } from '../config.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
-import { createDispatcher, type Dispatcher } from '../kernel/events/index.ts';
+import { createDispatcher, type Dispatcher, type EventConsumer } from '../kernel/events/index.ts';
+import type { Maintenance, ReportExportService } from '../modules/reports/index.ts';
 import { createJobLeases, type JobLeases } from '../kernel/job-leases.ts';
 import { createRetention, type Retention } from '../modules/admin/index.ts';
 import { createStoreFileEraser } from '../modules/admin/infra/store-file-eraser.ts';
@@ -61,11 +62,17 @@ export interface BackgroundIntervals {
   readonly idempotencySweepMs: number;
   /** The marking of carts left behind with a contact (spec 18.6): a small batch per store, round after round. */
   readonly abandonedMs: number;
+  /** The counting of the report aggregates from the raw tables, for the stores that are not done (spec 18.10). */
+  readonly reportsBackfillMs: number;
+  /** The daily check of the report aggregates against the raw tables. */
+  readonly reportsVerifyMs: number;
+  /** The making of the exports the merchants asked for. */
+  readonly exportsMs: number;
   /** The wait before the first retention pass after start. */
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, einvoiceMs: 10_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, einvoiceMs: 10_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, reportsBackfillMs: 15_000, reportsVerifyMs: 24 * 60 * 60 * 1000, exportsMs: 3000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -77,6 +84,12 @@ export interface Background {
   begin(): void;
   /** Clears the timers and waits for the runs in flight. */
   halt(): Promise<void>;
+}
+
+export interface ReportsJobs {
+  readonly consumer: EventConsumer;
+  readonly maintenance: Pick<Maintenance, 'backfill' | 'verify'>;
+  readonly exports: Pick<ReportExportService, 'runDue' | 'sweep'>;
 }
 
 export interface BackgroundInput {
@@ -96,6 +109,8 @@ export interface BackgroundInput {
   readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'> & Partial<Pick<CheckoutService, 'detectAbandonedCarts'>>;
   /** The live preview snapshots, which the sweep clears of what a dead worker left. */
   readonly live: { sweep(): Promise<number> };
+  /** The report aggregates and exports (spec 18.10). Absent: nothing is counted or made. */
+  readonly reports?: ReportsJobs | undefined;
   /** The kept answers of idempotent requests, which the sweep clears once they have expired. Absent: nothing is swept. */
   readonly idempotency?: { sweep(): Promise<number> } | undefined;
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
@@ -164,6 +179,7 @@ export function composeBackground(input: BackgroundInput): Background {
   const dispatcher = createDispatcher({ db, clock });
   dispatcher.register(notifications.consumer);
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
+  if (input.reports !== undefined) dispatcher.register(input.reports.consumer);
   const buildSuccess = createBuildSuccessCheck({ db, clock });
   const retention = createRetention({
     stores: input.stores,
@@ -172,7 +188,7 @@ export function composeBackground(input: BackgroundInput): Background {
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
-  const { idempotency, payments, apps, tracking, einvoice } = input;
+  const { idempotency, payments, apps, tracking, einvoice, reports } = input;
   const detectAbandoned = input.checkout.detectAbandonedCarts?.bind(input.checkout);
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
@@ -208,6 +224,14 @@ export function composeBackground(input: BackgroundInput): Background {
     ...(idempotency === undefined ? [] : [repeating(leases, 'idempotency_sweep', () => idempotency.sweep(), intervals.idempotencySweepMs, intervals.idempotencySweepMs, input.jobRun)]),
     repeating(leases, 'retention', () => retention.run(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
     repeating(leases, 'carts', () => input.checkout.sweepIdleCarts(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
+    ...(reports === undefined
+      ? []
+      : [
+          repeating(leases, 'reports_backfill', () => reports.maintenance.backfill(), intervals.reportsBackfillMs, intervals.reportsBackfillMs, input.jobRun),
+          repeating(leases, 'reports_verify', () => reports.maintenance.verify(), intervals.retentionFirstMs, intervals.reportsVerifyMs, input.jobRun),
+          repeating(leases, 'report_exports', () => reports.exports.runDue(), intervals.exportsMs, intervals.exportsMs, input.jobRun),
+          repeating(leases, 'report_export_sweep', () => reports.exports.sweep(), intervals.retentionFirstMs, intervals.idempotencySweepMs, input.jobRun),
+        ]),
     ...(detectAbandoned === undefined ? [] : [repeating(leases, 'abandoned_carts', () => detectAbandoned(), intervals.abandonedMs, intervals.abandonedMs, input.jobRun)]),
   ];
   return {

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "refund.recorded",
+  "x-version": 1,
+  "description": "Money was given back. The entity is the ledger row of the refund.",
+  "type": "object",
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "method": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "refundId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

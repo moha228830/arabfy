@@ -2,6 +2,7 @@
 // settlement never exceeds what was collected and that a parcel is settled once are the database's (migration 0121).
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
+import { appendEvent } from '../../../kernel/events/append.ts';
 import { COD_METHOD } from '../domain/payment-methods.ts';
 import type { SettlementStore } from '../application/settlement-ports.ts';
 
@@ -35,6 +36,7 @@ export function settlementMethods(tx: Tx, storeId: string, at: Date): Settlement
           INSERT INTO carrier_settlement_parcels (store_id, settlement_id, shipment_id, collected_minor)
           VALUES (${storeId}, ${settlement.id}::uuid, ${parcel.shipmentId}::uuid, ${parcel.collectedMinor.toString()}::bigint)`.execute(tx);
       }
+      await appendEvent(tx, { type: 'settlement.recorded', entityType: 'settlement', entityId: settlement.id, entityVersion: 1, payload: { itemIds: settlement.parcels.slice(0, 100).map((p) => p.shipmentId) } }, { now: () => at });
     },
   };
 }

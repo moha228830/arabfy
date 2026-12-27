@@ -1,6 +1,7 @@
 // Returns on Postgres (spec 18.7). The rules (the forward-only status, the quantities, the net amounts) are the database's, in 0106.
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
+import { appendEvent } from '../../../kernel/events/append.ts';
 import type { ReturnStore } from '../application/return-ports.ts';
 import { DISPOSITIONS, RETURN_STATUSES, type ReturnLineView } from '../domain/returns.ts';
 import { pick } from './rows.ts';
@@ -92,6 +93,8 @@ export function returnMethods(tx: Tx, storeId: string, at: Date): ReturnStore {
       await sql`
         UPDATE returns SET status = 'received', received_at = ${at}::timestamptz, refund_id = ${refund?.refundId ?? null}::uuid, refunded_minor = ${(refund?.refundedMinor ?? 0n).toString()}::bigint
          WHERE store_id = ${storeId} AND id = ${returnId}::uuid`.execute(tx);
+      const order = await sql<{ order_id: string }>`SELECT order_id FROM returns WHERE store_id = ${storeId} AND id = ${returnId}::uuid`.execute(tx);
+      await appendEvent(tx, { type: 'return.completed', entityType: 'return', entityId: returnId, entityVersion: 1, payload: { orderId: order.rows[0]?.order_id ?? null } }, { now: () => at });
     },
   };
 }

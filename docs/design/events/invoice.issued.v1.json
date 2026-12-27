@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "invoice.issued",
+  "x-version": 1,
+  "description": "A tax invoice was issued. The entity is the invoice.",
+  "type": "object",
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

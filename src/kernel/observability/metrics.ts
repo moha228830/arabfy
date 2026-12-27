@@ -40,6 +40,8 @@ export interface Metrics {
   readonly pageCache: (result: 'hit' | 'miss') => void;
   /** How a run ended, and how often the job should run (seconds): a job whose last success is older than three intervals is stalled. */
   readonly jobRun: (job: string, result: 'ok' | 'failed', intervalSeconds: number) => void;
+  /** A store day whose report aggregates differ from the raw tables (spec 18.10, the daily check). */
+  readonly reportsMismatch: () => void;
   /** For whoever calls a provider (spec 18.1: no call without a timeout and a breaker). */
   readonly providerCall: (call: ProviderCall) => void;
   /** The age in seconds of the oldest event not yet delivered, read when a scrape asks; absent while it cannot be read. */
@@ -181,12 +183,14 @@ export function createMetrics(clock: Clock = systemClock): Metrics {
   const cache = new Counter({ name: 'storefront_page_cache_total', help: 'Store pages asked of the page cache, by whether it had them.', labelNames: ['result'], registers: [registry] });
   const providerCalls = new Counter({ name: 'provider_calls_total', help: 'Calls to outside providers, by provider and outcome.', labelNames: ['provider', 'outcome'], registers: [registry] });
   const providerSeconds = new Histogram({ name: 'provider_call_duration_seconds', help: 'Time a call to an outside provider took.', labelNames: ['provider'], buckets: DURATION_BUCKETS, registers: [registry] });
+  const mismatches = new Counter({ name: 'reports_aggregate_mismatch_total', help: 'Store days whose report aggregates differ from the raw tables.', registers: [registry] });
   const readOutboxAge = outboxMetric(registry);
   return {
     requests: requestMetrics(registry),
     pools: poolMetrics(registry),
     pageCache: (result) => cache.inc({ result }),
     jobRun: jobMetrics(registry, clock),
+    reportsMismatch: () => mismatches.inc(),
     providerCall(call) {
       providerCalls.inc({ provider: call.provider, outcome: call.outcome });
       providerSeconds.observe({ provider: call.provider }, call.seconds);

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "settlement.recorded",
+  "x-version": 1,
+  "description": "A carrier paid the merchant for parcels. The entity is the settlement.",
+  "type": "object",
+  "properties": {
+    "itemIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "maxItems": 100
+    }
+  }
+}

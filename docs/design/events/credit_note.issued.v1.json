@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "credit_note.issued",
+  "x-version": 1,
+  "description": "A credit note was issued for a refund. The entity is the credit note.",
+  "type": "object",
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

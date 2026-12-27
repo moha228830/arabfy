@@ -2,7 +2,8 @@
 // 0064, 0065); this says which statement to run. One audit line goes with every ledger row, in the same transaction.
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
-import type { OrderRefunds, PaymentLedger } from '../application/ledger-ports.ts';
+import { appendEvent } from '../../../kernel/events/append.ts';
+import type { NewLedgerRow, OrderRefunds, PaymentLedger } from '../application/ledger-ports.ts';
 import type { LedgerKind } from '../domain/ledger.ts';
 import type { LedgerEntryView, RefundLineView, RefundView } from '../domain/refunds.ts';
 import { paymentMethod, pick } from './rows.ts';
@@ -44,6 +45,25 @@ interface RefundLineRow {
   readonly restock: boolean;
 }
 
+const LEDGER_EVENTS: Readonly<Record<LedgerKind, string>> = { capture: 'payment.captured', correction: 'payment.corrected', refund: 'refund.recorded' };
+
+/** The events of one ledger row, in its transaction: the money, and the tax document the database issued with it (an invoice on capture, a credit note on refund). */
+async function announceLedger(tx: Tx, storeId: string, at: Date, row: NewLedgerRow): Promise<void> {
+  const clock = { now: () => at };
+  const payload = { orderId: row.orderId, method: row.provider, ...(row.refundId === null ? {} : { refundId: row.refundId }) };
+  await appendEvent(tx, { type: LEDGER_EVENTS[row.kind], entityType: 'payment_transaction', entityId: row.id, entityVersion: 1, payload }, clock);
+  if (row.kind === 'capture') {
+    const invoice = await sql<{ id: string }>`SELECT id FROM invoices WHERE store_id = ${storeId} AND order_id = ${row.orderId}::uuid`.execute(tx);
+    const id = invoice.rows[0]?.id;
+    if (id !== undefined) await appendEvent(tx, { type: 'invoice.issued', entityType: 'invoice', entityId: id, entityVersion: 1, payload: { orderId: row.orderId } }, clock);
+  }
+  if (row.kind === 'refund') {
+    const note = await sql<{ id: string }>`SELECT id FROM credit_notes WHERE store_id = ${storeId} AND refund_transaction_id = ${row.id}::uuid`.execute(tx);
+    const id = note.rows[0]?.id;
+    if (id !== undefined) await appendEvent(tx, { type: 'credit_note.issued', entityType: 'credit_note', entityId: id, entityVersion: 1, payload: { orderId: row.orderId } }, clock);
+  }
+}
+
 export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods {
   return {
     async appendLedger(row, who) {
@@ -59,6 +79,7 @@ export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods 
       await sql`
         INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
         VALUES (${storeId}, gen_random_uuid(), ${ISO_ID.test(who.id) ? who.id : null}::uuid, ${actorKind}, ${`payment.${row.kind}`}, 'order', ${row.orderId}::uuid, ${details}::jsonb, ${at}::timestamptz)`.execute(tx);
+      await announceLedger(tx, storeId, at, row);
       return true;
     },
 

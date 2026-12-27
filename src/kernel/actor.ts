@@ -24,11 +24,13 @@ export const RESOURCES = [
   'staff', // members and their scopes
   'studio', // build jobs: start, answer, stop
 ] as const;
+/** Resources that are only read: the reports (spec 18.10), whose numbers are the store's money. */
+export const READ_ONLY_RESOURCES = ['reports'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
-export type Scope = `read_${Resource}` | `write_${Resource}`;
+export type Scope = `read_${Resource}` | `write_${Resource}` | `read_${(typeof READ_ONLY_RESOURCES)[number]}`;
 
-export const SCOPES: readonly Scope[] = RESOURCES.flatMap((r): Scope[] => [`read_${r}`, `write_${r}`]);
+export const SCOPES: readonly Scope[] = [...RESOURCES.flatMap((r): Scope[] => [`read_${r}`, `write_${r}`]), ...READ_ONLY_RESOURCES.map((r): Scope => `read_${r}`)];
 
 export function isScope(value: string): value is Scope {
   return (SCOPES as readonly string[]).includes(value);
@@ -56,9 +58,10 @@ export const STAFF_GROUPS = {
   content: ['write_content'],
   theme: ['write_themes', 'write_studio', 'read_products', 'read_content'],
   settings: ['write_settings'],
+  reports: ['read_reports'],
 } as const satisfies Readonly<Record<string, readonly Scope[]>>;
 export type StaffGroup = keyof typeof STAFF_GROUPS;
-export const STAFF_GROUP_NAMES: readonly StaffGroup[] = ['catalog', 'orders', 'content', 'theme', 'settings'];
+export const STAFF_GROUP_NAMES: readonly StaffGroup[] = ['catalog', 'orders', 'content', 'theme', 'settings', 'reports'];
 
 export function scopesOfGroups(groups: Iterable<StaffGroup>): ReadonlySet<Scope> {
   const scopes: Scope[] = [];
