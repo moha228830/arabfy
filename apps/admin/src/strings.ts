@@ -92,7 +92,7 @@ export const STRINGS = {
   'actor.ai_job': { ar: 'مهمة الذكاء', en: 'AI job' },
   'actor.platform_admin': { ar: 'فريق المنصة', en: 'Platform team' },
   'actor.app': { ar: 'تطبيق', en: 'App' },
-  'actor.api_key': { ar: 'مفتاح API', en: 'API key' },
+  'actor.api_key': { ar: 'مفتاح ربط برمجي', en: 'API key' },
   'actor.account': { ar: 'حساب', en: 'Account' },
   'requests.title': { ar: 'طلبات «اطلب متجرك»', en: '"Order your store" requests' },
   'requests.need': { ar: 'الطلب', en: 'Request' },

@@ -4,12 +4,12 @@ import type { Sentence } from './common.ts';
 export const DEVELOPERS = {
   'nav.developers': { ar: 'المطوّرون', en: 'Developers' },
   'dev.title': { ar: 'المطوّرون', en: 'Developers' },
-  'dev.hint': { ar: 'مفاتيح API تربط متجرك ببرامج أخرى، والإشعارات الصادرة تخبرها بما يحدث. لا تعطِ مفتاحًا إلا لمن تثق به.', en: 'API keys connect your store to other software, and webhooks tell it what happens. Give a key only to someone you trust.' },
+  'dev.hint': { ar: 'مفاتيح الربط البرمجي تصل متجرك ببرامج أخرى، والإشعارات الصادرة تخبرها بما يحدث. لا تعطِ مفتاحًا إلا لمن تثق به.', en: 'API keys connect your store to other software, and webhooks tell it what happens. Give a key only to someone you trust.' },
   'dev.owner_only': { ar: 'هذه الصفحة لمالك المتجر وحده.', en: 'Only the store owner can open this page.' },
 
-  'dev.keys.title': { ar: 'مفاتيح API', en: 'API keys' },
+  'dev.keys.title': { ar: 'مفاتيح الربط البرمجي', en: 'API keys' },
   'dev.keys.empty': { ar: 'لا مفاتيح بعد.', en: 'No keys yet.' },
-  'dev.keys.table': { ar: 'مفاتيح API', en: 'API keys' },
+  'dev.keys.table': { ar: 'مفاتيح الربط البرمجي', en: 'API keys' },
   'dev.keys.new': { ar: 'مفتاح جديد', en: 'New key' },
   'dev.keys.name': { ar: 'اسم المفتاح', en: 'Key name' },
   'dev.keys.expiry': { ar: 'تاريخ الانتهاء (اختياري)', en: 'Expiry date (optional)' },
@@ -49,10 +49,10 @@ export const DEVELOPERS = {
   'dev.secret.copied': { ar: 'نُسخ', en: 'Copied' },
   'dev.secret.close': { ar: 'حفظته، أغلق', en: 'I saved it, close' },
 
-  'dev.hooks.title': { ar: 'الإشعارات الصادرة (Webhooks)', en: 'Webhooks' },
+  'dev.hooks.title': { ar: 'الإشعارات الصادرة', en: 'Webhooks' },
   'dev.hooks.empty': { ar: 'لا عناوين بعد.', en: 'No addresses yet.' },
   'dev.hooks.new': { ar: 'أضف عنوانًا', en: 'Add an address' },
-  'dev.hooks.url': { ar: 'العنوان (https)', en: 'Address (https)' },
+  'dev.hooks.url': { ar: 'العنوان الآمن', en: 'Address (https)' },
   'dev.hooks.topics': { ar: 'الأحداث', en: 'Events' },
   'dev.hooks.add': { ar: 'أضف', en: 'Add' },
   'dev.hooks.on': { ar: 'يعمل', en: 'On' },
@@ -88,7 +88,7 @@ export const DEVELOPERS = {
 
   'dev.verify.title': { ar: 'كيف تتحقق من التوقيع', en: 'How to check the signature' },
   'dev.verify.text': {
-    ar: 'كل إشعار يحمل الرأسين arabfy-webhook-timestamp وarabfy-webhook-signature. احسب HMAC-SHA256 بسر التوقيع كاملًا على النص «الطابع.الجسم» بالجسم كما وصلك، وقارنه بكل توقيع في الرأس مقارنة ثابتة الزمن. ارفض ما تجاوز طابعه خمس دقائق. قد يصلك الإشعار أكثر من مرة: ميّزه برأس arabfy-webhook-id. الترتيب غير مضمون.',
+    ar: 'كل إشعار يحمل رأسًا بوقت الإرسال ورأسًا بالتوقيع (اسماهما في المثال أدناه). احسب التوقيع بسر التوقيع كاملًا على الوقت ثم نقطة ثم الجسم كما وصلك، وقارنه بكل توقيع في الرأس مقارنة ثابتة الزمن. ارفض ما تجاوز طابعه خمس دقائق. قد يصلك الإشعار أكثر من مرة: ميّزه برقم الإرسال في رأسه. الترتيب غير مضمون.',
     en: 'Every delivery carries the arabfy-webhook-timestamp and arabfy-webhook-signature headers. Compute HMAC-SHA256, keyed with the whole signing secret, over “timestamp.body” using the body exactly as received, and compare it with each signature in the header in constant time. Refuse a timestamp more than five minutes off. A delivery may arrive more than once: tell them apart by arabfy-webhook-id. Order is not guaranteed.',
   },
 } as const satisfies Readonly<Record<string, Sentence>>;

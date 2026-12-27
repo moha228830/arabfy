@@ -11,7 +11,7 @@ import { useLoad } from '../ui/use-load.ts';
 import { DeliveryLog } from './developers-log.tsx';
 import { SecretNotice } from './developers-secret.tsx';
 
-const EXAMPLE = `// Node.js
+const EXAMPLE = `// Node.js. The delivery id, for telling repeats apart, is in the arabfy-webhook-id header.
 const given = req.headers['arabfy-webhook-signature'].split(',');
 const ts = req.headers['arabfy-webhook-timestamp'];
 const expected = 'v1=' + crypto.createHmac('sha256', SECRET).update(ts + '.' + rawBody).digest('hex');
