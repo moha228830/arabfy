@@ -83,7 +83,7 @@ export const M25 = {
   'reports.method.manual': { ar: 'دفع يدوي', en: 'Manual payment' },
   'reports.carrier.none': { ar: 'بلا شركة شحن', en: 'No carrier' },
 
-  'reports.export': { ar: 'صدّر ملف CSV', en: 'Export as CSV' },
+  'reports.export': { ar: 'صدّر ملفًا للجداول', en: 'Export as CSV' },
   'reports.export.preparing': { ar: 'قيد التجهيز…', en: 'Being prepared…' },
   'reports.export.download': { ar: 'نزّل الملف', en: 'Download the file' },
   'reports.export.failed': { ar: 'تعذّر تجهيز الملف، حاول مرة أخرى', en: 'The file could not be made; try again' },
