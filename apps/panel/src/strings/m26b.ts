@@ -50,7 +50,7 @@ export const M26B = {
   'mfa.password': { ar: 'كلمة المرور', en: 'Password' },
   'mfa.start': { ar: 'ابدأ التفعيل', en: 'Start setup' },
   'mfa.scan': { ar: 'امسح الرمز بتطبيق المصادقة، أو اكتب السرّ فيه يدويًا، ثم أدخل الرمز الذي يظهر لك.', en: 'Scan the picture with your authenticator app, or type the secret into it, then enter the code it shows.' },
-  'mfa.qr': { ar: 'رمز QR للتفعيل', en: 'Setup QR code' },
+  'mfa.qr': { ar: 'صورة رمز التفعيل المربع', en: 'Setup QR code' },
   'mfa.secret': { ar: 'السرّ', en: 'Secret' },
   'mfa.code': { ar: 'رمز التحقق', en: 'Verification code' },
   'mfa.confirm': { ar: 'أكّد وفعّل', en: 'Confirm and turn on' },
