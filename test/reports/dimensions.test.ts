@@ -72,6 +72,8 @@ describe('the breakdowns', () => {
     expect(view.rows.map((r) => [r['period'], r['new_orders'], r['returning_orders']])).toEqual([['2030-06-01', '2', '0'], ['2030-06-02', '0', '1']]);
     const top = await kit.report(shop, 'top-customers', '2030-06-01', '2030-06-02', { lang: 'en' });
     expect(top.rows.map((r) => [r['name'], r['orders'], r['total']])).toEqual([['سعد العتيبي', '2', '40000'], ['سعد العتيبي', '1', '10000']]);
+    // the top customers are of all time, whatever range is asked
+    expect((await kit.report(shop, 'top-customers', '2031-01-01', '2031-01-02', { lang: 'en' })).rows).toEqual(top.rows);
     await kit.orders.eraseShopper(shop.merchant.actor, { phone: big });
     const after = await kit.report(shop, 'top-customers', '2030-06-01', '2030-06-02', { lang: 'ar' });
     expect(after.rows[0]).toMatchObject({ name: 'عميل محذوف', total: '40000' });

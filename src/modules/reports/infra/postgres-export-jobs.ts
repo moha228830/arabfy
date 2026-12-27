@@ -56,7 +56,7 @@ export function createPostgresExportJobs(db: Pick<Database, 'withStore' | 'withP
         return r.rows.length > 0;
       }),
 
-    latest: (storeId, kind) => one(storeId, sql<JobRow>`SELECT ${FIELDS} FROM report_exports WHERE store_id = ${storeId} AND kind = ${kind} ORDER BY created_at DESC, id LIMIT 1`),
+    latest: (storeId, kind) => one(storeId, sql<JobRow>`SELECT ${FIELDS} FROM report_exports WHERE store_id = ${storeId} AND kind = ${kind} ORDER BY created_at DESC, id DESC LIMIT 1`),
     find: (storeId, id) => one(storeId, sql<JobRow>`SELECT ${FIELDS} FROM report_exports WHERE store_id = ${storeId} AND id = ${id}::uuid`),
 
     waiting: (staleBefore, limit) =>

@@ -70,8 +70,18 @@ export function createPostgresReportReader(db: Pick<Database, 'withStore'>): Rep
           FROM report_carrier_hours WHERE ${inRange(scope)} GROUP BY carrier HAVING sum(parcels) <> 0 OR sum(cod_collected) <> 0 OR sum(settled) <> 0 ORDER BY carrier`)),
 
     items: (scope, kind, limit) =>
-      db.withStore(scope.storeId, (tx) => {
+      db.withStore(scope.storeId, async (tx) => {
+        // A year of a big store groups hundreds of thousands of day rows: without this it spills to disk.
+        await sql`SET LOCAL work_mem = '64MB'`.execute(tx);
         const order = kind === 'discount' ? sql`g.discounts` : sql`g.gross - g.discounts - g.refunded`;
+        if (kind === 'customer') {
+          // one row per customer, ranked since the beginning: read off report_items_top_customers_idx
+          return all(tx, sql<Row>`
+            SELECT g.key::text AS id, ${nameQuery(kind, scope.lang)} AS name, g.units::text AS units, g.orders::text AS orders, g.gross::text AS gross,
+                   g.discounts::text AS discounts, g.refunded::text AS refunded
+              FROM report_items g WHERE g.store_id = ${scope.storeId} AND g.kind = 'customer' AND (g.orders <> 0 OR g.refunded <> 0)
+             ORDER BY (g.gross - g.discounts - g.refunded) DESC, g.key LIMIT ${limit}`);
+        }
         return all(tx, sql<Row>`
           WITH g AS (
             SELECT store_id, key, sum(units) AS units, sum(orders) AS orders, sum(gross) AS gross, sum(discounts) AS discounts, sum(refunded) AS refunded

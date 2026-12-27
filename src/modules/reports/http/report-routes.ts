@@ -4,8 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
 import { parseInput } from '../../../kernel/http/validate.ts';
-import { EXPORT_KINDS } from '../../export/index.ts';
-import { scopeOfExport, type ReportExportService } from '../application/export-service.ts';
+import { LIST_EXPORT_KINDS, scopeOfExport, type ReportExportService } from '../application/export-service.ts';
 import { PERIODS, REPORT_KINDS, type ReportService } from '../application/service.ts';
 
 export interface ReportRoutesDeps {
@@ -28,7 +27,7 @@ export function reportRoutes({ reports, exports }: ReportRoutesDeps): RoutePlugi
         return reply.header('cache-control', 'no-store').send(view);
       });
     }
-    for (const kind of [...REPORT_KINDS, ...EXPORT_KINDS]) {
+    for (const kind of [...REPORT_KINDS, ...LIST_EXPORT_KINDS]) {
       const scope = scopeOfExport(kind);
       if (scope === undefined) continue;
       const access = { kind: 'store', scope, storeParam: 'storeId' } as const;

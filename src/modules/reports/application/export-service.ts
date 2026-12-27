@@ -8,7 +8,7 @@ import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currencies.ts';
 import { formatMoney, money } from '../../../kernel/money/money.ts';
 import { newId } from '../../../kernel/ids.ts';
-import { BOM, EXPORT_SCOPE, cellText, parseExportKind, type Cell } from '../../export/index.ts';
+import { BOM, EXPORT_KINDS, EXPORT_SCOPE, cellText, parseExportKind, type Cell, type ExportKind } from '../../export/index.ts';
 import { headerOf } from '../domain/csv-labels.ts';
 import { parseReportKind, type Period } from '../domain/reports.ts';
 import type { ExportFiles, ExportJob, ExportJobStore, ListSource, Row } from './ports.ts';
@@ -66,9 +66,14 @@ export interface ReportExportDeps {
 
 const MINUTE = 60_000;
 
+/** The store's own lists as export kinds. They are prefixed: «products» is also the name of a report. */
+export const LIST_EXPORT_KINDS = EXPORT_KINDS.map((kind) => `list-${kind}`);
+
+const listOf = (kind: string): ExportKind | undefined => (kind.startsWith('list-') ? parseExportKind(kind.slice('list-'.length)) : undefined);
+
 /** Which right the file needs: the list files the right that reads the same data in the panel, every report `read_reports`. */
 export function scopeOfExport(kind: string): Scope | undefined {
-  const list = parseExportKind(kind);
+  const list = listOf(kind);
   if (list !== undefined) return EXPORT_SCOPE[list];
   return parseReportKind(kind) === undefined ? undefined : 'read_reports';
 }
@@ -115,7 +120,7 @@ export function createReportExportService(deps: ReportExportDeps): ReportExportS
 
   /** The text of the file as parts; each page of a list is read and formatted before the next is asked for. */
   async function contents(job: ExportJob): Promise<string[]> {
-    const list = parseExportKind(job.kind);
+    const list = listOf(job.kind);
     if (list === undefined) {
       // The right was asked when the export was; the job reads as the store.
       const reader: Actor = { kind: 'owner', id: job.id, storeId: job.storeId, scopes: new Set(['read_reports']) };

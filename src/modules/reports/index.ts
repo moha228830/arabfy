@@ -7,5 +7,5 @@ export { AGGREGATE_VERSION, createMaintenance } from './application/maintenance.
 export type { Maintenance } from './application/maintenance.ts';
 export { COLUMNS, REPORT_KINDS } from './domain/reports.ts';
 export type { ReportKind } from './domain/reports.ts';
-export { createReportExportService, scopeOfExport, KEEP_DAYS, LINK_MINUTES } from './application/export-service.ts';
+export { createReportExportService, scopeOfExport, LIST_EXPORT_KINDS, KEEP_DAYS, LINK_MINUTES } from './application/export-service.ts';
 export type { ReportExportService, ExportView } from './application/export-service.ts';

@@ -5,7 +5,7 @@ import type { ConsumerContext } from '../../../kernel/events/index.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { timeZoneOf } from '../../overview/index.ts';
-import type { OrderCounter } from '../application/consumer.ts';
+import { REPORT_EVENT_TYPES, type OrderCounter } from '../application/consumer.ts';
 import type { MaintenanceRepository } from '../application/maintenance.ts';
 
 async function zoneOfStore(tx: Tx): Promise<string> {
@@ -81,7 +81,8 @@ export function createPostgresMaintenance(db: Pick<Database, 'withStore' | 'with
     checkDay: (storeId) =>
       db.withStore(storeId, async (tx) => {
         // An event not yet consumed would look like a difference.
-        const waiting = await sql`SELECT 1 FROM outbox_events WHERE done_at IS NULL AND dead_at IS NULL LIMIT 1`.execute(tx);
+        const waiting = await sql`
+          SELECT 1 FROM outbox_events WHERE store_id = ${storeId} AND type = ANY(${[...REPORT_EVENT_TYPES]}::text[]) AND done_at IS NULL AND dead_at IS NULL LIMIT 1`.execute(tx);
         if (waiting.rows.length > 0) return undefined;
         const zone = await zoneOfStore(tx);
         const picked = await sql<{ day: string }>`

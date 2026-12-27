@@ -79,6 +79,8 @@ CREATE TABLE report_items (
   PRIMARY KEY (store_id, kind, day, key, sub),
   CONSTRAINT report_items_kind_check CHECK (kind IN ('product', 'variant', 'collection', 'discount', 'customer'))
 );
+-- The top customers are read straight off this index, however many customers the store has.
+CREATE INDEX report_items_top_customers_idx ON report_items (store_id, ((gross - discounts - refunded)) DESC, key) WHERE kind = 'customer';
 
 CREATE TABLE report_order_facts (
   store_id uuid NOT NULL REFERENCES stores (id),
@@ -385,7 +387,8 @@ BEGIN
     invoices = h.invoices + excluded.invoices, credit_notes = h.credit_notes + excluded.credit_notes;
 
   INSERT INTO public.report_items AS h (store_id, kind, day, key, sub, units, orders, gross, discounts, refunded)
-  SELECT p_store, d.t, public.report_local_day(d.at, p_zone) AS day, d.k::uuid, d.sub,
+  -- A customer has one row for all time: the top customers are ranked since the beginning (spec 18.10).
+  SELECT p_store, d.t, CASE WHEN d.t = 'customer' THEN date '1970-01-01' ELSE public.report_local_day(d.at, p_zone) END AS day, d.k::uuid, d.sub,
          coalesce(sum(d.v) FILTER (WHERE d.m = 'units'), 0), coalesce(sum(d.v) FILTER (WHERE d.m = 'orders'), 0),
          coalesce(sum(d.v) FILTER (WHERE d.m = 'gross'), 0), coalesce(sum(d.v) FILTER (WHERE d.m = 'discounts'), 0),
          coalesce(sum(d.v) FILTER (WHERE d.m = 'refunded'), 0)
