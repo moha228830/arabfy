@@ -19,7 +19,7 @@ function Row({ delivery, endpoint, reload }: { readonly delivery: Delivery; read
   }
   return (
     <tr>
-      <td dir="ltr">{delivery.topic}</td>
+      <td lang="en" dir="ltr">{delivery.topic}</td>
       <td>{named(lang, 'dev.status.', delivery.status)}</td>
       <td>{delivery.attempts}</td>
       <td dir="ltr">{delivery.responseStatus ?? delivery.errorCode ?? '-'}</td>

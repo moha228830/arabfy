@@ -11,8 +11,7 @@ import { useLoad } from '../ui/use-load.ts';
 import { DeliveryLog } from './developers-log.tsx';
 import { SecretNotice } from './developers-secret.tsx';
 
-const EXAMPLE = `// Node.js. The delivery id, for telling repeats apart, is in the arabfy-webhook-id header.
-const given = req.headers['arabfy-webhook-signature'].split(',');
+const EXAMPLE = `const given = req.headers['arabfy-webhook-signature'].split(',');
 const ts = req.headers['arabfy-webhook-timestamp'];
 const expected = 'v1=' + crypto.createHmac('sha256', SECRET).update(ts + '.' + rawBody).digest('hex');
 const fresh = Math.abs(Date.now() / 1000 - Number(ts)) <= 300;
@@ -20,11 +19,13 @@ const ok = fresh && given.some((g) => g.length === expected.length &&
   crypto.timingSafeEqual(Buffer.from(g), Buffer.from(expected)));`;
 
 function TopicBoxes({ value, onChange, prefix }: { readonly value: readonly string[]; readonly onChange: (next: readonly string[]) => void; readonly prefix: string }): ReactElement {
+  const { tr } = usePanel();
   return (
-    <div className="checks" dir="ltr">
+    <div className="checks">
       {WEBHOOK_TOPICS.map((topic) => (
         <label key={topic} className="check" htmlFor={`${prefix}-${topic}`}>
-          <input id={`${prefix}-${topic}`} type="checkbox" checked={value.includes(topic)} onChange={(event) => onChange(event.target.checked ? [...value, topic] : value.filter((t) => t !== topic))} /> {topic}
+          <input id={`${prefix}-${topic}`} type="checkbox" checked={value.includes(topic)} onChange={(event) => onChange(event.target.checked ? [...value, topic] : value.filter((t) => t !== topic))} /> {tr(`dev.topic.${topic}`)}{' '}
+          <code lang="en" dir="ltr">{topic}</code>
         </label>
       ))}
     </div>
@@ -118,7 +119,7 @@ function EndpointCard({ endpoint, reload }: { readonly endpoint: Endpoint; reado
         {endpoint.disabledReason === 'failures' ? <span className="notice warn"> {tr('dev.hooks.failing')}</span> : null}
       </p>
       {editing === undefined ? (
-        <p dir="ltr">{endpoint.topics.join(', ')}</p>
+        <p lang="en" dir="ltr">{endpoint.topics.join(', ')}</p>
       ) : (
         <>
           <TopicBoxes value={editing} onChange={setEditing} prefix={endpoint.id} />
@@ -173,7 +174,7 @@ export function WebhooksSection(): ReactElement {
       <div className="card">
         <h3>{tr('dev.verify.title')}</h3>
         <p lang={lang}>{tr('dev.verify.text')}</p>
-        <pre className="code-sample" dir="ltr">
+        <pre className="code-sample" lang="en" dir="ltr" translate="no">
           <code>{EXAMPLE}</code>
         </pre>
       </div>

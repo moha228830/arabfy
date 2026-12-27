@@ -28,7 +28,8 @@ export async function pieces(page: Page, lang: Lang): Promise<Piece[]> {
     };
     // The brand mark is a letter drawn as a picture; a language switch names its target in that language's own letters.
     // A sample of a typeface is set in the typeface's own script, and is a picture of the font.
-    const decorative = (el: Element): boolean => el.closest('.brand-mark, [data-logo], .sanono-font-sample') !== null;
+    // A code sample is a program, written in the program's own words, whatever the screen's language.
+    const decorative = (el: Element): boolean => el.closest('.brand-mark, [data-logo], .sanono-font-sample, pre.code-sample') !== null;
     const foreignName = (el: Element): boolean => {
       const holder = el.closest(`[lang="${other}"]`);
       return holder !== null && (holder.textContent ?? '').trim().length <= 24;

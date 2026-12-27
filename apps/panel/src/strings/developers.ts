@@ -3,6 +3,15 @@ import type { Sentence } from './common.ts';
 
 export const DEVELOPERS = {
   'nav.developers': { ar: 'المطوّرون', en: 'Developers' },
+  'dev.topic.order.created': { ar: 'طلب جديد', en: 'New order' },
+  'dev.topic.order.status_changed': { ar: 'تغيّرت حالة طلب', en: 'Order status changed' },
+  'dev.topic.order.cancelled': { ar: 'أُلغي طلب', en: 'Order cancelled' },
+  'dev.topic.payment.captured': { ar: 'قُبضت دفعة', en: 'Payment collected' },
+  'dev.topic.refund.recorded': { ar: 'سُجّل استرداد', en: 'Refund recorded' },
+  'dev.topic.return.completed': { ar: 'اكتمل إرجاع', en: 'Return completed' },
+  'dev.topic.shipment.changed': { ar: 'تغيّرت حالة شحنة', en: 'Shipment changed' },
+  'dev.topic.product.changed': { ar: 'تغيّر منتج', en: 'Product changed' },
+  'dev.topic.inventory.low': { ar: 'مخزون منخفض', en: 'Low stock' },
   'dev.title': { ar: 'المطوّرون', en: 'Developers' },
   'dev.hint': { ar: 'مفاتيح الربط البرمجي تصل متجرك ببرامج أخرى، والإشعارات الصادرة تخبرها بما يحدث. لا تعطِ مفتاحًا إلا لمن تثق به.', en: 'API keys connect your store to other software, and webhooks tell it what happens. Give a key only to someone you trust.' },
   'dev.owner_only': { ar: 'هذه الصفحة لمالك المتجر وحده.', en: 'Only the store owner can open this page.' },
