@@ -3,21 +3,18 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { TOPIC_NAMES } from '../../src/modules/developers/index.ts';
 import { createDevKit, MADE_ENDPOINT, PUBLIC_ADDRESS, type DevKit, type Received, type Shop } from './kit.ts';
 
 /** Names that resolve to private addresses, as a hostile or rebinding name service would. */
 const names: Record<string, readonly string[]> = {};
-let answers = 0;
 
 let kit: DevKit;
 let shop: Shop;
 beforeAll(async () => {
   kit = await createDevKit({
     guard: {
-      resolve: (host) => {
-        answers += 1;
-        return Promise.resolve(host === 'rebind.example.com' && answers % 2 === 0 ? ['127.0.0.1'] : (names[host] ?? [PUBLIC_ADDRESS]));
-      },
+      resolve: (host) => Promise.resolve(names[host] ?? [PUBLIC_ADDRESS]),
     },
   });
   shop = await kit.shop();
@@ -93,6 +90,34 @@ describe('a delivery', () => {
     expect(log.text).not.toContain('never-kept');
   });
 
+  it('has the resource of every topic', async () => {
+    const own = await kit.shop();
+    const { id } = await endpoint(['order.created'], own);
+    const order = await kit.place(own);
+    const resources: Record<string, string> = {
+      'order.created': order.orderId,
+      'order.status_changed': order.orderId,
+      'order.cancelled': order.orderId,
+      'payment.captured': order.orderId,
+      'refund.recorded': order.orderId,
+      'return.completed': order.orderId,
+      'shipment.changed': order.orderId,
+      'product.changed': own.productId,
+      'inventory.low': own.variantId,
+    };
+    expect(Object.keys(resources)).toEqual([...TOPIC_NAMES]);
+    for (const [topic, resource] of Object.entries(resources)) {
+      await kit.rows(
+        'INSERT INTO webhook_deliveries (store_id, id, endpoint_id, event_id, topic, resource_id, next_attempt_at, occurred_at, created_at) VALUES ($1, gen_random_uuid(), $2, gen_random_uuid(), $3, $4, $5, $5, $5)',
+        [own.merchant.storeId, id, topic, resource, kit.http.h.clock.now()],
+      );
+    }
+    await kit.deliver();
+    const got = kit.receiver.requests.map((r) => BODY.parse(JSON.parse(r.body)));
+    expect(got.map((b) => b.topic).toSorted()).toEqual([...TOPIC_NAMES].toSorted());
+    for (const body of got) expect(body.data, body.topic).not.toBeNull();
+  });
+
   it('is signed so that a receiver accepts it, and refuses a changed body, another secret or an old time', async () => {
     const { id, secret } = await endpoint(['order.created']);
     await sendTest(id);
@@ -137,6 +162,20 @@ describe('where a delivery may go', () => {
     await kit.deliver();
     expect(kit.receiver.requests).toHaveLength(0);
     expect(await deliveryOf(delivery)).toMatchObject({ status: 'pending', attempts: 1, error_code: 'blocked_address' });
+  });
+
+  it('is checked again at every attempt, so a name that moves inside afterwards is refused', async () => {
+    const own = await kit.shop();
+    const { id } = await endpoint(['order.created'], own, 'https://rebind.example.com/in');
+    kit.receiver.status = 500;
+    const delivery = await sendTest(id, own);
+    await kit.deliver();
+    expect(kit.receiver.requests).toHaveLength(1);
+    names['rebind.example.com'] = ['127.0.0.1'];
+    kit.http.h.clock.advance(60_000);
+    await kit.deliver();
+    expect(kit.receiver.requests).toHaveLength(1);
+    expect(await deliveryOf(delivery)).toMatchObject({ attempts: 2, error_code: 'blocked_address' });
   });
 
   it('never follows a redirect', async () => {
