@@ -32,6 +32,8 @@
 | `write_staff` | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `read_studio` | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | مسموح | ممنوع |
 | `write_studio` | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع |
+| `read_traffic` | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
+| `write_traffic` | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 
 ## مسارات المتجر
 
@@ -126,6 +128,7 @@
 | `GET /v1/stores/:storeId/theme-editor/changes` (`read_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/theme-editor/history` (`read_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
 | `GET /v1/stores/:storeId/theme-editor/presets` (`read_themes`) | مسموح | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | مسموح | ممنوع |
+| `GET /v1/stores/:storeId/traffic/report` (`read_traffic`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع |
 | `PATCH /v1/stores/:storeId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PATCH /v1/stores/:storeId/catalog/collections/:collectionId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PATCH /v1/stores/:storeId/catalog/fields/:defId` (`write_products`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |

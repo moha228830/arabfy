@@ -55,6 +55,8 @@ export type SubjectFacts =
   | { readonly status: 'moved'; readonly handle: string }
   | {
       readonly status: 'found';
+      /** The product's, collection's or page's id; none for the collection of all products. */
+      readonly id?: string | undefined;
       readonly title: LocalizedText;
       readonly description: LocalizedText;
       /** What the merchant wrote for search engines (spec 9.1); an empty text means "none, use the plain one". */

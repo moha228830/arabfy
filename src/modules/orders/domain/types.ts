@@ -101,6 +101,8 @@ export interface OrderView {
   readonly id: string;
   readonly number: number;
   readonly channel: Channel;
+  /** Where the storefront session that placed it came from (spec 18.11); absent for any other order. */
+  readonly traffic?: { readonly source: string; readonly utmSource: string; readonly utmMedium: string; readonly utmCampaign: string };
   readonly status: OrderStatus;
   readonly fulfilmentStatus: FulfilmentStatus;
   readonly paymentStatus: PaymentStatus;

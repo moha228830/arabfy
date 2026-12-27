@@ -63,6 +63,10 @@ export function sessionMethods(tx: Tx, storeId: string): SessionData {
       await sql`UPDATE checkout_sessions SET consumed_at = ${at}::timestamptz, consumed_key = ${key} WHERE store_id = ${storeId} AND id = ${id}::uuid`.execute(tx);
     },
 
+    async attributeOrder(cartId) {
+      await sql`SELECT set_config('app.traffic_cart', ${cartId ?? ''}, true)`.execute(tx);
+    },
+
     async clearCart(cartId) {
       await sql`DELETE FROM cart_lines WHERE store_id = ${storeId} AND cart_id = ${cartId}::uuid`.execute(tx);
     },

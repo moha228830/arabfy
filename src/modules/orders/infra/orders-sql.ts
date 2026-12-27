@@ -29,7 +29,7 @@ function orderSelect(storeId: string): RawBuilder<unknown> {
            to_char(o.slot_date, 'YYYY-MM-DD') AS slot_date, to_char(o.slot_starts, 'HH24:MI') AS slot_starts, to_char(o.slot_ends, 'HH24:MI') AS slot_ends,
            o.payment_method_name_ar, o.payment_method_name_en, o.coupon_id, o.phone, o.contact_name, o.contact_email,
            o.language, o.courier_name, o.courier_tracking, o.confirm_deadline, o.confirmed_at, o.completed_at, o.refund_minor::text AS refund_minor,
-           o.refunded_at, o.restocked, o.version, o.created_at, o.updated_at, a.city, a.line1, a.line2, a.notes,
+           o.refunded_at, o.restocked, o.version, o.created_at, o.updated_at, o.traffic_source, o.utm_source, o.utm_medium, o.utm_campaign, a.city, a.line1, a.line2, a.notes,
            coalesce((SELECT r.returns FROM order_phone_returns r WHERE r.store_id = o.store_id AND r.phone = o.phone), 0) AS phone_returns
       FROM orders o JOIN order_addresses a ON a.store_id = o.store_id AND a.order_id = o.id
      WHERE o.store_id = ${storeId}`;
