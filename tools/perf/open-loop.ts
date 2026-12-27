@@ -12,7 +12,7 @@ export interface Target {
   readonly ports?: readonly number[];
   /** The Host header: which store is asked. */
   readonly hostHeader: string;
-  readonly paths: (n: number) => { readonly kind: string; readonly path: string };
+  readonly paths: (n: number) => { readonly kind: string; readonly path: string; readonly method?: string; readonly body?: string; readonly headers?: Readonly<Record<string, string>> };
 }
 
 export interface Sample {
@@ -80,7 +80,7 @@ export function pickPort(target: Pick<Target, 'port' | 'ports'>, n: number): num
 }
 
 function fire(agent: http.Agent, target: Target, n: number, intendedAt: number, timeoutMs: number): Promise<Sample> {
-  const { kind, path } = target.paths(n);
+  const { kind, path, method, body, headers } = target.paths(n);
   return new Promise((resolve) => {
     let done = false;
     const finish = (status: number, retryAfter: boolean): void => {
@@ -89,7 +89,7 @@ function fire(agent: http.Agent, target: Target, n: number, intendedAt: number, 
       resolve({ kind, ms: performance.now() - intendedAt, status, retryAfter });
     };
     const req = http.request(
-      { agent, host: target.host, port: pickPort(target, n), path, method: 'GET', headers: { host: target.hostHeader }, timeout: timeoutMs },
+      { agent, host: target.host, port: pickPort(target, n), path, method: method ?? 'GET', headers: { host: target.hostHeader, ...headers }, timeout: timeoutMs },
       (res) => {
         const retryAfter = res.headers['retry-after'] !== undefined;
         res.resume();
@@ -99,7 +99,7 @@ function fire(agent: http.Agent, target: Target, n: number, intendedAt: number, 
     );
     req.on('timeout', () => req.destroy());
     req.on('error', () => finish(0, false));
-    req.end();
+    req.end(body);
   });
 }
 
