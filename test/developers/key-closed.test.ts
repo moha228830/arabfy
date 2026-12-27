@@ -36,7 +36,7 @@ describe('a key with every scope it may hold', () => {
       if (shouldBeClosed) {
         closed += 1;
         expect(response.statusCode, route.key).toBe(403);
-      } else if (route.access.kind === 'store' && !route.access.scope.endsWith('_studio') && route.access.scope !== 'write_staff' && route.access.scope !== 'read_staff') {
+      } else if (route.access.kind === 'store' && KEY_SCOPES.has(route.access.scope)) {
         expect(response.statusCode, route.key).not.toBe(403);
         reached.push(route.key);
       } else {
@@ -45,6 +45,8 @@ describe('a key with every scope it may hold', () => {
     }
     expect(closed).toBeGreaterThan(10);
     expect(reached.length).toBeGreaterThan(50);
+    // The activity log and the payment set-up are a person's and the owner's: no key reaches them (spec 18.13).
+    expect(reached).not.toContain('GET /v1/stores/:storeId/activity-log');
     await fx.server.close();
   });
 });
