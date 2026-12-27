@@ -61,6 +61,9 @@ export function needOf(screen: Screen): Need {
       return 'read_settings';
     case 'customize':
       return 'read_themes';
+    // The visit numbers of the store (spec 18.11).
+    case 'traffic':
+      return 'read_traffic';
     case 'admin-access':
     case 'staff':
       return 'owner';

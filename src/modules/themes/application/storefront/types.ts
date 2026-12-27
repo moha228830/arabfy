@@ -26,6 +26,8 @@ export interface StorefrontDeps {
    * remembers the host and the revision for a few seconds (hot-path.ts). Without it every request reads them.
    */
   readonly revisions?: RevisionSource;
+  /** The tag of the visit beacon (spec 18.11) put on a store page: the platform writes it, never the theme. Never on a preview. */
+  readonly beacon?: (page: { readonly page: string; readonly id: string | undefined }) => string;
   /** The clock the memory ages by; the system's by default. */
   readonly clock?: Clock;
   /** Told whether a cacheable page was in the cache (spec 18.1): the hit rate is what tells a cache that works from one that does not. */

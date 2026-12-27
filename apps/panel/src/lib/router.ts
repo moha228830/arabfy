@@ -43,6 +43,7 @@ export type Route =
   | { readonly screen: 'tax'; readonly storeId: string }
   | { readonly screen: 'reports'; readonly storeId: string }
   | { readonly screen: 'report'; readonly storeId: string; readonly kind: ReportKind }
+  | { readonly screen: 'traffic'; readonly storeId: string }
   | { readonly screen: 'store-settings'; readonly storeId: string }
   | { readonly screen: 'low-stock'; readonly storeId: string }
   | { readonly screen: 'plan'; readonly storeId: string }
@@ -94,6 +95,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'discounts' || area === 'shipping' || area === 'payment' || area === 'apps' || area === 'tax') return { screen: area, storeId };
   if (area === 'abandoned') return { screen: 'abandoned', storeId };
+  if (area === 'traffic') return { screen: 'traffic', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
   if (area === 'customize') {
     const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
@@ -206,6 +208,7 @@ export function hashOf(route: Route): string {
     case 'payment':
     case 'apps':
     case 'tax':
+    case 'traffic':
     case 'admin-access':
     case 'customize':
       return `#/stores/${route.storeId}/${route.screen}`;

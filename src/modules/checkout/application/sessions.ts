@@ -207,6 +207,8 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
         throw new AppError('conflict', 'pages.total_changed');
       }
     }
+    // The order takes the visit session of this cart (spec 18.11): the database copies it from this name.
+    await tx.attributeOrder(session.cartId);
     const order = await ctx.placeOrder({
       storeId,
       checkoutSession: session.id,

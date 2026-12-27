@@ -45,6 +45,8 @@ export interface SessionData {
   consumeSession(id: string, key: string, at: Date): Promise<void>;
   /** The cart's lines are gone once its order is made. */
   clearCart(cartId: string): Promise<void>;
+  /** Names the cart of the order made next in this transaction, for the visit session it takes (spec 18.11); null names none. */
+  attributeOrder(cartId: string | null): Promise<void>;
   deleteExpiredSessions(before: Date): Promise<number>;
   shopFacts(): Promise<ShopFacts>;
   /** The owner paused the store: no checkout starts and no order is placed until it resumes. */

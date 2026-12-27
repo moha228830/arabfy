@@ -43,6 +43,8 @@ export interface Program {
   readonly app: Application;
   readonly services: PlatformServices;
   readonly domains: { readonly stores: string; readonly platform: string };
+  /** The port of the stores' listener, for a test that drives it with a real browser. */
+  readonly storefrontPort: number;
   /** One request to the stores' listener (`storefront: true`) or to the application listener, with the Host header given. */
   send(options: { readonly host: string; readonly method?: string; readonly path: string; readonly headers?: Readonly<Record<string, string>>; readonly body?: string; readonly storefront?: boolean }): Promise<Answer>;
   /** A store with a published theme, one product, one delivery zone and a merchant who owns it. */
@@ -50,13 +52,13 @@ export interface Program {
   stop(): Promise<void>;
 }
 
-export async function bootProgram(options: { readonly scheme: 'http' | 'https'; readonly background?: Partial<typeof FAST>; readonly plugins?: readonly RoutePlugin[] }): Promise<Program> {
+export async function bootProgram(options: { readonly scheme: 'http' | 'https'; readonly background?: Partial<typeof FAST>; readonly plugins?: readonly RoutePlugin[]; readonly env?: Readonly<Record<string, string>> }): Promise<Program> {
   const td = await createTestDatabase();
   const savedDatabase = process.env['PGDATABASE'];
   process.env['PGDATABASE'] = td.name;
   await td.admin.query("UPDATE identity_settings SET value = 'open' WHERE key = 'signup_mode'");
   let captured: PlatformServices | undefined;
-  const config = loadConfig({ APP_PORT: '0', STOREFRONT_PORT: '0', PUBLIC_SCHEME: options.scheme });
+  const config = loadConfig({ APP_PORT: '0', STOREFRONT_PORT: '0', PUBLIC_SCHEME: options.scheme, ...options.env });
   const app = await startApplication(config, {
     background: { ...FAST, ...options.background },
     extraPlugins: (services) => {
@@ -83,6 +85,7 @@ export async function bootProgram(options: { readonly scheme: 'http' | 'https'; 
     });
 
   return {
+    storefrontPort: portOf('storefront'),
     td,
     app,
     services,

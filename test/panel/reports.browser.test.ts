@@ -84,7 +84,8 @@ describe('RPT-16: the reports hub and a report', () => {
   it('lists every report, in Arabic and English, from the navigation', async () => {
     await openPanelAt(page, rig, storeId, 'reports');
     expect(await page.locator('main h1').innerText()).toBe(ar('reports.title'));
-    expect(await page.locator('[data-report]').count()).toBe(11);
+    expect(await page.locator('[data-report]').count()).toBe(12);
+    expect(await page.locator('[data-report="traffic"] a').innerText()).toBe(ar('traffic.title'));
     expect(await page.locator('.nav a[aria-current="page"]').innerText()).toBe(ar('nav.reports'));
     expect(await page.locator('html').getAttribute('dir')).toBe('rtl');
     await expectNoSidewaysScroll(page);

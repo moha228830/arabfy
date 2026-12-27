@@ -7,7 +7,7 @@
 // It prints one JSON line per step, prefixed `PERF `, and a final `PERF max`
 // line for a stepped run: the highest rate with p95 under the limit and no errors.
 import { parseArgs } from 'node:util';
-import { machineInfo, P95_LIMIT_MS, passes, PERF_HOST_HEADER, perfPaths, productPaths } from './mix.ts';
+import { beaconPaths, machineInfo, P95_LIMIT_MS, passes, PERF_HOST_HEADER, perfPaths, productPaths, visitPaths } from './mix.ts';
 import { runStep, sleep, type Target } from './open-loop.ts';
 
 const { values } = parseArgs({
@@ -20,7 +20,8 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '60' },
     warmup: { type: 'string', default: '10' },
     timeout: { type: 'string', default: '10000' },
-    // The page mix: 'perf' is m1's (home, collection, product); 'products' asks only product pages, one address each (the fairness test's flood).
+    // The page mix: 'perf' is m1's (home, collection, product); 'products' asks only product pages, one address each (the fairness test's flood);
+    // 'visit' is 'perf' with a beacon after each page; 'beacon' is the beacon alone (both need the server's --traffic).
     mix: { type: 'string', default: 'perf' },
     cooldown: { type: 'string', default: '8' },
     // A stepped run stops at the first step that fails; this runs every step (a stall of the machine is not the server's knee).
@@ -29,7 +30,10 @@ const { values } = parseArgs({
 });
 if (values.port === undefined) throw new Error('--port is required');
 
-const target: Target = { host: values.host, port: Number(values.port), hostHeader: values['host-header'], paths: values.mix === 'products' ? productPaths() : perfPaths() };
+const mixes: Readonly<Record<string, () => Target['paths']>> = { perf: perfPaths, products: productPaths, visit: visitPaths, beacon: beaconPaths };
+const mix = mixes[values.mix];
+if (mix === undefined) throw new Error(`no mix ${values.mix}`);
+const target: Target = { host: values.host, port: Number(values.port), hostHeader: values['host-header'], paths: mix() };
 const rates = (values.steps ?? values.rate).split(',').map(Number);
 console.log(`PERF machine ${JSON.stringify(machineInfo())}`);
 let best: number | undefined;

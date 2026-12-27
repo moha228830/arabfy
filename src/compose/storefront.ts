@@ -37,6 +37,8 @@ import { createPostgresStorefrontPorts, createSampleMedia } from '../modules/the
 import { createCartReader } from '../storefront-cart.ts';
 import { fairUseOf, storeAdmission, storefrontRefusalPage, STOREFRONT_IP_RULES } from './fair-use.ts';
 import { logLine } from './log.ts';
+import type { TrafficStorefront } from './m25b.ts';
+import { createHotPath } from '../modules/themes/application/storefront/hot-path.ts';
 
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
 /** The storefront's page cache holds this many bytes of rendered pages in memory (spec 11.6). */
@@ -49,7 +51,7 @@ export interface StorefrontWatch {
   readonly pageCache: (result: 'hit' | 'miss') => void;
 }
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch): FastifyInstance {
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -65,6 +67,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
     ...(watch === undefined ? {} : { onPageCache: watch.pageCache }),
     log: { error: (event, fields) => logLine(event, fields) },
+    ...(traffic === undefined ? {} : { beacon: traffic.tag }),
   });
   // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
   const app = buildServer({ listener: 'storefront', ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }), ...(watch === undefined ? {} : { telemetry: watch.telemetry }) });
@@ -79,6 +82,9 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // The media host (media.<stores domain>) is answered first; every other host goes on to the storefront.
   // A store whose pages are not shown does not show its files (SEC-11): the stores module says what its status is.
   installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
+  // The visit script, its beacon and the cart's events (spec 18.11): before the routes it counts, so its hook sees them.
+  // A host's store is remembered for a few seconds, as the storefront remembers it, so a beacon costs one write.
+  traffic?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, config.urls);
   // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.

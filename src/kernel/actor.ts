@@ -23,6 +23,7 @@ export const RESOURCES = [
   'settings', // store settings, delivery zones, coupons, plan view
   'staff', // members and their scopes
   'studio', // build jobs: start, answer, stop
+  'traffic', // visits, sources and the store funnel (spec 18.11)
 ] as const;
 /** Resources that are only read: the reports (spec 18.10), whose numbers are the store's money. */
 export const READ_ONLY_RESOURCES = ['reports'] as const;
@@ -54,7 +55,7 @@ export function withImpliedReads(scopes: Iterable<Scope>): ReadonlySet<Scope> {
  */
 export const STAFF_GROUPS = {
   catalog: ['write_products', 'write_inventory'],
-  orders: ['write_orders', 'write_customers', 'read_products', 'read_inventory'],
+  orders: ['write_orders', 'write_customers', 'read_products', 'read_inventory', 'read_traffic'],
   content: ['write_content'],
   theme: ['write_themes', 'write_studio', 'read_products', 'read_content'],
   settings: ['write_settings'],
