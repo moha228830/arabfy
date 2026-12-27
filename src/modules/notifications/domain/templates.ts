@@ -34,6 +34,10 @@ const TEMPLATES: Readonly<Record<Locale, Readonly<Record<MailKind, Template>>>> 
       subject: 'متجرك {storeName} وصل إلى {threshold}% من حد الطلبات الشهري',
       text: 'استقبل متجرك {used} طلبًا من أصل {allowance} في باقتك هذا الشهر، أي {threshold}% من الحد. لن نرفض أي طلب من عملائك، لكن يمكنك ترقية باقتك من لوحة التحكم.',
     },
+    webhook_disabled: {
+      subject: 'متجرك {storeName}: أُوقف عنوان إشعارات بعد فشل متكرر',
+      text: 'فشل الإرسال إلى أحد عناوين الإشعارات {failures} مرة متتالية فأوقفناه. أصلح العنوان ثم شغّله من صفحة المطوّرين في لوحة التحكم.',
+    },
   },
   en: {
     new_order: {
@@ -59,6 +63,10 @@ const TEMPLATES: Readonly<Record<Locale, Readonly<Record<MailKind, Template>>>> 
     plan_allowance: {
       subject: 'Your store {storeName} has used {threshold}% of its monthly order allowance',
       text: 'Your store received {used} of the {allowance} orders your plan allows this month, which is {threshold}% of the limit. We will never turn away a shopper, but you can upgrade your plan from the dashboard.',
+    },
+    webhook_disabled: {
+      subject: 'Your store {storeName}: a webhook address was switched off after repeated failures',
+      text: 'Sending to one of your webhook addresses failed {failures} times in a row, so we switched it off. Fix the address, then switch it on from the Developers page of your dashboard.',
     },
   },
 };
@@ -98,6 +106,7 @@ export function renderMail(kind: MailKind, locale: Locale, params: MailParams): 
   const template = TEMPLATES[locale][kind];
   const values: Record<string, string> = {};
   if (params.number !== undefined) values.number = String(params.number);
+  if (params.failures !== undefined) values.failures = String(params.failures);
   if (params.total !== undefined) values.total = params.total;
   if (params.storeName !== undefined) values.storeName = params.storeName;
   if (params.threshold !== undefined) values.threshold = String(params.threshold);

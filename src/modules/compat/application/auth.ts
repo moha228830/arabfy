@@ -26,18 +26,24 @@ export interface RecoverAnswer extends SessionAnswer {
   readonly remaining: number;
 }
 
-function credentials(raw: unknown): { email: string; password: string } {
+/** The second-step code the page sends once it was asked for. */
+function mfaCodeOf(body: Record<string, unknown>): { readonly mfaCode?: string } {
+  const code = trimmedField(body, 'mfaCode');
+  return code === '' ? {} : { mfaCode: code.slice(0, 64) };
+}
+
+function credentials(raw: unknown): { email: string; password: string; mfaCode?: string } {
   const body = bodyOf(raw);
   const email = trimmedField(body, 'email');
   const password = stringField(body, 'password') ?? '';
   if (email === '') throw new Refusal(400, words.EMAIL_MISSING);
   if (password === '') throw new Refusal(400, words.PASSWORD_MISSING);
-  return { email, password };
+  return { email, password, ...mfaCodeOf(body) };
 }
 
 export async function login(deps: CompatDeps, raw: unknown, ip: string): Promise<SessionAnswer> {
-  const { email, password } = credentials(raw);
-  const result = await through('login', () => deps.identity.login({ email, password, ip }));
+  const { email, password, mfaCode } = credentials(raw);
+  const result = await through('login', () => deps.identity.login({ email, password, ip, ...(mfaCode === undefined ? {} : { mfaCode }) }));
   return { sessionToken: result.sessionToken, email: result.email, role: ROLE };
 }
 
@@ -66,7 +72,7 @@ export async function recover(deps: CompatDeps, raw: unknown, ip: string): Promi
   if (email === '') throw new Refusal(400, words.EMAIL_MISSING);
   if (code === '') throw new Refusal(400, words.RECOVERY_CODE_MISSING);
   if (password === '') throw new Refusal(400, words.NEW_PASSWORD_MISSING);
-  const result = await through('recover', () => deps.identity.recover({ email, code, newPassword: password, ip }));
+  const result = await through('recover', () => deps.identity.recover({ email, code, newPassword: password, ip, ...mfaCodeOf(body) }));
   return { sessionToken: result.sessionToken, email: result.email, role: ROLE, remaining: result.remaining };
 }
 

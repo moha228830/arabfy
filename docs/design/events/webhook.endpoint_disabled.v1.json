@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "webhook.endpoint_disabled",
+  "x-version": 1,
+  "description": "A webhook endpoint was switched off after repeated failures. The entity is the endpoint.",
+  "type": "object",
+  "properties": {
+    "failures": { "type": "integer", "minimum": 1 }
+  }
+}

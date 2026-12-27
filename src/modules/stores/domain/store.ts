@@ -34,6 +34,8 @@ export interface StoreSummary {
   readonly role: StoreRole;
   /** What the caller may do in it: the panel hides what the caller cannot reach (spec 3). */
   readonly scopes: readonly Scope[];
+  /** Present and true when the store requires two-step sign-in and this account has not turned it on: it may do nothing there (spec 18.13). */
+  readonly mfaRequired?: true;
   readonly createdAt: Date;
 }
 
@@ -41,6 +43,8 @@ export interface Member {
   readonly accountId: string;
   readonly role: MemberRole;
   readonly groups: readonly StaffGroup[];
+  /** The roles of this store's own that the member holds (spec 18.13). */
+  readonly roleIds: readonly string[];
   readonly createdAt: Date;
 }
 

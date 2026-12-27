@@ -3,7 +3,8 @@
 import { isEmailShaped, normalizeEmail } from '../domain/email.ts';
 import { MAX_PASSWORD_LENGTH } from '../domain/password-policy.ts';
 import type { IdentityContext } from './context.ts';
-import { refused } from './errors.ts';
+import { mfaRefused, mfaRequired, refused } from './errors.ts';
+import { checkSecondStep } from './mfa.ts';
 import { assertNotBlocked, attemptKeys, clearAccountFailures, recordFailure } from './limits.ts';
 import { issueSession } from './sessions.ts';
 
@@ -11,6 +12,8 @@ export interface LoginInput {
   readonly email: string;
   readonly password: string;
   readonly ip: string;
+  /** The second step, for an account that has it on: a code of the app or a recovery code (spec 18.13). */
+  readonly mfaCode?: string | undefined;
 }
 
 export interface LoginResult {
@@ -32,6 +35,14 @@ export async function login(ctx: IdentityContext, input: LoginInput): Promise<Lo
   if (account === undefined || !matched) {
     await recordFailure(ctx, keys);
     throw refused();
+  }
+
+  // Asked only once the password is right; a wrong code costs a try like a wrong password, and nothing is forgiven until both are right.
+  const second = await checkSecondStep(ctx, account.id, input.mfaCode);
+  if (second === 'ask') throw mfaRequired();
+  if (second === 'wrong') {
+    await recordFailure(ctx, keys);
+    throw mfaRefused();
   }
 
   await clearAccountFailures(ctx, keys);

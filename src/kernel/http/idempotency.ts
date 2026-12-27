@@ -23,6 +23,13 @@ const KEY = /^[\x21-\x7e]{1,255}$/u;
 /** The scope of a request with no store: the all-zero id the other platform tables use. */
 export const PLATFORM_SCOPE = '00000000-0000-0000-0000-000000000000';
 
+/**
+ * Answers that show a secret once (a new API key, a webhook's signing secret): they are never kept, so the secret is not
+ * written to the idempotency table and cannot be replayed. A route marks its reply.
+ */
+// disposable-cache: keyed by the reply object, lives as long as the request
+export const secretAnswers = new WeakSet<FastifyReply>();
+
 export interface IdempotencyScope {
   readonly storeId: string;
   /** Who asked: `actor:<id>`, `principal:<id>` or `ip:<hash>`. */
@@ -84,7 +91,7 @@ export function appScope(request: FastifyRequest, key: string): IdempotencyScope
 function keptAnswer(reply: FastifyReply, payload: unknown, allowCookie: boolean): KeptAnswer | undefined {
   // A redirect has no body: the payload is then empty, not a stream.
   const raw = payload ?? '';
-  if ((reply.hasHeader('set-cookie') && !allowCookie) || (typeof raw !== 'string' && !Buffer.isBuffer(raw))) return undefined;
+  if (secretAnswers.has(reply) || (reply.hasHeader('set-cookie') && !allowCookie) || (typeof raw !== 'string' && !Buffer.isBuffer(raw))) return undefined;
   const body = Buffer.from(raw);
   if (body.length > MAX_ANSWER_BYTES) return undefined;
   const type = reply.getHeader('content-type');

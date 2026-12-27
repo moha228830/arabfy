@@ -13,17 +13,27 @@ import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
 import type { StoreRepository, StoreTransaction } from '../application/ports.ts';
+import type { RoleStatements } from '../application/role-ports.ts';
+import { grantedScopes } from '../domain/roles.ts';
 import { translate } from './errors.ts';
 import { toListing, toMemberRecord, toProfileRecord, type ProfileRow, toStatus, toStoreRecord, toGroups, toRole, type MemberRow, type StoreRow } from './rows.ts';
+import { roleStatements } from './role-sql.ts';
 
-export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTransaction {
+/** The custom scopes an account holds in the store `s.id`, as one array (spec 18.13). */
+const roleScopesOf = (accountId: string) => sql`(SELECT array_agg(DISTINCT sc) FROM store_member_roles mr JOIN store_roles r ON r.store_id = mr.store_id AND r.id = mr.role_id CROSS JOIN unnest(r.scopes) AS sc WHERE mr.store_id = s.id AND mr.account_id = ${accountId})`;
+
+export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTransaction & RoleStatements {
   const memberRows = (accountId?: string) =>
     sql<MemberRow>`
-      SELECT account_id, role, staff_groups, created_at FROM store_members
+      SELECT account_id, role, staff_groups, created_at,
+             ARRAY(SELECT mr.role_id::text FROM store_member_roles mr WHERE mr.store_id = store_members.store_id AND mr.account_id = store_members.account_id ORDER BY 1) AS role_ids
+      FROM store_members
       WHERE store_id = ${storeId} ${accountId === undefined ? sql`` : sql`AND account_id = ${accountId}`}
       ORDER BY (role = 'owner') DESC, created_at, account_id`.execute(tx);
 
   return {
+    ...roleStatements(tx, storeId),
+
     async createStore(s) {
       await sql`SELECT create_store(${s.id}, ${s.name}, ${s.subdomain}, ${s.currency}, ${s.locale}, ${s.ownerAccountId},
                                     ${s.locationId}, ${s.locationName}, ${s.at}::timestamptz)`.execute(tx);
@@ -146,8 +156,10 @@ export function createPostgresStores(db: Database, clock: Clock = systemClock): 
 
     async listForAccount(accountId) {
       const r = await db.withPlatform((tx) =>
-        sql<StoreRow & { role: string; staff_groups: readonly string[] | null }>`
-          SELECT s.id, s.name, s.subdomain, s.status, s.currency, s.default_locale, s.starred, s.paused_at, s.owner_account_id, s.created_at, s.closed_at, s.closed_from, m.role, m.staff_groups
+        sql<StoreRow & { role: string; staff_groups: readonly string[] | null; role_scopes: readonly string[] | null; require_mfa: boolean | null }>`
+          SELECT s.id, s.name, s.subdomain, s.status, s.currency, s.default_locale, s.starred, s.paused_at, s.owner_account_id, s.created_at, s.closed_at, s.closed_from, m.role, m.staff_groups,
+                 ${roleScopesOf(accountId)} AS role_scopes,
+                 (SELECT x.require_mfa FROM store_security x WHERE x.store_id = s.id) AS require_mfa
           FROM store_members AS m JOIN stores AS s ON s.id = m.store_id
           WHERE m.account_id = ${accountId} AND s.status <> 'deleted'
           ORDER BY s.starred DESC, s.created_at DESC, s.id DESC`.execute(tx),
@@ -157,15 +169,16 @@ export function createPostgresStores(db: Database, clock: Clock = systemClock): 
 
     async accessOf(accountId, storeId) {
       const r = await db.withPlatform((tx) =>
-        sql<{ status: string; role: string | null; staff_groups: readonly string[] | null }>`
-          SELECT s.status, m.role, m.staff_groups
+        sql<{ status: string; role: string | null; staff_groups: readonly string[] | null; role_scopes: readonly string[] | null; require_mfa: boolean | null }>`
+          SELECT s.status, m.role, m.staff_groups, ${roleScopesOf(accountId)} AS role_scopes,
+                 (SELECT x.require_mfa FROM store_security x WHERE x.store_id = s.id) AS require_mfa
           FROM stores AS s LEFT JOIN store_members AS m ON m.store_id = s.id AND m.account_id = ${accountId}
           WHERE s.id = ${storeId}`.execute(tx),
       );
       const row = r.rows[0];
       if (row === undefined) return undefined;
-      const membership = row.role === null ? undefined : { role: toRole(row.role), groups: toGroups(row.staff_groups ?? []) };
-      return { status: toStatus(row.status), membership };
+      const membership = row.role === null ? undefined : { role: toRole(row.role), groups: toGroups(row.staff_groups ?? []), roleScopes: grantedScopes(row.role_scopes ?? []) };
+      return { status: toStatus(row.status), membership, requiresMfa: row.require_mfa === true };
     },
 
     async statusOf(storeId) {

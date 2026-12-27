@@ -55,3 +55,9 @@ The start form drew its font samples from fonts.googleapis.com, which the page p
 - `sawiha-2026.css` — the folded parts of the start form (`.sanono-fold`) and its waiting layer (`.sanono-busy`).
 - `i18n/page-sanono.js` — the English of the start form's new sentences.
 
+## The sign-in asks for the second step when the account has it (M26, spec 18.13)
+
+- `index.html` — two hidden fields, one on sign-in and one on recovery, shown when the server answers `detail: "mfa_required"`; the next press sends `mfaCode`. Both are emptied and hidden on every change of state.
+- `i18n/page-screens-2.js` — the English of the field's placeholder.
+- `i18n/server-3.js` — the English of the two sentences the server says about the second step.
+

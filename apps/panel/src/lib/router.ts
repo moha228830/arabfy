@@ -51,6 +51,10 @@ export type Route =
   | { readonly screen: 'notifications'; readonly storeId: string }
   | { readonly screen: 'admin-access'; readonly storeId: string }
   | { readonly screen: 'staff'; readonly storeId: string }
+  | { readonly screen: 'developers'; readonly storeId: string }
+  | { readonly screen: 'activity'; readonly storeId: string }
+  /** The signed-in account's own settings (two-step sign-in): outside every store. */
+  | { readonly screen: 'security' }
   /** `confirm`: the preview bar's «نشر» or «تجاهل» arrived here, and the screen opens that question (never acts by itself). */
   | { readonly screen: 'customize'; readonly storeId: string; readonly confirm?: CustomizeConfirm }
   /** The address a staff invitation mail links to: outside every store, since the person is not in one yet. */
@@ -96,11 +100,13 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'discounts' || area === 'shipping' || area === 'payment' || area === 'apps' || area === 'tax') return { screen: area, storeId };
   if (area === 'abandoned') return { screen: 'abandoned', storeId };
   if (area === 'traffic') return { screen: 'traffic', storeId };
+  if (area === 'activity') return { screen: 'activity', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
   if (area === 'customize') {
     const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
     return confirm === undefined ? { screen: 'customize', storeId } : { screen: 'customize', storeId, confirm };
   }
+  if (area === 'developers') return { screen: 'developers', storeId };
   return area === 'staff' ? { screen: 'staff', storeId } : NOT_FOUND;
 }
 
@@ -136,6 +142,7 @@ export function parseHash(hash: string): Route {
   const [address = '', queryText = ''] = hash.replace(/^#/u, '').split('?', 2);
   const path = address.replace(/\/+$/u, '');
   if (path === '' ) return { screen: 'stores' };
+  if (path === '/account/security') return { screen: 'security' };
   const parts = path.replace(/^\//u, '').split('/');
   const [head, storeId, ...rest] = parts;
   if (head === 'invite') return storeId !== undefined && rest.length === 0 && ID.test(storeId) ? { screen: 'invite', token: storeId } : NOT_FOUND;
@@ -148,6 +155,10 @@ export function hashOf(route: Route): string {
     case 'stores':
     case 'notFound':
       return '#/';
+    case 'security':
+      return '#/account/security';
+    case 'activity':
+      return `#/stores/${route.storeId}/activity`;
     case 'home':
       return `#/stores/${route.storeId}`;
     case 'products':
@@ -214,6 +225,8 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/${route.screen}`;
     case 'staff':
       return `#/stores/${route.storeId}/staff`;
+    case 'developers':
+      return `#/stores/${route.storeId}/developers`;
     case 'invite':
       return `#/invite/${route.token}`;
   }

@@ -12,7 +12,7 @@ type LedgerMethods = PaymentLedger & OrderRefunds;
 
 const ISO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 /** The kinds of actor the audit log knows; any other (the system's own jobs) is the worker. */
-const AUDIT_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'account', 'worker'];
+const AUDIT_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'account', 'worker', 'api_key'];
 
 interface EntryRow {
   readonly id: string;

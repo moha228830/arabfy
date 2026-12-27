@@ -29,6 +29,7 @@ export function translate(error: unknown): unknown {
   if (failure === undefined) return error;
   const { code, constraint, message } = failure;
   if (code === UNIQUE_VIOLATION && constraint === 'stores_subdomain_live_key') return new AppError('conflict', 'store.subdomain_taken', { cause: error });
+  if (code === UNIQUE_VIOLATION && constraint === 'store_roles_name_key') return new AppError('conflict', 'store.role_name_taken', { cause: error });
   if (code === UNIQUE_VIOLATION && constraint === 'store_members_pkey') return new AppError('conflict', 'store.member_exists', { cause: error });
   // A member is an account (migration 0009); a stranger's id is answered like an absent thing.
   if (code === FOREIGN_KEY_VIOLATION && constraint === 'store_members_account_fkey') return new AppError('not_found', 'store.account_not_found', { cause: error });

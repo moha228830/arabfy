@@ -3,6 +3,7 @@
 // never edited: test/platform/scopes.test.ts fails when the file differs from
 // this output, and rewrites it when UPDATE_PERMISSIONS=1.
 import { SCOPES } from '../../src/kernel/actor.ts';
+import { keyMayCall } from '../../src/kernel/http/key-access.ts';
 import { PERMISSION_COLUMNS } from '../../src/kernel/permissions.ts';
 import type { DeclaredRoute } from '../../src/kernel/http/routes.ts';
 
@@ -30,6 +31,7 @@ export function renderPermissionDoc(routes: readonly DeclaredRoute[]): string {
     '- `staff:<مجموعة>`: نطاقات المجموعة (`STAFF_GROUPS`) ومعها القراءة التي تلزم كل كتابة. `staff` (إدارة الأعضاء) لا تملكه مجموعة.',
     '- `ai_job`: ما تترجمه نطاقات مهمة البناء الثلاثة (`theme` و`catalog` و`content`) إلى القاموس الواحد، وهي أعلى ما تحمله مهمة. رمز المهمة الفعلي يحمل مجموعة جزئية من هذا بحسب صلاحية صاحب الطلب.',
     '- `platform_admin`: القراءة في كل متجر للدعم والمراجعة. أفعال المنصة (إيقاف متجر، قبول ظهوره) مسارات `platform_admin` في `/v1/admin` لا نطاقات متجر.',
+    '- `api_key`: مفتاح API (القسم 18.12): ما يختاره المالك من كل النطاقات عدا الموظفين والاستوديو. بعض المسارات مغلقة على المفاتيح مهما كانت نطاقاتها (خانتها «ممنوع» في جدول المسارات).',
     '- `app`: لا نطاقات حتى يُثبَّت تطبيق بإذن التاجر. لا يصل إلى أي مسار.',
     '',
     '## النطاقات حسب نوع الفاعل',
@@ -48,7 +50,8 @@ export function renderPermissionDoc(routes: readonly DeclaredRoute[]): string {
     for (const route of storeRoutes) {
       const scope = route.access.kind === 'store' ? route.access.scope : undefined;
       if (scope === undefined) continue;
-      lines.push(`| \`${route.key}\` (\`${scope}\`) |${PERMISSION_COLUMNS.map((c) => ` ${c.scopes.has(scope) ? ALLOWED : DENIED} |`).join('')}`);
+      const allows = (c: (typeof PERMISSION_COLUMNS)[number]): boolean => (c.kind === 'api_key' ? keyMayCall(route) : c.scopes.has(scope));
+      lines.push(`| \`${route.key}\` (\`${scope}\`) |${PERMISSION_COLUMNS.map((c) => ` ${allows(c) ? ALLOWED : DENIED} |`).join('')}`);
     }
   }
   lines.push('', '## مسارات لا تخص متجرًا', '');

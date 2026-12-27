@@ -14,7 +14,6 @@ import Fastify from 'fastify';
 import { systemClock } from '../../src/kernel/clock.ts';
 import { createDatabase } from '../../src/kernel/db/index.ts';
 import { runMigrations } from '../../src/kernel/db/migrate.ts';
-import type { AuditLog } from '../../src/kernel/http/audit.ts';
 import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
 import { createHttpServer, type HttpServer } from '../../src/kernel/http/server.ts';
@@ -29,6 +28,9 @@ import { compatRoutes, merchantPage, previewFrameSource } from '../../src/module
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
 import { composePanelHome } from '../../src/compose/panel-home.ts';
 import { composeM24 } from '../../src/compose/m24.ts';
+import { composeM26a } from '../../src/compose/m26a.ts';
+import { createDispatcher } from '../../src/kernel/events/index.ts';
+import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
 import { notificationsRoutes } from '../../src/modules/notifications/http/notifications-routes.ts';
 import { createPostgresNotifications } from '../../src/modules/notifications/infra/create-notifications.ts';
@@ -50,6 +52,11 @@ import { createDiskDerivatives } from '../../src/modules/media/infra/disk-deriva
 import { createSharpImages } from '../../src/modules/media/infra/sharp-images.ts';
 import { createPostgresMedia } from '../../src/modules/media/infra/postgres-media.ts';
 import { createMediaService } from '../../src/modules/media/index.ts';
+import { createActivityService } from '../../src/modules/activity/index.ts';
+import { activityRoutes } from '../../src/modules/activity/http/activity-routes.ts';
+import { createPostgresActivityReader } from '../../src/modules/activity/infra/postgres-activity.ts';
+import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
+import { qrSvg } from '../../src/modules/tax/index.ts';
 import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
 import { staffRoutes } from '../../src/modules/stores/http/staff-routes.ts';
@@ -79,7 +86,6 @@ const FAKE_HASHER: PasswordHasher = {
   verify: (password, stored) => Promise.resolve(stored !== undefined && stored === fakeHash(password)),
 };
 const NO_MAIL: MailSender = { sendConfirmationCode: () => Promise.resolve() };
-const NO_AUDIT: AuditLog = { append: () => Promise.resolve() };
 const NO_FORM_MAIL = { send: () => Promise.resolve() };
 
 export interface PanelRig {
@@ -89,6 +95,8 @@ export interface PanelRig {
   readonly mediaOrigin: string;
   /** A preview host of the stores domain that answers with a real page, the way the engine's preview host does. */
   readonly previewOrigin: string;
+  /** Sends the webhook deliveries that are due and waits (the answers of the addresses are all 200). */
+  deliver(): Promise<void>;
   /** The store's public form door, for putting a message in front of the merchant. */
   readonly forms: FormIntake;
   close(): Promise<void>;
@@ -114,8 +122,9 @@ export async function startPanelRig(): Promise<PanelRig> {
 
   const db = createDatabase({ database: name });
   const clock = systemClock;
-  const store = createPostgresIdentityStore(db);
-  const identity = createIdentity({ store, hasher: FAKE_HASHER, mail: NO_MAIL, clock, newId: createUuidV7Generator(clock), random: randomBytes, attempts: DEFAULT_ATTEMPT_POLICY });
+  // Made up for this run: the second step's secrets are sealed with it (spec 18.13).
+  const store = createPostgresIdentityStore(db, parseKeyring(`k1:${randomBytes(32).toString('base64')}`, 'k1'));
+  const identity = createIdentity({ store, hasher: FAKE_HASHER, mail: NO_MAIL, clock, newId: createUuidV7Generator(clock), random: randomBytes, attempts: DEFAULT_ATTEMPT_POLICY, qr: (text) => qrSvg(text, 200) });
   const stores = createStoresService({
     repository: createPostgresStores(db, clock),
     clock,
@@ -125,6 +134,7 @@ export async function startPanelRig(): Promise<PanelRig> {
         return r.rows[0]?.confirmed === true;
       },
     },
+    accountMfa: { enabledAmong: (ids) => identity.mfaEnabledAmong(ids) },
   });
   const content = createContentService({ repository: createPostgresContent(db), mailer: NO_FORM_MAIL, stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock });
   const blobFolder = await mkdtemp(join(tmpdir(), 'panel-blobs-'));
@@ -147,11 +157,22 @@ export async function startPanelRig(): Promise<PanelRig> {
 
   await buildPanel();
 
+  // The developers area (spec 18.12), composed as src/main.ts composes it; the webhook addresses are never really reached.
+  const orderless = { getOrder: () => Promise.reject(new Error('no orders here')), paymentLedger: () => Promise.reject(new Error('no orders here')), listReturns: () => Promise.reject(new Error('no orders here')) };
+  const developers = composeM26a({
+    db,
+    clock,
+    keyring: parseKeyring(`test:${randomBytes(32).toString('base64')}`, 'test'),
+    orders: orderless,
+    catalog,
+    fetch: (url) => Promise.resolve({ status: 200, ok: true, url: String(url), contentType: undefined, bytes: new Uint8Array() }),
+  });
+
   const server: HttpServer = createHttpServer({
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
-    audit: NO_AUDIT,
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages)),
+    audit: createPostgresAudit({ db, clock }),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
@@ -163,9 +184,13 @@ export async function startPanelRig(): Promise<PanelRig> {
     directory: { emailsOf: (ids) => identity.emailsOf(ids) },
     mailer: { send: () => Promise.resolve() },
     links: { accept: (token) => `http://arabfy.localhost/panel/#/invite/${encodeURIComponent(token)}` },
+    accountMfa: { enabledAmong: (ids) => identity.mfaEnabledAmong(ids) },
     clock,
   });
-  await server.register(staffRoutes({ staff }));
+  await server.register(staffRoutes({ staff, roles: stores }));
+  await server.register(
+    activityRoutes({ activity: createActivityService({ reader: createPostgresActivityReader(db), zoneOf: () => 'Africa/Cairo', people: (_storeId, ids) => identity.emailsOf(ids) }) }),
+  );
   await server.register(catalogRoutes({ catalog }));
   await server.register(contentRoutes({ content }));
   await server.register(mediaRoutes({ media, urls }));
@@ -175,6 +200,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   for (const plugin of composeM24({ db, clock }).plugins) await server.register(plugin);
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
+  for (const plugin of developers.plugins) await server.register(plugin);
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();
@@ -186,6 +212,11 @@ export async function startPanelRig(): Promise<PanelRig> {
     mediaOrigin: mediaOrigin(urls),
     previewOrigin: `${urls.scheme}://aaaaaaaaaaaaaaaaaaaa--shop.${urls.storesDomain}:${String(urls.port)}`,
     forms: content,
+    async deliver() {
+      await createDispatcher({ db, clock }).runOnce();
+      await developers.worker.runDue();
+      await developers.worker.drain();
+    },
     async close() {
       await server.close();
       await mediaApp.close();

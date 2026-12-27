@@ -19,3 +19,9 @@ export { createStaffService } from './application/staff.ts';
 export type { StaffDeps, StaffService } from './application/staff.ts';
 export type { AccountDirectory, InviteLinks, InviteMail, InviteMailer, InviteRepository } from './application/invite-ports.ts';
 export type { InviteCreated, InvitePreview, InviteView, Team, TeamMember } from './domain/invite.ts';
+
+// Roles of the merchant's own and the store's sign-in rule (spec 18.13).
+export { MAX_ROLES, ROLE_NAME_MAX } from './domain/roles.ts';
+export type { Role } from './domain/roles.ts';
+export type { RoleInput } from './application/roles.ts';
+export type { AccountMfaStatus } from './application/role-ports.ts';

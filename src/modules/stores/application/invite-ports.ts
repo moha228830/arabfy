@@ -2,11 +2,13 @@
 // and by the composition root (the directory of addresses and the mailer).
 import type { StaffGroup } from '../../../kernel/actor.ts';
 import type { StoreTransaction } from './ports.ts';
+import type { RoleStatements } from './role-ports.ts';
 
 export interface InviteRow {
   readonly id: string;
   readonly email: string;
   readonly groups: readonly StaffGroup[];
+  readonly roleIds: readonly string[];
   readonly createdAt: Date;
   readonly expiresAt: Date;
   readonly acceptedAt: Date | undefined;
@@ -17,6 +19,7 @@ export interface NewInvite {
   readonly id: string;
   readonly email: string;
   readonly groups: readonly StaffGroup[];
+  readonly roleIds: readonly string[];
   readonly tokenHash: string;
   readonly invitedBy: string;
   readonly at: Date;
@@ -24,11 +27,11 @@ export interface NewInvite {
 }
 
 /** The store's own rows, plus its invitations, inside ONE database transaction opened for that store. */
-export interface InviteTransaction extends Pick<StoreTransaction, 'store' | 'members' | 'member' | 'addStaff' | 'audit'> {
+export interface InviteTransaction
+  extends Pick<StoreTransaction, 'store' | 'members' | 'member' | 'addStaff' | 'audit'>,
+    Pick<RoleStatements, 'roles' | 'setMemberRoles' | 'lockStaff' | 'requiresMfa' | 'setRequiresMfa'> {
   /** The plan's staff limit for this store; null is unlimited. */
   staffLimit(): Promise<number | null>;
-  /** Takes the lock every staff insertion takes, so two invitations or acceptances count one after the other. */
-  lockStaff(): Promise<void>;
   /** Open invitations (not spent, not revoked, not expired at `now`), oldest first. */
   openInvites(now: Date): Promise<readonly InviteRow[]>;
   insertInvite(invite: NewInvite): Promise<void>;

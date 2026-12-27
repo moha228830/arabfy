@@ -119,6 +119,11 @@ td input, td select { min-inline-size: 6rem; }
 .picklist [aria-current="true"] { background: var(--accent-wash); color: var(--accent-ink); font-weight: 700; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--s2); margin-block-end: var(--s4); }
 .checks label { display: flex; align-items: center; gap: var(--s2); font-weight: 500; color: var(--ink); }
+/* A token or signing secret, shown once (developers screen): stacked, so the value has the card's whole width. */
+.notice.secret-box { display: block; }
+.secret-box input { inline-size: 100%; }
+/* A code sample scrolls inside its card, never the page. */
+.code-sample { overflow-x: auto; max-inline-size: 100%; }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--s4); margin-block-end: var(--s5); list-style: none; padding: 0; }
 .media-grid li { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; }
 .media-grid img { inline-size: 100%; aspect-ratio: 1; object-fit: cover; background: var(--panel-2); }

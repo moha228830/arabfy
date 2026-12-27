@@ -18,7 +18,7 @@ import type { Identity } from '../application/service.ts';
 /** What the account routes use of the identity module. */
 export type AccountApi = Pick<
   Identity,
-  'me' | 'logout' | 'changePassword' | 'regenerateRecoveryCodes' | 'emailConfirmationStatus' | 'requestEmailConfirmation' | 'confirmEmail'
+  'me' | 'logout' | 'changePassword' | 'regenerateRecoveryCodes' | 'emailConfirmationStatus' | 'requestEmailConfirmation' | 'confirmEmail' | 'mfaStatus' | 'startMfa' | 'confirmMfa' | 'disableMfa'
 >;
 
 export interface IdentityRoutesDeps {
@@ -30,6 +30,10 @@ const PASSWORD = z.string().min(1).max(1024);
 
 const CHANGE_PASSWORD = z.strictObject({ currentPassword: PASSWORD, newPassword: PASSWORD });
 const REGENERATE_CODES = z.strictObject({ password: PASSWORD });
+const MFA_START = z.strictObject({ password: PASSWORD });
+const MFA_CODE = z.string().max(64);
+const MFA_CONFIRM = z.strictObject({ code: MFA_CODE });
+const MFA_DISABLE = z.strictObject({ password: PASSWORD, code: MFA_CODE });
 const VERIFY_EMAIL = z.strictObject({ code: z.string().max(32) });
 
 /** The token the request signed in with: the session that makes the call. */
@@ -56,6 +60,13 @@ export function identityRoutes({ identity }: IdentityRoutesDeps): RoutePlugin {
     routes.post('/v1/account/recovery-codes', { kind: 'principal' }, ({ principal, request }) => {
       const body = parseInput(REGENERATE_CODES, request.body);
       return identity.regenerateRecoveryCodes(principal, { password: body.password, ip: request.ip });
+    });
+
+    routes.get('/v1/account/mfa', { kind: 'principal' }, ({ principal }) => identity.mfaStatus(principal));
+    routes.post('/v1/account/mfa/start', { kind: 'principal' }, ({ principal, request }) => identity.startMfa(principal, { ...parseInput(MFA_START, request.body), ip: request.ip }));
+    routes.post('/v1/account/mfa/confirm', { kind: 'principal' }, ({ principal, request }) => identity.confirmMfa(principal, { ...parseInput(MFA_CONFIRM, request.body), ip: request.ip }));
+    routes.post('/v1/account/mfa/disable', { kind: 'principal' }, async ({ principal, request }) => {
+      await identity.disableMfa(principal, { ...parseInput(MFA_DISABLE, request.body), ip: request.ip });
     });
 
     routes.get('/v1/account/email', { kind: 'principal' }, ({ principal }) => identity.emailConfirmationStatus(principal));

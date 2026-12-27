@@ -82,6 +82,8 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   reports: { hash: (w) => inStore(w, '/reports') },
   report: { hash: (w) => inStore(w, '/reports/sales'), extra: { products: (w) => inStore(w, '/reports/products') } },
   traffic: { hash: (w) => inStore(w, '/traffic') },
+  activity: { hash: (w) => inStore(w, '/activity') },
+  security: { hash: () => '#/account/security' },
   'sales-settings': { hash: (w) => inStore(w, '/settings') },
   'store-settings': { hash: (w) => inStore(w, '/general') },
   'low-stock': { hash: (w) => inStore(w, '/low-stock') },
@@ -91,6 +93,7 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   notifications: { hash: (w) => inStore(w, '/notifications') },
   'admin-access': { hash: (w) => inStore(w, '/admin-access') },
   staff: { hash: (w) => inStore(w, '/staff') },
+  developers: { hash: (w) => inStore(w, '/developers') },
   invite: { hash: () => '#/invite/inv_noSuchInvitation' },
 };
 

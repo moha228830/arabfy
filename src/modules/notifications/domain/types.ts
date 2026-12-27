@@ -4,12 +4,12 @@ import type { OrderStatus } from '../../orders/index.ts';
 
 export type Locale = 'ar' | 'en';
 
-export const MAIL_KINDS = ['new_order', 'reminder_1h', 'reminder_12h', 'order_confirmed', 'order_updated', 'plan_allowance'] as const;
+export const MAIL_KINDS = ['new_order', 'reminder_1h', 'reminder_12h', 'order_confirmed', 'order_updated', 'plan_allowance', 'webhook_disabled'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
 export type MailRecipient = 'merchant' | 'shopper';
 
-export const PANEL_KINDS = ['new_order', 'build_result', 'low_stock', 'overdue_order', 'plan_allowance'] as const;
+export const PANEL_KINDS = ['new_order', 'build_result', 'low_stock', 'overdue_order', 'plan_allowance', 'webhook_disabled'] as const;
 export type PanelKind = (typeof PANEL_KINDS)[number];
 
 /** What a template needs. Never a name, a phone or an address: a mail row is read by many tools. */
@@ -22,6 +22,8 @@ export interface MailParams {
   readonly threshold?: number;
   readonly used?: number;
   readonly allowance?: number;
+  /** webhook_disabled: the failed attempts in a row. */
+  readonly failures?: number;
 }
 
 /** What a panel notice needs, as plain values. The sentence is made when it is listed. */
@@ -34,6 +36,8 @@ export interface PanelParams {
   /** plan_allowance: the percentage reached, the orders counted and the allowance. */
   readonly used?: number;
   readonly allowance?: number;
+  /** webhook_disabled: the failed attempts in a row. */
+  readonly failures?: number;
 }
 
 /** What an order mail says about the order, read from the orders module when the mail is made. */

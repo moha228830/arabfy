@@ -1,6 +1,6 @@
 // The apps routes (spec 18.4, APP-9). The merchant's are store routes under /v1 like every panel route: another store's id is a
 // 404 before the handler runs (TEN-4), and each use case checks its scope again. Settings is the resource of spec 3:
-// `read_settings` to look, `write_settings` to change. The notification entry is public: the sender's signature, which the app
+// `read_settings` to look, `write_payments` to change. The notification entry is public: the sender's signature, which the app
 // checks, is its only credential. The signature covers the BYTES as they were sent, so the body is kept raw as it streams in.
 import { Transform } from 'node:stream';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ export const INBOUND_PATH = '/v1/apps/:storeId/:appId/notify';
 const MAX_BODY_BYTES = 64 * 1024;
 const BASE = '/v1/stores/:storeId/apps';
 const READ = { kind: 'store', scope: 'read_settings', storeParam: 'storeId' } as const;
-const WRITE = { kind: 'store', scope: 'write_settings', storeParam: 'storeId' } as const;
+const WRITE = { kind: 'store', scope: 'write_payments', storeParam: 'storeId' } as const;
 
 const APP = z.object({ appId: z.string().max(64) });
 const INBOUND = z.object({ storeId: z.string().max(64), appId: z.string().max(64) });

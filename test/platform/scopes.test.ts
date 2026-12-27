@@ -3,7 +3,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ACTOR_KINDS, OWNER_SCOPES, SCOPES, STAFF_GROUP_NAMES, STAFF_GROUPS, isScope } from '../../src/kernel/actor.ts';
+import { ACTOR_KINDS, OWNER_SCOPES, SCOPES, STAFF_GROUP_NAMES, STAFF_GROUPS, WRITE_ONLY_RESOURCES, isScope } from '../../src/kernel/actor.ts';
 import { PERMISSION_COLUMNS } from '../../src/kernel/permissions.ts';
 import { STORE_A, ACCOUNT_A, actorOf, createFixture, materialize } from '../support/http-fixture.ts';
 import { MODULE_ROUTE_PLUGINS } from '../support/module-routes.ts';
@@ -35,6 +35,8 @@ describe('the permission columns', () => {
       expect(scopes.has('write_staff')).toBe(false);
       expect(scopes.has('read_staff')).toBe(false);
       for (const scope of scopes) {
+        // A write-only resource (payment setup, spec 18.13) has nothing of its own to read: it is read with the settings.
+        if (WRITE_ONLY_RESOURCES.some((resource) => scope === `write_${resource}`)) continue;
         const read = scope.replace('write_', 'read_');
         expect(isScope(read) && scopes.has(read), scope).toBe(true);
       }

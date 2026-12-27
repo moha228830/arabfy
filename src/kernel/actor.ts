@@ -9,7 +9,7 @@
 //    password) take a Principal.
 //  - An Actor acts inside ONE store, with the scopes it holds there. Every
 //    store-level use case takes an Actor. Kinds: owner, staff, ai_job, app,
-//    and platform_admin (acting on a store for support or moderation).
+//    api_key (a merchant's own program, spec 18.12), and platform_admin (acting on a store for support or moderation).
 
 import { AppError } from './errors.ts';
 
@@ -25,13 +25,28 @@ export const RESOURCES = [
   'studio', // build jobs: start, answer, stop
   'traffic', // visits, sources and the store funnel (spec 18.11)
 ] as const;
-/** Resources that are only read: the reports (spec 18.10), whose numbers are the store's money. */
-export const READ_ONLY_RESOURCES = ['reports'] as const;
+/** Resources that are only read: the reports (spec 18.10), whose numbers are the store's money, and the activity log (spec 18.13). */
+export const READ_ONLY_RESOURCES = ['reports', 'activity'] as const;
+/** Resources that are only written: payment methods and connected apps (spec 18.13), read with the settings. */
+export const WRITE_ONLY_RESOURCES = ['payments'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
-export type Scope = `read_${Resource}` | `write_${Resource}` | `read_${(typeof READ_ONLY_RESOURCES)[number]}`;
+export type Scope =
+  | `read_${Resource}`
+  | `write_${Resource}`
+  | `read_${(typeof READ_ONLY_RESOURCES)[number]}`
+  | `write_${(typeof WRITE_ONLY_RESOURCES)[number]}`;
 
-export const SCOPES: readonly Scope[] = [...RESOURCES.flatMap((r): Scope[] => [`read_${r}`, `write_${r}`]), ...READ_ONLY_RESOURCES.map((r): Scope => `read_${r}`)];
+export const SCOPES: readonly Scope[] = [
+  ...RESOURCES.flatMap((r): Scope[] => [`read_${r}`, `write_${r}`]),
+  ...READ_ONLY_RESOURCES.map((r): Scope => `read_${r}`),
+  ...WRITE_ONLY_RESOURCES.map((r): Scope => `write_${r}`),
+];
+
+/** The owner's alone: no custom role may hold them (spec 18.13). Members, store closing, plan and keys; payment setup. */
+export const UNASSIGNABLE_SCOPES: ReadonlySet<Scope> = new Set<Scope>(['read_staff', 'write_staff', 'write_payments']);
+/** What a role a merchant defines may hold (and what any other grant given by a merchant should stay within). */
+export const ASSIGNABLE_SCOPES: readonly Scope[] = SCOPES.filter((s) => !UNASSIGNABLE_SCOPES.has(s));
 
 export function isScope(value: string): value is Scope {
   return (SCOPES as readonly string[]).includes(value);
@@ -58,7 +73,7 @@ export const STAFF_GROUPS = {
   orders: ['write_orders', 'write_customers', 'read_products', 'read_inventory', 'read_traffic'],
   content: ['write_content'],
   theme: ['write_themes', 'write_studio', 'read_products', 'read_content'],
-  settings: ['write_settings'],
+  settings: ['write_settings', 'write_payments'],
   reports: ['read_reports'],
 } as const satisfies Readonly<Record<string, readonly Scope[]>>;
 export type StaffGroup = keyof typeof STAFF_GROUPS;
@@ -73,7 +88,7 @@ export function scopesOfGroups(groups: Iterable<StaffGroup>): ReadonlySet<Scope>
 /** The owner holds every scope in their store. */
 export const OWNER_SCOPES: ReadonlySet<Scope> = new Set(SCOPES);
 
-export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app'] as const;
+export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'api_key'] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
 
 export interface Principal {
@@ -84,7 +99,7 @@ export interface Principal {
 
 export interface Actor {
   readonly kind: ActorKind;
-  /** Account id, job id, or app installation id, by kind. */
+  /** Account id, job id, app installation id, or API key id, by kind. */
   readonly id: string;
   readonly storeId: string;
   readonly scopes: ReadonlySet<Scope>;

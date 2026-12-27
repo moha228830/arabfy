@@ -1,5 +1,5 @@
 // The merchant's payment methods (spec 18.3, PAY-1): which methods the store takes, the order totals each is offered
-// for, and the fee of cash on delivery. Scope `write_settings` to change, `read_settings` to look. Amounts go out as
+// for, and the fee of cash on delivery. Scope `write_payments` to change, `read_settings` to look. Amounts go out as
 // text of minor units, like every price. A method the store never set has the registry's default, so the answer always
 // lists every method of the registry, in its order.
 import type { Actor } from '../../../kernel/actor.ts';
@@ -75,7 +75,7 @@ export async function getPaymentMethods(ctx: CheckoutContext, actor: Actor | und
 export async function savePaymentMethods(ctx: CheckoutContext, actor: Actor | undefined, input: PaymentMethodsInput): Promise<PaymentMethodsView> {
   const rows = input.methods.map(parseRow);
   if (new Set(rows.map((r) => r.method)).size !== rows.length) throw new AppError('invalid', 'checkout.method_unknown');
-  return asActor(ctx, actor, 'write_settings', async (tx) => {
+  return asActor(ctx, actor, 'write_payments', async (tx) => {
     // A method paid through a gateway is switched on only while the store has a gateway switched on (spec 18.4).
     if (rows.some((r) => r.enabled && paidOnline(r.method)) && !(await tx.paymentSetup()).hasGateway) throw new AppError('invalid', 'checkout.method_needs_gateway');
     await tx.savePaymentMethods(rows, ctx.clock.now());

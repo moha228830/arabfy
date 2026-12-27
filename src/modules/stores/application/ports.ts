@@ -2,11 +2,12 @@
 // implemented in infra/postgres-stores.ts, so the use cases know nothing of
 // Postgres. Every instant comes from the injected clock and is passed in; the
 // database never reads its own.
-import type { StaffGroup } from '../../../kernel/actor.ts';
+import type { Scope, StaffGroup } from '../../../kernel/actor.ts';
 import type { NewEvent } from '../../../kernel/events/envelope.ts';
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { ClosedFrom, LifecycleCaller, StoreStatus } from '../domain/lifecycle.ts';
 import type { MemberRole, StoreLocale } from '../domain/store.ts';
+import type { RoleStatements } from './role-ports.ts';
 
 export interface StoreRecord {
   readonly id: string;
@@ -32,12 +33,16 @@ export interface StoreListing extends StoreRecord {
   readonly role: MemberRole;
   /** The staff groups the account holds in it (none for an owner). */
   readonly groups: readonly StaffGroup[];
+  /** The scopes of the store's own roles the account holds (spec 18.13). */
+  readonly roleScopes: readonly Scope[];
+  readonly requiresMfa: boolean;
 }
 
 export interface MemberRecord {
   readonly accountId: string;
   readonly role: MemberRole;
   readonly groups: readonly StaffGroup[];
+  readonly roleIds: readonly string[];
   readonly createdAt: Date;
 }
 
@@ -94,7 +99,7 @@ export interface AuditEntry {
   readonly actorKind: string;
   readonly actorId: string | undefined;
   readonly action: string;
-  readonly entityType: 'store' | 'member' | 'invite';
+  readonly entityType: 'store' | 'member' | 'invite' | 'role';
   readonly entityId: string;
   readonly details: Readonly<Record<string, string>>;
   readonly at: Date;
@@ -112,7 +117,8 @@ export interface AccountEmailStatus {
 /** What an account is in one store, read across stores, for the edge's resolver. */
 export interface StoreAccess {
   readonly status: StoreStatus;
-  readonly membership: { readonly role: MemberRole; readonly groups: readonly StaffGroup[] } | undefined;
+  readonly membership: { readonly role: MemberRole; readonly groups: readonly StaffGroup[]; readonly roleScopes: readonly Scope[] } | undefined;
+  readonly requiresMfa: boolean;
 }
 
 /** The store's own rows, inside ONE database transaction opened for that store. */
@@ -144,7 +150,7 @@ export interface StoreTransaction {
 }
 
 export interface StoreRepository {
-  inStore<T>(storeId: string, fn: (tx: StoreTransaction) => Promise<T>): Promise<T>;
+  inStore<T>(storeId: string, fn: (tx: StoreTransaction & RoleStatements) => Promise<T>): Promise<T>;
   /** Every store an account belongs to, except deleted ones, starred first then newest. */
   listForAccount(accountId: string): Promise<readonly StoreListing[]>;
   /** The store's status and what the account is in it; undefined when there is no such store. */

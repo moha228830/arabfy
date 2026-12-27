@@ -27,6 +27,8 @@ export interface HttpDeps {
   readonly language: () => Lang;
   /** Called when the server says the session is gone (401); the call still fails. */
   readonly onUnauthorized?: () => void;
+  /** A store now asks for two-step sign-in that this account has not set up (spec 18.13): the store list says which. */
+  readonly onStoreLocked?: () => void;
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -95,6 +97,7 @@ export function createHttp(deps: HttpDeps): Http {
     if (response.status === 401) deps.onUnauthorized?.();
     const problem = Problem.safeParse(body);
     if (!problem.success) throw new ApiError(response.status, 'bad_response', '');
+    if (problem.data.code === 'store.mfa_required') deps.onStoreLocked?.();
     throw new ApiError(response.status, problem.data.code, problem.data.message, problem.data.details);
   }
 

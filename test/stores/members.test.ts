@@ -30,7 +30,7 @@ describe('the owner', () => {
   it('is a member from the first moment, with no groups', async () => {
     const { owner, store } = await makeStore(rig);
     const members = await rig.service.listMembers(ownerActor(owner, store.id));
-    expect(members).toEqual([{ accountId: owner.id, role: 'owner', groups: [], createdAt: expect.any(Date) }]);
+    expect(members).toEqual([{ accountId: owner.id, role: 'owner', groups: [], roleIds: [], createdAt: expect.any(Date) }]);
   });
 
   it('cannot be removed, by the owner or by anyone', async () => {

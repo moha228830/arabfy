@@ -13,7 +13,7 @@ import type { MailKind, MailParams, MailRecipient, Locale, OrderFacts, PanelKind
 import type { NotificationsContext } from './context.ts';
 
 export const CONSUMER_NAME = 'notifications';
-export const HANDLED_TYPES = ['order.created', 'order.confirmed', 'order.status_changed', 'inventory.low', 'studio.job_finished', 'plan.allowance_reached'] as const;
+export const HANDLED_TYPES = ['order.created', 'order.confirmed', 'order.status_changed', 'inventory.low', 'studio.job_finished', 'plan.allowance_reached', 'webhook.endpoint_disabled'] as const;
 
 export function totalText(order: OrderFacts): string {
   const minor = BigInt(order.totalMinor);
@@ -113,6 +113,24 @@ async function onAllowanceReached(ctx: NotificationsContext, call: ConsumerConte
   });
 }
 
+// A webhook endpoint was switched off after repeated failures (spec 18.12): the owner is told. The entity version counts
+// the times it was switched off, so each time is told once.
+async function onWebhookDisabled(ctx: NotificationsContext, call: ConsumerContext): Promise<void> {
+  const failures = numberOf(call.event.payload, 'failures');
+  if (failures === undefined) return;
+  await panel(ctx, call, 'webhook_disabled', { failures });
+  const merchant = await ctx.sources.merchant(call.tx);
+  if (merchant === undefined) return;
+  await mail(ctx, call, {
+    kind: 'webhook_disabled',
+    recipient: 'merchant',
+    key: `webhook_disabled:${call.event.entityId}:v${call.event.entityVersion}`,
+    to: merchant.email,
+    locale: merchant.locale,
+    params: { failures, storeName: merchant.storeName },
+  });
+}
+
 export function createNotificationConsumer(ctx: NotificationsContext): EventConsumer {
   return {
     name: CONSUMER_NAME,
@@ -123,6 +141,8 @@ export function createNotificationConsumer(ctx: NotificationsContext): EventCons
       switch (event.type) {
         case 'order.created':
           return onOrderCreated(ctx, call);
+        case 'webhook.endpoint_disabled':
+          return onWebhookDisabled(ctx, call);
         case 'order.confirmed':
           return onOrderMoved(ctx, call, 'order_confirmed');
         case 'order.status_changed':

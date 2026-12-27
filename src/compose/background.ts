@@ -13,6 +13,7 @@ import { runsJobs, type AppConfig } from '../config.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { createDispatcher, type Dispatcher, type EventConsumer } from '../kernel/events/index.ts';
+import type { DeliveryWorker } from '../modules/developers/index.ts';
 import type { Maintenance, ReportExportService } from '../modules/reports/index.ts';
 import { createJobLeases, type JobLeases } from '../kernel/job-leases.ts';
 import { createRetention, type Retention } from '../modules/admin/index.ts';
@@ -70,11 +71,13 @@ export interface BackgroundIntervals {
   readonly reportsVerifyMs: number;
   /** The making of the exports the merchants asked for. */
   readonly exportsMs: number;
+  /** The sending of the webhook deliveries that are due (spec 18.12). */
+  readonly webhooksMs: number;
   /** The wait before the first retention pass after start. */
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, einvoiceMs: 10_000, trafficMs: 60_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, reportsBackfillMs: 15_000, reportsVerifyMs: 24 * 60 * 60 * 1000, exportsMs: 3000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, einvoiceMs: 10_000, trafficMs: 60_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, reportsBackfillMs: 15_000, reportsVerifyMs: 24 * 60 * 60 * 1000, exportsMs: 3000, webhooksMs: 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -92,6 +95,11 @@ export interface ReportsJobs {
   readonly consumer: EventConsumer;
   readonly maintenance: Pick<Maintenance, 'backfill' | 'verify'>;
   readonly exports: Pick<ReportExportService, 'runDue' | 'sweep'>;
+}
+
+export interface WebhooksJobs {
+  readonly consumer: EventConsumer;
+  readonly worker: Pick<DeliveryWorker, 'runDue' | 'drain' | 'sweep'>;
 }
 
 export interface BackgroundInput {
@@ -115,6 +123,8 @@ export interface BackgroundInput {
   readonly live: { sweep(): Promise<number> };
   /** The report aggregates and exports (spec 18.10). Absent: nothing is counted or made. */
   readonly reports?: ReportsJobs | undefined;
+  /** The webhook deliveries (spec 18.12). Absent: nothing is queued or sent. */
+  readonly webhooks?: WebhooksJobs | undefined;
   /** The kept answers of idempotent requests, which the sweep clears once they have expired. Absent: nothing is swept. */
   readonly idempotency?: { sweep(): Promise<number> } | undefined;
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
@@ -184,6 +194,7 @@ export function composeBackground(input: BackgroundInput): Background {
   dispatcher.register(notifications.consumer);
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
   if (input.reports !== undefined) dispatcher.register(input.reports.consumer);
+  if (input.webhooks !== undefined) dispatcher.register(input.webhooks.consumer);
   const buildSuccess = createBuildSuccessCheck({ db, clock });
   const retention = createRetention({
     stores: input.stores,
@@ -192,7 +203,7 @@ export function composeBackground(input: BackgroundInput): Background {
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
-  const { idempotency, payments, apps, tracking, einvoice, reports, traffic } = input;
+  const { idempotency, payments, apps, tracking, einvoice, reports, traffic, webhooks } = input;
   const detectAbandoned = input.checkout.detectAbandonedCarts?.bind(input.checkout);
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
@@ -237,6 +248,12 @@ export function composeBackground(input: BackgroundInput): Background {
           repeating(leases, 'report_exports', () => reports.exports.runDue(), intervals.exportsMs, intervals.exportsMs, input.jobRun),
           repeating(leases, 'report_export_sweep', () => reports.exports.sweep(), intervals.retentionFirstMs, intervals.idempotencySweepMs, input.jobRun),
         ]),
+    ...(webhooks === undefined
+      ? []
+      : [
+          repeating(leases, 'webhook_deliveries', () => webhooks.worker.runDue(), intervals.webhooksMs, intervals.webhooksMs, input.jobRun),
+          repeating(leases, 'webhook_sweep', () => webhooks.worker.sweep(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
+        ]),
     ...(detectAbandoned === undefined ? [] : [repeating(leases, 'abandoned_carts', () => detectAbandoned(), intervals.abandonedMs, intervals.abandonedMs, input.jobRun)]),
   ];
   return {
@@ -250,6 +267,8 @@ export function composeBackground(input: BackgroundInput): Background {
     },
     async halt() {
       await Promise.all(jobs.map((job) => job.stop()));
+      // Deliveries a run started keep going after it returns; wait for them before the database closes.
+      await webhooks?.worker.drain();
     },
   };
 }

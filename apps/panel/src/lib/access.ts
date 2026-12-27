@@ -64,14 +64,21 @@ export function needOf(screen: Screen): Need {
     // The visit numbers of the store (spec 18.11).
     case 'traffic':
       return 'read_traffic';
+    // The store's activity log (spec 18.13).
+    case 'activity':
+      return 'read_activity';
+    case 'security':
+      return 'any';
     case 'admin-access':
     case 'staff':
+    case 'developers':
       return 'owner';
   }
   return assertNever(screen);
 }
 
-export function canOpen(store: Pick<StoreSummary, 'role' | 'scopes'>, screen: Screen): boolean {
+export function canOpen(store: Pick<StoreSummary, 'role' | 'scopes' | 'mfaRequired'>, screen: Screen): boolean {
+  if (store.mfaRequired === true) return false;
   const need = needOf(screen);
   if (need === 'any') return true;
   if (need === 'owner') return store.role === 'owner';

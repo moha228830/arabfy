@@ -48,6 +48,10 @@ export function refusalOf(error: unknown, door: Door, typed: Typed = {}): Refusa
       if (door === 'recover') return new Refusal(401, words.RECOVERY_REFUSAL);
       // A wrong password asked again for a sheet must not end the session the page holds (nobel's own rule for confirmations).
       return new Refusal(door === 'codes' ? 403 : 401, words.CREDENTIAL_REFUSAL);
+    case 'auth.mfa_required':
+      return new Refusal(401, words.MFA_ASK, undefined, 'mfa_required');
+    case 'auth.mfa_invalid':
+      return new Refusal(401, words.MFA_WRONG, undefined, 'mfa_required');
     case 'signup.invite_only':
       return new Refusal(401, words.CREDENTIAL_REFUSAL);
     case 'auth.rate_limited':

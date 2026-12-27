@@ -1,5 +1,6 @@
 // Database rows read back as the module's typed values.
 import { STAFF_GROUP_NAMES, type StaffGroup } from '../../../kernel/actor.ts';
+import { grantedScopes } from '../domain/roles.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { MemberRecord, ProfileRecord, StoreListing, StoreRecord } from '../application/ports.ts';
@@ -26,6 +27,7 @@ export interface MemberRow {
   readonly account_id: string;
   readonly role: string;
   readonly staff_groups: readonly string[];
+  readonly role_ids: readonly string[] | null;
   readonly created_at: Date;
 }
 
@@ -70,12 +72,12 @@ export function toStoreRecord(row: StoreRow): StoreRecord {
   };
 }
 
-export function toListing(row: StoreRow & { readonly role: string; readonly staff_groups: readonly string[] | null }): StoreListing {
-  return { ...toStoreRecord(row), role: toRole(row.role), groups: toGroups(row.staff_groups ?? []) };
+export function toListing(row: StoreRow & { readonly role: string; readonly staff_groups: readonly string[] | null; readonly role_scopes: readonly string[] | null; readonly require_mfa: boolean | null }): StoreListing {
+  return { ...toStoreRecord(row), role: toRole(row.role), groups: toGroups(row.staff_groups ?? []), roleScopes: grantedScopes(row.role_scopes ?? []), requiresMfa: row.require_mfa === true };
 }
 
 export function toMemberRecord(row: MemberRow): MemberRecord {
-  return { accountId: row.account_id, role: toRole(row.role), groups: toGroups(row.staff_groups), createdAt: row.created_at };
+  return { accountId: row.account_id, role: toRole(row.role), groups: toGroups(row.staff_groups), roleIds: row.role_ids ?? [], createdAt: row.created_at };
 }
 
 export function toClosedFrom(value: string | null): ClosedFrom | undefined {

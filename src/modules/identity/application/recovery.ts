@@ -16,7 +16,8 @@ import {
 import { AppError } from '../../../kernel/errors.ts';
 import type { IdentityContext } from './context.ts';
 import type { LiveRecoveryCode } from './ports.ts';
-import { emailInvalid, passwordInvalid, refused, sessionInvalid } from './errors.ts';
+import { emailInvalid, mfaRefused, mfaRequired, passwordInvalid, refused, sessionInvalid } from './errors.ts';
+import { checkSecondStep } from './mfa.ts';
 import { assertNotBlocked, attemptKeys, clearAccountFailures, recordFailure } from './limits.ts';
 import { issueSession } from './sessions.ts';
 
@@ -26,6 +27,8 @@ export interface RecoverInput {
   readonly code: string;
   readonly newPassword: string;
   readonly ip: string;
+  /** The second step, for an account that has it on: a password recovery code alone is not enough (spec 18.13). */
+  readonly mfaCode?: string | undefined;
 }
 
 export interface RecoverResult {
@@ -77,6 +80,16 @@ export async function recover(ctx: IdentityContext, input: RecoverInput): Promis
     return found === undefined ? undefined : { accountId: found.id, codes: await tx.liveRecoveryCodes(found.id) };
   });
   const matchedId = await matchingCodeId(code, live?.codes ?? []);
+
+  // Before the sheet's code is spent: asking for the second step must not cost the person that code.
+  if (live !== undefined && matchedId !== undefined) {
+    const second = await checkSecondStep(ctx, live.accountId, input.mfaCode);
+    if (second === 'ask') throw mfaRequired();
+    if (second === 'wrong') {
+      await recordFailure(ctx, keys);
+      throw mfaRefused();
+    }
+  }
 
   const result = await ctx.store.transaction(async (tx): Promise<RecoverResult | undefined> => {
     if (live === undefined || matchedId === undefined) return undefined;

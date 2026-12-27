@@ -67,7 +67,7 @@ export const HistoryItem = z.object({
   status: z.enum(['draft', 'passed', 'failed', 'published', 'superseded']),
   createdAt: z.string(),
   source: z.enum(['ai', 'editor', 'code', 'starter', 'restore']),
-  actorKind: z.enum(['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'system']),
+  actorKind: z.enum(['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'system', 'api_key']),
   mine: z.boolean(),
   actorLabel: z.string().nullable(),
   summary: z.string().nullable(),
