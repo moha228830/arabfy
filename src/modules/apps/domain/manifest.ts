@@ -23,12 +23,14 @@ export interface AppField {
   readonly label: Words;
   readonly secret: boolean;
   readonly required: boolean;
-  /** The longest value accepted, up to 500. */
+  /** The longest value accepted, up to 500 (up to 4000 for a managed field, which holds a key or a certificate the app was given). */
   readonly maxLength: number;
   /** A shape the value must have (a regular expression source), e.g. a key's prefix. */
   readonly pattern?: string;
   /** What to show under the field: where to find it in the provider's dashboard. */
   readonly help?: Words;
+  /** Set by the app's own onboarding (a key it made, a certificate it was given), never typed by the merchant: the panel does not list it and the settings route refuses it. */
+  readonly managed?: boolean;
 }
 
 export interface AppManifest {
@@ -86,8 +88,9 @@ export function manifestProblems(manifest: AppManifest): string[] {
     if (keys.has(field.key)) say(`field ${field.key} appears twice`);
     keys.add(field.key);
     if (field.label.ar.trim() === '' || field.label.en.trim() === '') say(`field ${field.key} needs a label in both languages`);
-    if (!Number.isInteger(field.maxLength) || field.maxLength < 1 || field.maxLength > 500) say(`field ${field.key} has a bad maxLength`);
+    if (!Number.isInteger(field.maxLength) || field.maxLength < 1 || field.maxLength > (field.managed === true ? 4000 : 500)) say(`field ${field.key} has a bad maxLength`);
     if (field.pattern !== undefined && patternOf(field.pattern) === undefined) say(`field ${field.key} has a pattern that is not a regular expression`);
+    if (field.managed === true && (field.required || !field.secret)) say(`field ${field.key} is managed, so it is a key that is not required`);
   }
   if (manifest.fields.filter((f) => f.secret).length === 0 && manifest.kind === 'payment') say('a payment app has a key to keep');
   return problems;

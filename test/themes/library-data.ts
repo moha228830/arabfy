@@ -9,7 +9,7 @@ const none = { items: [], page: 1, pageSize: 12, total: 0 } as const;
 
 function emptyStore(locale: Locale): StorefrontData {
   return {
-    shop: () => Promise.resolve({ name: locale === 'ar' ? 'متجر' : 'Shop', currency: 'QAR', locales: ['ar', 'en'], primaryLocale: 'ar', email: undefined, phone: undefined, whatsapp: undefined, description: '', logo: undefined }),
+    shop: () => Promise.resolve({ name: locale === 'ar' ? 'متجر' : 'Shop', currency: 'QAR', locales: ['ar', 'en'], primaryLocale: 'ar', email: undefined, phone: undefined, whatsapp: undefined, description: '', logo: undefined, taxesIncluded: false }),
     product: () => Promise.resolve(undefined),
     collection: () => Promise.resolve(undefined),
     collections: () => Promise.resolve(none),

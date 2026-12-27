@@ -12,11 +12,11 @@ export interface SplitInput {
  * `given` holds the fields the merchant filled now. A field left out keeps what it had (so saving the form without
  * re-typing a key keeps the key); an empty text for an optional field clears it; an empty text for a required one is refused.
  */
-export function splitInput(manifest: AppManifest, given: Readonly<Record<string, string>>): SplitInput {
+export function splitInput(manifest: AppManifest, given: Readonly<Record<string, string>>, managed = false): SplitInput {
   const settings: Record<string, string> = {};
   const secrets: Record<string, string> = {};
   for (const key of Object.keys(given)) {
-    if (!manifest.fields.some((f) => f.key === key)) // The name is not echoed: a merchant who pastes a key into the wrong box would have it come back in the refusal.
+    if (!manifest.fields.some((f) => f.key === key && (managed || f.managed !== true))) // The name is not echoed: a merchant who pastes a key into the wrong box would have it come back in the refusal.
     throw new AppError('invalid', 'apps.field_unknown');
   }
   for (const field of manifest.fields) {

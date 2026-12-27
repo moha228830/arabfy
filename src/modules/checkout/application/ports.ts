@@ -3,6 +3,7 @@
 // the order does and passes it to the hold); none commits. Postgres answers them
 // in infra/, and a test can answer them with anything.
 import type { MethodTerms, PaymentSetup } from '../../orders/index.ts';
+import type { TaxSetup } from '../../tax/index.ts';
 import type { AddonGroupFacts } from '../domain/addons.ts';
 import type { QuantityRule } from '../domain/quantity.ts';
 
@@ -118,6 +119,12 @@ export interface MethodRow extends MethodTerms {
   readonly version: number;
 }
 
+/** The tax a store charges and the products it exempts, as pricing reads them. */
+export interface TaxFacts {
+  readonly setup: TaxSetup | undefined;
+  readonly exemptProductIds: ReadonlySet<string>;
+}
+
 export interface CodSettings {
   readonly enabled: boolean;
   readonly feeMinor: bigint;
@@ -136,6 +143,8 @@ export interface HoldData extends DiscountReads, ShippingReads, SlotHold {
   activeZoneCount(): Promise<number>;
   /** What decides how a shopper may pay: the instructions, the gateway, and the store's rows of payment methods (spec 18.3). */
   paymentSetup(): Promise<PaymentSetup>;
+  /** What tax this store prices with (none when it is not registered) and which of these products it exempts (spec 18.8). */
+  taxFacts(productIds: readonly string[]): Promise<TaxFacts>;
   /**
    * Records the order's discounts and takes one use of each, every use ONE conditional update of the discount's own counter
    * (no row is read first and none is locked, so two orders at once can not both take the last use). `primaryId` is the discount

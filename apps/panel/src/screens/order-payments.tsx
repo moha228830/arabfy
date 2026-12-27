@@ -5,6 +5,7 @@ import { useState, type ReactElement } from 'react';
 import type { OrderDetail, PaymentLedger } from '../api/sales-schemas.ts';
 import { named, pick } from '../lib/i18n.ts';
 import { digitsOf, formatMinor, majorToMinor, minorToMajor, normaliseNumber } from '../lib/money.ts';
+import { refundOfUnits, shippingCapOf } from '../lib/refund-share.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField, TextField } from '../ui/fields.tsx';
 import { ErrorNotice, Loaded } from '../ui/parts.tsx';
@@ -81,14 +82,14 @@ function RefundForm({ order, ledger, onDone }: { readonly order: OrderDetail; re
   const [problem, setProblem] = useState<'none' | 'bad' | undefined>(undefined);
   const digits = digitsOf(order.currency);
   const shippedBefore = ledger.refunds.reduce((sum, r) => sum + BigInt(r.shippingMinor), 0n);
-  const shippingLeft = (BigInt(order.deliveryMinor) - shippedBefore).toString();
+  const shippingLeft = (shippingCapOf(order) - shippedBefore).toString();
 
   const asked = order.lines.map((line) => {
     const text = normaliseNumber(quantities[line.id] ?? '');
     return { line, quantity: text === '' ? 0 : /^[0-9]+$/u.test(text) ? Number(text) : Number.NaN, max: remainingOf(ledger, line.id, line.quantity) };
   });
   const shippingMinor = shipping.trim() === '' ? '0' : majorToMinor(shipping, digits);
-  const total = shippingMinor === undefined ? undefined : asked.reduce((sum, a) => sum + (Number.isInteger(a.quantity) ? BigInt(a.line.unitPriceMinor) * BigInt(a.quantity) : 0n), BigInt(shippingMinor));
+  const total = shippingMinor === undefined ? undefined : asked.reduce((sum, a) => sum + (Number.isInteger(a.quantity) ? refundOfUnits(order, a.line, a.line.quantity - a.max, a.quantity) : 0n), BigInt(shippingMinor));
 
   async function submit(): Promise<void> {
     const chosen = asked.filter((a) => a.quantity !== 0);

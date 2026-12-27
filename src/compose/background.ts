@@ -28,6 +28,7 @@ import { createBuildSuccessCheck } from '../modules/studio/infra/health/postgres
 import type { CheckoutService } from '../modules/checkout/index.ts';
 import type { OrdersService } from '../modules/orders/index.ts';
 import type { AppsService } from '../modules/apps/index.ts';
+import type { EinvoiceService } from '../modules/einvoice/index.ts';
 import type { PaymentsService } from '../modules/payments/index.ts';
 import type { StoresService } from '../modules/stores/index.ts';
 import { safeError } from '../kernel/redact.ts';
@@ -52,6 +53,8 @@ export interface BackgroundIntervals {
   readonly appsMs: number;
   /** The tracking sweep of the carriers that send no notifications (spec 18.7.1). */
   readonly trackingMs: number;
+  /** The signing of the documents part A issued and the sending of the signed ones to ZATCA (spec 18.9). */
+  readonly einvoiceMs: number;
   /** The sweep of live preview snapshots nobody keeps alive (SCL-7). */
   readonly liveSweepMs: number;
   /** The sweep of the kept answers of requests that carried an Idempotency-Key, once they have expired (SCL-16). */
@@ -62,7 +65,7 @@ export interface BackgroundIntervals {
   readonly retentionFirstMs: number;
 }
 
-export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
+export const DEFAULT_INTERVALS: BackgroundIntervals = { dispatchMs: 2000, workerMs: 30_000, expireMs: 60_000, holdSweepMs: 30_000, appsMs: 5000, trackingMs: 5 * 60_000, einvoiceMs: 10_000, buildSuccessMs: 60_000, liveSweepMs: 60_000, idempotencySweepMs: 60 * 60 * 1000, abandonedMs: 5 * 60 * 1000, retentionMs: 24 * 60 * 60 * 1000, retentionFirstMs: 60_000 };
 
 export interface Background {
   readonly dispatcher: Dispatcher;
@@ -86,6 +89,8 @@ export interface BackgroundInput {
   readonly payments?: Pick<PaymentsService, 'expireDue' | 'forwardDue'> | undefined;
   /** The apps' entry, whose recorded notifications the worker does the work of. Absent: nothing is run. */
   readonly apps?: Pick<AppsService, 'runDue'> | undefined;
+  /** The e-invoicing module, whose documents the worker signs and sends (spec 18.9). Absent: nothing is run. */
+  readonly einvoice?: Pick<EinvoiceService, 'signDue' | 'reportDue'> | undefined;
   /** The carriers that send no notifications, and what asks them about open parcels (spec 18.7.1). Absent: nothing is swept. */
   readonly tracking?: { readonly apps: readonly string[]; sweep(options: { readonly apps: readonly string[]; readonly everyMs: number }): Promise<{ readonly asked: number; readonly failed: number }> } | undefined;
   readonly checkout: Pick<CheckoutService, 'sweepIdleCarts'> & Partial<Pick<CheckoutService, 'detectAbandonedCarts'>>;
@@ -167,7 +172,7 @@ export function composeBackground(input: BackgroundInput): Background {
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
-  const { idempotency, payments, apps, tracking } = input;
+  const { idempotency, payments, apps, tracking, einvoice } = input;
   const detectAbandoned = input.checkout.detectAbandonedCarts?.bind(input.checkout);
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
@@ -190,6 +195,12 @@ export function composeBackground(input: BackgroundInput): Background {
             intervals.trackingMs,
             input.jobRun,
           ),
+        ]),
+    ...(einvoice === undefined
+      ? []
+      : [
+          repeating(leases, 'einvoice_sign', () => einvoice.signDue(), intervals.einvoiceMs, intervals.einvoiceMs, input.jobRun),
+          repeating(leases, 'einvoice_report', () => einvoice.reportDue(), intervals.einvoiceMs, intervals.einvoiceMs, input.jobRun),
         ]),
     ...(payments === undefined ? [] : [repeating(leases, 'refund_forwards', () => payments.forwardDue(), intervals.appsMs, intervals.appsMs, input.jobRun)]),
     repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),

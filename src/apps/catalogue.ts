@@ -6,9 +6,13 @@ import { moyasar } from './moyasar/moyasar.ts';
 import { myfatoorah } from './myfatoorah/myfatoorah.ts';
 import { oto } from './oto/oto.ts';
 import { paymob } from './paymob/paymob.ts';
-import type { PaymentApp, ShippingApp } from './types.ts';
+import { zatca } from './zatca/zatca.ts';
+import type { PaymentApp, ShippingApp, TaxInvoiceApp } from './types.ts';
 
 export const PAYMENT_APPS: readonly PaymentApp[] = [moyasar, paymob, myfatoorah];
 
 /** The carriers (spec 18.7.1). The fake carrier of the orders module is for tests and is not here. */
 export const SHIPPING_APPS: readonly ShippingApp[] = [bosta, aramex, oto];
+
+/** The tax invoice apps (spec 18.9): ZATCA's phase 2 for Saudi stores. */
+export const TAX_INVOICE_APPS: readonly TaxInvoiceApp[] = [zatca];

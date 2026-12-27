@@ -51,6 +51,7 @@ export function needOf(screen: Screen): Need {
     case 'shipping':
     case 'payment':
     case 'apps':
+    case 'tax':
     case 'store-settings':
     case 'policies':
     case 'plan':

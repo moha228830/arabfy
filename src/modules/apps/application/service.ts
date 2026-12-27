@@ -13,6 +13,8 @@ export function createAppsService(deps: AppsDeps) {
     get: (actor: Actor | undefined, appId: string) => getApp(ctx, actor, appId),
     install: (actor: Actor | undefined, appId: string) => installApp(ctx, actor, appId),
     configure: (actor: Actor | undefined, appId: string, fields: Readonly<Record<string, string>>) => configureApp(ctx, actor, appId, fields),
+    /** For an app's own onboarding: seals the keys the app made (its `managed` fields), which the settings route refuses. */
+    keep: (actor: Actor | undefined, appId: string, fields: Readonly<Record<string, string>>) => configureApp(ctx, actor, appId, fields, true),
     enable: (actor: Actor | undefined, appId: string) => enableApp(ctx, actor, appId),
     pause: (actor: Actor | undefined, appId: string) => pauseApp(ctx, actor, appId),
     resume: (actor: Actor | undefined, appId: string) => resumeApp(ctx, actor, appId),
@@ -24,7 +26,7 @@ export function createAppsService(deps: AppsDeps) {
     /** For payments: the gateway a store has for a method, and what it is given to work. */
     resolveGateway: (storeId: string, method: 'card', purpose: 'new' | 'settle') => resolveGateway(ctx, storeId, method, purpose),
     /** For orders: a store's carrier app by its id, and what it is given to work. */
-    resolveApp: (storeId: string, appId: string, purpose: 'new' | 'settle') => resolveApp(ctx, storeId, appId, purpose),
+    resolveApp: (storeId: string, appId: string, purpose: 'new' | 'settle' | 'setup') => resolveApp(ctx, storeId, appId, purpose),
   };
 }
 

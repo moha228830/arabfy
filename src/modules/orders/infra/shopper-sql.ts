@@ -64,8 +64,8 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         const r = await sql<{ n: string }>`SELECT count(*) AS n FROM order_tracking_failures WHERE store_id = ${storeId} AND subject = ${subject} AND at > ${since}::timestamptz`.execute(tx);
         if (Number(r.rows[0]?.n ?? 0) >= limit.misses) return { kind: 'limited' };
       }
-      const found = await sql<{ id: string; number: string; status: string; fulfilment_status: string; payment_status: string; payment_method: string; currency: string; total_minor: string; zone_id: string | null; zone_name_ar: string; zone_name_en: string; created_at: Date; courier_name: string; courier_tracking: string } & DeliveryRow>`
-        SELECT id, number::text AS number, status, fulfilment_status, payment_status, payment_method, currency, total_minor::text AS total_minor, zone_id, zone_name_ar, zone_name_en, created_at, courier_name, courier_tracking,
+      const found = await sql<{ id: string; number: string; status: string; fulfilment_status: string; payment_status: string; payment_method: string; currency: string; total_minor: string; tax_registered: boolean; tax_rate: string; tax_inclusive: boolean; tax_minor: string; zone_id: string | null; zone_name_ar: string; zone_name_en: string; created_at: Date; courier_name: string; courier_tracking: string } & DeliveryRow>`
+        SELECT id, number::text AS number, status, fulfilment_status, payment_status, payment_method, currency, total_minor::text AS total_minor, tax_registered, tax_rate, tax_inclusive, tax_minor::text AS tax_minor, zone_id, zone_name_ar, zone_name_en, created_at, courier_name, courier_tracking,
                delivery_method_name_ar, delivery_method_name_en, delivery_rate_kind, fulfilment_mode, pickup_location_id, pickup_name_ar, pickup_name_en, pickup_address,
                to_char(slot_date, 'YYYY-MM-DD') AS slot_date, to_char(slot_starts, 'HH24:MI') AS slot_starts, to_char(slot_ends, 'HH24:MI') AS slot_ends
           FROM orders WHERE store_id = ${storeId}
@@ -94,6 +94,7 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
         paymentMethod: paymentMethod(row.payment_method),
         currency: row.currency,
         totalMinor: row.total_minor,
+        ...(row.tax_registered ? { tax: { rate: row.tax_rate, inclusive: row.tax_inclusive, taxMinor: row.tax_minor } } : {}),
         zoneId: row.zone_id,
         zoneName: { ar: row.zone_name_ar, en: row.zone_name_en },
         createdAt: row.created_at,

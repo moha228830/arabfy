@@ -9,6 +9,7 @@ import type { HoldData } from '../application/ports.ts';
 import type { AddonGroupFacts } from '../domain/addons.ts';
 import { DEFAULT_LINE_QUANTITY_CAP } from '../domain/totals.ts';
 import { paymentSetup } from './payment-sql.ts';
+import { taxFacts } from './tax-sql.ts';
 import { shippingReads, slotHold } from './shipping-sql.ts';
 import { COUPON_COLUMNS, couponOf, variantOf, zoneOf, type CouponRow, type VariantRow, type ZoneRow } from './rows.ts';
 
@@ -93,6 +94,8 @@ export function holdMethods(tx: Tx, storeId: string): HoldData {
     },
 
     paymentSetup: () => paymentSetup(tx, storeId),
+
+    taxFacts: (productIds) => taxFacts(tx, storeId, productIds),
 
     async discountsFor(code) {
       const r = await sql<CouponRow>`

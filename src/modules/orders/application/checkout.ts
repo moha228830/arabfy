@@ -3,6 +3,7 @@
 // module reaches another only through its index.ts; test/orders/checkout-contract.test.ts
 // fails to compile if the two stop being the same type. main.ts hands in the real one.
 import type { CurrencyCode } from '../../../kernel/money/currencies.ts';
+import type { QuoteTax } from '../../tax/index.ts';
 import type { PaymentMethod } from '../domain/types.ts';
 
 export interface RequestedLine {
@@ -97,6 +98,8 @@ export interface Quote {
   readonly delivery?: DeliverySnapshot;
   readonly couponId: string | null;
   readonly discounts: readonly AppliedDiscount[];
+  /** The tax the quote carries (spec 18.8); absent for a store that is not registered. Its total already holds what exclusive prices add. */
+  readonly tax?: QuoteTax;
 }
 
 /** The hold, for one store on the order's transaction (see HoldPort in the checkout contract). */

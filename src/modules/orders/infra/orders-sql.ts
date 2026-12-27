@@ -21,7 +21,10 @@ function orderSelect(storeId: string): RawBuilder<unknown> {
   return sql`
     SELECT o.id, o.number::text AS number, o.channel, o.status, o.fulfilment_status, o.payment_status, o.payment_method, o.delivery_attempts, o.currency,
            o.subtotal_minor::text AS subtotal_minor, o.discount_minor::text AS discount_minor, o.delivery_minor::text AS delivery_minor,
-           o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor, o.zone_id, o.zone_name_ar, o.zone_name_en, o.zone_fee_minor::text AS zone_fee_minor,
+           o.cod_fee_minor::text AS cod_fee_minor, o.total_minor::text AS total_minor,
+           o.tax_registered, o.tax_rate, o.tax_inclusive, o.tax_minor::text AS tax_minor, o.tax_added_minor::text AS tax_added_minor, o.tax_lines_minor::text AS tax_lines_minor,
+           o.tax_delivery_minor::text AS tax_delivery_minor, o.tax_cod_fee_minor::text AS tax_cod_fee_minor, o.tax_country, o.tax_number,
+           o.seller_name_ar, o.seller_name_en, o.seller_address_ar, o.seller_address_en, o.zone_id, o.zone_name_ar, o.zone_name_en, o.zone_fee_minor::text AS zone_fee_minor,
            o.delivery_method_name_ar, o.delivery_method_name_en, o.delivery_rate_kind, o.fulfilment_mode, o.pickup_location_id, o.pickup_name_ar, o.pickup_name_en, o.pickup_address,
            to_char(o.slot_date, 'YYYY-MM-DD') AS slot_date, to_char(o.slot_starts, 'HH24:MI') AS slot_starts, to_char(o.slot_ends, 'HH24:MI') AS slot_ends,
            o.payment_method_name_ar, o.payment_method_name_en, o.coupon_id, o.phone, o.contact_name, o.contact_email,
@@ -39,7 +42,8 @@ export function orderMethods(tx: Tx, storeId: string, at: Date): OrderMethods {
     if (row === undefined) return undefined;
     const lines = await sql<LineRow>`
       SELECT id, variant_id, product_id, quantity, unit_price_minor::text AS unit_price_minor, line_total_minor::text AS line_total_minor,
-             title_ar, title_en, variant_title_ar, variant_title_en, sku, addons, note, unit_ar, unit_en
+             title_ar, title_en, variant_title_ar, variant_title_en, sku, addons, note, unit_ar, unit_en,
+             discount_share_minor::text AS discount_share_minor, taxable_minor::text AS taxable_minor, tax_minor::text AS line_tax_minor, tax_exempt
         FROM order_lines WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY position`.execute(tx);
     const returned = await sql<ReturnRow>`
       SELECT kind, restocked, refund_minor::text AS refund_minor, reason, created_at FROM order_returns WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid`.execute(tx);

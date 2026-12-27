@@ -63,6 +63,8 @@ export interface PageTotals {
   readonly deliveryMinor: string;
   readonly codFeeMinor: string;
   readonly totalMinor: string;
+  /** The tax the total carries (spec 18.8); absent for a store that is not registered. */
+  readonly tax?: { readonly rate: string; readonly inclusive: boolean; readonly taxMinor: string };
 }
 
 /** What the shopper picked on the page, as typed: a zone, a method, a coupon code. Anything may be missing or wrong. */
@@ -79,7 +81,7 @@ export interface Selection {
 }
 
 /** The questions the preview asks of storage: the same few the page's own transaction answers. */
-export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & ShippingReads & Pick<SessionData, 'shopFacts'>;
+export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & Partial<Pick<CheckoutTx, 'taxFacts'>> & ShippingReads & Pick<SessionData, 'shopFacts'>;
 
 export interface QuotePreview {
   /** The shop's names, read with the rest of its facts. */
@@ -161,6 +163,7 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
     }
   }
   const setup = await reads.paymentSetup();
+  const tax = await reads.taxFacts?.([...new Set(priced.map((l) => l.productId))]);
   const subtotalMinor = priced.reduce((sum, l) => sum + l.unitPriceMinor * BigInt(l.quantity), 0n);
   const chosen = await previewDelivery(reads, { zoneId: selection.zoneId, methodId: selection.methodId, pickupId: selection.pickupId, slotId: selection.slotId }, { weightGrams: cartWeightGrams(weighed), subtotalMinor }, now);
   const terms = chosen.terms;
@@ -186,6 +189,7 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
           collections: choice?.collections ?? new Map(),
           paymentMethod,
           cod: codTermsOf(setup),
+          tax,
         });
   // The limits read the total before the method's own fee, which no method changes: so what is offered is known before the pick.
   const base = quoteFor(DEFAULT_PAYMENT_METHOD);
@@ -214,7 +218,7 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
     totals:
       quote === undefined
         ? undefined
-        : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString() },
+        : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString(), ...(quote.tax === undefined ? {} : { tax: { rate: quote.tax.rate, inclusive: quote.tax.inclusive, taxMinor: quote.tax.taxMinor.toString() } }) },
     whatsapp: facts.whatsappNumber,
     couponError: couponErrorOf(choice?.typedError, selection.coupon, quote),
   };

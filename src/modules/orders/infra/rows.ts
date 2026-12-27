@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../../kernel/errors.ts';
 import { FULFILMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, type FulfilmentStatus, type OrderStatus, type PaymentStatus } from '../domain/machines.ts';
 import { PAYMENT_METHOD_IDS } from '../domain/payment-methods.ts';
-import { isChannel, type Channel, type DeliveryView, type Language, type OrderLineAddon, type OrderLineView, type OrderSummary, type OrderView, type PaymentMethod, type ShipmentView, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
+import { isChannel, type Channel, type DeliveryView, type Language, type OrderLineAddon, type OrderLineView, type OrderTaxView, type OrderSummary, type OrderView, type PaymentMethod, type ShipmentView, type PlacedOrder, type ReturnOutcome } from '../domain/types.ts';
 
 function unreadable(what: string): AppError {
   return new AppError('internal', 'orders.unreadable_row', { details: { what } });
@@ -41,6 +41,20 @@ export interface OrderRow {
   readonly delivery_minor: string;
   readonly cod_fee_minor: string;
   readonly total_minor: string;
+  readonly tax_registered: boolean;
+  readonly tax_rate: string;
+  readonly tax_inclusive: boolean;
+  readonly tax_minor: string;
+  readonly tax_added_minor: string;
+  readonly tax_lines_minor: string;
+  readonly tax_delivery_minor: string;
+  readonly tax_cod_fee_minor: string;
+  readonly tax_country: string;
+  readonly tax_number: string;
+  readonly seller_name_ar: string;
+  readonly seller_name_en: string;
+  readonly seller_address_ar: string;
+  readonly seller_address_en: string;
   readonly zone_id: string | null;
   readonly zone_name_ar: string;
   readonly zone_name_en: string;
@@ -97,6 +111,10 @@ export interface LineRow {
   readonly note: string;
   readonly unit_ar: string;
   readonly unit_en: string;
+  readonly discount_share_minor: string;
+  readonly taxable_minor: string;
+  readonly line_tax_minor: string;
+  readonly tax_exempt: boolean;
 }
 
 /** The copy of the add-ons an order line keeps (migration 0071), read defensively: a row of an older shape has none. */
@@ -111,7 +129,7 @@ export function addonsOf(value: unknown): readonly OrderLineAddon[] {
   });
 }
 
-export function lineOf(row: LineRow): OrderLineView {
+export function lineOf(row: LineRow, registered = false): OrderLineView {
   const addons = addonsOf(row.addons);
   return {
     id: row.id,
@@ -128,6 +146,7 @@ export function lineOf(row: LineRow): OrderLineView {
     ...(addons.length === 0 ? {} : { addons }),
     ...(row.note === '' ? {} : { note: row.note }),
     ...(row.unit_ar === '' && row.unit_en === '' ? {} : { unitAr: row.unit_ar, unitEn: row.unit_en }),
+    ...(registered ? { tax: { discountShareMinor: row.discount_share_minor, taxableMinor: row.taxable_minor, taxMinor: row.line_tax_minor, exempt: row.tax_exempt } } : {}),
   };
 }
 
@@ -157,6 +176,21 @@ export function deliveryOf(row: Pick<OrderRow, 'delivery_rate_kind' | 'fulfilmen
   };
 }
 
+function taxOf(row: OrderRow): OrderTaxView {
+  return {
+    rate: row.tax_rate,
+    inclusive: row.tax_inclusive,
+    taxMinor: row.tax_minor,
+    addedMinor: row.tax_added_minor,
+    linesMinor: row.tax_lines_minor,
+    deliveryMinor: row.tax_delivery_minor,
+    codFeeMinor: row.tax_cod_fee_minor,
+    country: row.tax_country,
+    taxNumber: row.tax_number,
+    seller: { nameAr: row.seller_name_ar, nameEn: row.seller_name_en, addressAr: row.seller_address_ar, addressEn: row.seller_address_en },
+  };
+}
+
 export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: ReturnRow | undefined, shipments: readonly ShipmentView[]): OrderView {
   return {
     id: row.id,
@@ -173,6 +207,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: Retu
     deliveryMinor: row.delivery_minor,
     codFeeMinor: row.cod_fee_minor,
     totalMinor: row.total_minor,
+    ...(row.tax_registered ? { tax: taxOf(row) } : {}),
     zoneId: row.zone_id,
     zoneName: { ar: row.zone_name_ar, en: row.zone_name_en },
     zoneFeeMinor: row.zone_fee_minor,
@@ -183,7 +218,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: Retu
     language: language(row.language),
     address: { city: row.city, line1: row.line1, line2: row.line2, notes: row.notes },
     courier: { name: row.courier_name, trackingNumber: row.courier_tracking },
-    lines: lines.map(lineOf),
+    lines: lines.map((l) => lineOf(l, row.tax_registered)),
     shipments,
     confirmDeadline: row.confirm_deadline,
     confirmedAt: row.confirmed_at,

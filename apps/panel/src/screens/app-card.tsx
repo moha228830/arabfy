@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactElement } from 'react';
 import type { AppField, AppView } from '../api/apps-api.ts';
 import type { MessageKey } from '../lib/i18n.ts';
 import { currencyName } from '../lib/money.ts';
+import { hashOf } from '../lib/router.ts';
 import { useConfirm } from '../ui/confirm.tsx';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { TextField } from '../ui/fields.tsx';
@@ -33,6 +34,8 @@ export function AppCard({ app, onChange }: { readonly app: AppView; readonly onC
   const name = app.name[lang];
   const kind = KINDS[app.kind];
   const installed = app.state !== 'not_installed';
+  // A tax invoice app is set up on the tax screen, step by step (its keys come from its own steps): this card only says where, and pauses or resumes it.
+  const elsewhere = app.kind === 'tax_invoice';
 
   async function step(work: () => Promise<AppView>, done: MessageKey): Promise<void> {
     const next = await action.run(work);
@@ -54,16 +57,21 @@ export function AppCard({ app, onChange }: { readonly app: AppView; readonly onC
       <p className="hint">
         {kind === undefined ? app.kind : tr(kind)} · {tr('apps.currencies', { currencies: app.currencies.map((c) => currencyName(lang, c)).join(lang === 'ar' ? '، ' : ', ') })}
       </p>
-      {installed ? <Settings app={app} onSaved={onChange} /> : null}
-      {!installed && app.installable ? (
+      {elsewhere ? (
+        <p className="notice">
+          {tr('zatca.appcard.hint')} <a href={hashOf({ screen: 'tax', storeId: store.id })}>{tr('nav.tax')}</a>
+        </p>
+      ) : null}
+      {installed && !elsewhere ? <Settings app={app} onSaved={onChange} /> : null}
+      {!installed && app.installable && !elsewhere ? (
         <button type="button" className="primary" disabled={action.busy} onClick={() => void step(() => api.apps.install(store.id, app.id), 'apps.installed')}>
           {tr('apps.install')}
         </button>
       ) : null}
-      {!installed && !app.installable ? <p className="notice">{tr('apps.locked')}</p> : null}
+      {!installed && !app.installable && !elsewhere ? <p className="notice">{tr('apps.locked')}</p> : null}
       {installed ? (
         <div className="actions">
-          {app.state === 'configured' ? (
+          {app.state === 'configured' && !elsewhere ? (
             <button type="button" className="primary" disabled={action.busy} onClick={() => void step(() => api.apps.enable(store.id, app.id), 'apps.enabled')}>
               {tr('apps.enable')}
             </button>
@@ -78,7 +86,7 @@ export function AppCard({ app, onChange }: { readonly app: AppView; readonly onC
               {tr('apps.resume')}
             </button>
           ) : null}
-          {app.state !== 'enabled' ? (
+          {app.state !== 'enabled' && !elsewhere ? (
             <button type="button" className="bordered danger" disabled={action.busy} onClick={() => void remove()}>
               {tr('apps.remove')}
             </button>

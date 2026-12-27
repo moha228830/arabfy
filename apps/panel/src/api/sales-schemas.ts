@@ -44,6 +44,8 @@ export const OrderLine = z.object({
   /** What the shopper chose and wrote on the line, as the order kept it (spec 18.5). */
   addons: z.array(z.object({ groupNameAr: z.string(), groupNameEn: z.string(), nameAr: z.string(), nameEn: z.string(), deltaMinor: MONEY })).default([]),
   note: z.string().default(''),
+  /** The tax of the line as the order froze it; absent for a store that was not registered. */
+  tax: z.object({ discountShareMinor: MONEY, taxableMinor: MONEY, taxMinor: MONEY, exempt: z.boolean() }).optional(),
   unitAr: z.string().default(''),
   unitEn: z.string().default(''),
 });
@@ -68,6 +70,8 @@ export const OrderBase = z.object({
   deliveryMinor: MONEY,
   codFeeMinor: MONEY,
   totalMinor: MONEY,
+  /** The tax of the order as it was frozen at placement; absent for a store that was not registered. */
+  tax: z.object({ rate: z.string(), inclusive: z.boolean(), taxMinor: MONEY, addedMinor: MONEY, deliveryMinor: MONEY }).optional(),
   customer: z.object({ name: z.string(), phone: z.string(), email: z.string() }),
   language: z.string(),
   address: z.object({ city: z.string(), line1: z.string(), line2: z.string(), notes: z.string() }),

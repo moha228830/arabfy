@@ -2012,3 +2012,237 @@
   text: "شاشة تسويات الشركات تعرض ما لم يُسوَّ لكل شركة وتسجّل تسوية وترفض الزائد، وشاشة التطبيقات تعرض الشركات الثلاث بحقولها وعنوان الإشعار"
   tests:
     - test/panel/carrier-settlements.browser.test.ts
+
+- id: TAX-1
+  milestone: m24
+  text: "الأسعار الشاملة وغير الشاملة تعطي الضريبة بالقانونين، والتقريب نصفًا إلى الأعلى عند حدوده، والمجموع لا يتغير مع الشاملة"
+  tests:
+    - test/tax/calc.test.ts
+
+- id: TAX-2
+  milestone: m24
+  text: "خصم الطلب يُوزَّع على السطور بأكبر باقٍ فتجمع الأجزاء الخصم تمامًا، والوعاء = المجموع − النصيب"
+  tests:
+    - test/tax/calc.test.ts
+
+- id: TAX-3
+  milestone: m24
+  text: "السطر المعفى بلا ضريبة، والتوصيل ورسم الدفع عند الاستلام يخضعان بحسب العلمين، والريال والجنيه، وعملة غيرهما بلا ضريبة"
+  tests:
+    - test/tax/calc.test.ts
+
+- id: TAX-4
+  milestone: m24
+  text: "لسلال عشوائية القيد محقَّق والضريبة لا تزيد على المجموع ولا عدد عائم في الحساب"
+  tests:
+    - test/tax/calc.property.test.ts
+
+- id: TAX-5
+  milestone: m24
+  text: "إعدادات الضريبة تُحقَّق بالدولة (الرقم والنسبة والعملة) ولها أصول، ولا يُسجَّل متجر بعملة غير مدعومة"
+  tests:
+    - test/tax/settings.test.ts
+
+- id: TAX-6
+  milestone: m24
+  text: "قاعدة البيانات ترفض طلبًا جديدًا يكسر القيد، وتقبل القديم (ضريبته صفر)، ولا تسمح بتعديل نسخة الضريبة بعد الإنشاء"
+  tests:
+    - test/tax/order-guard.test.ts
+
+- id: TAX-7
+  milestone: m24
+  text: "طلب المتجر غير المسجَّل ضريبته صفر ولا فاتورة له"
+  tests:
+    - test/tax/order-guard.test.ts
+
+- id: TAX-8
+  milestone: m24
+  text: "عرض الإتمام والطلب المُنشأ يعطيان الأرقام نفسها، للشاملة وغير الشاملة"
+  tests:
+    - test/tax/quote-order.test.ts
+
+- id: TAX-9
+  milestone: m24
+  text: "مسارات إعدادات الضريبة وصنف المنتج تطلب الصلاحية ولا ترى متجرًا آخر، ومسارات قراءة الطلب تحمل حقول الضريبة"
+  tests:
+    - test/tax/routes.test.ts
+
+- id: TAX-10
+  milestone: m24
+  text: "صفحة الإتمام وصفحة تتبّع الطلب تعرضان سطر الضريبة بالعربية والإنجليزية، ولا سطر لمتجر غير مسجّل"
+  tests:
+    - test/tax/quote-order.test.ts
+
+- id: INV-1
+  milestone: m24
+  text: "الفاتورة تصدر مرة واحدة حين يُدفع الطلب أو يُحصَّل نقده، ولا تصدر مرتين تحت حدثين معًا، ولا لمتجر غير مسجَّل"
+  tests:
+    - test/tax/invoice-issue.test.ts
+
+- id: INV-2
+  milestone: m24
+  text: "الأرقام متسلسلة بلا فجوة تحت طلبات متوازية وعبر معاملة تُرجَع"
+  tests:
+    - test/tax/invoice-numbers.test.ts
+
+- id: INV-3
+  milestone: m24
+  text: "نسخة الفاتورة المجمّدة تبقى بعد تغيير اسم المنتج وبعد مسح بيانات المتسوّق"
+  tests:
+    - test/tax/invoice-frozen.test.ts
+
+- id: INV-4
+  milestone: m24
+  text: "الرمز TLV له متجه معروف، وطول اسم البائع العربي بالبايتات، ويفكّ إلى حقوله، ورسم الرمز يُقرأ راجعًا"
+  tests:
+    - test/tax/qr.test.ts
+
+- id: INV-5
+  milestone: m24
+  text: "كل استرداد (جزئي ثم الباقي، وإرجاع، وإلغاء بعد الدفع) يصدر إشعارًا واحدًا، ولا إشعار قبل الفاتورة"
+  tests:
+    - test/tax/credit-notes.test.ts
+
+- id: INV-6
+  milestone: m24
+  text: "مجموع الإشعارات لا يتجاوز الفاتورة مبلغًا وضريبة حتى تحت استردادين متزامنين"
+  tests:
+    - test/tax/credit-notes.test.ts
+
+- id: INV-12
+  milestone: m24
+  text: "الاسترداد الجزئي لطلب خاضع يردّ صافي ما دُفع (مع الخصم والضريبة غير الشاملة، وآخر الوحدات تأخذ الباقي)، وضريبة الإشعار من المردود: معفى صفر، وخاضع حصة سطره، وتوصيل حصته، والإغلاق يأخذ الباقي"
+  tests:
+    - test/tax/refund-tax.test.ts
+
+- id: TAX-11
+  milestone: m24
+  text: "`shop.taxes_included` و`cart.taxes_included` صحيحان لمتجر مسجَّل بأسعار شاملة فقط، ولا `total_tax`"
+  tests:
+    - test/themes/taxes-included.test.ts
+
+- id: INV-7
+  milestone: m24
+  text: "الفاتورة والإشعار لا يُعدَّلان ولا يُحذفان من دور التطبيق"
+  tests:
+    - test/tax/invoice-security.test.ts
+
+- id: INV-8
+  milestone: m24
+  text: "متجر آخر لا يقرأ الفاتورة ولا الإشعار (عزل الصفوف)"
+  tests:
+    - test/tax/invoice-security.test.ts
+
+- id: INV-9
+  milestone: m24
+  text: "مسارات الفواتير والإشعارات تطلب نطاق `read_orders` ولا ترى متجرًا آخر"
+  tests:
+    - test/tax/routes.test.ts
+
+- id: INV-10
+  milestone: m24
+  text: "صفحة الفاتورة المطبوعة بالعربية من اليمين وفيها الرمز والمجاميع وتهرب النصوص"
+  tests:
+    - test/tax/print.test.ts
+
+- id: INV-11
+  milestone: m24
+  text: "شاشة إعدادات الضريبة وقائمة الفواتير وصفحة الطباعة في اللوحة، بالعربية والإنجليزية"
+  tests:
+    - test/panel/tax.browser.test.ts
+
+- id: ZTC-1
+  milestone: m24
+  text: "المفتاح على secp256k1 وطلب الشهادة يُقرأ بحقوله (الموضوع والقالب والاسم البديل) وتوقيعه يصح، ولكل بيئة قالبها"
+  tests:
+    - test/zatca/csr.test.ts
+
+- id: ZTC-2
+  milestone: m24
+  text: "هاش مستند ثابت له قيمة معروفة، وبايتات ما نكتبه هي البايتات القانونية (بلا موسّع وQR وتوقيع)، وأول PIH هو القيمة المنشورة"
+  tests:
+    - test/zatca/xml-hash.test.ts
+
+- id: ZTC-3
+  milestone: m24
+  text: "التوقيع يصح بالمفتاح العام للشهادة، وبصمتا الخصائص والشهادة صحيحتان، وتغيّر حرف في المستند يكسر الهاش"
+  tests:
+    - test/zatca/signing.test.ts
+
+- id: ZTC-4
+  milestone: m24
+  text: "ملف XML يحمل كل رقم مجمّد من الجزء أ (طلب بأسعار غير شاملة وشاملة وسطر معفى بسببه وخصم وتوصيل ورسم دفع عند الاستلام مضرّبان)، ومجموع الأسطر يطابق المجمّد، والإشعار الدائن يشير إلى فاتورته"
+  tests:
+    - test/zatca/xml-document.test.ts
+
+- id: ZTC-5
+  milestone: m24
+  text: "QR المرحلة الثانية بوسومه التسعة يُفكّ إلى حقوله ويطابق المستند والتوقيع والشهادة"
+  tests:
+    - test/zatca/qr.test.ts
+
+- id: ZTC-6
+  milestone: m24
+  text: "مستندات كثيرة تصدر بالتوازي لمتجر تأخذ ICV من 1 إلى N بلا ثقب وسلسلة PIH كل حلقة فيها هاش سابقتها، ومعاملة تُرجَع لا تترك ثقبًا، ومتجران لهما سلسلتان منفصلتان، وقاعدة البيانات ترفض عدّادًا أو هاشًا خارج السلسلة"
+  tests:
+    - test/zatca/chain.test.ts
+
+- id: ZTC-7
+  milestone: m24
+  text: "التهيئة بخطواتها الأربع على خادم هيئة وهمي بنيناه من العقد: كل خطوة وحالتها، وكل فشل (رمز خاطئ أو منتهٍ، رفض الطلب، فشل فحص مستند، رفض شهادة الإنتاج، الخادم لا يجيب) يكتب ما قالته الهيئة ويُبقي الوحدة في خطوتها، والتجديد، ومتجر غير سعودي أو غير مسجّل يُرفض"
+  tests:
+    - test/zatca/onboarding.test.ts
+
+- id: ZTC-8
+  milestone: m24
+  text: "عامل الإرسال: 200 وتحذيرات 202 و400 مرفوض برسائله و303 مرفوض واضح، ومهلة و500 يُعاد إرسالهما بتأخير متزايد، ولا مستندان في الطيران لمستند واحد، والمتأخر بعد 24 ساعة يظهر، والمرفوض يبقى في سلسلته ولا يُعاد"
+  tests:
+    - test/zatca/reporting.test.ts
+
+- id: ZTC-9
+  milestone: m24
+  text: "المفتاح الخاص والسرّ لا يظهران في إجابة ولا سطر سجل ولا صفحة لوحة ولا عمود ولا رسالة خطأ، ومتجر آخر لا يقرؤهما (عزل الصفوف)"
+  tests:
+    - test/zatca/secrets.test.ts
+
+- id: ZTC-10
+  milestone: m24
+  text: "التطبيق لا يلمس قاعدة البيانات (بوابة عزل التطبيقات تمر بلا استثناء)، ومتجر بلا التطبيق يبقى سلوكه سلوك الجزء أ (لا قائمة انتظار ولا مستند موقَّع)، والتطبيق لا يُزال ما دام لوحدته عمل مفتوح"
+  tests:
+    - test/zatca/isolation.test.ts
+
+- id: ZTC-11
+  milestone: m24
+  text: "مسارات الوحدة والحالات تطلب الصلاحية ولا ترى متجرًا آخر، وحقول التطبيق المُدارة يرفضها مسار الإعدادات العام"
+  tests:
+    - test/zatca/routes.test.ts
+
+- id: ZTC-12
+  milestone: m24
+  text: "الفاتورة المطبوعة تعرض QR المرحلة الثانية بعد التوقيع وQR المرحلة الأولى قبله"
+  tests:
+    - test/zatca/print.test.ts
+
+- id: ZTC-13
+  milestone: m24
+  text: "التهيئة في اللوحة بخطواتها وأخطائها، بالعربية والإنجليزية"
+  tests:
+    - test/panel/zatca.browser.test.ts
+
+- id: ZTC-14
+  milestone: m24
+  text: "قائمة الفواتير تعرض حالة الهيئة لكل فاتورة، وعرض المرفوض والمتأخر لكل المتجر"
+  tests:
+    - test/panel/zatca.browser.test.ts
+
+- id: ZTC-15
+  milestone: m24
+  text: "فحص اختياري على صندوق الهيئة التجريبي (`ZATCA_SANDBOX=1`): تهيئة بالرمز التجريبي ثم فاتورة مبسّطة وإشعار دائن وإشعار مدين عبر فحص الامتثال والإبلاغ، وتُتحقق إجابة الهيئة"
+  tests:
+    - test/zatca/sandbox.live.test.ts
+
+- id: ZTC-16
+  milestone: m24
+  text: "مستند موقَّع لا يُعدَّل ولا يُحذف، وجواب الهيئة النهائي لا يتغير، وحالات الوحدة تتحرك في ترتيبها"
+  tests:
+    - test/zatca/chain.test.ts
