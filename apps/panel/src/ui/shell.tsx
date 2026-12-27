@@ -47,6 +47,7 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.plan', route: (storeId) => ({ screen: 'plan', storeId }), screens: ['plan'] },
   { label: 'nav.access', route: (storeId) => ({ screen: 'admin-access', storeId }), screens: ['admin-access'] },
   { label: 'nav.staff', route: (storeId) => ({ screen: 'staff', storeId }), screens: ['staff'] },
+  { label: 'nav.activity', route: (storeId) => ({ screen: 'activity', storeId }), screens: ['activity'] },
 ];
 
 function isHere(item: NavItem, route: Route): boolean {
@@ -85,6 +86,11 @@ export function Shell({ route, store, email, toast, unread, children }: { readon
         <div className="spacer" />
         {store === undefined ? null : <StoreLinks store={store} />}
         {email === undefined ? null : <span className="account">{tr('top.account', { email })}</span>}
+        {email === undefined ? null : (
+          <a className="btn bordered" href={hashOf({ screen: 'security' })} {...(route.screen === 'security' ? { 'aria-current': 'page' as const } : {})}>
+            {tr('mfa.nav')}
+          </a>
+        )}
         <button type="button" className="bordered" aria-label={tr('top.language')} lang={other} data-language-name onClick={() => setLang(other)}>
           {LANGUAGE_NAMES[other]}
         </button>

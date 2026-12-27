@@ -42,8 +42,9 @@ const RENAME = z.strictObject({ name: TEXT });
 const STAR = z.strictObject({ starred: z.boolean() });
 const SUBDOMAIN = z.strictObject({ subdomain: TEXT });
 const GROUPS = z.array(z.string().max(40)).max(20);
-const INVITE = z.strictObject({ accountId: z.string().max(64), groups: GROUPS });
-const CHANGE_GROUPS = z.strictObject({ groups: GROUPS });
+const ROLE_IDS = z.array(z.string().max(64)).max(20).optional();
+const INVITE = z.strictObject({ accountId: z.string().max(64), groups: GROUPS, roleIds: ROLE_IDS });
+const CHANGE_GROUPS = z.strictObject({ groups: GROUPS, roleIds: ROLE_IDS });
 const MEMBER_PARAMS = z.object({ accountId: z.string().max(64) });
 
 /** Owner-only, store-level: see the header. */

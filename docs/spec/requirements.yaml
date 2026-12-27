@@ -2473,3 +2473,105 @@
   text: "المهمة تكمل بعد توقف، ولا تُفرغ قسم يوم قبل قراءته، وتُفرغ ما قُرئ وهو أقدم من ثلاثة أيام"
   tests:
     - test/traffic/record.test.ts
+
+- id: ROL-1
+  milestone: m26
+  text: "دور مخصّص يمنح ما فيه فقط: مسار بنطاقه مسموح وغيره 403، والكتابة تلزم قراءتها"
+  tests:
+    - test/stores/roles.test.ts
+
+- id: ROL-2
+  milestone: m26
+  text: "نطاقات المالك وإعداد الدفع لا تدخل دورًا، ولا تقبلها قاعدة البيانات"
+  tests:
+    - test/stores/roles.test.ts
+
+- id: ROL-3
+  milestone: m26
+  text: "العضو يحمل اتحاد أدواره المدمجة والمخصّصة، وتغيير الدور يسري من الطلب التالي، وأعضاء المجموعات القديمة كما هم"
+  tests:
+    - test/stores/roles.test.ts
+
+- id: ROL-4
+  milestone: m26
+  text: "دور يحمله عضو أو دعوة مفتوحة لا يُحذف، والدعوة تحمل الأدوار إلى العضو، وحد الأدوار 20، ومتجر لا يرى دور متجر آخر"
+  tests:
+    - test/stores/roles.test.ts
+
+- id: ROL-5
+  milestone: m26
+  text: "شاشة الأدوار في اللوحة: إنشاء وتعديل وحذف، واختيارها للعضو والدعوة، بالعربية والإنجليزية"
+  tests:
+    - test/panel/team-security.browser.test.ts
+
+- id: MFA-1
+  milestone: m26
+  text: "التفعيل بكلمة المرور ثم رمز، وعشرة رموز استرجاع بصمتها فقط، والسرّ مختوم ولا يعود ولا يُسجَّل"
+  tests:
+    - test/identity/mfa.test.ts
+
+- id: MFA-2
+  milestone: m26
+  text: "الدخول يطلب الرمز، والرمز لا يُقبل مرتين، والخطأ يُحسب في حد المحاولات، ورمز الاسترجاع مرة واحدة، وكذلك استرجاع كلمة المرور"
+  tests:
+    - test/identity/mfa.test.ts
+
+- id: MFA-3
+  milestone: m26
+  text: "الإيقاف بكلمة المرور ورمز، والجلسات القائمة تبقى"
+  tests:
+    - test/identity/mfa.test.ts
+
+- id: MFA-4
+  milestone: m26
+  text: "المالك يُلزم الفريق فيُرفض من لم يفعّله بالكود `store.mfa_required` في كل مسار للمتجر، ويرى المالك من فعّله"
+  tests:
+    - test/stores/require-mfa.test.ts
+
+- id: MFA-5
+  milestone: m26
+  text: "صفحة الدخول تطلب الرمز وتدخل به"
+  tests:
+    - test/identity/mfa-sign-in.test.ts
+
+- id: MFA-6
+  milestone: m26
+  text: "في اللوحة: التفعيل بالـQR ورموز الاسترجاع، والرسالة ورابطها حين يُلزم المتجر، بالعربية والإنجليزية"
+  tests:
+    - test/panel/team-security.browser.test.ts
+
+- id: ACT-1
+  milestone: m26
+  text: "السطور بالأحدث وترقيم بالمفتاح ومرشّحات من والفعل والنتيجة والتاريخ بمنطقة المتجر"
+  tests:
+    - test/activity/activity.test.ts
+
+- id: ACT-2
+  milestone: m26
+  text: "لكل مسار كتابة ولكل فعل عنوان بالعربية والإنجليزية"
+  tests:
+    - test/activity/labels.test.ts
+
+- id: ACT-3
+  milestone: m26
+  text: "الأسماء وقت العرض: العضو المزال، وفريق المنصة، ونوع مجهول يظهر باسم عام، ولا سطر من متجر آخر"
+  tests:
+    - test/activity/activity.test.ts
+
+- id: ACT-4
+  milestone: m26
+  text: "القراءة بنطاق `read_activity` فقط، والمالك يملكه"
+  tests:
+    - test/activity/activity.test.ts
+
+- id: ACT-5
+  milestone: m26
+  text: "أحدث صفحة من مليون سطر في أقل من 200 مللي ثانية"
+  tests:
+    - test/activity/performance.test.ts
+
+- id: ACT-6
+  milestone: m26
+  text: "شاشة سجل النشاط في اللوحة بالعربية والإنجليزية"
+  tests:
+    - test/panel/team-security.browser.test.ts

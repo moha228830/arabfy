@@ -25,3 +25,5 @@ export { DEFAULT_ATTEMPT_POLICY } from './domain/attempts.ts';
 export type { AttemptPolicy } from './domain/attempts.ts';
 export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, checkPassword } from './domain/password-policy.ts';
 export type { SignupMode } from './domain/rules.ts';
+export type { MfaEnrolment, MfaStatus } from './application/mfa.ts';
+export type { MfaTx } from './application/mfa-ports.ts';

@@ -21,6 +21,7 @@ export interface InviteView {
   readonly id: string;
   readonly email: string;
   readonly groups: readonly StaffGroup[];
+  readonly roleIds: readonly string[];
   readonly createdAt: Date;
   readonly expiresAt: Date;
 }
@@ -30,6 +31,8 @@ export interface InvitePreview {
   readonly storeName: string;
   readonly email: string;
   readonly groups: readonly StaffGroup[];
+  /** The names of the store's own roles offered with the invitation. */
+  readonly roleNames: readonly string[];
   readonly expiresAt: Date;
 }
 
@@ -38,6 +41,9 @@ export interface TeamMember {
   readonly email: string | undefined;
   readonly role: 'owner' | 'staff';
   readonly groups: readonly StaffGroup[];
+  readonly roleIds: readonly string[];
+  /** Whether the account has two-step sign-in on (spec 18.13). */
+  readonly mfa: boolean;
   readonly createdAt: Date;
 }
 
@@ -48,6 +54,9 @@ export interface Team {
   readonly used: number;
   /** The plan's staff limit; null is unlimited. */
   readonly limit: number | null;
+  /** The store's own roles, to choose from (spec 18.13). */
+  readonly roles: readonly { readonly id: string; readonly name: string }[];
+  readonly requireMfa: boolean;
 }
 
 export interface InviteCreated extends InviteView {

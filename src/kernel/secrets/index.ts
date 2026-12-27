@@ -7,4 +7,4 @@ export type { SecretStore } from './store.ts';
 export { rotateSecrets } from './rotate.ts';
 export type { RotationReport } from './rotate.ts';
 export { openPlatformSecret, sealPlatformSecret } from './platform.ts';
-export { rotateAdminMfa, sealLegacyAdminMfa } from './admin-mfa.ts';
+export { rotateAccountMfa, rotateAdminMfa, sealLegacyAdminMfa } from './admin-mfa.ts';

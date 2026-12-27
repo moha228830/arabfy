@@ -80,7 +80,7 @@ describe('APP-9: the merchant’s routes', () => {
     expect(notifyUrl).toBe(`https://arabfy.test/v1/apps/${rig.shop.storeId}/moyasar/notify`);
   });
 
-  it('need a session, and the scope: to look read_settings, to change write_settings', async () => {
+  it('need a session, and the scope: to look read_settings, to change write_payments', async () => {
     expect((await call(undefined, 'GET', base())).status).toBe(401);
     const reader = fx.join(ACCOUNT_B, actorOf('staff', ACCOUNT_B.id, rig.shop.storeId, ['read_settings']));
     expect((await call(reader, 'GET', base())).status).toBe(200);

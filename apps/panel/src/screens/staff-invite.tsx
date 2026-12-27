@@ -6,7 +6,7 @@ import type { InviteCreated } from '../api/staff-api.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { ErrorNotice } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
-import { GroupBoxes } from './staff-groups.tsx';
+import { GroupBoxes, RoleBoxes } from './staff-groups.tsx';
 
 function LinkNotice({ sent, onClose }: { readonly sent: InviteCreated; readonly onClose: () => void }): ReactElement {
   const { tr, notify } = usePanel();
@@ -28,21 +28,23 @@ function LinkNotice({ sent, onClose }: { readonly sent: InviteCreated; readonly 
   );
 }
 
-export function InviteForm({ full, reload }: { readonly full: boolean; readonly reload: () => void }): ReactElement {
+export function InviteForm({ full, roles, reload }: { readonly full: boolean; readonly roles: readonly { readonly id: string; readonly name: string }[]; readonly reload: () => void }): ReactElement {
   const { api, tr } = usePanel();
   const store = useStore();
   const action = useAction();
   const [email, setEmail] = useState('');
   const [groups, setGroups] = useState<readonly string[]>([]);
+  const [roleIds, setRoleIds] = useState<readonly string[]>([]);
   const [sent, setSent] = useState<InviteCreated | undefined>(undefined);
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
-    const created = await action.run(() => api.staff.invite(store.id, { email: email.trim(), groups }));
+    const created = await action.run(() => api.staff.invite(store.id, { email: email.trim(), groups, roleIds }));
     if (created === undefined) return;
     setSent(created);
     setEmail('');
     setGroups([]);
+    setRoleIds([]);
     reload();
   }
 
@@ -56,6 +58,7 @@ export function InviteForm({ full, reload }: { readonly full: boolean; readonly 
       <fieldset>
         <legend>{tr('staff.invite.groups')}</legend>
         <GroupBoxes value={groups} onChange={setGroups} prefix="invite" />
+        <RoleBoxes roles={roles} value={roleIds} onChange={setRoleIds} prefix="invite" />
       </fieldset>
       <ErrorNotice error={action.error} />
       <button type="submit" className="primary" disabled={action.busy || full}>

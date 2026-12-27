@@ -4,6 +4,7 @@ import type { Principal } from '../../../kernel/actor.ts';
 import type { SessionAuthenticator } from '../../../kernel/http/auth.ts';
 import type { SignupMode } from '../domain/rules.ts';
 import { me, type AccountView } from './account.ts';
+import { confirmMfa, disableMfa, mfaEnabledAmong, mfaStatus, startMfa, type MfaEnrolment, type MfaStatus } from './mfa.ts';
 import {
   addAllowedEmail,
   listAllowedEmails,
@@ -50,6 +51,14 @@ export interface Identity {
   /** The addresses of accounts, by id: what the staff screen shows beside each member. Unknown ids are absent. */
   emailsOf(accountIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 
+  // Two-step sign-in (spec 18.13).
+  mfaStatus(principal: Principal | undefined): Promise<MfaStatus>;
+  startMfa(principal: Principal | undefined, input: { readonly password: string; readonly ip: string }): Promise<MfaEnrolment>;
+  confirmMfa(principal: Principal | undefined, input: { readonly code: string; readonly ip: string }): Promise<{ readonly recoveryCodes: readonly string[] }>;
+  disableMfa(principal: Principal | undefined, input: { readonly password: string; readonly code: string; readonly ip: string }): Promise<void>;
+  /** Those of these accounts that have it on: what a store that requires it asks. */
+  mfaEnabledAmong(accountIds: readonly string[]): Promise<ReadonlySet<string>>;
+
   register(input: RegisterInput): Promise<RegisterResult>;
   login(input: LoginInput): Promise<LoginResult>;
   /** Never fails. */
@@ -86,6 +95,11 @@ export function createIdentity(ctx: IdentityContext): Identity {
     verifyPlatformAdmin: (input) => verifyPlatformAdmin(ctx, input),
     isEmailConfirmed: (accountId) => isEmailConfirmed(ctx, accountId),
     emailsOf: (accountIds) => emailsOf(ctx, accountIds),
+    mfaStatus: (principal) => mfaStatus(ctx, principal),
+    startMfa: (principal, input) => startMfa(ctx, principal, input),
+    confirmMfa: (principal, input) => confirmMfa(ctx, principal, input),
+    disableMfa: (principal, input) => disableMfa(ctx, principal, input),
+    mfaEnabledAmong: (ids) => mfaEnabledAmong(ctx, ids),
     register: (input) => register(ctx, input),
     login: (input) => login(ctx, input),
     logout: (token) => logout(ctx, token),

@@ -5,20 +5,27 @@ import { z } from 'zod';
 import type { RoutePlugin, RouteScope } from '../../../kernel/http/routes.ts';
 import { parseInput } from '../../../kernel/http/validate.ts';
 import type { StaffService } from '../application/staff.ts';
+import type { StoresService } from '../application/service.ts';
 
-export type StaffApi = Pick<StaffService, 'team' | 'invite' | 'revokeInvite' | 'preview' | 'accept'>;
+export type StaffApi = Pick<StaffService, 'team' | 'invite' | 'revokeInvite' | 'preview' | 'accept' | 'setSecurity'>;
+export type RoleApi = Pick<StoresService, 'listRoles' | 'createRole' | 'updateRole' | 'deleteRole'>;
 
 export interface StaffRoutesDeps {
   readonly staff: StaffApi;
+  readonly roles: RoleApi;
 }
 
-const INVITE = z.strictObject({ email: z.string().max(254), groups: z.array(z.string().max(40)).max(20) });
+const ROLE_IDS = z.array(z.string().max(64)).max(20);
+const INVITE = z.strictObject({ email: z.string().max(254), groups: z.array(z.string().max(40)).max(20), roleIds: ROLE_IDS.optional() });
+const ROLE = z.strictObject({ name: z.string().max(200), scopes: z.array(z.string().max(40)).max(40) });
+const ROLE_PARAMS = z.object({ roleId: z.string().max(64) });
+const SECURITY = z.strictObject({ requireMfa: z.boolean() });
 const TOKEN = z.strictObject({ token: z.string().min(1).max(200) });
 const INVITE_PARAMS = z.object({ inviteId: z.string().max(64) });
 
 const OWNER = { kind: 'store', scope: 'write_staff', storeParam: 'storeId' } as const;
 
-export function staffRoutes({ staff }: StaffRoutesDeps): RoutePlugin {
+export function staffRoutes({ staff, roles }: StaffRoutesDeps): RoutePlugin {
   return (routes: RouteScope) => {
     routes.get('/v1/stores/:storeId/staff/team', OWNER, ({ actor }) => staff.team(actor));
     routes.post('/v1/stores/:storeId/staff/invites', OWNER, async ({ actor, request, reply }) => {
@@ -27,6 +34,13 @@ export function staffRoutes({ staff }: StaffRoutesDeps): RoutePlugin {
     });
     routes.delete('/v1/stores/:storeId/staff/invites/:inviteId', OWNER, async ({ actor, request }) => {
       await staff.revokeInvite(actor, parseInput(INVITE_PARAMS, request.params));
+    });
+    routes.put('/v1/stores/:storeId/staff/security', OWNER, ({ actor, request }) => staff.setSecurity(actor, parseInput(SECURITY, request.body)));
+    routes.get('/v1/stores/:storeId/staff/roles', OWNER, ({ actor }) => roles.listRoles(actor));
+    routes.post('/v1/stores/:storeId/staff/roles', OWNER, async ({ actor, request, reply }) => reply.code(201).send(await roles.createRole(actor, parseInput(ROLE, request.body))));
+    routes.put('/v1/stores/:storeId/staff/roles/:roleId', OWNER, ({ actor, request }) => roles.updateRole(actor, { ...parseInput(ROLE, request.body), roleId: parseInput(ROLE_PARAMS, request.params).roleId }));
+    routes.delete('/v1/stores/:storeId/staff/roles/:roleId', OWNER, async ({ actor, request }) => {
+      await roles.deleteRole(actor, parseInput(ROLE_PARAMS, request.params));
     });
     routes.post('/v1/invites/preview', { kind: 'principal' }, ({ principal, request }) => staff.preview(principal, parseInput(TOKEN, request.body)));
     routes.post('/v1/invites/accept', { kind: 'principal' }, ({ principal, request }) => staff.accept(principal, parseInput(TOKEN, request.body)));

@@ -6,6 +6,7 @@ import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import { newId } from '../../../kernel/ids.ts';
 import { toSummary } from './summary.ts';
+import type { AccountMfaStatus } from './role-ports.ts';
 import type { AccountEmailStatus, AuditEntry, StoreRecord, StoreRepository, StoreTransaction } from './ports.ts';
 import type { StoreSummary } from '../domain/store.ts';
 
@@ -13,6 +14,8 @@ export interface StoresDeps {
   readonly repository: StoreRepository;
   /** Filled from identity by the composition root. Required: without it nothing could be approved safely. */
   readonly accountEmail: AccountEmailStatus;
+  /** Filled from identity. Without it nobody counts as having two-step sign-in, so a store that requires it lets nobody in (spec 18.13). */
+  readonly accountMfa?: AccountMfaStatus;
   readonly clock?: Clock;
   readonly random?: (size: number) => Uint8Array;
   readonly newId?: () => string;
@@ -21,6 +24,7 @@ export interface StoresDeps {
 export interface StoresContext {
   readonly repository: StoreRepository;
   readonly accountEmail: AccountEmailStatus;
+  readonly accountMfa: AccountMfaStatus;
   readonly clock: Clock;
   readonly random: (size: number) => Uint8Array;
   readonly newId: () => string;
@@ -30,6 +34,7 @@ export function contextOf(deps: StoresDeps): StoresContext {
   return {
     repository: deps.repository,
     accountEmail: deps.accountEmail,
+    accountMfa: deps.accountMfa ?? { enabledAmong: () => Promise.resolve(new Set<string>()) },
     clock: deps.clock ?? systemClock,
     random: deps.random ?? randomBytes,
     newId: deps.newId ?? newId,

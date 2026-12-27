@@ -5,8 +5,12 @@ export class Refusal extends Error {
   readonly status: number;
   readonly retryAfterSeconds: number | undefined;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number) {
+  /** A short code the page reads to decide what to show next (sent as `detail`). */
+  readonly detail: string | undefined;
+
+  constructor(status: number, message: string, retryAfterSeconds?: number, detail?: string) {
     super(message);
+    this.detail = detail;
     this.name = 'Refusal';
     this.status = status;
     this.retryAfterSeconds = retryAfterSeconds;

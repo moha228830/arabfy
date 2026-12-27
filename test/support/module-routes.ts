@@ -44,9 +44,13 @@ const SUMMARY: StoreSummary = {
   scopes: [],
   createdAt: WHEN,
 };
-const MEMBER: Member = { accountId: ID, role: 'staff', groups: [], createdAt: WHEN };
+const MEMBER: Member = { accountId: ID, role: 'staff', groups: [], roleIds: [], createdAt: WHEN };
 
 const IDENTITY_DOUBLE: AccountApi = {
+  mfaStatus: () => Promise.resolve({ enabled: false, recoveryCodesLeft: 0 }),
+  startMfa: () => Promise.resolve({ secret: 'A', otpauthUri: 'otpauth://totp/x', qrSvg: '<svg/>' }),
+  confirmMfa: () => Promise.resolve({ recoveryCodes: [] }),
+  disableMfa: () => Promise.resolve(),
   me: () => Promise.resolve({ accountId: ID, email: 'double@example.com', emailConfirmed: false, isPlatformAdmin: false, createdAt: WHEN }),
   logout: () => Promise.resolve(),
   changePassword: () => Promise.resolve(),
