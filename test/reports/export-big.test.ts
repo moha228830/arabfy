@@ -35,10 +35,10 @@ describe('a big store', () => {
   it('exports every order without one long transaction', async () => {
     await kit.exports.request(shop.merchant.actor, 'list-orders', { lang: 'en' });
     let oldest = 0;
-    let running = true;
+    const state = { running: true };
     const started = Date.now();
     const watch = (async () => {
-      while (running) {
+      while (state.running) {
         const seen = await kit.row<{ age: string | null }>(
           `SELECT max(extract(epoch FROM clock_timestamp() - xact_start))::text AS age FROM pg_stat_activity
             WHERE datname = current_database() AND pid <> pg_backend_pid() AND usename = 'arabfy_app'`,
@@ -48,7 +48,7 @@ describe('a big store', () => {
       }
     })();
     expect(await kit.exports.runDue()).toBe(1);
-    running = false;
+    state.running = false;
     await watch;
     const took = (Date.now() - started) / 1000;
     const done = await kit.exports.latest(shop.merchant.actor, 'list-orders');

@@ -35,7 +35,4 @@ export const PLAN = {
   'export.products': { ar: 'تصدير المنتجات', en: 'Export products' },
   'export.orders': { ar: 'تصدير الطلبات', en: 'Export orders' },
   'export.shoppers': { ar: 'تصدير الزبائن', en: 'Export shoppers' },
-  'export.busy': { ar: 'جارٍ تجهيز الملف…', en: 'Preparing the file…' },
-  'export.done': { ar: 'نُزّل الملف {name}', en: 'Downloaded {name}' },
-  'export.failed': { ar: 'تعذّر تنزيل الملف، حاول مرة أخرى', en: 'The file could not be downloaded, try again' },
 } as const satisfies Readonly<Record<string, Sentence>>;

@@ -46,6 +46,9 @@ export function needOf(screen: Screen): Need {
     case 'customer':
     case 'abandoned':
       return 'read_customers';
+    case 'reports':
+    case 'report':
+      return 'read_reports';
     case 'sales-settings':
     case 'discounts':
     case 'shipping':

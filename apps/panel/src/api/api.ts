@@ -16,6 +16,7 @@ import { createPaymentsApi } from './payments-api.ts';
 import { createShippingApi } from './shipping-api.ts';
 import { createPlanApi, type Download } from './plan-api.ts';
 import { createTaxApi } from './tax-api.ts';
+import { createReportsApi } from './reports-api.ts';
 import { createEinvoiceApi } from './einvoice-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, PaymentLedger, RefundResult, WhatsappLink, ZonePage, Coupon, Zone, type RefundBody } from './sales-schemas.ts';
 import { Account, DeleteOutcome, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
@@ -218,8 +219,9 @@ const NO_DOWNLOAD: Download = () => Promise.reject(new Error('this api has no do
 
 export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
   return {
-    plan: createPlanApi(http, download),
+    plan: createPlanApi(http),
     tax: createTaxApi(http, download),
+    reports: createReportsApi(http),
     einvoice: createEinvoiceApi(http),
     ...createAccountApi(http),
     ...createStaffApi(http),

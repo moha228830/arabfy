@@ -44,6 +44,15 @@ async function show(lang: Lang, width: number, area: string): Promise<void> {
   await merchant.locator('main h1').first().waitFor();
 }
 
+/** Asks for the file, waits until the background job made it, and follows the link the panel then shows. */
+async function exported(kind: string): Promise<Download> {
+  await merchant.locator(`[data-export="${kind}"]`).click();
+  const link = merchant.locator(`[data-export-job="${kind}"] [data-download]`);
+  await link.waitFor({ timeout: 60_000 });
+  const [download] = await Promise.all([merchant.waitForEvent('download'), link.click()]);
+  return download;
+}
+
 async function bytesOf(download: Download): Promise<Buffer> {
   return readFile(await download.path());
 }
@@ -103,7 +112,7 @@ describe('m7 screens in the panel', () => {
 
   it('downloads the orders as a CSV that starts with the byte order mark, in Arabic headers', async () => {
     await show('ar', 1440, 'plan');
-    const [download] = await Promise.all([merchant.waitForEvent('download'), merchant.locator('[data-export="orders"]').click()]);
+    const download = await exported('list-orders');
     const bytes = await bytesOf(download);
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = bytes.toString('utf8').slice(1);
@@ -116,7 +125,7 @@ describe('m7 screens in the panel', () => {
 
   it('downloads the products as a CSV with English headers when the panel is in English', async () => {
     await show('en', 1440, 'plan');
-    const [download] = await Promise.all([merchant.waitForEvent('download'), merchant.locator('[data-export="products"]').click()]);
+    const download = await exported('list-products');
     const text = (await bytesOf(download)).toString('utf8');
     expect(text.charCodeAt(0)).toBe(0xfeff);
     const header = text.slice(1).split('\r\n')[0] ?? '';

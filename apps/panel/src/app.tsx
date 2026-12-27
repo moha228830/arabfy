@@ -31,6 +31,8 @@ import { SheetScreen } from './screens/order-sheet.tsx';
 import { CollectScreen, OrdersScreen } from './screens/orders.tsx';
 import { ProductScreen } from './screens/product.tsx';
 import { ProductsScreen } from './screens/products.tsx';
+import { ReportScreen } from './screens/report.tsx';
+import { ReportsScreen } from './screens/reports.tsx';
 import { StockHistoryScreen } from './screens/stock-history.tsx';
 import { TaxScreen } from './screens/tax.tsx';
 import { SalesSettingsScreen } from './screens/sales-settings.tsx';
@@ -53,6 +55,10 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
   switch (route.screen) {
     case 'home':
       return <HomeScreen store={store} />;
+    case 'reports':
+      return <ReportsScreen />;
+    case 'report':
+      return <ReportScreen key={route.kind} kind={route.kind} />;
     case 'products':
       return <ProductsScreen />;
     case 'product-new':

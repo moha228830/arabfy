@@ -183,7 +183,7 @@ export function createReportExportService(deps: ReportExportDeps): ReportExportS
           const objectKey = `${storeId}/${createHash('sha256').update(bytes).digest('hex')}`;
           await deps.files.put(objectKey, bytes);
           const at = clock.now();
-          await deps.jobs.ready(storeId, id, { filename: `${job.kind}-${at.toISOString().slice(0, 10)}.csv`, objectKey, at, expiresAt: new Date(at.getTime() + KEEP_DAYS * 24 * 60 * MINUTE) });
+          await deps.jobs.ready(storeId, id, { filename: `${listOf(job.kind) ?? job.kind}-${at.toISOString().slice(0, 10)}.csv`, objectKey, at, expiresAt: new Date(at.getTime() + KEEP_DAYS * 24 * 60 * MINUTE) });
           made += 1;
         } catch (error) {
           await deps.jobs.failed(storeId, id, error instanceof AppError ? error.code : 'export_failed', clock.now());

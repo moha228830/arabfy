@@ -12,6 +12,9 @@ afterAll(async () => {
   await kit.close();
 });
 
+const day = async (bucket: string) =>
+  (await kit.http.h.td.db.withPlatform((tx) => sql<{ d: string }>`SELECT report_local_day(${bucket}::timestamptz, 'Asia/Kolkata')::text AS d`.execute(tx))).rows[0]?.d;
+
 const orders = (view: { rows: readonly Record<string, string>[] }) => Object.fromEntries(view.rows.map((r) => [r['period'], r['orders']]));
 
 describe('the store time zone', () => {
@@ -28,8 +31,6 @@ describe('the store time zone', () => {
   });
 
   it('a half-hour zone puts a whole hour on the day in which it starts', async () => {
-    const day = async (bucket: string) =>
-      (await kit.http.h.td.db.withPlatform((tx) => sql<{ d: string }>`SELECT report_local_day(${bucket}::timestamptz, 'Asia/Kolkata')::text AS d`.execute(tx))).rows[0]?.d;
     expect(await day('2030-03-01T18:00:00Z')).toBe('2030-03-01'); // 23:30 local
     expect(await day('2030-03-01T19:00:00Z')).toBe('2030-03-02'); // 00:30 local
   });

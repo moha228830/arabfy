@@ -38,7 +38,7 @@ describe('the file', () => {
     await kit.settle();
     const english = await made(shop, 'list-products', 'en');
     expect(english.text.charCodeAt(0)).toBe(0xfeff);
-    expect(english.filename).toMatch(/^list-products-\d{4}-\d{2}-\d{2}\.csv$/u);
+    expect(english.filename).toMatch(/^products-\d{4}-\d{2}-\d{2}\.csv$/u);
     expect(english.text).toContain("'=HYPERLINK(1)");
     expect(english.text).not.toMatch(/(^|,)=HYPERLINK/mu);
     const arabic = await made(shop, 'list-products', 'ar');

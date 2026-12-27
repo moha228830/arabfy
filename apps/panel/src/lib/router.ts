@@ -2,6 +2,7 @@
 // page to serve, and no address of the panel can ever shadow one of the merchant page's. An id is plain
 // characters only (a UUID, a handle): anything else is not an address of the panel.
 
+import { REPORT_KINDS, type ReportKind } from '../screens/report-list.ts';
 import { assertNever } from './never.ts';
 
 /** What the cards of the home open the orders list showing: the ones waiting, the late ones, the ones whose cash was collected. */
@@ -40,6 +41,8 @@ export type Route =
   | { readonly screen: 'payment'; readonly storeId: string }
   | { readonly screen: 'apps'; readonly storeId: string }
   | { readonly screen: 'tax'; readonly storeId: string }
+  | { readonly screen: 'reports'; readonly storeId: string }
+  | { readonly screen: 'report'; readonly storeId: string; readonly kind: ReportKind }
   | { readonly screen: 'store-settings'; readonly storeId: string }
   | { readonly screen: 'low-stock'; readonly storeId: string }
   | { readonly screen: 'plan'; readonly storeId: string }
@@ -70,6 +73,12 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   }
   if (area === 'content') return inContent(storeId, first, second, third);
   if (area === 'orders') return inOrders(storeId, first, second, third, query);
+  if (area === 'reports') {
+    if (second !== undefined || third !== undefined) return NOT_FOUND;
+    if (first === undefined) return { screen: 'reports', storeId };
+    const kind = REPORT_KINDS.find((k) => k === first);
+    return kind === undefined ? NOT_FOUND : { screen: 'report', storeId, kind };
+  }
   if (area === 'customers') {
     if (second !== undefined || third !== undefined) return NOT_FOUND;
     if (first === undefined) return { screen: 'customers', storeId };
@@ -173,6 +182,10 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/orders/${route.orderId}`;
     case 'order-sheet':
       return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
+    case 'reports':
+      return `#/stores/${route.storeId}/reports`;
+    case 'report':
+      return `#/stores/${route.storeId}/reports/${route.kind}`;
     case 'customers':
       return `#/stores/${route.storeId}/customers`;
     case 'customer':

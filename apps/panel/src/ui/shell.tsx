@@ -33,6 +33,7 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.customers', route: (storeId) => ({ screen: 'customers', storeId }), screens: ['customers', 'customer'] },
   { label: 'nav.abandoned', route: (storeId) => ({ screen: 'abandoned', storeId }), screens: ['abandoned'] },
   { label: 'nav.notifications', route: (storeId) => ({ screen: 'notifications', storeId }), screens: ['notifications'], badge: true },
+  { label: 'nav.reports', route: (storeId) => ({ screen: 'reports', storeId }), screens: ['reports', 'report'] },
   { label: 'nav.customize', route: (storeId) => ({ screen: 'customize', storeId }), screens: ['customize'] },
   { label: 'nav.general', route: (storeId) => ({ screen: 'store-settings', storeId }), screens: ['store-settings'] },
   { label: 'nav.discounts', route: (storeId) => ({ screen: 'discounts', storeId }), screens: ['discounts'] },

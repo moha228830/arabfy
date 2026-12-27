@@ -222,3 +222,6 @@ progress[data-level='full'] { accent-color: var(--danger); }
 
 /* Apps (screens/apps.tsx): the line under the title keeps its distance from the first card. */
 .page-hint { margin-block: 0 var(--s4); }
+
+/* The bar chart of a report (spec 18.10). */
+.report-chart { display: block; color: var(--accent, var(--ink)); }
