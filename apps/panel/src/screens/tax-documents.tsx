@@ -8,6 +8,7 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { Empty, ErrorNotice, Loaded } from '../ui/parts.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
+import { ZatcaStateCell, useZatcaStates } from './zatca-state.tsx';
 
 /** Opens a page of HTML the server drew in a tab of its own; nothing of it runs in the panel. */
 function openPage(html: string): void {
@@ -53,6 +54,7 @@ function InvoicesTable(): ReactElement {
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const first = useLoad(() => api.tax.invoices(store.id), store.id);
   const action = useAction();
+  const states = useZatcaStates('invoice', [...(first.load.state === 'ready' ? first.load.data.items : []), ...more].map((i) => i.id));
   async function showMore(next: string): Promise<void> {
     const page = await action.run(() => api.tax.invoices(store.id, next));
     if (page === undefined) return;
@@ -80,6 +82,7 @@ function InvoicesTable(): ReactElement {
                       <th scope="col">{tr('tax.col.date')}</th>
                       <th scope="col">{tr('tax.col.tax')}</th>
                       <th scope="col">{tr('tax.col.total')}</th>
+                      {states === undefined ? null : <th scope="col">{tr('zatca.doc.column')}</th>}
                       <th scope="col" />
                     </tr>
                   </thead>
@@ -93,6 +96,7 @@ function InvoicesTable(): ReactElement {
                         <td>{when(lang, invoice.issuedAt)}</td>
                         <td dir="ltr">{formatMinor(invoice.taxMinor, invoice.currency, lang)}</td>
                         <td dir="ltr">{formatMinor(invoice.totalMinor, invoice.currency, lang)}</td>
+                        {states === undefined ? null : <ZatcaStateCell states={states} id={invoice.id} />}
                         <td>
                           <div className="row">
                             <PrintButton kind="invoices" id={invoice.id} lang="ar" />
@@ -125,6 +129,7 @@ function CreditNotesTable(): ReactElement {
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const first = useLoad(() => api.tax.creditNotes(store.id), store.id);
   const action = useAction();
+  const states = useZatcaStates('credit_note', [...(first.load.state === 'ready' ? first.load.data.items : []), ...more].map((n) => n.id));
   async function showMore(next: string): Promise<void> {
     const page = await action.run(() => api.tax.creditNotes(store.id, next));
     if (page === undefined) return;
@@ -153,6 +158,7 @@ function CreditNotesTable(): ReactElement {
                       <th scope="col">{tr('tax.col.date')}</th>
                       <th scope="col">{tr('tax.col.tax')}</th>
                       <th scope="col">{tr('tax.col.total')}</th>
+                      {states === undefined ? null : <th scope="col">{tr('zatca.doc.column')}</th>}
                       <th scope="col" />
                     </tr>
                   </thead>
@@ -165,6 +171,7 @@ function CreditNotesTable(): ReactElement {
                         <td>{when(lang, note.issuedAt)}</td>
                         <td dir="ltr">{formatMinor(note.taxMinor, note.currency, lang)}</td>
                         <td dir="ltr">{formatMinor(note.totalMinor, note.currency, lang)}</td>
+                        {states === undefined ? null : <ZatcaStateCell states={states} id={note.id} />}
                         <td>
                           <div className="row">
                             <PrintButton kind="credit-notes" id={note.id} lang="ar" />

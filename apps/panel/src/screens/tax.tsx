@@ -4,6 +4,7 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { PageHead } from '../ui/parts.tsx';
 import { TaxDocumentsSection } from './tax-documents.tsx';
 import { TaxSettingsSection } from './tax-settings.tsx';
+import { ZatcaSection } from './zatca.tsx';
 
 export function TaxScreen(): ReactElement {
   const { tr } = usePanel();
@@ -14,6 +15,7 @@ export function TaxScreen(): ReactElement {
     <>
       <PageHead title={tr('tax.title')} />
       <TaxSettingsSection />
+      <ZatcaSection />
       {mayReadOrders ? <TaxDocumentsSection /> : null}
     </>
   );

@@ -5,6 +5,7 @@ import { readQr } from '../../src/apps/zatca/sign.ts';
 import { qrSvg } from '../../src/modules/tax/index.ts';
 import { LARGEST_VERSION } from '../../src/modules/tax/domain/qr-matrix.ts';
 import { createZatcaKit, type ZatcaKit } from './kit.ts';
+import { INVOICE_QR, parse } from './shapes.ts';
 
 let kit: ZatcaKit;
 beforeAll(async () => {
@@ -20,15 +21,15 @@ describe('ZTC-12: the printed QR', () => {
     await kit.onboard(shop);
     const { invoiceId } = await kit.invoice(shop);
     const base = `/v1/stores/${shop.merchant.storeId}/sales/invoices/${invoiceId}`;
-    const before = (await kit.call(shop, 'GET', base)).body as { qr: { payload: string } };
+    const before = parse(INVOICE_QR, (await kit.call(shop, 'GET', base)).body);
     expect([...readQr(before.qr.payload).keys()]).toEqual([1, 2, 3, 4, 5]);
     await kit.einvoice.signDue();
-    const after = (await kit.call(shop, 'GET', base)).body as { qr: { payload: string; svg: string }; totalMinor: string };
+    const after = parse(INVOICE_QR, (await kit.call(shop, 'GET', base)).body);
     const stored = await kit.row<{ qr: string }>('SELECT qr FROM einvoice_submissions WHERE store_id = $1', [shop.merchant.storeId]);
     expect(after.qr.payload).toBe(stored?.qr);
     expect([...readQr(after.qr.payload).keys()]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(readQr(after.qr.payload).get(2)).toBe('300000000000003');
-    expect(after.qr.svg).toBe(qrSvg(after.qr.payload, 160, LARGEST_VERSION));
+    expect(after.qr.svg ?? '').toBe(qrSvg(after.qr.payload, 160, LARGEST_VERSION));
     const html = String((await kit.call(shop, 'GET', `${base}/print`)).body);
     expect(html).toContain(qrSvg(after.qr.payload, 160, LARGEST_VERSION));
   });

@@ -2,6 +2,7 @@
 // the settings route refuses what the app keeps for itself.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createZatcaKit, ZATCA_TEST_OTP, type ZatcaKit } from './kit.ts';
+import { STATUSES, SUBMISSIONS, parse } from './shapes.ts';
 
 let kit: ZatcaKit;
 beforeAll(async () => {
@@ -22,9 +23,9 @@ describe('ZTC-11: the routes', () => {
     expect((await kit.call(shop, 'POST', `${base}/unit/activate`)).body).toMatchObject({ unit: { state: 'active' } });
     const { invoiceId } = await kit.invoice(shop);
     await kit.einvoice.signDue();
-    const list = (await kit.call(shop, 'GET', `${base}/submissions?filter=all`)).body as { items: { documentId: string; state: string }[] };
+    const list = parse(SUBMISSIONS, (await kit.call(shop, 'GET', `${base}/submissions?filter=all`)).body);
     expect(list.items.map((i) => i.documentId)).toEqual([invoiceId]);
-    const status = (await kit.call(shop, 'GET', `${base}/status?kind=invoice&ids=${invoiceId}`)).body as Record<string, { state: string }>;
+    const status = parse(STATUSES, (await kit.call(shop, 'GET', `${base}/status?kind=invoice&ids=${invoiceId}`)).body);
     expect(status[invoiceId]?.state).toBe('pending');
     expect((await kit.call(shop, 'GET', `${base}/attention`)).body).toEqual({ rejected: 0, overdue: 0, pending: 1 });
   });

@@ -27,12 +27,12 @@ async function stored(shop: TaxShop): Promise<string[]> {
 describe('ZTC-9: secrets', () => {
   it('keeps the key and the secrets out of every column, answer, log line and refusal', async () => {
     const lines: string[] = [];
-    const spies = [vi.spyOn(process.stdout, 'write'), vi.spyOn(process.stderr, 'write'), vi.spyOn(console, 'log'), vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')].map((spy) =>
-      spy.mockImplementation(((chunk: unknown) => {
-        lines.push(String(chunk));
-        return true;
-      }) as never),
-    );
+    const take = (chunk: string | Uint8Array): boolean => {
+      lines.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString());
+      return true;
+    };
+    const say = (...args: unknown[]): void => void lines.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    const spies = [vi.spyOn(process.stdout, 'write').mockImplementation(take), vi.spyOn(process.stderr, 'write').mockImplementation(take), vi.spyOn(console, 'log').mockImplementation(say), vi.spyOn(console, 'error').mockImplementation(say), vi.spyOn(console, 'warn').mockImplementation(say)];
     const answers: string[] = [];
     const shop = await kit.saudiShop();
     const note = async (reply: Awaited<ReturnType<ZatcaKit['call']>>): Promise<void> => void answers.push(JSON.stringify(reply.body));

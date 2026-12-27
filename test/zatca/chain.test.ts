@@ -14,6 +14,24 @@ afterAll(async () => {
   await kit.close();
 });
 
+async function chained() {
+  const shop = await kit.saudiShop();
+  await kit.onboard(shop);
+  await kit.invoice(shop);
+  await kit.invoice(shop);
+  await kit.einvoice.signDue();
+  return shop;
+}
+
+const refused = async (work: Promise<unknown>): Promise<string> => {
+  try {
+    await work;
+  } catch (error) {
+    return error instanceof Error ? error.message : 'refused';
+  }
+  return 'no refusal';
+};
+
 const chainOf = (storeId: string) => kit.rows<{ icv: string; pih: string; hash: string; document_number: string }>('SELECT icv::text, pih, hash, document_number FROM einvoice_submissions WHERE store_id = $1 ORDER BY icv', [storeId]);
 
 describe('ZTC-6: the ICV and PIH chain', () => {
@@ -97,22 +115,6 @@ describe('ZTC-6: the ICV and PIH chain', () => {
 });
 
 describe('ZTC-16: the database holds the chain', () => {
-  async function chained() {
-    const shop = await kit.saudiShop();
-    await kit.onboard(shop);
-    await kit.invoice(shop);
-    await kit.invoice(shop);
-    await kit.einvoice.signDue();
-    return shop;
-  }
-  const refused = async (work: Promise<unknown>): Promise<string> => {
-    try {
-      await work;
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
-    return 'no refusal';
-  };
 
   it('refuses a counter that is not the next one, and a previous hash that is not the last hash', async () => {
     const shop = await chained();

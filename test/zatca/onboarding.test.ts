@@ -3,6 +3,7 @@
 // certificates are kept sealed; and a store that is not a registered Saudi store has no unit.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeOf, createZatcaKit, ZATCA_TEST_OTP, type ZatcaKit } from './kit.ts';
+import { CSR_BODY, parse } from './shapes.ts';
 
 let kit: ZatcaKit;
 beforeAll(async () => {
@@ -78,7 +79,7 @@ describe('ZTC-7: onboarding', () => {
     await kit.einvoice.requestCsid(actor, ZATCA_TEST_OTP);
     const last = kit.zatca.requests.at(-1);
     expect(last?.path).toBe('/e-invoicing/simulation/compliance');
-    expect(Buffer.from(String((last?.json as { csr: string }).csr), 'base64').toString()).toContain('BEGIN CERTIFICATE REQUEST');
+    expect(Buffer.from(parse(CSR_BODY, last?.json).csr, 'base64').toString()).toContain('BEGIN CERTIFICATE REQUEST');
   });
 
   it('refuses a store that is not registered for tax in Saudi Arabia, and a store of another currency', async () => {
@@ -93,7 +94,8 @@ describe('ZTC-7: onboarding', () => {
     const shop = await kit.saudiShop();
     const bad = await kit.einvoice.saveDetails(shop.merchant.actor, { ...kit.details(), postalCode: '12' }).catch((e: unknown) => e);
     expect(bad).toMatchObject({ code: 'einvoice.details_invalid', details: { field: 'postalCode' } });
-    expect(await codeOf(kit.einvoice.saveDetails(shop.merchant.actor, { ...kit.details(), exemptionCode: 'VATEX-SA-EDU' as never }))).toBe('einvoice.details_invalid');
+    // A reason ZATCA asks the buyer's national id for is not one the form offers: the route refuses it before any use case runs.
+    expect((await kit.call(shop, 'PUT', `/v1/stores/${shop.merchant.storeId}/einvoice/unit`, { ...kit.details(), exemptionCode: 'VATEX-SA-EDU' })).status).toBe(400);
   });
 
   it('locks the details once the certificate was bought', async () => {

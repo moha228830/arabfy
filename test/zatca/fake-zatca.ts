@@ -4,7 +4,7 @@
 // A test queues answers for the reporting call to play the cases the real gateway makes (400, 303, 5xx, a timeout).
 import { createHash, X509Certificate, verify } from 'node:crypto';
 import { FetchGuardError, type GuardedFetch } from '../../src/kernel/http/fetch-guard.ts';
-import { stubServer, type StubAnswer, type StubRequest, type StubServer } from '../payments/stubs/stub-http.ts';
+import { asObject, stubServer, type StubAnswer, type StubRequest, type StubServer } from '../payments/stubs/stub-http.ts';
 import { issueCertificate } from './pki.ts';
 
 export const ZATCA_TEST_OTP = '123345';
@@ -29,6 +29,15 @@ export interface FakeZatca extends StubServer {
 
 const json = (status: number, body: unknown): StubAnswer => ({ status, json: body });
 const PASS = { validationResults: { infoMessages: [], warningMessages: [], errorMessages: [], status: 'PASS' }, reportingStatus: 'REPORTED' };
+
+const text = (value: unknown): string => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
+
+const credentials = (request: StubRequest): { token: string; secret: string } | undefined => {
+  const header = request.headers['authorization'] ?? '';
+  if (!header.startsWith('Basic ')) return undefined;
+  const [token, secret] = Buffer.from(header.slice(6), 'base64').toString('utf8').split(':');
+  return token === undefined || secret === undefined ? undefined : { token, secret };
+};
 
 function canonicalOf(xml: string): string {
   return xml.replace(/^<\?xml[^>]*\?>/u, '').replace(/<ext:UBLExtensions>.*?<\/ext:UBLExtensions>/su, '').replace(/<cac:AdditionalDocumentReference><cbc:ID>QR<\/cbc:ID>.*?<\/cac:AdditionalDocumentReference>/su, '').replace(/<cac:Signature>.*?<\/cac:Signature>/su, '');
@@ -60,12 +69,6 @@ export function fakeZatca(): FakeZatca {
   let peak = 0;
   let hold: Promise<void> | undefined;
 
-  const credentials = (request: StubRequest): { token: string; secret: string } | undefined => {
-    const header = request.headers['authorization'] ?? '';
-    if (!header.startsWith('Basic ')) return undefined;
-    const [token, secret] = Buffer.from(header.slice(6), 'base64').toString('utf8').split(':');
-    return token === undefined || secret === undefined ? undefined : { token, secret };
-  };
   const known = (request: StubRequest): boolean => {
     const c = credentials(request);
     return c !== undefined && [...issued.values()].some((v) => v.secret === c.secret);
@@ -83,7 +86,7 @@ export function fakeZatca(): FakeZatca {
 
   const server: StubServer = stubServer((request) => {
     const path = request.path.replace(/^\/e-invoicing\/(developer-portal|simulation|core)/u, '');
-    const body = (request.json ?? {}) as Record<string, unknown>;
+    const body = asObject(request.json);
     if (path === '/compliance' && request.method === 'POST') {
       if ((request.headers['otp'] ?? '') === '') return json(400, { errors: [{ code: 'Missing-OTP', message: 'OTP is missing' }] });
       if (request.headers['otp'] !== otp) return json(400, { errors: [{ code: 'Invalid-OTP', message: 'Invalid OTP' }] });
@@ -91,7 +94,7 @@ export function fakeZatca(): FakeZatca {
       return issue(body['csr']);
     }
     if (path === '/production/csids' && request.method === 'POST') {
-      const id = String(body['compliance_request_id'] ?? '');
+      const id = text(body['compliance_request_id']);
       const entry = issued.get(id);
       if (entry === undefined || !known(request)) return json(401, { code: 'Unauthorized' });
       return issue(Buffer.from(entry.csr).toString('base64'));
@@ -110,7 +113,7 @@ export function fakeZatca(): FakeZatca {
       if (!known(request)) return json(401, { code: 'Unauthorized' });
       const queued = reportQueue.shift();
       const answer = queued === 'timeout' ? { status: 599 } : (queued ?? problem(body) ?? json(200, PASS));
-      reported.push({ uuid: String(body['uuid']), hash: String(body['invoiceHash']), xml: Buffer.from(String(body['invoice']), 'base64').toString('utf8'), status: answer.status });
+      reported.push({ uuid: text(body['uuid']), hash: text(body['invoiceHash']), xml: Buffer.from(text(body['invoice']), 'base64').toString('utf8'), status: answer.status });
       return answer;
     }
     return { status: 404 };
@@ -140,13 +143,11 @@ export function fakeZatca(): FakeZatca {
     secrets,
     inflight: () => ({ now, peak }),
     hold: () => {
-      let release = (): void => undefined;
-      hold = new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      const gate = Promise.withResolvers<void>();
+      hold = gate.promise;
       return {
         release: () => {
-          release();
+          gate.resolve();
           hold = undefined;
         },
       };
