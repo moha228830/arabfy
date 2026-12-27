@@ -2473,3 +2473,154 @@
   text: "المهمة تكمل بعد توقف، ولا تُفرغ قسم يوم قبل قراءته، وتُفرغ ما قُرئ وهو أقدم من ثلاثة أيام"
   tests:
     - test/traffic/record.test.ts
+
+- id: KEY-1
+  milestone: m26
+  text: "المفتاح يظهر مرة واحدة عند الإنشاء، والقاعدة تحفظ هاشه ورقمه العام لا التوكن"
+  tests:
+    - test/developers/keys.test.ts
+
+- id: KEY-2
+  milestone: m26
+  text: "توكن مغلوط أو رقم عام صحيح بسر خاطئ 401"
+  tests:
+    - test/developers/key-auth.test.ts
+
+- id: KEY-3
+  milestone: m26
+  text: "المفتاح يفعل ما تسمح به نطاقاته فقط، والكتابة تستلزم القراءة، ولا يأخذ نطاقات الموظفين والاستوديو"
+  tests:
+    - test/developers/key-auth.test.ts
+    - test/developers/keys.test.ts
+
+- id: KEY-4
+  milestone: m26
+  text: "المناطق الخاصة بالمالك لا يصلها مفتاح بأي نطاقات، على كل مسارات المتجر"
+  tests:
+    - test/developers/key-closed.test.ts
+
+- id: KEY-5
+  milestone: m26
+  text: "الإلغاء يسري من الطلب التالي، والمنتهي 401، و`last_used_at` مرة في الدقيقة"
+  tests:
+    - test/developers/key-auth.test.ts
+
+- id: KEY-6
+  milestone: m26
+  text: "حدّ المفتاح وحدّ المتجر 429 مع `Retry-After` وترويسات الباقي، ويصحّان على نسختين"
+  tests:
+    - test/developers/key-limits.test.ts
+
+- id: KEY-7
+  milestone: m26
+  text: "محاولات المصادقة الفاشلة من عنوان واحد محدودة"
+  tests:
+    - test/developers/key-limits.test.ts
+
+- id: KEY-8
+  milestone: m26
+  text: "كل طلب بمفتاح يُدقَّق بفاعل `api_key` ورقم المفتاح"
+  tests:
+    - test/developers/key-auth.test.ts
+
+- id: KEY-9
+  milestone: m26
+  text: "التوكن لا يظهر في سجل ولا تدقيق ولا حدث ولا جواب"
+  tests:
+    - test/developers/key-secrecy.test.ts
+
+- id: KEY-10
+  milestone: m26
+  text: "مفتاح متجر آخر يأخذ 404 لا 403"
+  tests:
+    - test/developers/key-auth.test.ts
+
+- id: KEY-11
+  milestone: m26
+  text: "إدارة المفاتيح للمالك وحده"
+  tests:
+    - test/developers/routes.test.ts
+
+- id: KEY-12
+  milestone: m26
+  text: "اللوحة: قائمة المفاتيح وإنشاء وإظهار التوكن مرة وإلغاء، بالعربية والإنجليزية"
+  tests:
+    - test/panel/developers.browser.test.ts
+
+- id: WHK-1
+  milestone: m26
+  text: "العنوان `https` وموضوعاته بنطاقاتها، ومن لا نطاق له لا يأخذ موضوعًا، والسر يظهر مرة ويُحفظ مشفّرًا"
+  tests:
+    - test/developers/webhooks.test.ts
+
+- id: WHK-2
+  milestone: m26
+  text: "كل حدث مشترك فيه يصير إرسالًا واحدًا لكل عنوان، وإعادة تسليم الحدث لا تكرره"
+  tests:
+    - test/developers/webhooks.test.ts
+
+- id: WHK-3
+  milestone: m26
+  text: "الجسم هو المورد كما يعرضه مسار القراءة، ومعه الموضوع ورقم الحدث ووقته"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-4
+  milestone: m26
+  text: "مستقبل مكتوب من نص هذا القسم يتحقق من التوقيع ويرفض القديم"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-5
+  milestone: m26
+  text: "تدوير السر يوقّع بالقديم والجديد 24 ساعة"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-6
+  milestone: m26
+  text: "لا إرسال إلى عنوان خاص أو إعادة ربط DNS، ولا يُتبع تحويل"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-7
+  milestone: m26
+  text: "إعادة المحاولة بتباعد متزايد حتى 8 محاولات ثم يفشل"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-8
+  milestone: m26
+  text: "بعد 20 فشلًا متتاليًا يُطفأ العنوان ويُبلَّغ المالك"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-9
+  milestone: m26
+  text: "عنوان بطيء لا يؤخّر إرسال متجر آخر"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-10
+  milestone: m26
+  text: "إعادة المحاولة تحمل رقم الإرسال نفسه"
+  tests:
+    - test/developers/delivery.test.ts
+
+- id: WHK-11
+  milestone: m26
+  text: "سجل الإرسال وإرسال التجربة وإعادة الإرسال للمالك وحده، بلا جسم جواب"
+  tests:
+    - test/developers/routes.test.ts
+
+- id: WHK-12
+  milestone: m26
+  text: "حذف المتجر يمحو مفاتيحه وعناوينه وأسرارها"
+  tests:
+    - test/developers/webhooks.test.ts
+
+- id: WHK-13
+  milestone: m26
+  text: "اللوحة: إضافة عنوان وتدوير السر والسجل والتجربة، بالعربية والإنجليزية"
+  tests:
+    - test/panel/developers.browser.test.ts
