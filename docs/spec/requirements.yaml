@@ -2354,3 +2354,122 @@
   text: "اللوحة: مسار التصدير من «قيد التجهيز» إلى رابط التنزيل، بالعربية والإنجليزية"
   tests:
     - test/panel/reports.browser.test.ts
+
+- id: TRF-1
+  milestone: m25
+  text: "الزائر نفسه في اليوم نفسه له الهوية نفسها، وتختلف في يوم آخر أو متجر أو عنوان أو متصفح، وملح اليوم الماضي يُحذف"
+  tests:
+    - test/traffic/domain.test.ts
+    - test/traffic/record.test.ts
+
+- id: TRF-2
+  milestone: m25
+  text: "الروبوتات المعروفة لا تُعدّ"
+  tests:
+    - test/traffic/domain.test.ts
+    - test/traffic/record.test.ts
+
+- id: TRF-3
+  milestone: m25
+  text: "من الجهاز لا يُحفظ إلا صنفه"
+  tests:
+    - test/traffic/domain.test.ts
+
+- id: TRF-4
+  milestone: m25
+  text: "البرنامج النصي ملف ثابت من عنوان المتجر تسمح به سياسة المحتوى، وتضيفه المنصة لكل صفحة متجر"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-5
+  milestone: m25
+  text: "مصدر الجلسة بالترتيب المذكور، ولكل مضيف في القوائم اختبار، واسم يشبهها لا يُحسب منها"
+  tests:
+    - test/traffic/domain.test.ts
+
+- id: TRF-6
+  milestone: m25
+  text: "من الإرسال تُقرأ حقوله فقط، وقيم UTM تُقصّ وتُنظَّف، ومن المُحيل اسم المضيف وحده"
+  tests:
+    - test/traffic/domain.test.ts
+
+- id: TRF-7
+  milestone: m25
+  text: "المعاينة والمتجر قيد المراجعة وعنوان الإتمام لا تصنع زيارة"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-8
+  milestone: m25
+  text: "الجلسة تستمر ما لم تمرّ 30 دقيقة بلا زيارة"
+  tests:
+    - test/traffic/record.test.ts
+
+- id: TRF-9
+  milestone: m25
+  text: "أعمدة مصدر الطلب لا تُعدَّل بعد الإدراج"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-10
+  milestone: m25
+  text: "الطلب يأخذ مصدر جلسة سلته وحملتها، وطلب بلا جلسة أو من غير إتمام الشراء بلا مصدر، وتعرضه صفحة الطلب في اللوحة"
+  tests:
+    - test/traffic/storefront.test.ts
+    - test/panel/traffic.browser.test.ts
+
+- id: TRF-11
+  milestone: m25
+  text: "ما فوق 300 إرسال في الدقيقة من عنوان واحد يُرفض، وغيره لا يتأثر"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-12
+  milestone: m25
+  text: "الأرقام بالساعة تطابق الزيارات والمسار والمصادر بتوقيت المتجر، وإعادة التجميع لا تغيّرها"
+  tests:
+    - test/traffic/record.test.ts
+    - test/traffic/storefront.test.ts
+
+- id: TRF-13
+  milestone: m25
+  text: "متجر لا يقرأ أرقام متجر آخر"
+  tests:
+    - test/traffic/record.test.ts
+    - test/traffic/storefront.test.ts
+
+- id: TRF-14
+  milestone: m25
+  text: "الإرسال من موقع آخر أو بنوع صفحة غير معروف لا يُعدّ، وجوابه لا يكشف شيئًا"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-15
+  milestone: m25
+  text: "الإضافة إلى السلة والوصول إلى الإتمام والطلب تُعدّ من الخادم لجلسة السلة"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-16
+  milestone: m25
+  text: "البرنامج النصي يعمل في متصفح حقيقي تحت سياسة المحتوى بلا رفض، وصفحة بلا برنامج نصي هي نفسها"
+  tests:
+    - test/traffic/storefront.browser.test.ts
+
+- id: TRF-17
+  milestone: m25
+  text: "لا IP ولا اسم متصفح في أي جدول أو حدث أو سطر سجل"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-18
+  milestone: m25
+  text: "اللوحة تعرض مسار الشراء والمصادر والحملات بنسبها، بالعربية والإنجليزية"
+  tests:
+    - test/panel/traffic.browser.test.ts
+
+- id: TRF-19
+  milestone: m25
+  text: "المهمة تكمل بعد توقف، ولا تُفرغ قسم يوم قبل قراءته، وتُفرغ ما قُرئ وهو أقدم من ثلاثة أيام"
+  tests:
+    - test/traffic/record.test.ts
