@@ -9,7 +9,7 @@
 //    password) take a Principal.
 //  - An Actor acts inside ONE store, with the scopes it holds there. Every
 //    store-level use case takes an Actor. Kinds: owner, staff, ai_job, app,
-//    and platform_admin (acting on a store for support or moderation).
+//    api_key (a merchant's own program, spec 18.12), and platform_admin (acting on a store for support or moderation).
 
 import { AppError } from './errors.ts';
 
@@ -73,7 +73,7 @@ export function scopesOfGroups(groups: Iterable<StaffGroup>): ReadonlySet<Scope>
 /** The owner holds every scope in their store. */
 export const OWNER_SCOPES: ReadonlySet<Scope> = new Set(SCOPES);
 
-export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app'] as const;
+export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'api_key'] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
 
 export interface Principal {
@@ -84,7 +84,7 @@ export interface Principal {
 
 export interface Actor {
   readonly kind: ActorKind;
-  /** Account id, job id, or app installation id, by kind. */
+  /** Account id, job id, app installation id, or API key id, by kind. */
   readonly id: string;
   readonly storeId: string;
   readonly scopes: ReadonlySet<Scope>;

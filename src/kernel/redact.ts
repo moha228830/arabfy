@@ -29,6 +29,7 @@ function asciiDigitsOf(text: string): string {
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu;
+const SECRET_TOKEN = /(?:arf_[0-9a-f]{16}_[A-Za-z0-9_-]+|whsec_[A-Za-z0-9_-]+)/gu;
 const DATE = /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?/gu;
 const EMAIL = /[^\s@"'<>(),;:/\\]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu;
 /** Seven digits or more in a row, or groups of them with the separators people type in a number. */
@@ -40,7 +41,8 @@ const KEEP = /\uE000(\d+)\uE000/gu;
 export function scrubText(text: string): string {
   const kept: string[] = [];
   const hold = (piece: string): string => `\uE000${String(kept.push(piece) - 1)}\uE000`;
-  const withoutIds = asciiDigitsOf(text.slice(0, STRING_MAX)).replace(UUID, hold).replace(DATE, hold);
+  // API keys and webhook signing secrets (spec 18.12) are never written, whatever field they turn up in.
+  const withoutIds = asciiDigitsOf(text.slice(0, STRING_MAX)).replace(SECRET_TOKEN, REDACTED).replace(UUID, hold).replace(DATE, hold);
   const scrubbed = withoutIds.replace(EMAIL, (mail) => `***@${mail.slice(mail.lastIndexOf('@') + 1)}`).replace(PHONE, '[phone]');
   return scrubbed.replace(KEEP, (_whole, index: string) => kept[Number(index)] ?? '');
 }

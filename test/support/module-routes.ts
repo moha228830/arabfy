@@ -16,6 +16,7 @@ import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
 import { CUSTOMERS_ROUTE_PLUGINS } from './customers-routes.ts';
 import { TAX_ROUTE_PLUGINS } from './tax-routes.ts';
 import { REPORTS_ROUTE_PLUGINS } from './reports-routes.ts';
+import { DEVELOPERS_ROUTE_PLUGINS } from './developers-routes.ts';
 import { PAYMENTS_ROUTE_PLUGINS } from './payments-routes.ts';
 import { APPS_ROUTE_PLUGINS } from './apps-routes.ts';
 import { NOTIFICATIONS_ROUTE_PLUGINS } from './notifications-routes.ts';
@@ -180,6 +181,7 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...CUSTOMERS_ROUTE_PLUGINS,
   ...TAX_ROUTE_PLUGINS,
   ...REPORTS_ROUTE_PLUGINS,
+  ...DEVELOPERS_ROUTE_PLUGINS,
   ...PAYMENTS_ROUTE_PLUGINS,
   ...APPS_ROUTE_PLUGINS,
   ...NOTIFICATIONS_ROUTE_PLUGINS,

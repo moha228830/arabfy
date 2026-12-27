@@ -13,6 +13,14 @@ export interface SessionAuthenticator {
   authenticate(bearerToken: string): Promise<Principal | undefined>;
 }
 
+/**
+ * What a bearer token that is an API key (spec 18.12) stands for: the `api_key` actor of the key's one store, with exactly the
+ * key's scopes, or undefined when the token is unknown, wrong, revoked, expired, or its store is closed or deleted.
+ */
+export interface ApiKeyAuthenticator {
+  authenticate(token: string): Promise<Actor | undefined>;
+}
+
 export interface StoreActorResolver {
   /**
    * The Actor this principal is in a store: owner, staff with their scopes, or

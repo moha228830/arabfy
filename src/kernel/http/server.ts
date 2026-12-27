@@ -14,6 +14,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest, FastifyServerOption
 import { auditActorOf } from '../actor.ts';
 import { AppError } from '../errors.ts';
 import type { AdminSessionGuard } from './admin-session.ts';
+import type { ApiKeyDeps } from './api-key-auth.ts';
 import type { AuditLog } from './audit.ts';
 import type { SessionAuthenticator, StoreActorResolver } from './auth.ts';
 import { audited, authenticate, identities, type AuthDeps, type Identity } from './auth-hook.ts';
@@ -43,6 +44,8 @@ export interface HttpServerOptions {
   readonly messages: MessageCatalog;
   /** Needed only by routes declared with `credential: 'admin_cookie'`. */
   readonly adminSessions?: AdminSessionGuard;
+  /** API keys and their limits (spec 18.12). */
+  readonly apiKeys?: ApiKeyDeps;
   /** The largest body any route takes unless it declares its own limit. Default 1 MiB. */
   readonly bodyLimitBytes?: number;
   readonly logger?: FastifyServerOptions['logger'];
@@ -124,6 +127,7 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
     storeActors: options.storeActors,
     audit: options.audit,
     adminSessions: options.adminSessions,
+    apiKeys: options.apiKeys,
     warn: (request, event, error) => request.log.error({ err: error, requestId: request.id }, event),
   };
 
@@ -131,10 +135,12 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
     installIdempotency(app, { store: options.idempotency, warn: auth.warn });
   }
 
-  // Every write by someone who signed in leaves a line naming who (PLT-2). Refusals the auth step logged are not repeated.
+  // Every write by someone who signed in leaves a line naming who (PLT-2); a key's reads leave one too (spec 18.12, KEY-8).
+  // Refusals the auth step logged are not repeated.
   app.addHook('onResponse', async (request, reply) => {
     const identity = identities.get(request);
-    if (identity === undefined || audited.has(request) || SAFE_METHODS.has(request.method)) return;
+    if (identity === undefined || audited.has(request)) return;
+    if (SAFE_METHODS.has(request.method) && identity.actor?.kind !== 'api_key') return;
     const who = identity.actor ?? identity.principal;
     if (who === undefined) return;
     try {
@@ -158,8 +164,8 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
       url: route.path,
       ...(route.bodyLimit === undefined ? {} : { bodyLimit: route.bodyLimit }),
       // Before the body is read: nobody unauthenticated makes the server parse anything.
-      onRequest: async (request) => {
-        await authenticate(request, route, auth);
+      onRequest: async (request, reply) => {
+        await authenticate(request, reply, route, auth);
       },
       handler: async (request, reply) => {
         const result: unknown = await handler(callOf(request, reply, identities.get(request)));

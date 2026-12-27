@@ -53,6 +53,8 @@ export interface SharedCounterOptions {
 export interface SharedCounter {
   /** Counts one hit. Undefined while the key is within its limit; else the seconds until its window ends. */
   hit(key: string, limit: number, windowMs: number): number | undefined;
+  /** Hits counted in the key's current window, this process's and the others' as of the last flush. Reads memory only. */
+  used(key: string, windowMs: number): number;
   /** Takes back one hit of the window the key is in now: the work it was counted for turned out to cost nothing (a page the cache answered). */
   release(key: string, windowMs: number): void;
   flush(): Promise<void>;
@@ -123,6 +125,12 @@ export function createSharedCounter(options: SharedCounterOptions): SharedCounte
     return Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
   }
 
+  function used(key: string, windowMs: number): number {
+    const entry = entries.get(key);
+    if (entry === undefined || entry.windowStart !== Math.floor(clock.now().getTime() / windowMs) * windowMs || entry.windowMs !== windowMs) return 0;
+    return entry.local + entry.others;
+  }
+
   function release(key: string, windowMs: number): void {
     const entry = entries.get(key);
     if (entry === undefined || entry.windowStart !== Math.floor(clock.now().getTime() / windowMs) * windowMs || entry.windowMs !== windowMs) return;
@@ -178,6 +186,7 @@ export function createSharedCounter(options: SharedCounterOptions): SharedCounte
 
   return {
     hit,
+    used,
     release,
     flush,
     start() {

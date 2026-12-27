@@ -39,6 +39,12 @@ export const PLATFORM_ADMIN_STORE_SCOPES: ReadonlySet<Scope> = new Set(SCOPES.fi
 /** An `app` holds nothing until a merchant installs it with chosen scopes (after the first version). */
 export const APP_DEFAULT_SCOPES: ReadonlySet<Scope> = new Set();
 
+/**
+ * The scopes an API key may be given (spec 18.12): everything in the vocabulary except managing the team (the owner's alone)
+ * and the studio's build jobs. A key holds the subset its owner ticked; kernel/http/key-access.ts also closes whole areas to it.
+ */
+export const KEY_SCOPES: ReadonlySet<Scope> = new Set(SCOPES.filter((s) => !s.endsWith('_staff') && !s.endsWith('_studio')));
+
 export interface PermissionColumn {
   /** `owner`, `staff:catalog`, `ai_job`, `platform_admin`, `app`. */
   readonly id: string;
@@ -54,4 +60,5 @@ export const PERMISSION_COLUMNS: readonly PermissionColumn[] = [
   { id: 'ai_job', kind: 'ai_job', scopes: scopesOfJob(['theme', 'catalog', 'content']) },
   { id: 'platform_admin', kind: 'platform_admin', scopes: PLATFORM_ADMIN_STORE_SCOPES },
   { id: 'app', kind: 'app', scopes: APP_DEFAULT_SCOPES },
+  { id: 'api_key', kind: 'api_key', scopes: KEY_SCOPES },
 ];

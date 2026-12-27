@@ -3,7 +3,7 @@
 export const VERSION_SOURCES = ['ai', 'editor', 'code', 'starter', 'restore'] as const;
 export type VersionSource = (typeof VERSION_SOURCES)[number];
 
-export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'system'] as const;
+export const ACTOR_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'system', 'api_key'] as const;
 export type VersionActorKind = (typeof ACTOR_KINDS)[number];
 
 export interface Provenance {
