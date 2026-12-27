@@ -9,6 +9,7 @@ export const M24B = {
   'zatca.notEligible': { ar: 'الفوترة الإلكترونية للمتاجر السعودية المسجّلة في ضريبة القيمة المضافة وعملتها الريال. سجّل متجرك في إعدادات الضريبة أولًا.', en: 'E-invoicing is for Saudi stores registered for VAT that sell in riyals. Register your store in the tax settings first.' },
   'zatca.standardNote': { ar: 'هذا الإصدار يرسل الفواتير المبسّطة (للأفراد). فواتير الشركات التي تحتاج تصريحًا من الهيئة قبل التسليم تأتي لاحقًا.', en: 'This version sends simplified invoices (to consumers). Invoices to businesses that need ZATCA clearance before delivery come later.' },
 
+  'zatca.appcard.hint': { ar: 'يُربط هذا التطبيق خطوة بخطوة من شاشة', en: 'This app is connected step by step from the screen' },
   'zatca.state.label': { ar: 'حالة الربط', en: 'Connection state' },
   'zatca.unit.draft': { ar: 'لم يبدأ', en: 'Not started' },
   'zatca.unit.csid_issued': { ar: 'شهادة الفحص صدرت', en: 'Test certificate issued' },
@@ -32,7 +33,7 @@ export const M24B = {
   'zatca.field.branch': { ar: 'اسم الفرع', en: 'Branch name' },
   'zatca.field.industry': { ar: 'النشاط التجاري', en: 'Business activity' },
   'zatca.field.shortAddress': { ar: 'العنوان الوطني المختصر', en: 'National short address' },
-  'zatca.field.shortAddress.hint': { ar: 'أربعة أحرف وأربعة أرقام، مثل RRRD2929.', en: 'Four letters and four digits, like RRRD2929.' },
+  'zatca.field.shortAddress.hint': { ar: 'أربعة أحرف وأربعة أرقام (أحرف لاتينية).', en: 'Four letters and four digits, like RRRD2929.' },
   'zatca.field.street': { ar: 'الشارع', en: 'Street' },
   'zatca.field.buildingNumber': { ar: 'رقم المبنى', en: 'Building number' },
   'zatca.field.buildingNumber.hint': { ar: 'أربعة أرقام.', en: 'Four digits.' },

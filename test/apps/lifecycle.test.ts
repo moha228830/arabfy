@@ -20,6 +20,7 @@ describe('APP-2: the life of an app in one store', () => {
       ['myfatoorah', 'not_installed'],
       ['aramex', 'not_installed'],
       ['oto', 'not_installed'],
+      ['zatca', 'not_installed'],
     ]);
     // A Saudi store is not offered the Egyptian gateway, and cannot install it by name either.
     expect(await refusal(rig.composition.apps.install(rig.merchant, 'paymob'))).toBe('apps.country_not_served');
