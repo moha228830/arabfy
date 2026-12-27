@@ -66,6 +66,7 @@ export function needOf(screen: Screen): Need {
       return 'read_traffic';
     case 'admin-access':
     case 'staff':
+    case 'developers':
       return 'owner';
   }
   return assertNever(screen);

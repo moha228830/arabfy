@@ -91,6 +91,7 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   notifications: { hash: (w) => inStore(w, '/notifications') },
   'admin-access': { hash: (w) => inStore(w, '/admin-access') },
   staff: { hash: (w) => inStore(w, '/staff') },
+  developers: { hash: (w) => inStore(w, '/developers') },
   invite: { hash: () => '#/invite/inv_noSuchInvitation' },
 };
 

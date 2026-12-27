@@ -11,6 +11,7 @@ import { ERASURE } from '../strings/erasure.ts';
 import { APPS } from '../strings/apps.ts';
 import { BULK } from '../strings/bulk.ts';
 import { STAFF } from '../strings/staff.ts';
+import { DEVELOPERS } from '../strings/developers.ts';
 import { HOME } from '../strings/home.ts';
 import { M18 } from '../strings/m18.ts';
 import { M22 } from '../strings/m22.ts';
@@ -40,11 +41,11 @@ function assertDistinct(...parts: readonly Readonly<Record<string, Sentence>>[])
   }
 }
 
-type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES & typeof ENTRY & typeof PLAN & typeof POLICIES & typeof NOTICES & typeof ERASURE & typeof HOME & typeof STAFF & typeof BULK & typeof CUSTOMIZE & typeof CUSTOMIZE_REVIEW & typeof M18 & typeof M22 & typeof PAY_METHODS & typeof PAYMENTS & typeof M23 & typeof M23_DISCOUNTS & typeof M24 & typeof M24B & typeof M25 & typeof TRAFFIC & typeof APPS & typeof SHIPPING;
+type Catalogue = typeof COMMON & typeof CATALOG & typeof CONTENT & typeof SALES & typeof ENTRY & typeof PLAN & typeof POLICIES & typeof NOTICES & typeof ERASURE & typeof HOME & typeof STAFF & typeof BULK & typeof CUSTOMIZE & typeof CUSTOMIZE_REVIEW & typeof M18 & typeof M22 & typeof PAY_METHODS & typeof PAYMENTS & typeof M23 & typeof M23_DISCOUNTS & typeof M24 & typeof M24B & typeof M25 & typeof TRAFFIC & typeof APPS & typeof SHIPPING & typeof DEVELOPERS;
 
 /** The two catalogues are typed apart and joined here, so `MessageKey` is every key of every screen. */
-export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES, ...ENTRY, ...PLAN, ...POLICIES, ...NOTICES, ...ERASURE, ...HOME, ...STAFF, ...BULK, ...CUSTOMIZE, ...CUSTOMIZE_REVIEW, ...M18, ...M22, ...PAY_METHODS, ...PAYMENTS, ...M23, ...M23_DISCOUNTS, ...M24, ...M24B, ...M25, ...TRAFFIC, ...APPS, ...SHIPPING };
-assertDistinct(COMMON, CATALOG, CONTENT, SALES, ENTRY, PLAN, POLICIES, NOTICES, ERASURE, HOME, STAFF, BULK, CUSTOMIZE, CUSTOMIZE_REVIEW, M18, M22, PAY_METHODS, PAYMENTS, M23, M23_DISCOUNTS, M24, M24B, M25, TRAFFIC, APPS, SHIPPING);
+export const MESSAGES: Readonly<Catalogue> = { ...COMMON, ...CATALOG, ...CONTENT, ...SALES, ...ENTRY, ...PLAN, ...POLICIES, ...NOTICES, ...ERASURE, ...HOME, ...STAFF, ...BULK, ...CUSTOMIZE, ...CUSTOMIZE_REVIEW, ...M18, ...M22, ...PAY_METHODS, ...PAYMENTS, ...M23, ...M23_DISCOUNTS, ...M24, ...M24B, ...M25, ...TRAFFIC, ...APPS, ...SHIPPING, ...DEVELOPERS };
+assertDistinct(COMMON, CATALOG, CONTENT, SALES, ENTRY, PLAN, POLICIES, NOTICES, ERASURE, HOME, STAFF, BULK, CUSTOMIZE, CUSTOMIZE_REVIEW, M18, M22, PAY_METHODS, PAYMENTS, M23, M23_DISCOUNTS, M24, M24B, M25, TRAFFIC, APPS, SHIPPING, DEVELOPERS);
 
 export type MessageKey = keyof Catalogue;
 export type { Lang };

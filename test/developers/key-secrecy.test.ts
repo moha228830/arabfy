@@ -42,7 +42,7 @@ describe('a token', () => {
       ...kit.logs,
       ...written,
       ...answers.map((a) => `${a.text}\n${JSON.stringify(a.headers)}`),
-      ...(await kit.rows<{ whole: string }>('SELECT audit_log::text AS whole FROM audit_log UNION ALL SELECT outbox_events::text FROM outbox_events UNION ALL SELECT api_keys::text FROM api_keys UNION ALL SELECT idempotency_keys::text FROM idempotency_keys')).map((r) => r.whole),
+      ...(await kit.rows<{ whole: string }>('SELECT audit_log::text AS whole FROM audit_log UNION ALL SELECT outbox_events::text FROM outbox_events UNION ALL SELECT api_keys::text FROM api_keys UNION ALL SELECT convert_from(body, \'UTF8\') FROM idempotency_keys WHERE body IS NOT NULL')).map((r) => r.whole),
     ];
     expect(written.join('')).toContain('"event":"request"');
     for (const line of everywhere) expect(line).not.toContain(secret);

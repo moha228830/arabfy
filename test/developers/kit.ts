@@ -51,6 +51,8 @@ export interface Receiver {
   status: number;
   /** Milliseconds before the answer. */
   delayMs: number;
+  /** A path answered this much later, whatever `delayMs` says. */
+  readonly slowPaths: Map<string, number>;
   close(): Promise<void>;
   port: number;
 }
@@ -65,7 +67,7 @@ export async function createReceiver(): Promise<Receiver> {
       setTimeout(() => {
         response.writeHead(receiver.status, { 'x-secret-echo': 'never-kept' });
         response.end('receiver-body-never-kept');
-      }, receiver.delayMs).unref();
+      }, receiver.slowPaths.get(request.url ?? '') ?? receiver.delayMs).unref();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -75,6 +77,7 @@ export async function createReceiver(): Promise<Receiver> {
     requests,
     status: 200,
     delayMs: 0,
+    slowPaths: new Map<string, number>(),
     port: address.port,
     close: () =>
       new Promise((resolve) => {

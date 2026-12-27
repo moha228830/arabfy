@@ -60,12 +60,12 @@ export function developerRoutes({ keys, webhooks }: DeveloperRoutesDeps): RouteP
       return reply.header('cache-control', 'no-store').send(log);
     });
     routes.post(`${base}/webhooks/:endpointId/test`, ACCESS, async ({ actor, request, reply }) =>
-      reply.status(202).send(await webhooks.sendTest(actor, parseInput(ENDPOINT_PARAMS, request.params).endpointId)),
+      reply.send(await webhooks.sendTest(actor, parseInput(ENDPOINT_PARAMS, request.params).endpointId)),
     );
     routes.post(`${base}/webhooks/:endpointId/deliveries/:deliveryId/resend`, ACCESS, async ({ actor, request, reply }) => {
       const { endpointId, deliveryId } = parseInput(DELIVERY_PARAMS, request.params);
       await webhooks.resend(actor, endpointId, deliveryId);
-      return reply.status(202).send({});
+      return reply.send({});
     });
   };
 }

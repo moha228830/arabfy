@@ -44,7 +44,7 @@ async function endpoint(topics: readonly string[], of: Shop = shop, url = 'https
 
 const sendTest = async (id: string, of: Shop = shop) => {
   const made = await kit.call({ method: 'POST', url: `${of.base}/webhooks/${id}/test`, token: owner(of) });
-  if (made.status !== 202) throw new Error(made.text);
+  if (made.status !== 200) throw new Error(made.text);
   return z.object({ deliveryId: z.string() }).parse(made.body).deliveryId;
 };
 
@@ -218,16 +218,18 @@ describe('a slow receiver', () => {
     const quick = await kit.shop();
     const held = await endpoint(['order.created'], slow, 'https://hooks.example.com/slow');
     const free = await endpoint(['order.created'], quick, 'https://hooks.example.com/quick');
-    kit.receiver.delayMs = 1500;
-    await sendTest(held.id, slow);
-    await kit.m26a.worker.runDue();
-    await expect.poll(() => kit.receiver.requests.length).toBe(1);
-    kit.receiver.delayMs = 0;
+    kit.receiver.slowPaths.set('/slow', 3000);
+    // The slow one is due first, and both are due in the same run.
+    const slowDelivery = await sendTest(held.id, slow);
+    kit.http.h.clock.advance(1000);
     const quickDelivery = await sendTest(free.id, quick);
+    const started = performance.now();
     await kit.m26a.worker.runDue();
-    await expect.poll(async () => (await deliveryOf(quickDelivery))?.status, { timeout: 1200 }).toBe('succeeded');
-    // The slow one is still waiting, and nobody sends to it a second time meanwhile.
-    expect(kit.receiver.requests.map((r) => r.path)).toEqual(['/slow', '/quick']);
+    expect(performance.now() - started).toBeLessThan(2000);
+    await expect.poll(async () => (await deliveryOf(quickDelivery))?.status, { timeout: 2000 }).toBe('succeeded');
+    expect((await deliveryOf(slowDelivery))?.status).toBe('pending');
+    // Nobody sends to the slow one a second time meanwhile.
+    expect(await kit.m26a.worker.runDue()).toBe(0);
     await kit.m26a.worker.drain();
   });
 });

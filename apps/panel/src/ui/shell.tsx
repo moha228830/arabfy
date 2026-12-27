@@ -47,6 +47,7 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.plan', route: (storeId) => ({ screen: 'plan', storeId }), screens: ['plan'] },
   { label: 'nav.access', route: (storeId) => ({ screen: 'admin-access', storeId }), screens: ['admin-access'] },
   { label: 'nav.staff', route: (storeId) => ({ screen: 'staff', storeId }), screens: ['staff'] },
+  { label: 'nav.developers', route: (storeId) => ({ screen: 'developers', storeId }), screens: ['developers'] },
 ];
 
 function isHere(item: NavItem, route: Route): boolean {

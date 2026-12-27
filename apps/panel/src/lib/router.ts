@@ -51,6 +51,7 @@ export type Route =
   | { readonly screen: 'notifications'; readonly storeId: string }
   | { readonly screen: 'admin-access'; readonly storeId: string }
   | { readonly screen: 'staff'; readonly storeId: string }
+  | { readonly screen: 'developers'; readonly storeId: string }
   /** `confirm`: the preview bar's «نشر» or «تجاهل» arrived here, and the screen opens that question (never acts by itself). */
   | { readonly screen: 'customize'; readonly storeId: string; readonly confirm?: CustomizeConfirm }
   /** The address a staff invitation mail links to: outside every store, since the person is not in one yet. */
@@ -101,6 +102,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
     const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
     return confirm === undefined ? { screen: 'customize', storeId } : { screen: 'customize', storeId, confirm };
   }
+  if (area === 'developers') return { screen: 'developers', storeId };
   return area === 'staff' ? { screen: 'staff', storeId } : NOT_FOUND;
 }
 
@@ -214,6 +216,8 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/${route.screen}`;
     case 'staff':
       return `#/stores/${route.storeId}/staff`;
+    case 'developers':
+      return `#/stores/${route.storeId}/developers`;
     case 'invite':
       return `#/invite/${route.token}`;
   }

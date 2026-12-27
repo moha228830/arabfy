@@ -41,6 +41,7 @@ import { AppsScreen } from './screens/apps.tsx';
 import { DiscountsScreen, PaymentScreen, ShippingScreen } from './screens/sales-screens.tsx';
 import { InviteScreen, InviteSignIn } from './screens/invite.tsx';
 import { StaffScreen } from './screens/staff.tsx';
+import { DevelopersScreen } from './screens/developers.tsx';
 import { StoreSettingsScreen } from './screens/store-settings.tsx';
 import { SubmissionsScreen } from './screens/submissions.tsx';
 import { ContentScreen, TypeScreen } from './screens/types.tsx';
@@ -128,6 +129,8 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <AdminAccessScreen />;
     case 'staff':
       return <StaffScreen />;
+    case 'developers':
+      return <DevelopersScreen />;
     case 'customize':
       return <CustomizeScreen confirm={route.confirm} />;
     case 'invite':

@@ -38,10 +38,13 @@ describe('a new key', () => {
   it('is not kept in the idempotency store, which would show the token again', async () => {
     const send = () => kit.call({ method: 'POST', url: `${shop.base}/api-keys`, token: shop.merchant.owner.sessionToken, body: { name: 'retry', scopes: ['read_orders'] }, headers: { 'idempotency-key': 'same-key-0001' } });
     const first = await send();
-    expect(first.status).toBe(201);
+    const again = await send();
+    expect([first.status, again.status]).toEqual([201, 201]);
     const { token } = MADE_KEY.parse(first.body);
-    const kept = await kit.rows<{ whole: string }>('SELECT idempotency_keys::text AS whole FROM idempotency_keys');
-    expect(kept.map((r) => r.whole).join('\n')).not.toContain(token.slice(21));
+    // Not replayed: the answer was not kept, so the second request made a key of its own.
+    expect(MADE_KEY.parse(again.body).token).not.toBe(token);
+    const kept = await kit.rows<{ body: string }>("SELECT convert_from(body, 'UTF8') AS body FROM idempotency_keys WHERE body IS NOT NULL");
+    expect(kept.map((r) => r.body).join('\n')).not.toContain(token.slice(21));
   });
 
   it('takes a write scope with its read, and neither staff nor studio scopes', async () => {

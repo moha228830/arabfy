@@ -29,6 +29,9 @@ import { compatRoutes, merchantPage, previewFrameSource } from '../../src/module
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
 import { composePanelHome } from '../../src/compose/panel-home.ts';
 import { composeM24 } from '../../src/compose/m24.ts';
+import { composeM26a } from '../../src/compose/m26a.ts';
+import { createDispatcher } from '../../src/kernel/events/index.ts';
+import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
 import { notificationsRoutes } from '../../src/modules/notifications/http/notifications-routes.ts';
 import { createPostgresNotifications } from '../../src/modules/notifications/infra/create-notifications.ts';
@@ -89,6 +92,8 @@ export interface PanelRig {
   readonly mediaOrigin: string;
   /** A preview host of the stores domain that answers with a real page, the way the engine's preview host does. */
   readonly previewOrigin: string;
+  /** Sends the webhook deliveries that are due and waits (the answers of the addresses are all 200). */
+  deliver(): Promise<void>;
   /** The store's public form door, for putting a message in front of the merchant. */
   readonly forms: FormIntake;
   close(): Promise<void>;
@@ -147,11 +152,22 @@ export async function startPanelRig(): Promise<PanelRig> {
 
   await buildPanel();
 
+  // The developers area (spec 18.12), composed as src/main.ts composes it; the webhook addresses are never really reached.
+  const orderless = { getOrder: () => Promise.reject(new Error('no orders here')), paymentLedger: () => Promise.reject(new Error('no orders here')), listReturns: () => Promise.reject(new Error('no orders here')) };
+  const developers = composeM26a({
+    db,
+    clock,
+    keyring: parseKeyring(`test:${randomBytes(32).toString('base64')}`, 'test'),
+    orders: orderless,
+    catalog,
+    fetch: (url) => Promise.resolve({ status: 200, ok: true, url: String(url), contentType: undefined, bytes: new Uint8Array() }),
+  });
+
   const server: HttpServer = createHttpServer({
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
     audit: NO_AUDIT,
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
@@ -175,6 +191,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   for (const plugin of composeM24({ db, clock }).plugins) await server.register(plugin);
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
+  for (const plugin of developers.plugins) await server.register(plugin);
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();
@@ -186,6 +203,11 @@ export async function startPanelRig(): Promise<PanelRig> {
     mediaOrigin: mediaOrigin(urls),
     previewOrigin: `${urls.scheme}://aaaaaaaaaaaaaaaaaaaa--shop.${urls.storesDomain}:${String(urls.port)}`,
     forms: content,
+    async deliver() {
+      await createDispatcher({ db, clock }).runOnce();
+      await developers.worker.runDue();
+      await developers.worker.drain();
+    },
     async close() {
       await server.close();
       await mediaApp.close();
