@@ -154,9 +154,9 @@ describe('the staff member sees what the permission groups reach', () => {
     expect(await staff.locator('main h1').innerText()).toBe(ar('nav.products'));
   });
 
-  it('the owner still sees every area (the eighteen of before and the customers, the abandoned carts and the tax screen)', async () => {
+  it('the owner still sees every area (the eighteen of before and the customers, the abandoned carts, the tax screen, the reports and the visits)', async () => {
     await open(owner, '');
-    expect((await sidebar(owner)).length).toBe(22);
+    expect((await sidebar(owner)).length).toBe(24);
   });
 });
 

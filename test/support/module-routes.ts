@@ -15,6 +15,7 @@ import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
 import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
 import { CUSTOMERS_ROUTE_PLUGINS } from './customers-routes.ts';
 import { TAX_ROUTE_PLUGINS } from './tax-routes.ts';
+import { REPORTS_ROUTE_PLUGINS } from './reports-routes.ts';
 import { PAYMENTS_ROUTE_PLUGINS } from './payments-routes.ts';
 import { APPS_ROUTE_PLUGINS } from './apps-routes.ts';
 import { NOTIFICATIONS_ROUTE_PLUGINS } from './notifications-routes.ts';
@@ -22,6 +23,7 @@ import { COMPAT_ROUTE_PLUGINS } from './compat-routes.ts';
 import { M7_ROUTE_PLUGINS } from './m7-routes.ts';
 import { M9_ROUTE_PLUGINS } from './m9-routes.ts';
 import { THEME_EDITOR_ROUTE_PLUGINS } from './theme-editor-routes.ts';
+import { TRAFFIC_ROUTE_PLUGINS } from './traffic-routes.ts';
 import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
 import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
 import type { Member, StoreSummary } from '../../src/modules/stores/domain/store.ts';
@@ -177,6 +179,7 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...ORDERS_ROUTE_PLUGINS,
   ...CUSTOMERS_ROUTE_PLUGINS,
   ...TAX_ROUTE_PLUGINS,
+  ...REPORTS_ROUTE_PLUGINS,
   ...PAYMENTS_ROUTE_PLUGINS,
   ...APPS_ROUTE_PLUGINS,
   ...NOTIFICATIONS_ROUTE_PLUGINS,
@@ -184,4 +187,5 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...M7_ROUTE_PLUGINS,
   ...M9_ROUTE_PLUGINS,
   ...THEME_EDITOR_ROUTE_PLUGINS,
+  ...TRAFFIC_ROUTE_PLUGINS,
 ];

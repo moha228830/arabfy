@@ -30,6 +30,10 @@ export interface OrderRow {
   readonly id: string;
   readonly number: string;
   readonly channel: string;
+  readonly traffic_source: string | null;
+  readonly utm_source: string | null;
+  readonly utm_medium: string | null;
+  readonly utm_campaign: string | null;
   readonly status: string;
   readonly fulfilment_status: string;
   readonly payment_status: string;
@@ -196,6 +200,7 @@ export function orderOf(row: OrderRow, lines: readonly LineRow[], returned: Retu
     id: row.id,
     number: Number(row.number),
     channel: channel(row.channel),
+    ...(row.traffic_source === null ? {} : { traffic: { source: row.traffic_source, utmSource: row.utm_source ?? '', utmMedium: row.utm_medium ?? '', utmCampaign: row.utm_campaign ?? '' } }),
     status: orderStatus(row.status),
     fulfilmentStatus: fulfilmentStatus(row.fulfilment_status),
     paymentStatus: paymentStatus(row.payment_status),

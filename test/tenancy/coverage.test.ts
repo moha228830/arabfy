@@ -58,6 +58,8 @@ describe('TEN-3: isolation coverage', () => {
       // job_leases (0043): the lease each periodic job takes before it runs (spec 18.1), one row per job name and no store; only the app role writes it.
       // funnel_events (0027): product metrics of spec 18, ids only, written by every store's events and read only by the platform admin,
       // so it belongs to no store; the app role may only insert (and read the id column).
+      // traffic_salts and traffic_rollup_state (0170): the salt of each day, the same for every store, and how far the
+      // roll-up has read; neither says anything of a store.
       // admin_mfa, admin_recovery_codes and admin_sessions (0026): the platform team's own sign-in, per account and never per
       // store; the app role alone writes them and the platform role has no grant at all, so no store's role can read one.
       // shipment_transitions (0103): the moves a parcel may make, a fixed table the same for every store, like order_transitions.
@@ -98,6 +100,8 @@ describe('TEN-3: isolation coverage', () => {
         'starter_operations',
         'stores',
         'stream_tickets',
+        'traffic_rollup_state',
+        'traffic_salts',
         'usage_limits',
       ]);
     } finally {

@@ -100,6 +100,9 @@ export async function announceMove(tx: Pick<MoveTransaction, 'announce'>, before
       },
     });
   }
+  if (after.status === 'cancelled' && before.status !== after.status) {
+    await tx.announce({ type: 'order.cancelled', entityType: 'order', entityId: after.id, entityVersion: after.version, payload: { channel: after.channel } });
+  }
   if (after.status === 'confirmed' && awaitsConfirmation(before.status)) {
     await tx.announce({ type: 'order.confirmed', entityType: 'order', entityId: after.id, entityVersion: after.version, payload: { channel: after.channel } });
   }

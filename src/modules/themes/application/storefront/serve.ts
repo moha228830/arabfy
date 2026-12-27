@@ -164,6 +164,19 @@ function withBridge(html: string, versionId: string): string {
   return at === -1 ? html + tag : html.slice(0, at) + tag + html.slice(at);
 }
 
+/** The kind of page a template is, for the visit beacon; a 404 and a template that is none of them have none. */
+const BEACON_PAGES: ReadonlyMap<string, string> = new Map([['index', 'home'], ['collection', 'collection'], ['product', 'product'], ['cart', 'cart'], ['search', 'search'], ['page', 'page'], ['list-collections', 'page']]);
+
+/** The page with the platform's visit tag at the end of its body (spec 18.11): added after the render, so no theme can leave it out. */
+function withBeacon(html: string, deps: StorefrontDeps, chosen: Plan, route: ReturnType<typeof matchRoute>, facts: HeadFacts): string {
+  const page = route.policy !== undefined && chosen.template !== '404' ? 'page' : BEACON_PAGES.get(chosen.template.split('.')[0] ?? '');
+  if (deps.beacon === undefined || page === undefined) return html;
+  const id = chosen.template !== '404' && route.subject !== undefined && facts.subject.status === 'found' ? facts.subject.id : undefined;
+  const tag = deps.beacon({ page, id });
+  const at = html.lastIndexOf('</body>');
+  return at === -1 ? html + tag : html.slice(0, at) + tag + html.slice(at);
+}
+
 /** A page the cache answered: it costs the store nothing against its cap (spec 16) and is counted as a hit. */
 function fromCache(deps: StorefrontDeps, target: Target, page: PageResponse): PageResponse {
   deps.onPageCache?.('hit');
@@ -242,7 +255,9 @@ async function renderPage(deps: StorefrontDeps, hot: HotPath | undefined, target
         ...(policy === undefined || chosen.template === '404' || route.policy === undefined ? {} : { policyPage: { title: policy.title, body: policy.body, url: route.path } }),
       });
       if (!result.ok) return { failed: result.failure, ms: result.ms, template: chosen.template };
-      const carried = carryLanguage({ html: result.html, locale, primary: facts.shop.primaryLocale, multilingual: facts.shop.locales.length > 1 });
+      const rendered = carryLanguage({ html: result.html, locale, primary: facts.shop.primaryLocale, multilingual: facts.shop.locales.length > 1 });
+      // Only real visits of a store that is open: never a preview, never a store awaiting approval (spec 18.11).
+      const carried = target.preview || target.pendingReview ? rendered : withBeacon(rendered, deps, chosen, route, facts);
       return {
         kind: 'page',
         status: chosen.template === '404' ? 404 : 200,

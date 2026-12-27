@@ -1,21 +1,21 @@
 // The plan and what the store used, and the three CSV exports (spec 14). A bar shows each limit; the
-// order allowance says plainly that the store keeps selling when it is passed. An export is one button
-// that is off while its file is being made, so a second click cannot start a second download.
-import { useState, type ReactElement } from 'react';
-import type { ExportKind, PlanOverview } from '../api/plan-api.ts';
+// order allowance says plainly that the store keeps selling when it is passed. An export is made in the
+// background (spec 18.10): its button is off while the file is being made, then the file is offered.
+import type { ReactElement } from 'react';
+import type { PlanOverview } from '../api/plan-api.ts';
 import type { MessageKey } from '../lib/i18n.ts';
 import { usageLevel } from '../lib/usage.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
-import { ErrorNotice, Loaded, PageHead } from '../ui/parts.tsx';
-import { useAction } from '../ui/use-action.ts';
+import { Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
+import { ExportJob } from './export-job.tsx';
 import { AiCredit, UpgradeRequest } from './plan-credit.tsx';
 
 const MB = 1024 * 1024;
-const EXPORTS: readonly { readonly kind: ExportKind; readonly label: MessageKey }[] = [
-  { kind: 'products', label: 'export.products' },
-  { kind: 'orders', label: 'export.orders' },
-  { kind: 'shoppers', label: 'export.shoppers' },
+const EXPORTS: readonly { readonly kind: string; readonly label: MessageKey }[] = [
+  { kind: 'list-products', label: 'export.products' },
+  { kind: 'list-orders', label: 'export.orders' },
+  { kind: 'list-shoppers', label: 'export.shoppers' },
 ];
 
 function Meter({ label, used, limit }: { readonly label: string; readonly used: number; readonly limit: number | null }): ReactElement {
@@ -30,17 +30,6 @@ function Meter({ label, used, limit }: { readonly label: string; readonly used: 
       {limit === null ? null : <progress max={limit} value={Math.min(used, limit)} data-level={usageLevel(used, limit)} aria-label={label} />}
     </div>
   );
-}
-
-function saveAs(filename: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function Usage({ overview }: { readonly overview: PlanOverview }): ReactElement {
@@ -69,33 +58,14 @@ function Usage({ overview }: { readonly overview: PlanOverview }): ReactElement 
 }
 
 function Exports(): ReactElement {
-  const { api, tr, notify } = usePanel();
-  const store = useStore();
-  const { lang } = usePanel();
-  const action = useAction();
-  const [kind, setKind] = useState<ExportKind | undefined>(undefined);
-
-  async function download(next: ExportKind): Promise<void> {
-    setKind(next);
-    const file = await action.run(() => api.plan.exportFile(store.id, next, lang));
-    setKind(undefined);
-    if (file === undefined) return;
-    saveAs(file.filename, file.text);
-    notify(tr('export.done', { name: file.filename }));
-  }
-
+  const { tr } = usePanel();
   return (
     <div className="card">
       <h2>{tr('export.title')}</h2>
       <p className="hint">{tr('export.hint')}</p>
-      <ErrorNotice error={action.error} />
-      <div className="actions">
-        {EXPORTS.map((entry) => (
-          <button key={entry.kind} type="button" className="bordered" disabled={action.busy} data-export={entry.kind} onClick={() => void download(entry.kind)}>
-            {kind === entry.kind ? tr('export.busy') : tr(entry.label)}
-          </button>
-        ))}
-      </div>
+      {EXPORTS.map((entry) => (
+        <ExportJob key={entry.kind} kind={entry.kind} label={tr(entry.label)} />
+      ))}
     </div>
   );
 }

@@ -36,24 +36,20 @@ export const PlanOverview = z.object({
 });
 export type PlanOverview = z.infer<typeof PlanOverview>;
 
-export type ExportKind = 'products' | 'orders' | 'shoppers';
-
 /** Fetches a path with the session and hands back the file's text and the name the server gave it. */
 export type Download = (path: string) => Promise<{ readonly filename: string; readonly text: string }>;
 
 export interface PlanApi {
   overview(storeId: string): Promise<PlanOverview>;
-  exportFile(storeId: string, kind: ExportKind, lang: 'ar' | 'en'): ReturnType<Download>;
   /** The owner asks the platform for a better plan; refused while an earlier request is open. */
   requestUpgrade(storeId: string): Promise<{ readonly requestedAt: string }>;
 }
 
 const store = (storeId: string): string => `/v1/stores/${encodeURIComponent(storeId)}`;
 
-export function createPlanApi(http: Http, download: Download): PlanApi {
+export function createPlanApi(http: Http): PlanApi {
   return {
     overview: (storeId) => http.json('GET', `${store(storeId)}/plan`, { schema: PlanOverview }),
-    exportFile: (storeId, kind, lang) => download(`${store(storeId)}/export/${kind}?lang=${lang}`),
     requestUpgrade: (storeId) => http.json('POST', `${store(storeId)}/plan/upgrade-request`, { schema: z.object({ requestedAt: z.string() }) }),
   };
 }

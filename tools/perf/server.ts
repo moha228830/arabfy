@@ -3,23 +3,27 @@
 // the storefront: Postgres ports, the real render pool on the render role, the
 // storefront use case and its Fastify plugin.
 //
-//   PGHOST=perfdb node tools/perf/server.ts [--port 3000] [--workers N]
+//   PGHOST=perfdb node tools/perf/server.ts [--port 3000] [--workers N] [--traffic]
+//
+// `--traffic` adds the visit counting (spec 18.11): the tag on every page, the script and the beacon.
 //
 // Prints `PERF listening <port>` when it can answer, and `PERF stats {...}` of
 // the render pool every ten seconds. SIGTERM stops it cleanly.
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import Fastify from 'fastify';
-import { createFixedClock } from '../../src/kernel/clock.ts';
+import { composeM25b } from '../../src/compose/m25b.ts';
+import { createFixedClock, systemClock } from '../../src/kernel/clock.ts';
 import { createDatabase } from '../../src/kernel/db/index.ts';
 import { createPreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
 import { createStorefront } from '../../src/modules/themes/application/storefront/index.ts';
+import { createHotPath } from '../../src/modules/themes/application/storefront/hot-path.ts';
 import { storefrontRoutes } from '../../src/modules/themes/http/storefront-routes.ts';
 import { createPostgresPreviewTokenStore } from '../../src/modules/themes/infra/postgres-preview-tokens.ts';
 import { createRenderPool } from '../../src/modules/themes/infra/render/index.ts';
 import { createPostgresStorefrontPorts } from '../../src/modules/themes/infra/storefront/index.ts';
 
-const { values } = parseArgs({ options: { port: { type: 'string', default: '3000' }, workers: { type: 'string' } } });
+const { values } = parseArgs({ options: { port: { type: 'string', default: '3000' }, workers: { type: 'string' }, traffic: { type: 'boolean', default: false } } });
 const database = process.env['ARABFY_PERF_DB'] ?? 'arabfy_perf';
 // The render workers connect from the environment.
 process.env['PGDATABASE'] = database;
@@ -33,9 +37,11 @@ const clock = createFixedClock(new Date());
 const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock });
 const ports = createPostgresStorefrontPorts(db);
 const log = { error: (event: string, fields: Readonly<Record<string, unknown>>): void => console.error(`PERF log ${event} ${JSON.stringify(fields)}`) };
-const storefront = createStorefront({ urls, ...ports, previews, renderer: { render: (request) => pool.render(request), close: () => pool.close() }, log });
+const traffic = values.traffic ? composeM25b({ db, clock: systemClock }).storefront : undefined;
+const storefront = createStorefront({ urls, ...ports, previews, renderer: { render: (request) => pool.render(request), close: () => pool.close() }, log, ...(traffic === undefined ? {} : { beacon: traffic.tag }) });
 
 const app = Fastify({ logger: false });
+traffic?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, urls);
 await app.register(storefrontRoutes({ storefront, urls }));
 await app.listen({ host: '0.0.0.0', port: Number(values.port) });
 const address = app.server.address();

@@ -2,6 +2,7 @@
 // of the table of shipment moves that fits and refuses anything else. The lines move only while the shipment is a draft.
 import { sql } from 'kysely';
 import type { Tx } from '../../../kernel/db/index.ts';
+import { appendEvent } from '../../../kernel/events/append.ts';
 import type { ShipmentStore } from '../application/shipment-ports.ts';
 import { COD_METHOD } from '../domain/payment-methods.ts';
 import { SHIPMENT_STATUSES, SHIPPED, shareOfTotal } from '../domain/shipments.ts';
@@ -67,6 +68,11 @@ export async function readShipments(tx: Tx, storeId: string, orderId: string, lo
   });
 }
 
+/** A parcel was made or moved, or its carrier written: the reports count it again. */
+function announceShipment(tx: Tx, at: Date, shipmentId: string, orderId: string, action: string): Promise<string> {
+  return appendEvent(tx, { type: 'shipment.changed', entityType: 'shipment', entityId: shipmentId, entityVersion: 1, payload: { orderId, action } }, { now: () => at });
+}
+
 export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStore {
   let savepoints = 0;
   return {
@@ -77,13 +83,15 @@ export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStor
         SELECT set_config('app.shipment_action', ${move.action}, true), set_config('app.order_reason', ${move.reason}, true),
                set_config('app.order_actor_kind', ${move.who.kind}, true), set_config('app.order_actor_id', ${move.who.id}, true)`.execute(tx);
       const courier = move.courier;
-      const done = await sql`
+      const done = await sql<{ order_id: string }>`
         UPDATE shipments SET status = ${move.status}, attempts = ${move.attempts}, cash_collected = ${move.cash},
                courier_name = CASE WHEN ${courier !== null}::boolean THEN ${courier?.name ?? ''} ELSE courier_name END,
                courier_tracking = CASE WHEN ${courier !== null}::boolean THEN ${courier?.trackingNumber ?? ''} ELSE courier_tracking END
-         WHERE store_id = ${storeId} AND id = ${move.shipmentId}::uuid`.execute(tx);
+         WHERE store_id = ${storeId} AND id = ${move.shipmentId}::uuid RETURNING order_id`.execute(tx);
       await sql`SELECT set_config('app.shipment_action', '', true), set_config('app.order_reason', '', true)`.execute(tx);
-      if (done.numAffectedRows !== 1n) throw new Error('the shipment to move was not found');
+      const moved = done.rows[0];
+      if (moved === undefined) throw new Error('the shipment to move was not found');
+      await announceShipment(tx, at, move.shipmentId, moved.order_id, move.action);
     },
 
     async insertShipment(input) {
@@ -94,6 +102,7 @@ export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStor
       for (const line of input.lines) {
         await sql`INSERT INTO shipment_lines (store_id, shipment_id, order_line_id, quantity) VALUES (${storeId}, ${input.id}::uuid, ${line.orderLineId}::uuid, ${line.quantity})`.execute(tx);
       }
+      await announceShipment(tx, at, input.id, input.orderId, 'created');
     },
 
     async setRedraft(shipmentId, redraftId) {
@@ -118,6 +127,9 @@ export function shipmentMethods(tx: Tx, storeId: string, at: Date): ShipmentStor
                carrier_waybill_at = CASE WHEN ${facts.waybill} = '' THEN NULL WHEN waybill = ${facts.waybill} THEN coalesce(carrier_waybill_at, ${at}::timestamptz) ELSE ${at}::timestamptz END,
                carrier_polled_at = CASE WHEN waybill = ${facts.waybill} THEN carrier_polled_at ELSE NULL END
          WHERE store_id = ${storeId} AND id = ${shipmentId}::uuid`.execute(tx);
+      const parcel = await sql<{ order_id: string }>`SELECT order_id FROM shipments WHERE store_id = ${storeId} AND id = ${shipmentId}::uuid`.execute(tx);
+      const owner = parcel.rows[0]?.order_id;
+      if (owner !== undefined) await announceShipment(tx, at, shipmentId, owner, 'carrier');
     },
 
     async claimCarrierPoll(shipmentId, everyMs) {

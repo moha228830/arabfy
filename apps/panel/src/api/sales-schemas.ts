@@ -96,6 +96,8 @@ export const OrderBase = z.object({
 export type OrderBase = z.infer<typeof OrderBase>;
 
 export const OrderDetail = OrderBase.extend({
+  /** Where the storefront session that placed it came from; absent for any other order. */
+  traffic: z.object({ source: z.string(), utmSource: z.string(), utmMedium: z.string(), utmCampaign: z.string() }).optional(),
   /** What the server lets the merchant do now: the panel draws these and nothing else. */
   allowedActions: z.array(z.string()),
   /** What each parcel may do now, by its id: the panel draws these buttons and nothing else. */

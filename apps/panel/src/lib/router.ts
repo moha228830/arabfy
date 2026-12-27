@@ -2,6 +2,7 @@
 // page to serve, and no address of the panel can ever shadow one of the merchant page's. An id is plain
 // characters only (a UUID, a handle): anything else is not an address of the panel.
 
+import { REPORT_KINDS, type ReportKind } from '../screens/report-list.ts';
 import { assertNever } from './never.ts';
 
 /** What the cards of the home open the orders list showing: the ones waiting, the late ones, the ones whose cash was collected. */
@@ -40,6 +41,9 @@ export type Route =
   | { readonly screen: 'payment'; readonly storeId: string }
   | { readonly screen: 'apps'; readonly storeId: string }
   | { readonly screen: 'tax'; readonly storeId: string }
+  | { readonly screen: 'reports'; readonly storeId: string }
+  | { readonly screen: 'report'; readonly storeId: string; readonly kind: ReportKind }
+  | { readonly screen: 'traffic'; readonly storeId: string }
   | { readonly screen: 'store-settings'; readonly storeId: string }
   | { readonly screen: 'low-stock'; readonly storeId: string }
   | { readonly screen: 'plan'; readonly storeId: string }
@@ -70,6 +74,12 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   }
   if (area === 'content') return inContent(storeId, first, second, third);
   if (area === 'orders') return inOrders(storeId, first, second, third, query);
+  if (area === 'reports') {
+    if (second !== undefined || third !== undefined) return NOT_FOUND;
+    if (first === undefined) return { screen: 'reports', storeId };
+    const kind = REPORT_KINDS.find((k) => k === first);
+    return kind === undefined ? NOT_FOUND : { screen: 'report', storeId, kind };
+  }
   if (area === 'customers') {
     if (second !== undefined || third !== undefined) return NOT_FOUND;
     if (first === undefined) return { screen: 'customers', storeId };
@@ -85,6 +95,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'discounts' || area === 'shipping' || area === 'payment' || area === 'apps' || area === 'tax') return { screen: area, storeId };
   if (area === 'abandoned') return { screen: 'abandoned', storeId };
+  if (area === 'traffic') return { screen: 'traffic', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
   if (area === 'customize') {
     const confirm = ['publish', 'discard'].find((word): word is CustomizeConfirm => word === query.get('confirm'));
@@ -173,6 +184,10 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/orders/${route.orderId}`;
     case 'order-sheet':
       return `#/stores/${route.storeId}/orders/${route.orderId}/sheet`;
+    case 'reports':
+      return `#/stores/${route.storeId}/reports`;
+    case 'report':
+      return `#/stores/${route.storeId}/reports/${route.kind}`;
     case 'customers':
       return `#/stores/${route.storeId}/customers`;
     case 'customer':
@@ -193,6 +208,7 @@ export function hashOf(route: Route): string {
     case 'payment':
     case 'apps':
     case 'tax':
+    case 'traffic':
     case 'admin-access':
     case 'customize':
       return `#/stores/${route.storeId}/${route.screen}`;

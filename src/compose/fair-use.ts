@@ -30,6 +30,8 @@ export const STOREFRONT_IP_RULES: readonly RouteLimit[] = [
   rule('checkout', ['POST'], /^\/(?:checkout|c\/[^/]+)$/u, 30),
   rule('tracking', ['GET', 'HEAD', 'POST'], /^\/(?:track|o)\/.+$/u, 60),
   rule('form', ['POST'], /^\/(?:contact|newsletter)$/u, 20),
+  // The visit beacon (spec 18.11): a flood from one address cannot fill the hits table.
+  rule('traffic', ['POST'], /^\/_t\/h$/u, 300),
 ];
 
 /** What a browser over the per-address cap is shown on the store hosts: the engine's notice in its language, with the store hosts' own headers. */

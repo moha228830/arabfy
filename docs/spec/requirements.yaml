@@ -2246,3 +2246,230 @@
   text: "مستند موقَّع لا يُعدَّل ولا يُحذف، وجواب الهيئة النهائي لا يتغير، وحالات الوحدة تتحرك في ترتيبها"
   tests:
     - test/zatca/chain.test.ts
+
+- id: RPT-1
+  milestone: m25
+  text: "أحداث المال والشحن تُكتب في معاملة التغيير، ومعاملة تتراجع لا تكتب حدثًا"
+  tests:
+    - test/reports/events.test.ts
+
+- id: RPT-2
+  milestone: m25
+  text: "المستهلِك لا يضيف شيئًا عند إعادة التسليم، ويعطي النتيجة نفسها بأي ترتيب للأحداث"
+  tests:
+    - test/reports/consumer.test.ts
+
+- id: RPT-3
+  milestone: m25
+  text: "لتسلسلات عشوائية من طلبات ودفعات واستردادات وإرجاعات وإلغاءات وإشعارات دائنة، التجميعات تساوي حسابها من الأصل"
+  tests:
+    - test/reports/property.test.ts
+
+- id: RPT-4
+  milestone: m25
+  text: "حدود اليوم بمنطقة المتجر (طلب 23:30 بتوقيت الرياض في يومه)، ومنطقة نصف الساعة تُقرَّب"
+  tests:
+    - test/reports/zones.test.ts
+
+- id: RPT-5
+  milestone: m25
+  text: "صافي المبيعات = الإجمالي − الخصومات − البضاعة المستردة، واسترداد جزئي في فترة لاحقة يُطرح فيها"
+  tests:
+    - test/reports/sales.test.ts
+
+- id: RPT-6
+  milestone: m25
+  text: "تقارير المنتج والمتغيّر والتصنيف وكود الخصم وشركة الشحن والمقبوضات والعملاء الجدد والعائدين"
+  tests:
+    - test/reports/dimensions.test.ts
+
+- id: RPT-7
+  milestone: m25
+  text: "تقرير الضريبة يساوي مجموع الفواتير ناقص الإشعارات الدائنة لكل نسبة وشهر"
+  tests:
+    - test/reports/tax.test.ts
+
+- id: RPT-8
+  milestone: m25
+  text: "متجر آخر لا يقرأ التجميعات ولا ملفات التصدير (عزل الصفوف)"
+  tests:
+    - test/reports/isolation.test.ts
+
+- id: RPT-9
+  milestone: m25
+  text: "مسارات التقارير تطلب `read_reports`، والموظف بلا الصلاحية يأخذ 403"
+  tests:
+    - test/reports/routes.test.ts
+
+- id: RPT-10
+  milestone: m25
+  text: "البناء من الأصل يُستأنف بعد التوقّف، ورقم إصدار جديد يعيد البناء"
+  tests:
+    - test/reports/backfill.test.ts
+
+- id: RPT-11
+  milestone: m25
+  text: "الفحص اليومي يكتشف تجميعًا مختلفًا عن الأصل ويسجّله ويعدّه"
+  tests:
+    - test/reports/verify.test.ts
+
+- id: RPT-12
+  milestone: m25
+  text: "تقرير سنة على تجميعات مليون طلب في أقل من 300 ملّي ثانية"
+  tests:
+    - test/reports/performance.test.ts
+
+- id: RPT-13
+  milestone: m25
+  text: "ملف التصدير UTF-8 بـ BOM وحارس الصيغ وعناوين باللغة المطلوبة"
+  tests:
+    - test/reports/export.test.ts
+
+- id: RPT-14
+  milestone: m25
+  text: "تصدير واحد في كل مرة، ورابط ينتهي، وملف يُحذف بعد سبعة أيام"
+  tests:
+    - test/reports/export.test.ts
+
+- id: RPT-15
+  milestone: m25
+  text: "متجر فيه 200 ألف طلب يُصدَّر على صفحات بلا معاملة طوال التشغيل"
+  tests:
+    - test/reports/export-big.test.ts
+
+- id: RPT-16
+  milestone: m25
+  text: "اللوحة: مركز التقارير وتقرير بنطاق تاريخ، بالعربية والإنجليزية"
+  tests:
+    - test/panel/reports.browser.test.ts
+
+- id: RPT-17
+  milestone: m25
+  text: "اللوحة: تقرير الضريبة"
+  tests:
+    - test/panel/reports.browser.test.ts
+
+- id: RPT-18
+  milestone: m25
+  text: "اللوحة: مسار التصدير من «قيد التجهيز» إلى رابط التنزيل، بالعربية والإنجليزية"
+  tests:
+    - test/panel/reports.browser.test.ts
+
+- id: TRF-1
+  milestone: m25
+  text: "الزائر نفسه في اليوم نفسه له الهوية نفسها، وتختلف في يوم آخر أو متجر أو عنوان أو متصفح، وملح اليوم الماضي يُحذف"
+  tests:
+    - test/traffic/domain.test.ts
+    - test/traffic/record.test.ts
+
+- id: TRF-2
+  milestone: m25
+  text: "الروبوتات المعروفة لا تُعدّ"
+  tests:
+    - test/traffic/domain.test.ts
+    - test/traffic/record.test.ts
+
+- id: TRF-3
+  milestone: m25
+  text: "من الجهاز لا يُحفظ إلا صنفه"
+  tests:
+    - test/traffic/domain.test.ts
+
+- id: TRF-4
+  milestone: m25
+  text: "البرنامج النصي ملف ثابت من عنوان المتجر تسمح به سياسة المحتوى، وتضيفه المنصة لكل صفحة متجر"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-5
+  milestone: m25
+  text: "مصدر الجلسة بالترتيب المذكور، ولكل مضيف في القوائم اختبار، واسم يشبهها لا يُحسب منها"
+  tests:
+    - test/traffic/domain.test.ts
+
+- id: TRF-6
+  milestone: m25
+  text: "من الإرسال تُقرأ حقوله فقط، وقيم UTM تُقصّ وتُنظَّف، ومن المُحيل اسم المضيف وحده"
+  tests:
+    - test/traffic/domain.test.ts
+
+- id: TRF-7
+  milestone: m25
+  text: "المعاينة والمتجر قيد المراجعة وعنوان الإتمام لا تصنع زيارة"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-8
+  milestone: m25
+  text: "الجلسة تستمر ما لم تمرّ 30 دقيقة بلا زيارة"
+  tests:
+    - test/traffic/record.test.ts
+
+- id: TRF-9
+  milestone: m25
+  text: "أعمدة مصدر الطلب لا تُعدَّل بعد الإدراج"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-10
+  milestone: m25
+  text: "الطلب يأخذ مصدر جلسة سلته وحملتها، وطلب بلا جلسة أو من غير إتمام الشراء بلا مصدر، وتعرضه صفحة الطلب في اللوحة"
+  tests:
+    - test/traffic/storefront.test.ts
+    - test/panel/traffic.browser.test.ts
+
+- id: TRF-11
+  milestone: m25
+  text: "ما فوق 300 إرسال في الدقيقة من عنوان واحد يُرفض، وغيره لا يتأثر"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-12
+  milestone: m25
+  text: "الأرقام بالساعة تطابق الزيارات والمسار والمصادر بتوقيت المتجر، وإعادة التجميع لا تغيّرها"
+  tests:
+    - test/traffic/record.test.ts
+    - test/traffic/storefront.test.ts
+
+- id: TRF-13
+  milestone: m25
+  text: "متجر لا يقرأ أرقام متجر آخر"
+  tests:
+    - test/traffic/record.test.ts
+    - test/traffic/storefront.test.ts
+
+- id: TRF-14
+  milestone: m25
+  text: "الإرسال من موقع آخر أو بنوع صفحة غير معروف لا يُعدّ، وجوابه لا يكشف شيئًا"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-15
+  milestone: m25
+  text: "الإضافة إلى السلة والوصول إلى الإتمام والطلب تُعدّ من الخادم لجلسة السلة"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-16
+  milestone: m25
+  text: "البرنامج النصي يعمل في متصفح حقيقي تحت سياسة المحتوى بلا رفض، وصفحة بلا برنامج نصي هي نفسها"
+  tests:
+    - test/traffic/storefront.browser.test.ts
+
+- id: TRF-17
+  milestone: m25
+  text: "لا IP ولا اسم متصفح في أي جدول أو حدث أو سطر سجل"
+  tests:
+    - test/traffic/storefront.test.ts
+
+- id: TRF-18
+  milestone: m25
+  text: "اللوحة تعرض مسار الشراء والمصادر والحملات بنسبها، بالعربية والإنجليزية"
+  tests:
+    - test/panel/traffic.browser.test.ts
+
+- id: TRF-19
+  milestone: m25
+  text: "المهمة تكمل بعد توقف، ولا تُفرغ قسم يوم قبل قراءته، وتُفرغ ما قُرئ وهو أقدم من ثلاثة أيام"
+  tests:
+    - test/traffic/record.test.ts

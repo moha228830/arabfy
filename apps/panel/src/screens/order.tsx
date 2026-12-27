@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import type { HistoryEntry, OrderDetail, WhatsappLink } from '../api/sales-schemas.ts';
 import { named } from '../lib/i18n.ts';
+import type { Lang } from '../lib/lang.ts';
 import { formatMinor } from '../lib/money.ts';
 import { hashOf } from '../lib/router.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
@@ -92,6 +93,7 @@ export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactEle
         <h2>{tr('order.summary')}</h2>
         <dl className="facts">
           <Fact label={tr('order.placed')}>{placed}</Fact>
+          {order.traffic === undefined ? null : <Fact label={tr('traffic.order.source')}>{sourceText(order.traffic, lang)}</Fact>}
           <Fact label={tr('order.method')}>{methodName(order, lang)}</Fact>
           <Fact label={tr('order.zone')}>{zoneText(order, lang)}</Fact>
           <Fact label={tr('shp.order.delivery')}>{deliveryText(order, lang)}</Fact>
@@ -132,6 +134,12 @@ export function OrderFacts({ order }: { readonly order: OrderDetail }): ReactEle
       </div>
     </>
   );
+}
+
+/** The source in words, then the advertiser's own tags when the link carried any (isolated: they are the advertiser's text). */
+function sourceText(traffic: NonNullable<OrderDetail['traffic']>, lang: Lang): string {
+  const tags = [traffic.utmSource, traffic.utmMedium, traffic.utmCampaign].filter((tag) => tag !== '').join(' / ');
+  return [named(lang, 'traffic.source.', traffic.source), tags === '' ? '' : `\u2068${tags}\u2069`].filter((part) => part !== '').join(' · ');
 }
 
 function History({ orderId }: { readonly orderId: string }): ReactElement {

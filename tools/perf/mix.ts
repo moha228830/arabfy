@@ -22,6 +22,20 @@ export function productPaths(products: number = PRODUCTS): Target['paths'] {
   return (n) => ({ kind: 'product', path: `/products/product-${1 + ((n * 7) % products)}` });
 }
 
+/** A visitor's beacon (spec 18.11): a browser name that changes so the hits are of many visitors. */
+export function beaconPath(n: number): ReturnType<Target['paths']> {
+  const headers = { 'content-type': 'text/plain;charset=UTF-8', 'user-agent': `Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0 Safari/537.36 v/${String(n % 5000)}` };
+  return { kind: 'beacon', path: '/_t/h', method: 'POST', body: '{"p":"home","r":"google.com"}', headers };
+}
+
+export const beaconPaths = (): Target['paths'] => beaconPath;
+
+/** The m1 mix with the beacon each page view sends after it: half pages, half beacons, so the rate counts both. */
+export function visitPaths(products: number = PRODUCTS): Target['paths'] {
+  const pages = perfPaths(products);
+  return (n) => (n % 2 === 0 ? pages(n / 2) : beaconPath(n));
+}
+
 export function machineInfo(): Record<string, unknown> {
   return {
     cpuModel: cpus()[0]?.model ?? 'unknown',
