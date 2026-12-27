@@ -44,3 +44,20 @@ describe('the backfill', () => {
     expect(await aggregatesOf(kit, shop)).toEqual(counted);
   });
 });
+
+describe('a store that cannot be built', () => {
+  it('does not hold back the stores after it, and its failure is still raised', async () => {
+    const built: string[] = [];
+    const maintenance = createMaintenance({
+      repository: {
+        unfinished: () => Promise.resolve(['broken', 'fine']),
+        backfillPage: (storeId) => (storeId === 'broken' ? Promise.reject(new Error('this store cannot be counted')) : Promise.resolve(built.push(storeId) > 0)),
+        sample: () => Promise.resolve([]),
+        checkDay: () => Promise.resolve(undefined),
+      },
+      mismatch: () => undefined,
+    });
+    await expect(maintenance.backfill()).rejects.toThrow('this store cannot be counted');
+    expect(built).toEqual(['fine']);
+  });
+});

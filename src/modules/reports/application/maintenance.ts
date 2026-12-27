@@ -37,13 +37,20 @@ export function createMaintenance(deps: MaintenanceDeps): Maintenance {
   return {
     async backfill(pages = 20) {
       let ran = 0;
+      let failure: unknown;
       for (const storeId of await deps.repository.unfinished(version, pages)) {
-        while (ran < pages) {
-          ran += 1;
-          if (await deps.repository.backfillPage(storeId, version, deps.pageSize ?? BACKFILL_PAGE)) break;
+        // One store that cannot be counted must not hold back the ones after it; its failure is raised at the end.
+        try {
+          while (ran < pages) {
+            ran += 1;
+            if (await deps.repository.backfillPage(storeId, version, deps.pageSize ?? BACKFILL_PAGE)) break;
+          }
+        } catch (error) {
+          failure ??= error;
         }
         if (ran >= pages) break;
       }
+      if (failure !== undefined) throw failure;
       return ran;
     },
     async verify(stores = 20) {
