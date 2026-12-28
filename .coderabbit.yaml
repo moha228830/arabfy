@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ar
+reviews:
+  profile: assertive
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^main$"
+  path_filters:
+    - "!**/*.sum"
+    - "!**/testdata/**"
+  path_instructions:
+    - path: "docs/spec/**"
+      instructions: |
+        Spec files. Check that every acceptance criterion is testable, names its test,
+        uses exact numbers, and does not contradict prd.md (state machines, totals,
+        billing, VAT 14%). Flag any rule that was changed without being recorded.
+    - path: "**/*.go"
+      instructions: |
+        Arabfy is a multi-tenant commerce platform. Block on:
+        - money as float; it must be integer minor units with a currency code;
+        - any query on a tenant table that does not run inside the store's
+          transaction (Row-Level Security with SET LOCAL), or that trusts a store id
+          or price from the client;
+        - stock or payment changes without a transaction, a constraint or an
+          idempotency key; webhooks without signature, timestamp and tenant checks;
+        - personal data or secrets in logs; ignored errors; goroutines without
+          context cancellation.
+        Prefer small packages with dependencies pointing inward, and code that can
+        be tested without the network.
+    - path: ".github/workflows/**"
+      instructions: |
+        Least-privilege permissions, pinned action versions, and no secrets exposed
+        to pull requests from forks.
+  tools:
+    gitleaks:
+      enabled: true
+    yamllint:
+      enabled: true
+    actionlint:
+      enabled: true
+    markdownlint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    golangci-lint:
+      enabled: true
+    osvScanner:
+      enabled: true
+chat:
+  auto_reply: true
