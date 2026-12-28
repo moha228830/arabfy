@@ -16,6 +16,8 @@ export { closeRig, freshPhone };
 export interface MarketingRig extends AppsRig {
   readonly graph: GraphFake;
   readonly m27c: M27cComposition;
+  /** The review link the reviews module would give each order, by order id. */
+  readonly reviewLinks: Map<string, string>;
   readonly dispatcher: Dispatcher;
   /** A new cash-on-delivery order (or as asked). */
   order(options?: Partial<PlaceOptions>): Promise<{ readonly orderId: string; readonly phone: string }>;
@@ -33,7 +35,9 @@ export async function createMarketingRig(): Promise<MarketingRig> {
   const clock = stores.clock;
   await createPlansService({ repository: createPostgresPlans(db), clock }).changePlan(adminPrincipal(), { accountId: rig.shop.owner.id, plan: 'growth' });
   const m23 = composeM23({ db, clock });
-  const m27c = composeM27c({ db, clock, urls: URLS, apps: rig.composition.apps, orders: rig.orders, customers: m23.customers });
+  // The reviews module's link, as main.ts passes it: a test names it with `reviewLinks`, none sends the plain template.
+  const reviewLinks = new Map<string, string>();
+  const m27c = composeM27c({ db, clock, urls: URLS, apps: rig.composition.apps, orders: rig.orders, customers: m23.customers, reviewLink: (_storeId, _subdomain, orderId) => Promise.resolve(reviewLinks.get(orderId)) });
   rig.composition.bindMessageFacts(messageFactsOf(m27c));
   const dispatcher = createDispatcher({ db, clock });
   for (const consumer of m27c.consumers) dispatcher.register(consumer);
@@ -41,6 +45,7 @@ export async function createMarketingRig(): Promise<MarketingRig> {
   const marketing: MarketingRig = Object.assign(rig, {
     graph,
     m27c,
+    reviewLinks,
     dispatcher,
     async order(options: Partial<PlaceOptions> = {}) {
       variantId ??= await makeVariant(rig, { stock: 1000 });

@@ -154,9 +154,9 @@ describe('the staff member sees what the permission groups reach', () => {
     expect(await staff.locator('main h1').innerText()).toBe(ar('nav.products'));
   });
 
-  it('the owner still sees every area (the eighteen of before and the customers, the abandoned carts, the tax screen, the reports, the visits, the developers area, the activity log and the six marketing screens and the pixels and WhatsApp screen)', async () => {
+  it('the owner still sees every area (the eighteen of before and the customers, the abandoned carts, the tax screen, the reports, the visits, the developers area, the activity log and five marketing screens (loyalty waits for the shoppers\' sign-in) and the pixels and WhatsApp screen)', async () => {
     await open(owner, '');
-    expect((await sidebar(owner)).length).toBe(33);
+    expect((await sidebar(owner)).length).toBe(32);
   });
 });
 

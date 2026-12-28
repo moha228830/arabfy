@@ -3041,8 +3041,9 @@
 
 - id: LOY-12
   milestone: m27
-  text: "شاشة الولاء بالعربية والإنجليزية تحفظ الإعدادات"
+  text: "حتى دخول المشتري (م28) يرفض الخادم تشغيل البرنامج ولا يغيّر متجرًا كان مفعّلًا، وشاشة الولاء خارج القائمة ولا تُفتح"
   tests:
+    - test/loyalty/held.test.ts
     - test/panel/marketing.browser.test.ts
 
 - id: AFF-1

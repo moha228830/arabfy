@@ -65,7 +65,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # The program's own settings only: the database superuser's password (compose.env) is not in it.
+    # The program's own settings only: no owner's password is in it (the program refuses to start with one).
     env_file: ${ARABFY_APP_ENV_FILE:-/etc/arabfy-trial/app.env}
     environment:
       NODE_ENV: production
@@ -105,6 +105,10 @@ services:
       NODE_ENV: production
       PGHOST: db
       PGDATABASE: arabfy
+      # The owners' passwords, from compose.env, for the migrations and the first admin only: the app never holds them.
+      ARABFY_MIGRATOR_PASSWORD: ${ARABFY_MIGRATOR_PASSWORD:?}
+      ARABFY_ADMIN_USER: postgres
+      ARABFY_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?}
     networks: [core]
     cpus: 1
     mem_limit: 1g

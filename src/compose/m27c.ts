@@ -56,6 +56,8 @@ export interface M27cInput {
   readonly apps: Pick<AppsService, 'resolveApp' | 'get'>;
   readonly orders: Pick<OrdersService, 'perform'>;
   readonly customers: Pick<CustomersService, 'customerOfOrder'>;
+  /** The review link of a delivered order (spec 18.15, from the reviews module): the delivered message carries it. */
+  readonly reviewLink?: ((storeId: string, subdomain: string, orderId: string) => Promise<string | undefined>) | undefined;
 }
 
 const whatsappApp = (appId: string) => NOTIFICATION_APPS.find((a) => a.manifest.id === appId);
@@ -94,9 +96,14 @@ export function composeM27c(input: M27cInput): M27cComposition {
   });
 
   let confirmations: ConfirmationsService | undefined;
+  const { reviewLink } = input;
   const whatsapp = createWhatsappChannel({
     db,
     store: createPostgresWhatsapp(db),
+    ...(reviewLink === undefined ? {} : { reviewLink: (_scope: Tx, order: { readonly id: string; readonly subdomain: string }) => {
+      const storeId = currentStoreId();
+      return storeId === undefined ? Promise.resolve(undefined) : reviewLink(storeId, order.subdomain, order.id);
+    } }),
     urls,
     clock,
     log,

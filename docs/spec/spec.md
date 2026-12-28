@@ -2229,7 +2229,7 @@ frame-ancestors <مخطط>://<نطاق المنصة>
 | LOY-9: الانتهاء يصرف ما فات تاريخه ولم يُصرف، مرة واحدة | `test/loyalty/loyalty.test.ts`، `test/loyalty/points.test.ts` |
 | LOY-10: سطر السلة يظهر حين يعمل البرنامج فقط | `test/loyalty/loyalty.test.ts` |
 | LOY-11: محو المتسوّق يمحو ما كُتب عنه في أسباب الدفتر | `test/loyalty/loyalty.test.ts` |
-| LOY-12: شاشة الولاء بالعربية والإنجليزية تحفظ الإعدادات | `test/panel/marketing.browser.test.ts` |
+| LOY-12: حتى دخول المشتري (م28) يرفض الخادم تشغيل البرنامج ولا يغيّر متجرًا كان مفعّلًا، وشاشة الولاء خارج القائمة ولا تُفتح | `test/loyalty/held.test.ts`، `test/panel/marketing.browser.test.ts` |
 
 #### العمولة (المسوّقون)
 

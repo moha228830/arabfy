@@ -51,3 +51,26 @@ jobs:
       - name: Leave nothing behind
         if: always()
         run: docker compose down -v
+
+  browser:
+    runs-on: ubuntu-latest
+    # The panel's, the storefront's and the checkout's pages in a real Chromium (vitest.browser.config.ts), in the
+    # compose `browser` container of the pinned Playwright release. One file at a time, so it is slow: it runs beside
+    # `node`, not after it. UI-4 (test/web/parity.browser.test.ts) needs nobel's own page files, which are not in this
+    # repository, and is skipped here; it runs where ARABFY_NOBEL_WEB is set.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the browser image
+        run: docker compose build browser
+      - name: Start Postgres
+        run: docker compose up -d --wait db minio pgbouncer
+      - name: Install and build the pages
+        run: >-
+          docker compose run --rm dev sh -c
+          "CI=true pnpm install --frozen-lockfile && pnpm build:panel && pnpm build:admin"
+      - name: Browser tests
+        run: docker compose run --rm browser node_modules/.bin/vitest run --config vitest.browser.config.ts
+      - name: Leave nothing behind
+        if: always()
+        run: docker compose down -v

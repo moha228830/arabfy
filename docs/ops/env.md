@@ -68,8 +68,8 @@
 | `ARABFY_APP_PASSWORD` | نعم | Password of the arabfy_app role (every use case). |
 | `ARABFY_PLATFORM_PASSWORD` | نعم | Password of the arabfy_platform role (cross-store reads, read only). |
 | `ARABFY_RENDER_PASSWORD` | نعم | Password of the arabfy_render role (theme render threads). |
-| `ARABFY_MIGRATOR_PASSWORD` | عند الترحيل | Password of the arabfy_migrator role (migrations only: the program does not use it). |
+| `ARABFY_MIGRATOR_PASSWORD` | عند الترحيل | Password of the arabfy_migrator role, for the one-off tools only: the program refuses to start while it holds it. |
 | `ARABFY_ADMIN_USER` | عند التهيئة | The database superuser for pnpm admin:promote and the bootstrap. |
-| `ARABFY_ADMIN_PASSWORD` | عند التهيئة | Its password. |
+| `ARABFY_ADMIN_PASSWORD` | عند التهيئة | Its password, for the one-off tools only: the program refuses to start while it holds it. |
 | `ARABFY_WORKSHOP_IMAGE` | لا | The workshop image the studio starts (default arabfy-workshop:dev). |
 | `ARABFY_EXTRACT_IMAGE` | لا | The file-extraction image (default arabfy-extract:dev). |

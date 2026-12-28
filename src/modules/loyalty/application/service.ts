@@ -79,7 +79,9 @@ async function reconcileIn(tx: LoyaltyTx, orderId: string, at: Date): Promise<vo
   if (ready || e.ended) await tx.closeOrder(orderId);
 }
 
-export function createLoyaltyService(deps: { readonly repository: LoyaltyRepository; readonly clock?: Clock | undefined }): LoyaltyService {
+/** `open`: whether a store may switch the programme on. Not until shoppers sign in (m28): points nobody can spend would
+ * pile up and the cart would promise them. Off, every earned point is still honoured and nothing else changes. */
+export function createLoyaltyService(deps: { readonly repository: LoyaltyRepository; readonly clock?: Clock | undefined; readonly open?: boolean | undefined }): LoyaltyService {
   const clock = deps.clock ?? systemClock;
   // Async, so a refused scope is a rejected promise like every other refusal.
   async function inStore<T>(actor: Actor | undefined, scope: Scope, fn: (tx: LoyaltyTx, who: Who, at: Date) => Promise<T>): Promise<T> {
@@ -93,6 +95,7 @@ export function createLoyaltyService(deps: { readonly repository: LoyaltyReposit
     settings: (actor) => inStore(actor, 'read_marketing', settingsOf),
     saveSettings: (actor, input) =>
       inStore(actor, 'write_marketing', async (tx, who, at) => {
+        if (input.enabled && deps.open !== true && !(await settingsOf(tx)).enabled) throw new AppError('conflict', 'loyalty.not_yet');
         await tx.saveSettings(checkSettings(input), at);
         await tx.audit('loyalty.settings_saved', actor?.storeId ?? '', who, at);
         return settingsOf(tx);
