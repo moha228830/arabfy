@@ -38,7 +38,7 @@ services:
       ARABFY_MIGRATOR_PASSWORD: ${ARABFY_MIGRATOR_PASSWORD:?}
       BACKUP_KEEP: ${BACKUP_KEEP:-3}
       # A segment switch at most every five minutes when anything was written: losing up to five minutes is fine for a trial.
-      ARCHIVE_TIMEOUT: ${ARCHIVE_TIMEOUT:-300}
+      ARCHIVE_TIMEOUT: ${BACKUP_ARCHIVE_TIMEOUT:-300}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - backup:/backup
