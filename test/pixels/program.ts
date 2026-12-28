@@ -1,7 +1,7 @@
 // The whole program with Meta replaced by the fake, and what a merchant does through the real routes to turn a pixel on.
 import { z } from 'zod';
 import { createPlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { systemClock } from '../../src/kernel/clock.ts';
 import { graphFake, type GraphFake } from '../marketing/graph.ts';
 import { bootProgram, type Answer, type Program, type Shop } from '../security/program-kit.ts';
@@ -24,7 +24,7 @@ export async function bootPixels(scheme: 'http' | 'https' = 'http'): Promise<{ p
 
 /** A merchant of the shop, signed in, on the growth plan: asks the application listener as the panel does. */
 export async function merchantOf(program: Program, shop: Shop): Promise<(method: string, path: string, body?: unknown) => Promise<Answer>> {
-  await createPlansService({ repository: createPostgresPlans(program.td.db), clock: systemClock }).changePlan(adminPrincipal(), { accountId: shop.accountId, plan: 'growth' });
+  await createPlansService({ repository: planRepository(program.td.db), clock: systemClock }).changePlan(adminPrincipal(), { accountId: shop.accountId, plan: 'growth' });
   const session = await program.services.identity.login({ email: shop.email, password: 'correct horse battery', ip: '10.9.9.9' });
   return (method, path, body) =>
     program.send({

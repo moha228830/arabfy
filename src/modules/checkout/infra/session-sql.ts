@@ -2,6 +2,7 @@
 // instructions and the published theme's settings are read from the profile and the order settings the way the pricing reads the
 // catalog (hold-sql.ts): the other modules' public surface has no read for a shopper without an actor.
 import { sql } from 'kysely';
+import type { RecordMarketingConsent } from '../../customers/index.ts';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { SessionData, SessionLine, SessionRecord } from '../application/session-ports.ts';
 
@@ -37,7 +38,7 @@ function linesOf(value: unknown): readonly SessionLine[] {
   });
 }
 
-export function sessionMethods(tx: Tx, storeId: string): SessionData {
+export function sessionMethods(tx: Tx, storeId: string, recordConsent: RecordMarketingConsent<Tx>): SessionData {
   return {
     async deleteOpenSessions(cartId) {
       await sql`DELETE FROM checkout_sessions WHERE store_id = ${storeId} AND cart_id = ${cartId}::uuid AND consumed_at IS NULL`.execute(tx);
@@ -59,12 +60,7 @@ export function sessionMethods(tx: Tx, storeId: string): SessionData {
       return record;
     },
 
-    async recordMarketingConsent(orderId, at) {
-      await sql`
-        UPDATE customers c SET marketing_consent = 'yes', marketing_consent_source = 'checkout', marketing_consent_at = ${at}, updated_at = ${at}
-          FROM orders o
-         WHERE o.store_id = ${storeId} AND o.id = ${orderId} AND c.store_id = o.store_id AND c.id = o.customer_id AND c.erased_at IS NULL AND c.marketing_consent <> 'yes'`.execute(tx);
-    },
+    recordMarketingConsent: (orderId, at) => recordConsent(tx, storeId, { orderId }, 'yes', 'checkout', at),
     async consumeSession(id, key, at) {
       await sql`UPDATE checkout_sessions SET consumed_at = ${at}::timestamptz, consumed_key = ${key} WHERE store_id = ${storeId} AND id = ${id}::uuid`.execute(tx);
     },

@@ -103,7 +103,7 @@ describe('PAY-2: the ledger is added to and never changed', () => {
 
   it('a move that is rolled back leaves no row and no audit line', async () => {
     // The same repository, but the announcement of the status change fails: the move is already written when it does.
-    const repository = createPostgresOrders(rig.catalog.stores.td.db, { on: () => ({ priceAndHold: () => Promise.reject(new Error('unused')), releaseHold: () => Promise.resolve() }) }, rig.catalog.stores.clock);
+    const repository = createPostgresOrders(rig.catalog.stores.td.db, { on: () => ({ priceAndHold: () => Promise.reject(new Error('unused')), releaseHold: () => Promise.resolve(), retakeCoupon: () => Promise.resolve() }) }, rig.catalog.stores.clock);
     const failing = createOrdersService({
       repository: { ...repository, inStore: (storeId, context, fn) => repository.inStore(storeId, context, (tx) => fn({ ...tx, announce: () => Promise.reject(new Error('announce failed')) })) },
       clock: rig.catalog.stores.clock,

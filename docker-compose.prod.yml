@@ -84,7 +84,7 @@ services:
 
   # One-off commands, not started with the stack: migrations and the first admin.
   #   docker compose -f docker-compose.prod.yml run --rm tools node src/kernel/db/migrate-cli.ts
-  #   docker compose -f docker-compose.prod.yml run --rm tools node src/modules/admin/infra/promote-cli.ts <email>
+  #   docker compose -f docker-compose.prod.yml run --rm tools node src/compose/promote-cli.ts <email>
   tools:
     image: arabfy-app:${ARABFY_VERSION:-local}
     profiles: ["tools"]

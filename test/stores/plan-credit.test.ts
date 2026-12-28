@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scopesOfGroups, type Actor } from '../../src/kernel/actor.ts';
 import { isAppError } from '../../src/kernel/errors.ts';
 import { createPlansService, type PlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { createCatalogRig, makeShop, type CatalogRig, type Shop } from '../catalog/kit.ts';
 import { makeStore } from './kit.ts';
 
@@ -15,7 +15,7 @@ let plans: PlansService;
 
 beforeAll(async () => {
   rig = await createCatalogRig();
-  plans = createPlansService({ repository: createPostgresPlans(rig.stores.td.db), clock: rig.stores.clock });
+  plans = createPlansService({ repository: planRepository(rig.stores.td.db), clock: rig.stores.clock });
 });
 afterAll(async () => {
   await rig.stores.td.drop();

@@ -1,5 +1,6 @@
 // The block list, and the lookups of the tracking page with their wrong-guess counters.
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Tx } from '../../../kernel/db/index.ts';
 import type { OrdersTransaction } from '../application/ports.ts';
 import { SHIPMENT_STATUSES } from '../domain/shipments.ts';
@@ -43,10 +44,7 @@ export function shopperMethods(tx: Tx, storeId: string, who: { readonly kind: st
       const r = await sql<{ erased: number }>`SELECT erase_shopper(${storeId}::uuid, ${input.phone}) AS erased`.execute(tx);
       const erased = r.rows[0]?.erased ?? 0;
       // The line holds the count and who asked: never the number, never a name.
-      await sql`
-        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, details, created_at)
-        VALUES (${storeId}, ${input.auditId}, ${isId(input.who.id) ? input.who.id : null}, ${input.who.kind}, 'customer.erased', 'customer',
-                ${JSON.stringify({ orders: erased })}::jsonb, ${at}::timestamptz)`.execute(tx);
+      await writeAuditLine(tx, { storeId, id: input.auditId, actorId: isId(input.who.id) ? input.who.id : null, actorKind: input.who.kind, action: 'customer.erased', entityType: 'customer', details: JSON.stringify({ orders: erased }), at });
       return erased;
     },
 

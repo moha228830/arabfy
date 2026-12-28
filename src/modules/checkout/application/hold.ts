@@ -138,6 +138,8 @@ function holdOn(data: HoldData, clock: Clock, tenders: Tenders | undefined): Hol
       return { ...quote, delivery: delivery.snapshot };
     },
 
+    retakeCoupon: (orderId) => data.retakeCoupon(orderId),
+
     async releaseHold(orderId): Promise<void> {
       await data.releaseCoupon(orderId, clock.now());
       await data.releaseSlot(orderId, clock.now());

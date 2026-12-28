@@ -4,7 +4,7 @@ import { composeCustomers } from '../../src/compose/customers.ts';
 import { composeMessaging, messageFactsOf, type MessagingComposition } from '../../src/compose/messaging.ts';
 import { createDispatcher, type Dispatcher } from '../../src/kernel/events/index.ts';
 import { createPlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { closeRig, createAppsRig, makeVariant, URLS, type AppsRig } from '../apps/kit.ts';
 import { freshPhone, place, type PlaceOptions } from '../orders/kit.ts';
 import { admin as adminPrincipal } from '../stores/kit.ts';
@@ -34,7 +34,7 @@ export async function createMarketingRig(): Promise<MarketingRig> {
   const stores = rig.catalog.stores;
   const db = stores.td.db;
   const clock = stores.clock;
-  await createPlansService({ repository: createPostgresPlans(db), clock }).changePlan(adminPrincipal(), { accountId: rig.shop.owner.id, plan: 'growth' });
+  await createPlansService({ repository: planRepository(db), clock }).changePlan(adminPrincipal(), { accountId: rig.shop.owner.id, plan: 'growth' });
   const m23 = composeCustomers({ db, clock });
   // The reviews module's link, as main.ts passes it: a test names it with `reviewLinks`, none sends the plain template.
   const reviewLinks = new Map<string, string>();

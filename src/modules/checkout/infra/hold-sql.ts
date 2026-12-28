@@ -181,5 +181,9 @@ export function holdMethods(tx: Tx, storeId: string): HoldData {
         RETURNING order_id`.execute(tx);
       return r.rows.length > 0;
     },
+
+    async retakeCoupon(orderId) {
+      await sql`UPDATE coupon_redemptions SET released_at = NULL WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid AND released_at IS NOT NULL`.execute(tx);
+    },
   };
 }

@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { createTaxKit, type TaxKit } from '../tax/kit.ts';
 import { admin as adminPrincipal } from '../stores/kit.ts';
 import { createPlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { UNIT } from './fixtures.ts';
 
 const say = (label: string, value: unknown): void => void process.stdout.write(`[ZATCA sandbox] ${label}: ${JSON.stringify(value)}\n`);
@@ -48,7 +48,7 @@ describe.skipIf(!LIVE)('ZTC-15: ZATCA developer-portal sandbox (opt-in, ZATCA_SA
     const einvoice = m24.einvoice;
     if (einvoice === undefined) throw new Error('composed');
     const shop = await kit.newShop({ currency: 'SAR', registered: true });
-    await createPlansService({ repository: createPostgresPlans(td.db), clock }).changePlan(adminPrincipal(), { accountId: shop.merchant.owner.accountId, plan: 'growth' });
+    await createPlansService({ repository: planRepository(td.db), clock }).changePlan(adminPrincipal(), { accountId: shop.merchant.owner.accountId, plan: 'growth' });
     const actor = shop.merchant.actor;
     // The sandbox gives every certificate its own test VAT number, and only that number may report through it (certificate-permissions).
     await kit.tax.saveSettings(actor, { registered: true, country: 'SA', taxNumber: SANDBOX_VAT, rate: '15', pricesIncludeTax: true, taxShipping: true, taxCodFee: true, sellerNameAr: 'مؤسسة النور للتجارة', sellerNameEn: 'Al Noor Trading', sellerAddressAr: 'الرياض، حي الملز', sellerAddressEn: 'Riyadh, Al Malaz' });

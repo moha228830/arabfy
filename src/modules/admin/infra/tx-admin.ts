@@ -4,6 +4,7 @@
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { envelopeKeyId, openPlatformSecret, sealPlatformSecret, type Keyring } from '../../../kernel/secrets/index.ts';
+import type { SetPlatformDailyLimit } from '../../studio/index.ts';
 import type { AdminStore, AdminTx } from '../application/ports.ts';
 
 export const PLATFORM_SCOPE = '00000000-0000-0000-0000-000000000000';
@@ -19,7 +20,7 @@ interface MfaRow {
 const NO_KEYS = 'the second-step secret cannot be kept or read: SECRETS_KEYS and SECRETS_ACTIVE_KEY_ID are not set';
 
 /** The second-step secret is only ever stored sealed (SEC-16); without keys there is no way to enrol or to check a code. */
-function statements(tx: Tx, keyring: Keyring | undefined): AdminTx {
+function statements(tx: Tx, setDailyLimit: SetPlatformDailyLimit<Tx>, keyring: Keyring | undefined): AdminTx {
   const keys = (): Keyring => {
     if (keyring === undefined) throw new Error(NO_KEYS);
     return keyring;
@@ -97,14 +98,10 @@ function statements(tx: Tx, keyring: Keyring | undefined): AdminTx {
       return r.rows[0]?.ok === true;
     },
 
-    async setPlatformDailyLimit(limit, id, now) {
-      await sql`
-        INSERT INTO usage_limits (id, kind, limit_micro_usd, updated_at) VALUES (${id}, 'platform_daily', ${limit.toString()}::bigint, ${now})
-        ON CONFLICT (kind) WHERE kind = 'platform_daily' DO UPDATE SET limit_micro_usd = EXCLUDED.limit_micro_usd, updated_at = EXCLUDED.updated_at`.execute(tx);
-    },
+    setPlatformDailyLimit: (limit, id, now) => setDailyLimit(tx, limit, id, now),
   };
 }
 
-export function createAdminStore(db: Pick<Database, 'withStore'>, keyring?: Keyring): AdminStore {
-  return { transaction: (work) => db.withStore(PLATFORM_SCOPE, (tx) => work(statements(tx, keyring))) };
+export function createAdminStore(db: Pick<Database, 'withStore'>, setDailyLimit: SetPlatformDailyLimit<Tx>, keyring?: Keyring): AdminStore {
+  return { transaction: (work) => db.withStore(PLATFORM_SCOPE, (tx) => work(statements(tx, setDailyLimit, keyring))) };
 }

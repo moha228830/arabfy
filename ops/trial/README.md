@@ -117,7 +117,7 @@ docker exec -u postgres arabfy-trial-db-1 sh /ops/postgres/backup-status.sh # ي
 2. على الخادم:
 
 ```sh
-$C --profile tools run --rm tools node src/modules/admin/infra/promote-cli.ts <بريد المدير>
+$C --profile tools run --rm tools node src/compose/promote-cli.ts <بريد المدير>
 ```
 
 يقول `no account with that email` إن لم يوجد الحساب. ثم ادخل `https://admin.arabfy.sawiha.net`، وفعّل رمز الخطوتين، واحفظ رموز الاسترجاع خارج الخادم. التفاصيل: `docs/ops/runbook.md` القسم 3.

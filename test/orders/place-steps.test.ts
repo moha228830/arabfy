@@ -92,7 +92,7 @@ function transaction(over: Partial<OrdersTransaction> = {}): OrdersTransaction {
     currency: nope('currency'), settings: nope('settings'), saveSettings: nope('saveSettings'),
     claimKey: nope('claimKey'), finishKey: nope('finishKey'), lockShopper: nope('lockShopper'), pendingFor: nope('pendingFor'), placedTimes: nope('placedTimes'), isBlocked: nope('isBlocked'), phoneReturns: nope('phoneReturns'),
     reserve: nope('reserve'), release: nope('release'),
-    priceAndHold: nope('priceAndHold'), releaseHold: nope('releaseHold'),
+    priceAndHold: nope('priceAndHold'), releaseHold: nope('releaseHold'), retakeCoupon: nope('retakeCoupon'),
     giftOutstanding: nope('giftOutstanding'),
     nextNumber: nope('nextNumber'), insertOrder: nope('insertOrder'), lockOrder: nope('lockOrder'), order: nope('order'), moveOrder: nope('moveOrder'), recordReturn: nope('recordReturn'),
     shipmentsOf: nope('shipmentsOf'), moveShipment: nope('moveShipment'), insertShipment: nope('insertShipment'), setRedraft: nope('setRedraft'), carrierEvent: nope('carrierEvent'), openCarrierParcels: nope('openCarrierParcels'), recordCarrierEvent: nope('recordCarrierEvent'), attempt: nope('attempt'), returnsOf: nope('returnsOf'), insertReturn: nope('insertReturn'), decideReturn: nope('decideReturn'), receiveReturn: nope('receiveReturn'), setShipmentLine: nope('setShipmentLine'), saveCarrier: nope('saveCarrier'), shipmentByWaybill: nope('shipmentByWaybill'), claimCarrierPoll: nope('claimCarrierPoll'),
@@ -175,7 +175,7 @@ describe('ORD-31: each step of placing an order', () => {
 
   it('priceAndHold asks checkout for the order and checks what comes back', async () => {
     const asked: unknown[] = [];
-    const hold = { priceAndHold: (orderId: string, req: QuoteRequest) => (asked.push([orderId, req]), Promise.resolve(quote)), releaseHold: () => Promise.resolve() };
+    const hold = { priceAndHold: (orderId: string, req: QuoteRequest) => (asked.push([orderId, req]), Promise.resolve(quote)), releaseHold: () => Promise.resolve(), retakeCoupon: () => Promise.resolve() };
     expect(await priceAndHold(hold, placement, 'SAR')).toBe(quote);
     // An order placed on the storefront is the shopper's own: checkout holds it to what the store offers.
     expect(asked).toEqual([[ORDER, { ...request, shopper: true, customerPhone: placement.customer.phone }]]);

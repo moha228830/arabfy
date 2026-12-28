@@ -31,3 +31,4 @@ export type { SessionRepository } from './application/session-ports.ts';
 export type { CheckoutView, PlacedPage, PlaceForm, PlaceRequest } from './application/sessions.ts';
 export type { TrackedPage } from './application/tracking.ts';
 export type { PageStyle } from './domain/page-style.ts';
+export type { IssueSingleUseCode, SingleUseCode, SwitchOnPaymentMethod } from './application/owner-ports.ts';

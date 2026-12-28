@@ -1,15 +1,21 @@
 // OffersRepository on Postgres through the kernel's withStore (the app role, row level security on). The reads that price
 // a line are the checkout's own, given by the composition root on the same transaction.
-import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
+import { AppError } from '../../../kernel/errors.ts';
 import type { LinePricing, MerchantOffersTx, OfferOrder, OffersRepository, ShopperOffersTx } from '../application/ports.ts';
 import type { VersionCode } from '../domain/offer.ts';
-import type { PaymentStatus } from '../../orders/index.ts';
-import { addOfferLine } from './add-line-sql.ts';
+import type { IssueSingleUseCode } from '../../checkout/index.ts';
+import type { AddOfferLine, PaymentStatus } from '../../orders/index.ts';
 import { merchantOffers, readOffers } from './merchant-sql.ts';
 
 export type PricingOn = (tx: Tx, storeId: string) => LinePricing;
+
+/** The writes of tables other modules own, each on this module's own transaction. */
+export interface OfferOwners {
+  readonly addOfferLine: AddOfferLine<Tx>;
+  readonly issueSingleUseCode: IssueSingleUseCode<Tx>;
+}
 
 /** A linked order is paid within its hold; the code that prices it need not outlive a day. */
 const CODE_LIFE_MS = 24 * 60 * 60 * 1000;
@@ -86,7 +92,7 @@ async function orderByToken(tx: Tx, storeId: string, token: string, lock: boolea
   };
 }
 
-function shopperOffers(tx: Tx, storeId: string, pricing: LinePricing): ShopperOffersTx {
+function shopperOffers(tx: Tx, storeId: string, pricing: LinePricing, owners: OfferOwners): ShopperOffersTx {
   return {
     variants: (ids) => pricing.variants(ids),
     addonGroups: (ids) => pricing.addonGroups(ids),
@@ -113,22 +119,26 @@ function shopperOffers(tx: Tx, storeId: string, pricing: LinePricing): ShopperOf
       const r = await sql<{ id: string }>`SELECT id FROM catalog_variants WHERE store_id = ${storeId} AND product_id = ${productId} ORDER BY position, id LIMIT 1`.execute(tx);
       return r.rows[0]?.id;
     },
-    addLine: (order, line, at) => addOfferLine(tx, storeId, order, line, at),
+    async addLine(order, line, at) {
+      try {
+        await owners.addOfferLine(tx, storeId, order, line, at);
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('catalog.out_of_stock')) throw new AppError('conflict', 'offers.not_available', { cause: error });
+        throw error;
+      }
+    },
     async linkedDiscount(order, productId, percent, at) {
       // One code per order, however often the button is pressed.
       const code = `OFFER-${order.id.replaceAll('-', '').toUpperCase()}`;
-      await sql`
-        INSERT INTO coupons (store_id, id, code, title, kind, percent, max_uses, expires_at, scope, scope_ids, created_at, updated_at)
-        VALUES (${storeId}, ${randomUUID()}, ${code}, ${`Offer after order ${order.number}`}, 'percent', ${percent}, 1, ${new Date(at.getTime() + CODE_LIFE_MS)}, 'products', ${[productId]}::uuid[], ${at}, ${at})
-        ON CONFLICT DO NOTHING`.execute(tx);
+      await owners.issueSingleUseCode(tx, storeId, { code, title: `Offer after order ${order.number}`, percent, expiresAt: new Date(at.getTime() + CODE_LIFE_MS), productIds: [productId], at });
       return code;
     },
   };
 }
 
-export function createPostgresOffers(db: Database, pricingOn: PricingOn): OffersRepository {
+export function createPostgresOffers(db: Database, pricingOn: PricingOn, owners: OfferOwners): OffersRepository {
   return {
-    inStore: (storeId, fn) => db.withStore(storeId, (tx) => fn({ ...(merchantOffers(tx, storeId) satisfies MerchantOffersTx), ...shopperOffers(tx, storeId, pricingOn(tx, storeId)) })),
+    inStore: (storeId, fn) => db.withStore(storeId, (tx) => fn({ ...(merchantOffers(tx, storeId) satisfies MerchantOffersTx), ...shopperOffers(tx, storeId, pricingOn(tx, storeId), owners) })),
     async storeOf(subdomain) {
       const store = await db.resolveStore(subdomain);
       return store === undefined || store.status === 'deleted' ? undefined : { id: store.id, subdomain };

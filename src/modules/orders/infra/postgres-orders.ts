@@ -33,6 +33,7 @@ export async function ordersTransactionOn(tx: Tx, storeId: string, context: Work
   return {
     priceAndHold: (orderId, request) => hold.priceAndHold(orderId, request),
     releaseHold: (orderId) => hold.releaseHold(orderId),
+    retakeCoupon: (orderId) => hold.retakeCoupon(orderId),
     ...placeMethods(tx, storeId, context.who, context.at),
     ...orderMethods(tx, storeId, context.at),
     ...ledgerMethods(tx, storeId, context.at),
@@ -40,7 +41,7 @@ export async function ordersTransactionOn(tx: Tx, storeId: string, context: Work
     ...settlementMethods(tx, storeId, context.at),
     ...returnMethods(tx, storeId, context.at),
     ...shopperMethods(tx, storeId, context.who, context.at),
-    ...lateStockMethods(tx, storeId, context.at),
+    ...lateStockMethods(tx, context.at, hold),
     async announce(event) {
       await appendEvent(tx, event, clock);
     },

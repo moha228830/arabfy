@@ -26,7 +26,8 @@ import { NOTIFICATIONS_MESSAGES } from '../modules/notifications/http/messages.t
 import { notificationsRoutes } from '../modules/notifications/http/notifications-routes.ts';
 import { PLANS_MESSAGES } from '../modules/plans/http/messages.ts';
 import { planRoutes } from '../modules/plans/http/plan-routes.ts';
-import { createPostgresPlans } from '../modules/plans/infra/postgres-plans.ts';
+import { setPlatformDailyLimit } from '../modules/studio/infra/usage/limit-writes.ts';
+import { planRepository } from './plan-repository.ts';
 import { createPlansService } from '../modules/plans/index.ts';
 import { POLICIES_MESSAGES } from '../modules/policies/http/messages.ts';
 import { policyRoutes } from '../modules/policies/http/policy-routes.ts';
@@ -57,8 +58,9 @@ export function composeOperations(input: { readonly config: AppConfig; readonly 
   const { config, db, services, background } = input;
   const { urls } = config;
   // One plans service for the merchant's plan route and for the admin's plan change; the admin's daily cut-off shows the configured default until an admin sets one.
-  const plans = createPlansService({ repository: createPostgresPlans(db), clock: services.clock });
+  const plans = createPlansService({ repository: planRepository(db), clock: services.clock });
   const admin = createPostgresAdmin({
+    setPlatformDailyLimit,
     db,
     identity: services.identity,
     stores: services.stores,

@@ -2,22 +2,17 @@
 // locked. The stock is reserved as for any line, the order's money moves by what the engine priced, under the one
 // action the database's guard lets through (migration 0213), and the change is written in history, audit and the outbox.
 import { sql } from 'kysely';
-import { AppError } from '../../../kernel/errors.ts';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
 import type { Tx } from '../../../kernel/db/index.ts';
 import { newId } from '../../../kernel/ids.ts';
-import type { AddedLine, OfferOrder } from '../application/ports.ts';
+import type { AddedOrderLine, AddOfferLine } from '../application/offer-line.ts';
 
-async function reserve(tx: Tx, orderId: string, line: AddedLine, at: Date): Promise<void> {
-  try {
-    await sql`SELECT * FROM stock_reserve(${orderId}::uuid, NULL::uuid, ${[line.variantId]}::uuid[], ${[line.quantity]}::integer[], 'shopper', 'offer', ${at}::timestamptz)`.execute(tx);
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('catalog.out_of_stock')) throw new AppError('conflict', 'offers.not_available', { cause: error });
-    throw error;
-  }
+async function reserve(tx: Tx, orderId: string, line: AddedOrderLine, at: Date): Promise<void> {
+  await sql`SELECT * FROM stock_reserve(${orderId}::uuid, NULL::uuid, ${[line.variantId]}::uuid[], ${[line.quantity]}::integer[], 'shopper', 'offer', ${at}::timestamptz)`.execute(tx);
 }
 
-export async function addOfferLine(tx: Tx, storeId: string, order: OfferOrder, line: AddedLine, at: Date): Promise<void> {
+export const addOfferLine: AddOfferLine<Tx> = async (tx, storeId, order, line, at) => {
   await reserve(tx, order.id, line, at);
   await sql`
     INSERT INTO order_lines (store_id, id, order_id, position, variant_id, product_id, quantity, unit_price_minor, line_total_minor,
@@ -41,8 +36,6 @@ export async function addOfferLine(tx: Tx, storeId: string, order: OfferOrder, l
   await sql`
     INSERT INTO order_status_history (store_id, order_id, at, actor_kind, actor_id, machine, from_status, to_status, action)
     VALUES (${storeId}, ${order.id}, ${at}, 'shopper', 'offer', 'order', ${order.status}, ${order.status}, 'offer_add')`.execute(tx);
-  await sql`
-    INSERT INTO audit_log (store_id, id, actor_id, action, entity_type, entity_id, details, created_at)
-    VALUES (${storeId}, ${newId()}, NULL, 'order.offer_added', 'order', ${order.id}, '{}'::jsonb, ${at})`.execute(tx);
+  await writeAuditLine(tx, { storeId, id: newId(), actorId: null, action: 'order.offer_added', entityType: 'order', entityId: order.id, details: '{}', at });
   await appendEvent(tx, { type: 'order.line_added', entityType: 'order', entityId: order.id, entityVersion: moved.rows[0]?.version ?? 1, payload: { orderId: order.id } }, { now: () => at });
-}
+};

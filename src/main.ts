@@ -70,6 +70,7 @@ import { merchantRoutes as checkoutRoutes } from './modules/checkout/http/mercha
 import { shippingRoutes } from './modules/checkout/http/shipping-routes.ts';
 import { shipmentRoutes } from './modules/orders/http/shipment-routes.ts';
 import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
+import { recordMarketingConsent } from './modules/customers/infra/consent-sql.ts';
 import { createPostgresSessions } from './modules/checkout/infra/postgres-sessions.ts';
 import { composeEngagement } from './compose/engagement.ts';
 import { composeCustomers } from './compose/customers.ts';
@@ -177,7 +178,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const traffic = composeTraffic({ db, clock: systemClock });
   const payments = composePayments({ db, checkoutHold, clock: systemClock, gateways: options.paymentGateways, holdMinutes: options.paymentHoldMinutes, storeProviders: appsFramework.storeProviders, inbound: appsFramework.inbound });
   appsFramework.bindPayments(payments.payments);
-  const pages = createCheckoutPages({ sessions: createPostgresSessions(db, checkoutTenders), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock, codeAttempts: codeAttempts(fairUseOf(db).counter) });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(db, recordMarketingConsent, checkoutTenders), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock, codeAttempts: codeAttempts(fairUseOf(db).counter) });
   const rewards = composeRewards({ db, clock: systemClock, urls: config.urls, keyring: config.secrets, mail: mail.gifts });
   // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
   // It lives in a table, so any instance may build and any may show it (SCL-7).

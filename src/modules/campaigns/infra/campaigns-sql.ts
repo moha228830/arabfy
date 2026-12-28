@@ -178,7 +178,7 @@ export function campaignsTx(tx: Tx, storeId: string, data: CampaignData): Campai
       const found = await sql<{ customer_id: string; id: string }>`SELECT id, customer_id FROM campaign_recipients WHERE store_id = ${storeId} AND token = ${token}`.execute(tx);
       const row = found.rows[0];
       if (row === undefined) return false;
-      await sql`UPDATE customers SET marketing_consent = 'no', marketing_consent_source = 'unsubscribe', marketing_consent_at = ${at}, updated_at = ${at} WHERE store_id = ${storeId} AND id = ${row.customer_id} AND erased_at IS NULL AND marketing_consent <> 'no'`.execute(tx);
+      await data.recordMarketingConsent(tx, storeId, { customerId: row.customer_id }, 'no', 'unsubscribe', at);
       await sql`UPDATE campaign_recipients SET status = 'unsubscribed' WHERE store_id = ${storeId} AND id = ${row.id} AND status <> 'unsubscribed'`.execute(tx);
       await sql`UPDATE campaign_recipients SET status = 'unsubscribed', reason = 'no_consent' WHERE store_id = ${storeId} AND customer_id = ${row.customer_id} AND status = 'queued'`.execute(tx);
       return true;

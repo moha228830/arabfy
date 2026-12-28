@@ -3,6 +3,7 @@
 // Postgres, and a fake `CheckoutHold` that follows the contract of
 // src/modules/checkout/domain/quote.ts exactly (the real one is checkout's, tested there).
 // Tests read the tables as a superuser to check what the use cases really did.
+import { postgresHoldData } from '../../src/modules/checkout/infra/postgres-checkout.ts';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { sql } from 'kysely';
@@ -42,6 +43,12 @@ interface VariantFacts {
   readonly pt_en: string;
 }
 
+async function retake(tx: Tx, storeId: string, orderId: string): Promise<void> {
+  // The coupon's use is checkout's own statement, run for real: the payments tests write a redemption and read it back.
+  await postgresHoldData(tx, storeId).retakeCoupon(orderId);
+  await sql`UPDATE fake_holds SET state = 'held' WHERE store_id = ${storeId} AND order_id = ${orderId} AND state = 'released'`.execute(tx);
+}
+
 /** A hold that does what the contract promises: prices at order time, counts a coupon use for the order, gives it back once. */
 export function createFakeHold(): FakeHold {
   const releaseCalls = new Map<string, number>();
@@ -49,7 +56,7 @@ export function createFakeHold(): FakeHold {
     releaseCalls,
     delayMs: 0,
     failWith: undefined,
-    on: (tx, storeId) => ({ priceAndHold: (orderId, request) => price(tx, storeId, orderId, request), releaseHold: (orderId) => release(tx, storeId, orderId) }),
+    on: (tx, storeId) => ({ priceAndHold: (orderId, request) => price(tx, storeId, orderId, request), releaseHold: (orderId) => release(tx, storeId, orderId), retakeCoupon: (orderId) => retake(tx, storeId, orderId) }),
   };
   async function price(tx: Tx, storeId: string, orderId: string, request: QuoteRequest): Promise<Quote> {
       if (hold.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, hold.delayMs));

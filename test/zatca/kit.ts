@@ -16,7 +16,7 @@ import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
 import { APPS_MESSAGES } from '../../src/modules/apps/http/messages.ts';
 import { createPlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import type { EinvoiceService, UnitDetails } from '../../src/modules/einvoice/index.ts';
 import { admin as adminPrincipal } from '../stores/kit.ts';
 import { createTaxKit, type OrderOptions, type ShopOptions, type TaxKit, type TaxShop } from '../tax/kit.ts';
@@ -63,7 +63,7 @@ export async function createZatcaKit(): Promise<ZatcaKit> {
   const m24 = composeTax({ db: td.db, clock, apps: composition });
   if (m24.einvoice === undefined) throw new Error('the e-invoicing module is composed');
   const einvoice = m24.einvoice;
-  const plans = createPlansService({ repository: createPostgresPlans(td.db), clock });
+  const plans = createPlansService({ repository: planRepository(td.db), clock });
   const api = createHttpServer({
     authenticator: tax.http.h.identity.authenticator,
     storeActors: tax.http.stores,

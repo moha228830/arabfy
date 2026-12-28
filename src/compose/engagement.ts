@@ -18,6 +18,7 @@ import { createPostgresCampaigns, type CampaignData } from '../modules/campaigns
 import { pageReplies } from '../modules/checkout/http/pages-reply.ts';
 import { amount, esc, pick, shell } from '../modules/checkout/http/pages-layout.ts';
 import { PAGES_MESSAGES } from '../modules/checkout/http/pages-messages.ts';
+import { recordMarketingConsent } from '../modules/customers/infra/consent-sql.ts';
 import { CUSTOMER_STATS, segmentConditionOf } from '../modules/customers/infra/segment-sql.ts';
 import { isMediaType, mediaPath, mediaUrl, type MediaService } from '../modules/media/index.ts';
 import { MEDIA_MESSAGES } from '../modules/media/http/messages.ts';
@@ -28,7 +29,8 @@ import { reviewLinkHtml } from '../modules/reviews/http/review-page-html.ts';
 import { reviewRoutes } from '../modules/reviews/http/review-routes.ts';
 import { createPostgresReviews } from '../modules/reviews/infra/postgres-reviews.ts';
 import type { PlanCode } from '../modules/plans/index.ts';
-import { createPostgresPlans } from '../modules/plans/infra/postgres-plans.ts';
+import { addOfferLine } from '../modules/orders/infra/offer-line-sql.ts';
+import { issueSingleUseCode } from '../modules/checkout/infra/owner-sql.ts';
 import { postgresHoldData } from '../modules/checkout/infra/postgres-checkout.ts';
 import type { OrderExtras } from '../modules/checkout/http/tracking-routes.ts';
 import { createOffersService, createShopperOffers, type OffersService } from '../modules/offers/index.ts';
@@ -40,6 +42,7 @@ import { createPostgresOffers } from '../modules/offers/infra/postgres-offers.ts
 import type { PaymentsService } from '../modules/payments/index.ts';
 import { checkoutHostPattern } from '../kernel/http/hosts.ts';
 import type { Feature } from './feature.ts';
+import { planRepository } from './plan-repository.ts';
 import { logLine } from './log.ts';
 
 export interface EngagementInput {
@@ -90,6 +93,7 @@ function reviewPhotos(input: EngagementInput): ReviewPhotos {
 function campaignData(urls: UrlConfig): CampaignData {
   return {
     statsJoin: CUSTOMER_STATS,
+    recordMarketingConsent,
     segmentCondition: (tx: Tx, storeId, segmentId) => segmentConditionOf(tx, storeId, segmentId),
     mediaSrc: (storeId, object) => (isMediaType(object.contentType) ? `${mediaOrigin(urls)}${mediaPath(storeId, { id: object.id, contentType: object.contentType })}` : ''),
     money: (minor, currency, language) => amount(minor, currency, language),
@@ -119,7 +123,7 @@ export function composeEngagement(input: EngagementInput): EngagementComposition
   const addresses = { storeOrigin: (subdomain: string) => storeOrigin(urls, subdomain), unsubscribe: (subdomain: string, token: string) => `${origin}/u/${subdomain}/${token}` };
   const mailer = { send: (mail: MailPost) => input.mail.send(mail), notTaken: mailNotTaken };
   const campaigns = createCampaignsService({ repository: campaignRepository, mailer, addresses, emailOf: input.emailOf, clock });
-  const plans = createPostgresPlans(db);
+  const plans = planRepository(db);
   const sender = createCampaignSender({
     repository: campaignRepository,
     mailer,
@@ -135,7 +139,7 @@ export function composeEngagement(input: EngagementInput): EngagementComposition
     notFound: (request, reply) => replies.problem(request, reply, new AppError('not_found', 'campaigns.not_found')),
   };
 
-  const offerRepository = createPostgresOffers(db, postgresHoldData);
+  const offerRepository = createPostgresOffers(db, postgresHoldData, { addOfferLine, issueSingleUseCode });
   const offers = createOffersService({ repository: offerRepository, clock });
   const shopper = createShopperOffers({ repository: offerRepository, payments: input.payments, clock });
   // What an order's own page shows: the review link, then the offer.

@@ -1,6 +1,7 @@
 // The ledger's rows and the partial refunds, on the order's transaction. The rules are the database's (migrations 0060,
 // 0064, 0065); this says which statement to run. One audit line goes with every ledger row, in the same transaction.
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Tx } from '../../../kernel/db/index.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
 import type { NewLedgerRow, OrderRefunds, PaymentLedger } from '../application/ledger-ports.ts';
@@ -77,9 +78,7 @@ export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods 
       if (written.rows.length === 0) return false;
       const actorKind = AUDIT_KINDS.includes(who.kind) ? who.kind : 'worker';
       const details = JSON.stringify({ ledgerId: row.id, kind: row.kind, amountMinor: row.amountMinor.toString(), currency: row.currency, provider: row.provider, refundId: row.refundId });
-      await sql`
-        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-        VALUES (${storeId}, gen_random_uuid(), ${ISO_ID.test(who.id) ? who.id : null}::uuid, ${actorKind}, ${`payment.${row.kind}`}, 'order', ${row.orderId}::uuid, ${details}::jsonb, ${at}::timestamptz)`.execute(tx);
+      await writeAuditLine(tx, { storeId, actorId: ISO_ID.test(who.id) ? who.id : null, actorKind, action: `payment.${row.kind}`, entityType: 'order', entityId: row.orderId, details, at });
       await announceLedger(tx, storeId, at, row);
       return true;
     },

@@ -12,6 +12,8 @@ export interface Token {
   kind: 'word' | 'string' | 'punct';
   text: string;
   line: number;
+  /** A template literal's source between the backticks (its `text` is left empty: it is never a specifier). */
+  raw?: string;
 }
 
 const WORD_START = /[\p{L}\p{N}_$]/u;
@@ -107,8 +109,8 @@ export function tokenize(source: string): Token[] {
       i = end;
     } else if (ch === '`') {
       const end = skipTemplate(source, i);
+      tokens.push({ kind: 'string', text: '', line, raw: source.slice(i + 1, end - 1) });
       line += source.slice(i, end).split('\n').length - 1;
-      tokens.push({ kind: 'string', text: '', line });
       i = end;
     } else if (ch === '/' && !endsValue(tokens.at(-1))) {
       i = skipRegex(source, i);

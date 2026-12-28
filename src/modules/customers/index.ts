@@ -14,3 +14,4 @@ export { scoreCodRisk, looksMadeUp, isThinAddress, MEDIUM_FROM, HIGH_FROM } from
 export type { RiskAssessment, RiskFacts, RiskLevel, RiskReason, RiskReasonCode, RiskSubject } from './domain/risk.ts';
 export type { CustomerDetail, CustomerPage, CustomerSummary, OrderCustomerView, SegmentView, Consent } from './domain/types.ts';
 export type { CustomerPatchInput } from './domain/input.ts';
+export type { ConsentTarget, RecordMarketingConsent } from './application/consent-port.ts';
