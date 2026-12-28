@@ -113,6 +113,28 @@ export interface ProductView {
   readonly buyMax?: number | undefined;
   readonly addonGroups?: readonly AddonGroupView[] | undefined;
   readonly attributes?: readonly AttributeView[] | undefined;
+  /** The approved reviews of the product (spec 18.15): undefined when it has none. */
+  readonly rating?: RatingView | undefined;
+}
+
+export interface RatingView {
+  /** One decimal, as text: «4.5». */
+  readonly average: string;
+  readonly count: number;
+}
+
+export interface ReviewView {
+  readonly id: string;
+  readonly rating: number;
+  readonly title: string;
+  readonly body: string;
+  /** «First name L.»; empty for a buyer who preferred «verified buyer». */
+  readonly author: string;
+  /** The merchant's one public reply, or empty. */
+  readonly reply: string;
+  /** YYYY-MM-DD. */
+  readonly date: string;
+  readonly photos: readonly string[];
 }
 
 /** A collection a visitor can go to from another: its parent or one of its children. */
@@ -200,6 +222,8 @@ export interface StorefrontData {
   contentEntries(type: string, page: PageRequest): Promise<Paginated<ContentEntryView>>;
   page(handle: string): Promise<PageView | undefined>;
   search(query: string, page: PageRequest): Promise<Paginated<ProductView>>;
+  /** Approved reviews of a product, newest first. A data source with none leaves it out. */
+  productReviews?(productId: string, page: PageRequest): Promise<Paginated<ReviewView>>;
 }
 
 /** Text in both locales; the data source returns the one asked for. */

@@ -1,0 +1,34 @@
+{%- comment -%} Usage: {% render 'reviews', product: product %}: the approved reviews, newest first, paged (spec 18.15) {%- endcomment -%}
+<section class="reviews" id="reviews" aria-labelledby="reviews-title">
+  <h2 id="reviews-title" class="reviews__title">{{ 'reviews.heading' | t }}</h2>
+  {%- if product.rating -%}
+    {% render 'rating', rating: product.rating %}
+    {%- paginate product.reviews by 10 -%}
+      <ul class="reviews__list" role="list">
+        {%- for review in product.reviews -%}
+          <li class="review">
+            <p class="review__stars"><span aria-hidden="true">{{ review.stars }}</span><span class="visually-hidden">{{ 'reviews.average' | t: average: review.rating }}</span></p>
+            {%- if review.title != blank -%}<h3 class="review__title"><bdi>{{ review.title }}</bdi></h3>{%- endif -%}
+            {%- if review.body != blank -%}<p class="review__body" dir="auto">{{ review.body }}</p>{%- endif -%}
+            {%- if review.photos.size > 0 -%}
+              <ul class="review__photos" role="list">
+                {%- for photo in review.photos -%}
+                  <li><img src="{{ photo }}" alt="{{ 'reviews.photo' | t }}" loading="lazy" width="96" height="96"></li>
+                {%- endfor -%}
+              </ul>
+            {%- endif -%}
+            <p class="review__by"><bdi>{% if review.author == blank %}{{ 'reviews.verified' | t }}{% else %}{{ review.author }}{% endif %}</bdi> · <time datetime="{{ review.date }}">{{ review.date }}</time></p>
+            {%- if review.reply != blank -%}
+              <div class="review__reply"><p class="review__reply-label">{{ 'reviews.reply' | t }}</p><p dir="auto">{{ review.reply }}</p></div>
+            {%- endif -%}
+          </li>
+        {%- endfor -%}
+      </ul>
+      {%- if paginate.pages > 1 -%}
+        <nav class="pagination" aria-label="{{ 'reviews.pages' | t }}">{{ paginate | default_pagination }}</nav>
+      {%- endif -%}
+    {%- endpaginate -%}
+  {%- else -%}
+    <p class="reviews__none">{{ 'reviews.none' | t }}</p>
+  {%- endif -%}
+</section>

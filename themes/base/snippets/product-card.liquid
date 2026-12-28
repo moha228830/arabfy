@@ -53,6 +53,7 @@
   <div class="card__body">
     {%- if product.brand != blank -%}<p class="card__brand">{{ product.brand }}</p>{%- endif -%}
     <p class="card__title"><a href="{{ card_url }}">{{ product.title }}</a></p>
+    {% render 'rating', rating: product.rating %}
     {%- if product.price_min != product.price_max -%}
       {% render 'price', price: product.price_min, compare: false, from: true %}
     {%- else -%}

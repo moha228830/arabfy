@@ -10,6 +10,7 @@ import { createCatalog } from './postgres-catalog.ts';
 import { createContent } from './postgres-content.ts';
 import { createFieldDecoder } from './postgres-fields.ts';
 import { createProfile } from './postgres-profile.ts';
+import { reviewPage } from './postgres-reviews.ts';
 import { openRenderSession, type RenderSessionOptions } from './render-session.ts';
 import { viewsFor } from './views.ts';
 
@@ -39,6 +40,7 @@ export async function openPostgresStorefrontWith(
     contentEntries: (type, page) => content.contentEntries(type, page),
     page: (handle) => content.page(handle),
     search: (query, page) => catalog.search(query, page),
+    productReviews: (productId, page) => reviewPage(session, views, productId, page),
   };
   return { data, close: () => session.close() };
 }

@@ -23,6 +23,7 @@
   <div class="product__info">
     {%- if product.brand != blank -%}<p class="product__brand">{{ product.brand }}</p>{%- endif -%}
     <h1 class="product__title">{{ product.title }}</h1>
+    {% render 'rating', rating: product.rating %}
     <p class="product__price" data-product-price>
       <span class="price__now" data-price-now>{{ current.price | money }}</span>
       <s class="price__compare" data-price-compare{% unless shown_percent > 0 %} hidden{% endunless %}>{% if shown_percent > 0 %}{{ current.compare_at_price | money }}{% endif %}</s>
@@ -77,7 +78,7 @@
     {% endform %}
     {%- assign whatsapp_text = 'whatsapp.product_text' | t: title: product.title -%}
     {% render 'whatsapp-order', text: whatsapp_text %}
-    {%- if product.description != blank -%}
+        {%- if product.description != blank -%}
       <div class="product__section">
         <h2 class="product__subtitle">{{ 'product.description' | t }}</h2>
         <div class="rte product__description">{{ product.description }}</div>
@@ -106,6 +107,9 @@
         <p><a class="link" href="/policies/return">{{ 'footer.returns' | t }}</a></p>
       </details>
     </div>
+    {%- comment -%} Reviews and, only with one, the rating search engines read (spec 18.15). {%- endcomment -%}
+    {% render 'reviews', product: product %}
+    {{ product.rating_json_ld }}
   </div>
 </article>
 

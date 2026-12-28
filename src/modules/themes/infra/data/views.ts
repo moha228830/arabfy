@@ -14,6 +14,9 @@ export interface DataViews {
   readonly addonOptions: string;
   readonly fieldDefs: string;
   readonly fieldValues: string;
+  /** Approved reviews and their averages (spec 18.15): the same in a preview, a review is real data. */
+  readonly reviews: string;
+  readonly ratings: string;
   /** The `suggested` column of a view's rows: the real one in preview, a constant false where the view has none. */
   suggested(alias: string): string;
 }
@@ -30,6 +33,8 @@ export const PUBLISHED_VIEWS: DataViews = {
   addonOptions: 'pub_catalog_addon_options',
   fieldDefs: 'pub_catalog_field_defs',
   fieldValues: 'pub_catalog_field_values',
+  reviews: 'pub_product_reviews',
+  ratings: 'pub_product_ratings',
   suggested: () => 'false AS suggested',
 };
 
@@ -45,6 +50,8 @@ export const PREVIEW_VIEWS: DataViews = {
   addonOptions: 'prev_catalog_addon_options',
   fieldDefs: 'prev_catalog_field_defs',
   fieldValues: 'prev_catalog_field_values',
+  reviews: 'pub_product_reviews',
+  ratings: 'pub_product_ratings',
   suggested: (alias) => `${alias}.suggested`,
 };
 

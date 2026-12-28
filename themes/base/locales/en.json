@@ -208,5 +208,15 @@
   },
   "instagram": {
     "open": "Open picture"
+  },
+  "reviews": {
+    "heading": "Reviews",
+    "average": "{{ average }} out of 5",
+    "count_label": "reviews",
+    "none": "No reviews yet.",
+    "verified": "Verified buyer",
+    "reply": "Reply from the store",
+    "photo": "Photo from a review",
+    "pages": "Review pages"
   }
 }
