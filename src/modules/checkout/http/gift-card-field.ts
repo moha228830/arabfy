@@ -26,5 +26,5 @@ export function giftCardFieldHtml(view: CheckoutView, say: Say, typed: Readonly<
   );
   const error = view.giftError === undefined ? '' : `\n<p class="error" role="alert">${esc(say(view.giftError.code))}</p>`;
   const covered = view.paidByGift ? `\n<p class="notice">${esc(say('pages.gift_covers'))}</p>` : '';
-  return `${inputs.join('\n')}${error}${covered}\n<button type="submit" name="intent" value="preview" class="secondary" formnovalidate>${esc(say('pages.gift_apply'))}</button>`;
+  return `${inputs.join('\n')}${error}${covered}\n<button type="submit" name="intent" value="update" class="secondary" formnovalidate>${esc(say('pages.gift_apply'))}</button>`;
 }
