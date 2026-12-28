@@ -81,7 +81,8 @@ describe('REV-9: moderating reviews in the panel', () => {
     await card.getByText(ar('reviews.status.approved')).waitFor();
     await card.getByLabel(ar('reviews.reply')).fill('شكرًا لك');
     await card.getByRole('button', { name: ar('reviews.reply.send') }).click();
-    await card.getByText(ar('reviews.replied')).waitFor();
+    // Exactly the published reply's heading: the form's own label starts with the same word.
+    await card.getByText(`${ar('reviews.replied')}:`, { exact: true }).waitFor();
     expect(await card.innerText()).toContain('شكرًا لك');
     expect(await card.getByLabel(ar('reviews.reply')).count()).toBe(0);
     await card.getByRole('button', { name: ar('reviews.hide') }).click();
