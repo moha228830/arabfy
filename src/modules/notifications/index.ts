@@ -19,4 +19,4 @@ export type { Locale, MailKind, MailParams, PanelKind, PanelParams } from './dom
 export { createWhatsappChannel, MAX_MESSAGE_ATTEMPTS, MESSAGES_PER_HOUR, messageBackoff } from './application/whatsapp.ts';
 export type { WhatsappChannel, WhatsappDeps } from './application/whatsapp.ts';
 export { MESSAGE_KINDS } from './application/whatsapp-ports.ts';
-export type { MessageKind, MessageOutcome, MessageParam, MessageSender, MessageStore, OutgoingMessage, SenderDirectory, SendResult, WhatsappTemplate } from './application/whatsapp-ports.ts';
+export type { MessageKind, MessageOutcome, MessageParam, MessageSender, MessageStore, OutgoingMessage, SenderDirectory, SendResult, StoreRunner, WhatsappTemplate } from './application/whatsapp-ports.ts';

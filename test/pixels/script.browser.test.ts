@@ -1,7 +1,7 @@
 // PXL (spec 18.16) in real Chromium against the real program: the store's strict policy lets the providers' libraries load,
 // the events are queued as each provider documents, consent holds everything back, and nothing personal is sent. The
 // providers' hosts are answered here with empty scripts: nothing reaches Meta, TikTok, Snap or Google.
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BROWSER } from '../traffic/kit.ts';
@@ -94,6 +94,22 @@ describe('PXL: the pixel script in a browser', () => {
     expect((await claimed).status()).toBe(204);
     expect(await purchases()).toEqual([]);
     expect(refused).toEqual([]);
+    await context.close();
+  });
+
+  it('draws the page and runs its own scripts while a provider never answers', async () => {
+    const context = await browser.newContext({ userAgent: BROWSER });
+    const hanging: Route[] = [];
+    await context.route((url) => PROVIDERS.test(url.hostname), (route) => void hanging.push(route));
+    const page = await context.newPage();
+    // The document is parsed and the deferred scripts have run without any provider having answered.
+    await page.goto(address(product), { waitUntil: 'domcontentloaded', timeout: 10_000 });
+    await expect.poll(() => hanging.length).toBeGreaterThanOrEqual(4);
+    await page.locator('form[action="/cart/add"] [type="submit"]').first().click();
+    await expect.poll(async () => (await queues(page)).meta.filter((row) => row[1] === 'AddToCart').length).toBe(1);
+    // Our own script stays small beside the theme's budget (DSN-5).
+    const script = await program.send({ host: `checkout.${program.domains.stores}`, path: '/_px/p.js' });
+    expect(Buffer.byteLength(script.body)).toBeLessThan(10 * 1024);
     await context.close();
   });
 

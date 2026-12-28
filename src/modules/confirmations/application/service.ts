@@ -26,9 +26,9 @@ export const MAX_PAGE = 100;
 
 export { CONFIRMATION_MODES, CONFIRMATION_STATES };
 
-export interface ConfirmationsDeps {
-  readonly repository: ConfirmationsRepository;
-  readonly ports: ConfirmationPorts;
+export interface ConfirmationsDeps<Scope> {
+  readonly repository: ConfirmationsRepository<Scope>;
+  readonly ports: ConfirmationPorts<Scope>;
   readonly clock?: Clock;
   readonly log?: (event: string, fields: Readonly<Record<string, unknown>>) => void;
 }
@@ -65,7 +65,7 @@ const REACHED: { has(status: 'sent' | 'delivered' | 'read' | 'failed'): boolean 
 const reading = (actor: Actor | undefined): Actor => requireScope(actor, actor?.storeId ?? '', 'read_marketing');
 const writing = (actor: Actor | undefined): Actor => requireScope(actor, actor?.storeId ?? '', 'write_marketing');
 
-export function createConfirmationsService(deps: ConfirmationsDeps) {
+export function createConfirmationsService<Scope>(deps: ConfirmationsDeps<Scope>) {
   const { repository, ports } = deps;
   const clock = deps.clock ?? systemClock;
   const log = deps.log ?? (() => undefined);
@@ -105,7 +105,7 @@ export function createConfirmationsService(deps: ConfirmationsDeps) {
         return;
       }
       // The key of a message is its order and the moment it was asked, so a resend after a failed one is a new message.
-      await ports.request(store.tx, { orderId, locale: order.language, attempt: clock.now().getTime() });
+      await ports.request(store.scope, { orderId, locale: order.language, attempt: clock.now().getTime() });
       await store.handedOver(orderId, clock.now());
     });
   }
@@ -188,8 +188,8 @@ export function createConfirmationsService(deps: ConfirmationsDeps) {
     /** The provider's word about a message: the confirmation reached the phone. */
     async messageStatus(storeId: string, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed'): Promise<void> {
       await repository.inStore(storeId, async (store) => {
-        await ports.delivery(store.tx, messageId, status);
-        const message = await ports.messageOf(store.tx, messageId);
+        await ports.delivery(store.scope, messageId, status);
+        const message = await ports.messageOf(store.scope, messageId);
         if (message?.kind !== 'cod_confirm') return;
         const row = await store.lock(message.orderId);
         if (row === undefined) return;
@@ -204,7 +204,7 @@ export function createConfirmationsService(deps: ConfirmationsDeps) {
      */
     async reply(storeId: string, messageId: string, answer: 'confirmed' | 'declined'): Promise<void> {
       const found = await repository.inStore(storeId, async (store) => {
-        const message = await ports.messageOf(store.tx, messageId);
+        const message = await ports.messageOf(store.scope, messageId);
         if (message === undefined || message.kind !== 'cod_confirm') return undefined;
         const row = await store.get(message.orderId);
         // An answer already acted on is not acted on again; one recorded and not yet acted on (a crash) is finished.

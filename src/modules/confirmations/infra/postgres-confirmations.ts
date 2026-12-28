@@ -1,5 +1,4 @@
-// The confirmations on Postgres (migration 0222). An order is read through the view the orders side publishes to the
-// marketing apps, on the transaction of one store.
+// The confirmations on Postgres (migration 0222). The order is read from its table, on the transaction of one store.
 import type { OrderStatus } from '../../orders/index.ts';
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
@@ -34,7 +33,7 @@ const rowOf = (r: Row): ConfirmationRow => ({
 
 const COLUMNS = sql.raw('c.order_id, c.state, c.requests, c.created_at, c.requested_at, c.delivered_at, c.confirmed_at, c.declined_at, c.no_reply_at, c.outcome');
 
-export function createPostgresConfirmations(db: Database): ConfirmationsRepository {
+export function createPostgresConfirmations(db: Database): ConfirmationsRepository<Tx> {
   return {
     inStore: (storeId, fn) => db.withStore(storeId, (tx) => fn(storeTx(tx))),
 
@@ -53,13 +52,13 @@ export function createPostgresConfirmations(db: Database): ConfirmationsReposito
 
 const STORE = sql`NULLIF(current_setting('app.store_id', true), '')::uuid`;
 
-function storeTx(tx: Tx): ConfirmationsTx {
+function storeTx(tx: Tx): ConfirmationsTx<Tx> {
   const one = async (orderId: string, lock: boolean): Promise<ConfirmationRow | undefined> => {
     const r = await sql<Row>`SELECT ${COLUMNS} FROM order_confirmations c WHERE c.order_id = ${orderId}::uuid ${lock ? sql`FOR UPDATE` : sql``}`.execute(tx);
     return r.rows[0] === undefined ? undefined : rowOf(r.rows[0]);
   };
   return {
-    tx,
+    scope: tx,
     async settings(): Promise<ConfirmationSettings> {
       const r = await sql<{ mode: ConfirmationSettings['mode']; risk_threshold: number; auto_confirm: boolean; auto_cancel: boolean; no_reply_hours: number }>`
         SELECT mode, risk_threshold, auto_confirm, auto_cancel, no_reply_hours FROM confirmation_settings`.execute(tx);
@@ -73,13 +72,13 @@ function storeTx(tx: Tx): ConfirmationsTx {
         ON CONFLICT (store_id) DO UPDATE SET mode = EXCLUDED.mode, risk_threshold = EXCLUDED.risk_threshold, auto_confirm = EXCLUDED.auto_confirm, auto_cancel = EXCLUDED.auto_cancel, no_reply_hours = EXCLUDED.no_reply_hours, updated_at = EXCLUDED.updated_at`.execute(tx);
     },
     async channelOn() {
-      return (await sql`SELECT 1 FROM pub_apps_messaging LIMIT 1`.execute(tx)).rows.length > 0;
+      return (await sql`SELECT 1 FROM app_installs WHERE store_id = ${STORE} AND kind = 'notifications' AND state = 'enabled' LIMIT 1`.execute(tx)).rows.length > 0;
     },
     async installId() {
-      return (await sql<{ install_id: string }>`SELECT install_id FROM pub_apps_messaging LIMIT 1`.execute(tx)).rows[0]?.install_id;
+      return (await sql<{ install_id: string }>`SELECT id AS install_id FROM app_installs WHERE store_id = ${STORE} AND kind = 'notifications' AND state = 'enabled' LIMIT 1`.execute(tx)).rows[0]?.install_id;
     },
     async order(orderId) {
-      const r = await sql<{ status: OrderStatus; payment_method: string; language: 'ar' | 'en' }>`SELECT status, payment_method, language FROM pub_orders_marketing WHERE id = ${orderId}::uuid`.execute(tx);
+      const r = await sql<{ status: OrderStatus; payment_method: string; language: 'ar' | 'en' }>`SELECT status, payment_method, language FROM orders WHERE store_id = ${STORE} AND id = ${orderId}::uuid`.execute(tx);
       const o = r.rows[0];
       return o === undefined ? undefined : { status: o.status, paymentMethod: o.payment_method, language: o.language };
     },
@@ -91,7 +90,7 @@ function storeTx(tx: Tx): ConfirmationsTx {
     async list(query) {
       const r = await sql<Row & { number: string; status: OrderStatus; total_minor: string; currency: string }>`
         SELECT ${COLUMNS}, o.number::text AS number, o.status, o.total_minor::text AS total_minor, o.currency
-          FROM order_confirmations c JOIN pub_orders_marketing o ON o.id = c.order_id
+          FROM order_confirmations c JOIN orders o ON o.store_id = c.store_id AND o.id = c.order_id
          WHERE true
            ${query.state === undefined ? sql`` : sql`AND c.state = ${query.state}`}
            ${query.orderIds === undefined ? sql`` : sql`AND c.order_id = ANY(${query.orderIds}::uuid[])`}

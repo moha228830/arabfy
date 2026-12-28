@@ -130,11 +130,13 @@ describe('COD: cash-on-delivery confirmation', () => {
   });
 
   it('takes the first answer only', async () => {
-    await settings({ autoCancel: false, autoConfirm: false });
+    // A later "cancel" after a "confirm" must not reach the order, whatever the store does with cancellations.
+    await settings({ autoConfirm: false, autoCancel: true });
     const { orderId, wamid } = await askedOrder();
     await answer(wamid, 'confirm');
     await answer(wamid, 'cancel');
-    expect(await row(orderId)).toMatchObject({ state: 'confirmed' });
+    expect(await status(orderId)).toBe('pending_confirmation');
+    expect(await row(orderId)).toMatchObject({ state: 'confirmed', outcome: 'marked' });
   });
 
   it('never moves an order the merchant has moved, also when both arrive together', async () => {

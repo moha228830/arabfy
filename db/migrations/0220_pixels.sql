@@ -1,4 +1,4 @@
--- Spec 18.16 (m27 part C): pixels. Runs as arabfy_migrator. Adds only: new tables, one view and triggers that bump the store's
+-- Spec 18.16 (m27 part C): pixels. Runs as arabfy_migrator. Adds only: new tables and triggers that bump the store's
 -- page revision (spec 11.6), because which pixels a page carries is part of the page.
 --
 -- No personal data is kept here: the consent switch, which orders already fired their purchase event, and which orders still
@@ -61,25 +61,6 @@ GRANT SELECT, INSERT, UPDATE ON pixel_server_events TO arabfy_app;
 -- The worker sees, across stores, which rows are due and nothing more.
 GRANT SELECT (store_id, order_id, status, next_attempt_at) ON pixel_server_events TO arabfy_platform;
 CREATE POLICY platform_read ON pixel_server_events FOR SELECT TO arabfy_platform USING (status = 'pending');
-
--- The enabled tracking apps of a store: what the pages of that store may load. The settings hold IDs only, never a key.
-CREATE VIEW pub_apps_tracking WITH (security_barrier = true) AS
-SELECT store_id, app_id, settings, secret_hints FROM app_installs WHERE kind = 'tracking' AND state = 'enabled';
-REVOKE ALL ON pub_apps_tracking FROM PUBLIC, arabfy_app, arabfy_platform, arabfy_render;
-GRANT SELECT ON pub_apps_tracking TO arabfy_app;
-
--- What the marketing apps read of an order and its customer: the other modules' tables are theirs, so they publish views.
-CREATE VIEW pub_orders_marketing WITH (security_barrier = true) AS
-SELECT store_id, id, number, status, fulfilment_status, payment_method, total_minor, currency, language, phone, contact_email,
-       tracking_token, customer_id, created_at
-  FROM orders;
-REVOKE ALL ON pub_orders_marketing FROM PUBLIC, arabfy_app, arabfy_platform, arabfy_render;
-GRANT SELECT ON pub_orders_marketing TO arabfy_app;
-
-CREATE VIEW pub_customers_marketing WITH (security_barrier = true) AS
-SELECT store_id, id, marketing_consent FROM customers;
-REVOKE ALL ON pub_customers_marketing FROM PUBLIC, arabfy_app, arabfy_platform, arabfy_render;
-GRANT SELECT ON pub_customers_marketing TO arabfy_app;
 
 -- Which pixels a page carries is part of the page: a change to them moves the store's revision.
 CREATE CONSTRAINT TRIGGER store_revision_ins_del AFTER INSERT OR DELETE ON pixel_settings

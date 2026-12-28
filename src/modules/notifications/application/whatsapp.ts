@@ -4,12 +4,11 @@
 // order, to the phone that order carries.
 import { awaitsConfirmation, type FulfilmentStatus } from '../../orders/index.ts';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
-import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { EventConsumer } from '../../../kernel/events/index.ts';
 import { newId } from '../../../kernel/ids.ts';
 import { checkoutOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
 import type { Locale } from '../domain/types.ts';
-import type { MessageKind, MessageOutcome, MessageStore, OutgoingMessage, QueuedMessage, SenderDirectory, SendResult } from './whatsapp-ports.ts';
+import type { MessageKind, MessageOutcome, MessageStore, OutgoingMessage, QueuedMessage, SenderDirectory, SendResult, StoreRunner } from './whatsapp-ports.ts';
 
 export const MESSAGES_PER_HOUR = 300;
 export const MAX_MESSAGE_ATTEMPTS = 8;
@@ -17,22 +16,22 @@ const BATCH = 20;
 const HOLD_MS = 10 * 60_000;
 const HOUR_MS = 60 * 60_000;
 
-export interface WhatsappDeps {
-  readonly db: Pick<Database, 'withStore'>;
-  readonly store: MessageStore;
+export interface WhatsappDeps<Scope> {
+  readonly db: StoreRunner<Scope>;
+  readonly store: MessageStore<Scope>;
   readonly senders: SenderDirectory;
   readonly urls: UrlConfig;
   readonly clock?: Clock;
   /** Gives the review link of an order when reviews exist (spec 18.15); without it the plain template goes. */
-  readonly reviewLink?: (tx: Tx, orderId: string) => Promise<string | undefined>;
-  readonly outcome?: MessageOutcome;
+  readonly reviewLink?: (scope: Scope, orderId: string) => Promise<string | undefined>;
+  readonly outcome?: MessageOutcome<Scope>;
   readonly log?: (event: string, fields: Readonly<Record<string, unknown>>) => void;
 }
 
-export interface WhatsappChannel {
+export interface WhatsappChannel<Scope> {
   readonly consumer: EventConsumer;
   /** Queues a confirmation request for an order (the confirmations module asks); `attempt` tells one request from a resend. */
-  requestConfirmation(tx: Tx, input: { readonly orderId: string; readonly locale: Locale; readonly attempt: number }): Promise<void>;
+  requestConfirmation(scope: Scope, input: { readonly orderId: string; readonly locale: Locale; readonly attempt: number }): Promise<void>;
   /** Sends what is due, in every store that has something due. */
   sendDue(): Promise<{ readonly sent: number; readonly failed: number; readonly dead: number; readonly skipped: number }>;
 }
@@ -49,37 +48,40 @@ const SHIPMENT_MESSAGES: Partial<Record<FulfilmentStatus, { readonly key: string
 type Prepared = { readonly queued: QueuedMessage; readonly message: OutgoingMessage };
 type Done = { readonly queued: QueuedMessage; readonly result: SendResult };
 
-export function createWhatsappChannel(deps: WhatsappDeps): WhatsappChannel {
+export function createWhatsappChannel<Scope>(deps: WhatsappDeps<Scope>): WhatsappChannel<Scope> {
   const clock = deps.clock ?? systemClock;
   const log = deps.log ?? (() => undefined);
 
-  const queue = (tx: Tx, key: string, orderId: string, kind: MessageKind, locale: Locale): Promise<boolean> => deps.store.enqueue(tx, { id: newId(), key, orderId, kind, locale, at: clock.now() });
+  const queue = (scope: Scope, key: string, orderId: string, kind: MessageKind, locale: Locale): Promise<boolean> => deps.store.enqueue(scope, { id: newId(), key, orderId, kind, locale, at: clock.now() });
 
   const consumer: EventConsumer = {
     name: 'whatsapp-orders',
     types: ['order.created', 'shipment.changed'],
     delivery: 'every',
-    async handle({ tx, event }) {
-      // A store without the app queues nothing: nothing changes for any of its orders.
-      if (!(await deps.store.channelOn(tx))) return;
-      const orderId = event.type === 'order.created' ? event.entityId : event.payload['orderId'];
-      if (typeof orderId !== 'string') return;
-      const order = await deps.store.order(tx, orderId);
-      if (order === undefined) return;
-      if (event.type === 'order.created') await queue(tx, `received:${orderId}`, orderId, 'order_received', order.language);
-      else {
-        const sent = SHIPMENT_MESSAGES[order.fulfilmentStatus];
-        if (sent !== undefined) await queue(tx, `${sent.key}:${orderId}`, orderId, sent.kind, order.language);
-      }
+    async handle({ event }) {
+      // The store of the delivery: this joins its transaction.
+      await deps.db.withStore(event.storeId, async (scope) => {
+        // A store without the app queues nothing: nothing changes for any of its orders.
+        if (!(await deps.store.channelOn(scope))) return;
+        const orderId = event.type === 'order.created' ? event.entityId : event.payload['orderId'];
+        if (typeof orderId !== 'string') return;
+        const order = await deps.store.order(scope, orderId);
+        if (order === undefined) return;
+        if (event.type === 'order.created') await queue(scope, `received:${orderId}`, orderId, 'order_received', order.language);
+        else {
+          const sent = SHIPMENT_MESSAGES[order.fulfilmentStatus];
+          if (sent !== undefined) await queue(scope, `${sent.key}:${orderId}`, orderId, sent.kind, order.language);
+        }
+      });
     },
   };
 
-  async function prepare(tx: Tx, queued: QueuedMessage): Promise<OutgoingMessage | undefined> {
-    const order = await deps.store.order(tx, queued.orderId);
+  async function prepare(scope: Scope, queued: QueuedMessage): Promise<OutgoingMessage | undefined> {
+    const order = await deps.store.order(scope, queued.orderId);
     // An erased order has no number left to send to; a request to confirm is stale once the order moved.
     if (order === undefined || !/^\+[0-9]{8,15}$/u.test(order.phone)) return undefined;
     if (queued.kind === 'cod_confirm' && !awaitsConfirmation(order.status)) return undefined;
-    const review = queued.kind === 'order_delivered' ? await deps.reviewLink?.(tx, queued.orderId) : undefined;
+    const review = queued.kind === 'order_delivered' ? await deps.reviewLink?.(scope, queued.orderId) : undefined;
     return {
       to: order.phone,
       kind: queued.kind,
@@ -95,16 +97,16 @@ export function createWhatsappChannel(deps: WhatsappDeps): WhatsappChannel {
   }
 
   async function take(storeId: string, now: Date): Promise<{ readonly prepared: Prepared[]; readonly skipped: number }> {
-    return deps.db.withStore(storeId, async (tx) => {
-      const room = MESSAGES_PER_HOUR - (await deps.store.sentSince(tx, new Date(now.getTime() - HOUR_MS)));
+    return deps.db.withStore(storeId, async (scope) => {
+      const room = MESSAGES_PER_HOUR - (await deps.store.sentSince(scope, new Date(now.getTime() - HOUR_MS)));
       const prepared: Prepared[] = [];
       let skipped = 0;
       if (room <= 0) return { prepared, skipped };
-      for (const queued of await deps.store.claimDue(tx, now, Math.min(BATCH, room), new Date(now.getTime() + HOLD_MS))) {
-        const message = await prepare(tx, queued);
+      for (const queued of await deps.store.claimDue(scope, now, Math.min(BATCH, room), new Date(now.getTime() + HOLD_MS))) {
+        const message = await prepare(scope, queued);
         if (message === undefined) {
-          await deps.store.markSkipped(tx, queued.id);
-          await deps.outcome?.(tx, { orderId: queued.orderId, kind: queued.kind, result: 'skipped' });
+          await deps.store.markSkipped(scope, queued.id);
+          await deps.outcome?.(scope, { orderId: queued.orderId, kind: queued.kind, result: 'skipped' });
           skipped += 1;
         } else prepared.push({ queued, message });
       }
@@ -114,20 +116,20 @@ export function createWhatsappChannel(deps: WhatsappDeps): WhatsappChannel {
 
   async function record(storeId: string, done: readonly Done[]): Promise<{ sent: number; failed: number; dead: number }> {
     const totals = { sent: 0, failed: 0, dead: 0 };
-    await deps.db.withStore(storeId, async (tx) => {
+    await deps.db.withStore(storeId, async (scope) => {
       for (const { queued, result } of done) {
         const now = clock.now();
         if (result.ok) {
-          await deps.store.markSent(tx, queued.id, result.messageId, now);
-          await deps.outcome?.(tx, { orderId: queued.orderId, kind: queued.kind, result: 'sent' });
+          await deps.store.markSent(scope, queued.id, result.messageId, now);
+          await deps.outcome?.(scope, { orderId: queued.orderId, kind: queued.kind, result: 'sent' });
           totals.sent += 1;
           continue;
         }
         const attempts = queued.attempts + 1;
         const dead = result.permanent || attempts >= MAX_MESSAGE_ATTEMPTS;
-        await deps.store.markFailed(tx, queued.id, { attempts, next: new Date(now.getTime() + messageBackoff(attempts)), dead, code: result.code.slice(0, 60) });
+        await deps.store.markFailed(scope, queued.id, { attempts, next: new Date(now.getTime() + messageBackoff(attempts)), dead, code: result.code.slice(0, 60) });
         if (dead) {
-          await deps.outcome?.(tx, { orderId: queued.orderId, kind: queued.kind, result: 'dead' });
+          await deps.outcome?.(scope, { orderId: queued.orderId, kind: queued.kind, result: 'dead' });
           totals.dead += 1;
           log('whatsapp.message_dead', { store: storeId, message: queued.id, kind: queued.kind, code: result.code.slice(0, 60) });
         } else totals.failed += 1;
@@ -138,8 +140,8 @@ export function createWhatsappChannel(deps: WhatsappDeps): WhatsappChannel {
 
   return {
     consumer,
-    async requestConfirmation(tx, input) {
-      await queue(tx, `confirm:${input.orderId}:${input.attempt}`, input.orderId, 'cod_confirm', input.locale);
+    async requestConfirmation(scope, input) {
+      await queue(scope, `confirm:${input.orderId}:${input.attempt}`, input.orderId, 'cod_confirm', input.locale);
     },
     async sendDue() {
       const total = { sent: 0, failed: 0, dead: 0, skipped: 0 };

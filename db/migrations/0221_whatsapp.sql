@@ -44,9 +44,3 @@ REVOKE ALL ON whatsapp_messages FROM PUBLIC, arabfy_app, arabfy_platform, arabfy
 GRANT SELECT, INSERT, UPDATE ON whatsapp_messages TO arabfy_app;
 GRANT SELECT (store_id, id, status, next_attempt_at) ON whatsapp_messages TO arabfy_platform;
 CREATE POLICY platform_read ON whatsapp_messages FOR SELECT TO arabfy_platform USING (status = 'pending');
-
--- Whether a store has a messaging app enabled: with none, nothing about its orders is queued.
-CREATE VIEW pub_apps_messaging WITH (security_barrier = true) AS
-SELECT store_id, app_id, id AS install_id FROM app_installs WHERE kind = 'notifications' AND state = 'enabled';
-REVOKE ALL ON pub_apps_messaging FROM PUBLIC, arabfy_app, arabfy_platform, arabfy_render;
-GRANT SELECT ON pub_apps_messaging TO arabfy_app;

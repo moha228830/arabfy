@@ -1,4 +1,4 @@
-// The pixels on Postgres (migration 0220). Apps, orders and customers are read through the views their modules publish.
+// The pixels on Postgres (migration 0220). Apps, orders and customers are read from their tables, in the transaction of one store.
 import type { OrderStatus } from '../../orders/index.ts';
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
@@ -19,7 +19,7 @@ const orderOf = (r: OrderRow) => ({ orderId: r.id, status: r.status, totalMinor:
 function storeTx(tx: Tx): PixelsTx {
   return {
     async enabled() {
-      const r = await sql<{ app_id: string; settings: Record<string, string>; secret_hints: Record<string, string> }>`SELECT app_id, settings, secret_hints FROM pub_apps_tracking`.execute(tx);
+      const r = await sql<{ app_id: string; settings: Record<string, string>; secret_hints: Record<string, string> }>`SELECT app_id, settings, secret_hints FROM app_installs WHERE store_id = ${STORE} AND kind = 'tracking' AND state = 'enabled'`.execute(tx);
       return r.rows.map((row) => ({ appId: row.app_id, settings: row.settings, hasToken: row.secret_hints['access_token'] !== undefined }));
     },
     async currency() {
@@ -34,7 +34,7 @@ function storeTx(tx: Tx): PixelsTx {
         ON CONFLICT (store_id) DO UPDATE SET cookie_banner = EXCLUDED.cookie_banner, updated_at = EXCLUDED.updated_at`.execute(tx);
     },
     async orderByToken(token) {
-      const r = await sql<OrderRow>`SELECT id, status, total_minor::text AS total_minor, currency, created_at FROM pub_orders_marketing WHERE tracking_token = ${token}`.execute(tx);
+      const r = await sql<OrderRow>`SELECT id, status, total_minor::text AS total_minor, currency, created_at FROM orders WHERE store_id = ${STORE} AND tracking_token = ${token}`.execute(tx);
       return r.rows[0] === undefined ? undefined : orderOf(r.rows[0]);
     },
     async claimPurchase(orderId, at) {
@@ -54,8 +54,8 @@ function storeTx(tx: Tx): PixelsTx {
     async orderForEvent(orderId) {
       const r = await sql<OrderRow & { phone: string; contact_email: string; consent: string | null }>`
         SELECT o.id, o.status, o.total_minor::text AS total_minor, o.currency, o.created_at, o.phone, o.contact_email, c.marketing_consent AS consent
-          FROM pub_orders_marketing o LEFT JOIN pub_customers_marketing c ON c.id = o.customer_id
-         WHERE o.id = ${orderId}::uuid`.execute(tx);
+          FROM orders o LEFT JOIN customers c ON c.store_id = o.store_id AND c.id = o.customer_id
+         WHERE o.store_id = ${STORE} AND o.id = ${orderId}::uuid`.execute(tx);
       const row = r.rows[0];
       return row === undefined ? undefined : { ...orderOf(row), phone: row.phone, email: row.contact_email, consent: row.consent === 'yes' };
     },

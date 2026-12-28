@@ -1,5 +1,4 @@
-// The WhatsApp queue on Postgres (migration 0221). The order is read through the views the orders side publishes to the
-// marketing apps (0220), in the transaction of one store.
+// The WhatsApp queue on Postgres (migration 0221). The order is read from its table, in the transaction of one store.
 import type { FulfilmentStatus, OrderStatus } from '../../orders/index.ts';
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
@@ -8,7 +7,7 @@ import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import type { MessageKind, MessageStore } from '../application/whatsapp-ports.ts';
 import type { Locale } from '../domain/types.ts';
 
-export function createPostgresWhatsapp(db: Pick<Database, 'withPlatform'>): MessageStore {
+export function createPostgresWhatsapp(db: Pick<Database, 'withPlatform'>): MessageStore<Tx> {
   return {
     async enqueue(tx, m) {
       const r = await sql`
@@ -19,14 +18,14 @@ export function createPostgresWhatsapp(db: Pick<Database, 'withPlatform'>): Mess
     },
 
     async channelOn(tx) {
-      const r = await sql`SELECT 1 FROM pub_apps_messaging LIMIT 1`.execute(tx);
+      const r = await sql`SELECT 1 FROM app_installs WHERE store_id = NULLIF(current_setting('app.store_id', true), '')::uuid AND kind = 'notifications' AND state = 'enabled' LIMIT 1`.execute(tx);
       return r.rows.length > 0;
     },
 
-    async order(tx: Tx, orderId) {
+    async order(tx, orderId) {
       const r = await sql<{ phone: string; number: string; status: OrderStatus; fulfilment_status: FulfilmentStatus; total_minor: string; currency: string; tracking_token: string; language: Locale; name: string; subdomain: string }>`
         SELECT o.phone, o.number::text AS number, o.status, o.fulfilment_status, o.total_minor::text AS total_minor, o.currency, o.tracking_token, o.language, s.name, s.subdomain
-          FROM pub_orders_marketing o CROSS JOIN current_store() s WHERE o.id = ${orderId}::uuid`.execute(tx);
+          FROM orders o CROSS JOIN current_store() s WHERE o.store_id = s.id AND o.id = ${orderId}::uuid`.execute(tx);
       const row = r.rows[0];
       if (row === undefined) return undefined;
       return {

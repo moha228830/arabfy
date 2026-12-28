@@ -6,7 +6,7 @@ import { TEMPLATES, verifyTokenOf } from '../apps/whatsapp/whatsapp.ts';
 import type { FastifyInstance } from 'fastify';
 import { OWNER_SCOPES, type Actor, type Scope } from '../kernel/actor.ts';
 import type { Clock } from '../kernel/clock.ts';
-import { currentStoreId, type Database } from '../kernel/db/index.ts';
+import { currentStoreId, type Database, type Tx } from '../kernel/db/index.ts';
 import { isAppError } from '../kernel/errors.ts';
 import type { EventConsumer } from '../kernel/events/index.ts';
 import { classifyHost, normalizeHostHeader } from '../kernel/http/hosts.ts';
@@ -39,7 +39,7 @@ export interface M27cStorefront {
 
 export interface M27cComposition {
   readonly pixels: PixelsService;
-  readonly whatsapp: WhatsappChannel;
+  readonly whatsapp: WhatsappChannel<Tx>;
   readonly confirmations: ConfirmationsService;
   readonly consumers: readonly EventConsumer[];
   /** What runs on a timer beside the outbox. */

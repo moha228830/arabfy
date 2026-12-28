@@ -1,7 +1,7 @@
 // The channel seam of the notifications module (spec 18.16): messages about an order on a second channel beside mail. The
 // module owns the queue and the worker; who sends is behind `SenderDirectory`, so it knows nothing of the provider.
+// `Scope` is the open transaction of one store: a use case only hands it on, and cannot reach the database through it.
 import type { FulfilmentStatus, OrderStatus } from '../../orders/index.ts';
-import type { Tx } from '../../../kernel/db/index.ts';
 import type { Locale } from '../domain/types.ts';
 
 export const MESSAGE_KINDS = ['order_received', 'order_shipped', 'order_delivered', 'cod_confirm'] as const;
@@ -57,22 +57,27 @@ export interface MessageOrder {
   readonly language: Locale;
 }
 
-export interface MessageStore {
+export interface StoreRunner<Scope> {
+  /** Runs `fn` in a transaction of the store, joining the one already open for it. */
+  withStore<T>(storeId: string, fn: (scope: Scope) => Promise<T>): Promise<T>;
+}
+
+export interface MessageStore<Scope> {
   /** False when the key was already there. */
-  enqueue(tx: Tx, message: { readonly id: string; readonly key: string; readonly orderId: string; readonly kind: MessageKind; readonly locale: Locale; readonly at: Date }): Promise<boolean>;
+  enqueue(scope: Scope, message: { readonly id: string; readonly key: string; readonly orderId: string; readonly kind: MessageKind; readonly locale: Locale; readonly at: Date }): Promise<boolean>;
   /** Whether the store has a messaging app enabled (its use decides whether anything is queued at all). */
-  channelOn(tx: Tx): Promise<boolean>;
-  order(tx: Tx, orderId: string): Promise<MessageOrder | undefined>;
+  channelOn(scope: Scope): Promise<boolean>;
+  order(scope: Scope, orderId: string): Promise<MessageOrder | undefined>;
   storesDue(now: Date): Promise<string[]>;
-  claimDue(tx: Tx, now: Date, limit: number, holdUntil: Date): Promise<QueuedMessage[]>;
-  sentSince(tx: Tx, since: Date): Promise<number>;
-  markSent(tx: Tx, id: string, messageId: string, at: Date): Promise<void>;
-  markSkipped(tx: Tx, id: string): Promise<void>;
-  markFailed(tx: Tx, id: string, failure: { readonly attempts: number; readonly next: Date; readonly dead: boolean; readonly code: string }): Promise<void>;
-  byMessageId(tx: Tx, messageId: string): Promise<{ readonly orderId: string; readonly kind: MessageKind } | undefined>;
+  claimDue(scope: Scope, now: Date, limit: number, holdUntil: Date): Promise<QueuedMessage[]>;
+  sentSince(scope: Scope, since: Date): Promise<number>;
+  markSent(scope: Scope, id: string, messageId: string, at: Date): Promise<void>;
+  markSkipped(scope: Scope, id: string): Promise<void>;
+  markFailed(scope: Scope, id: string, failure: { readonly attempts: number; readonly next: Date; readonly dead: boolean; readonly code: string }): Promise<void>;
+  byMessageId(scope: Scope, messageId: string): Promise<{ readonly orderId: string; readonly kind: MessageKind } | undefined>;
   /** Writes what the provider said; a later word never moves it backwards. */
-  setDelivery(tx: Tx, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed'): Promise<void>;
+  setDelivery(scope: Scope, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed'): Promise<void>;
 }
 
 /** Told how a queued message ended, in the transaction that records it. */
-export type MessageOutcome = (tx: Tx, outcome: { readonly orderId: string; readonly kind: MessageKind; readonly result: 'sent' | 'dead' | 'skipped' }) => Promise<void>;
+export type MessageOutcome<Scope> = (scope: Scope, outcome: { readonly orderId: string; readonly kind: MessageKind; readonly result: 'sent' | 'dead' | 'skipped' }) => Promise<void>;
