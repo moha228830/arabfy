@@ -7,6 +7,10 @@ import { join } from 'node:path';
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
 import sharp from 'sharp';
 import { composeM27b, type M27bComposition } from '../../src/compose/m27b.ts';
+import { composePayments } from '../../src/compose/payments.ts';
+import type { OrderExtras } from '../../src/modules/checkout/http/tracking-routes.ts';
+import type { PaymentsService } from '../../src/modules/payments/index.ts';
+import { createFakeCardProvider, type FakeCardProvider } from '../../src/modules/payments/infra/fake-card-provider.ts';
 import { createHttpMailPost, type MailPost } from '../../src/kernel/mail/http-mail.ts';
 import { createMediaService, type MediaService } from '../../src/modules/media/index.ts';
 import { createDiskBlobStore } from '../../src/modules/media/infra/disk-blob-store.ts';
@@ -43,6 +47,9 @@ export interface ReviewsKit {
   /** A cash order of the shop's product, placed through the checkout pages. */
   buy(shop: Shop, overrides?: Readonly<Record<string, string>>): Promise<Bought>;
   /** Checks out the cart of `token` on the checkout page. */
+  readonly payments: PaymentsService;
+  /** The card provider of tests: it signs the notification that a payment arrived. */
+  readonly card: FakeCardProvider;
   place(shop: Shop, token: string, overrides?: Readonly<Record<string, string>>): Promise<Bought>;
   deliver(shop: Shop, orderId: string): Promise<void>;
   /** The path of a delivered order's review page. */
@@ -56,8 +63,12 @@ export interface ReviewsKit {
 
 export const picture = (red = 200): Promise<Uint8Array> => sharp({ create: { width: 40, height: 30, channels: 3, background: { r: red, g: 10, b: 10 } } }).jpeg().withExif({ IFD0: { Copyright: 'secret-place' } }).toBuffer();
 
+const nothingExtra: OrderExtras = () => Promise.resolve('');
+
 export async function startReviews(): Promise<ReviewsKit> {
-  const pages = await startPages();
+  // The order's page asks what is composed below, after the pages themselves.
+  let composed: OrderExtras = nothingExtra;
+  const pages = await startPages({ orderExtras: (visit) => composed(visit) });
   const td = pages.rig.catalog.stores.td;
   const clock = pages.rig.clock;
   const dir = await mkdtemp(join(tmpdir(), 'arabfy-reviews-'));
@@ -71,11 +82,17 @@ export async function startReviews(): Promise<ReviewsKit> {
     from: 'shop@example.com',
     fetchImpl: async (_url, init) => {
       if (provider.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, provider.delayMs));
-      if (provider.status === 200) mails.push(JSON.parse(String(init?.body)) as MailPost);
+      if (provider.status === 200 && typeof init?.body === 'string') {
+        const sent: MailPost = JSON.parse(init.body);
+        mails.push(sent);
+      }
       return new Response('', { status: provider.status });
     },
   });
-  const m27b = composeM27b({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: mail }, emailOf: () => Promise.resolve('owner@example.com') });
+  const card = createFakeCardProvider();
+  const { payments } = composePayments({ db: td.db, checkoutHold: pages.rig.hold, clock, gateways: [card] });
+  const m27b = composeM27b({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: mail }, payments, emailOf: () => Promise.resolve('owner@example.com') });
+  composed = m27b.orderExtras;
   const app: FastifyInstance = Fastify({ logger: false });
   for (const plugin of m27b.pages) await app.register(plugin);
   await app.ready();
@@ -98,6 +115,8 @@ export async function startReviews(): Promise<ReviewsKit> {
     mails,
     provider,
     query,
+    payments,
+    card,
     place,
     buy: async (shop, overrides = {}) => place(shop, await pages.cart(shop), overrides),
     async deliver(shop, orderId) {

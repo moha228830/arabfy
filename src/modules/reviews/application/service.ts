@@ -49,9 +49,13 @@ export interface ReviewsService {
   submit(submission: Submission): Promise<{ readonly status: ReviewStatus }>;
   /** The link to show on the status page of a delivered order; undefined for any other order. */
   linkFor(storeId: string, subdomain: string, orderId: string): Promise<string | undefined>;
+  /** The same for the order of a tracking link, which is what the order's own page knows. */
+  linkForVisit(subdomain: string, token: string): Promise<string | undefined>;
 }
 
 export const PAGE_SIZE = 25;
+// The page draws its fields with these limits.
+export { BODY_MAX, PHOTOS_MAX, TITLE_MAX } from '../domain/review.ts';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const badLink = (): AppError => new AppError('not_found', 'reviews.link_invalid');
@@ -64,18 +68,28 @@ export async function ensureAddress(tx: ReviewsTx, origin: string, subdomain: st
   return linkAddress(origin, subdomain, orderId, signLink(link.secret, orderId, link.expiresAt));
 }
 
+function known(id: string): string {
+  if (!UUID.test(id)) throw new AppError('not_found', 'reviews.not_found');
+  return id.toLowerCase();
+}
+
+/** The link held up against its row, inside the store's transaction. The submission cap is for posts, not for reading. */
+async function linkedOrder(tx: ReviewsTx, link: LinkAddress, at: Date, submitting = false): Promise<NonNullable<Awaited<ReturnType<ReviewsTx['orderFacts']>>>> {
+  const row = await tx.link(link.orderId);
+  if (row === undefined || row.expiresAt.getTime() <= at.getTime() || !signatureHolds(row.secret, link.orderId, row.expiresAt, link.signature)) throw badLink();
+  if (submitting && row.submissions >= SUBMISSIONS_MAX) throw badLink();
+  const facts = await tx.orderFacts(link.orderId);
+  if (facts === undefined || !facts.delivered) throw badLink();
+  return facts;
+}
+
 export function createReviewsService(deps: ReviewsDeps): ReviewsService {
   const { repository, photos, linkOrigin } = deps;
   const clock = deps.clock ?? systemClock;
 
   function asActor<T>(actor: Actor | undefined, scope: Scope, fn: (tx: ReviewsTx, at: Date) => Promise<T>): Promise<T> {
-    const checked = requireScope(actor, actor?.storeId ?? '', scope);
-    return repository.inStore(checked.storeId, (tx) => fn(tx, clock.now()));
-  }
-
-  function known(id: string): string {
-    if (!UUID.test(id)) throw new AppError('not_found', 'reviews.not_found');
-    return id.toLowerCase();
+    const allowed = requireScope(actor, actor?.storeId ?? '', scope);
+    return repository.inStore(allowed.storeId, (tx) => fn(tx, clock.now()));
   }
 
   const moderate = (actor: Actor | undefined, id: string, status: 'approved' | 'hidden'): Promise<void> =>
@@ -83,21 +97,14 @@ export function createReviewsService(deps: ReviewsDeps): ReviewsService {
       if (!(await tx.setStatus(known(id), status, at))) throw new AppError('not_found', 'reviews.not_found');
     });
 
-  /** The link held up against its row, inside the store's transaction. The submission cap is for posts, not for reading. */
-  async function checked(tx: ReviewsTx, link: LinkAddress, at: Date, submitting = false): Promise<NonNullable<Awaited<ReturnType<ReviewsTx['orderFacts']>>>> {
-    const row = await tx.link(link.orderId);
-    if (row === undefined || row.expiresAt.getTime() <= at.getTime() || !signatureHolds(row.secret, link.orderId, row.expiresAt, link.signature)) throw badLink();
-    if (submitting && row.submissions >= SUBMISSIONS_MAX) throw badLink();
-    const facts = await tx.orderFacts(link.orderId);
-    if (facts === undefined || !facts.delivered) throw badLink();
-    return facts;
-  }
-
   async function storeOf(link: LinkAddress): Promise<ReviewStore> {
     const store = UUID.test(link.orderId) ? await repository.storeOf(link.subdomain) : undefined;
     if (store === undefined) throw badLink();
     return store;
   }
+
+  const linkFor = (storeId: string, subdomain: string, orderId: string): Promise<string | undefined> =>
+    repository.inStore(storeId, async (tx) => ((await tx.orderFacts(orderId))?.delivered === true ? ensureAddress(tx, linkOrigin, subdomain, orderId, clock.now()) : undefined));
 
   return {
     list: (actor, filter) =>
@@ -130,7 +137,7 @@ export function createReviewsService(deps: ReviewsDeps): ReviewsService {
     async open(link) {
       const store = await storeOf(link);
       return repository.inStore(store.id, async (tx) => {
-        const facts = await checked(tx, link, clock.now());
+        const facts = await linkedOrder(tx, link, clock.now());
         const own = await tx.ownReviews(link.orderId);
         return { store, lines: facts.lines.map((line) => ({ ...line, review: own.find((r) => r.lineId === line.lineId) })) };
       });
@@ -142,7 +149,7 @@ export function createReviewsService(deps: ReviewsDeps): ReviewsService {
       if (submission.files.length > PHOTOS_MAX) throw new AppError('invalid', 'reviews.too_many_photos');
       // The link is judged, and the try counted, before any file is read or kept.
       const { line, author, before } = await repository.inStore(store.id, async (tx) => {
-        const facts = await checked(tx, submission, clock.now(), true);
+        const facts = await linkedOrder(tx, submission, clock.now(), true);
         const found = facts.lines.find((l) => l.lineId === submission.lineId);
         if (found === undefined) throw badLink();
         const existing = (await tx.ownReviews(submission.orderId)).find((r) => r.lineId === found.lineId);
@@ -161,7 +168,12 @@ export function createReviewsService(deps: ReviewsDeps): ReviewsService {
       return { status };
     },
 
-    linkFor: (storeId, subdomain, orderId) =>
-      repository.inStore(storeId, async (tx) => ((await tx.orderFacts(orderId))?.delivered === true ? ensureAddress(tx, linkOrigin, subdomain, orderId, clock.now()) : undefined)),
+    linkFor,
+    async linkForVisit(subdomain, token) {
+      const store = await repository.storeOf(subdomain);
+      if (store === undefined) return undefined;
+      const orderId = await repository.inStore(store.id, (tx) => tx.orderIdOfToken(token));
+      return orderId === undefined ? undefined : linkFor(store.id, store.subdomain, orderId);
+    },
   };
 }

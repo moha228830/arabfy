@@ -26,7 +26,7 @@ const invalid = (code: string): AppError => new AppError('invalid', code);
 
 /** Control characters other than a newline are not text. */
 function clean(text: string, newlines: boolean): string {
-  return [...text.replaceAll('\r\n', '\n')].filter((c) => (newlines && c === '\n') || !/\p{Cc}/u.test(c)).join('').trim();
+  return Array.from(text.replaceAll('\r\n', '\n')).filter((c) => (newlines && c === '\n') || !/\p{Cc}/u.test(c)).join('').trim();
 }
 
 export function cleanReview(input: { readonly rating: unknown; readonly title: string; readonly body: string }): ReviewText {
@@ -44,7 +44,7 @@ export function authorName(fullName: string, mode: NameMode): string {
   const words = clean(fullName, false).split(/\s+/u).filter((w) => w !== '' && w !== '—');
   const first = words[0]?.slice(0, 40) ?? '';
   const last = words.length > 1 ? (words.at(-1) ?? '') : '';
-  const initial = [...last.replace(/^ال(?=\p{L}{2})/u, '')][0] ?? '';
+  const initial = Array.from(last.replace(/^ال(?=\p{L}{2})/u, ''))[0] ?? '';
   return initial === '' ? first : `${first} ${initial}.`;
 }
 

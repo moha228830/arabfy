@@ -27,7 +27,8 @@ CREATE TABLE offer_versions (
   offer_id uuid NOT NULL,
   code text NOT NULL,
   product_id uuid NOT NULL,
-  variant_id uuid NOT NULL,
+  -- null: the first variant of the product.
+  variant_id uuid,
   percent numeric(5, 2) NOT NULL,
   headline_ar text NOT NULL DEFAULT '',
   headline_en text NOT NULL DEFAULT '',

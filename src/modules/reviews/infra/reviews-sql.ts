@@ -12,7 +12,7 @@ interface ReviewSql {
   readonly title: string;
   readonly body: string;
   readonly author: string;
-  readonly status: string;
+  readonly status: ReviewStatus;
   readonly reply: string;
   readonly created_at: Date;
   readonly photos: readonly string[];
@@ -20,7 +20,7 @@ interface ReviewSql {
 
 const PHOTOS = sql`coalesce((SELECT array_agg(p.src ORDER BY p.position) FROM review_photos p WHERE p.store_id = r.store_id AND p.review_id = r.id), '{}') AS photos`;
 
-const own = (r: ReviewSql): OwnReview => ({ id: r.id, lineId: r.order_line_id, rating: r.rating, title: r.title, body: r.body, author: r.author, status: r.status as ReviewStatus, photos: r.photos });
+const own = (r: ReviewSql): OwnReview => ({ id: r.id, lineId: r.order_line_id, rating: r.rating, title: r.title, body: r.body, author: r.author, status: r.status, photos: r.photos });
 
 export function reviewsTx(tx: Tx, storeId: string): ReviewsTx {
   const changed = async (query: ReturnType<typeof sql>): Promise<boolean> => ((await query.execute(tx)).rows.length > 0);
@@ -31,16 +31,20 @@ export function reviewsTx(tx: Tx, storeId: string): ReviewsTx {
   };
   return {
     async settings() {
-      const r = await sql<{ publish_mode: string; blocked_words: string[]; invites: boolean }>`SELECT publish_mode, blocked_words, invites FROM review_settings WHERE store_id = ${storeId}`.execute(tx);
+      const r = await sql<{ publish_mode: PublishMode; blocked_words: string[]; invites: boolean }>`SELECT publish_mode, blocked_words, invites FROM review_settings WHERE store_id = ${storeId}`.execute(tx);
       const row = r.rows[0];
-      return { publishMode: (row?.publish_mode ?? 'hold') as PublishMode, blockedWords: row?.blocked_words ?? [], invites: row?.invites ?? true };
+      return { publishMode: row?.publish_mode ?? 'hold', blockedWords: row?.blocked_words ?? [], invites: row?.invites ?? true };
     },
     async saveSettings(s, at) {
       await sql`
-        INSERT INTO review_settings (store_id, publish_mode, blocked_words, invites, updated_at) VALUES (${storeId}, ${s.publishMode}, ${s.blockedWords as string[]}::text[], ${s.invites}, ${at})
+        INSERT INTO review_settings (store_id, publish_mode, blocked_words, invites, updated_at) VALUES (${storeId}, ${s.publishMode}, ${[...s.blockedWords]}::text[], ${s.invites}, ${at})
         ON CONFLICT (store_id) DO UPDATE SET publish_mode = EXCLUDED.publish_mode, blocked_words = EXCLUDED.blocked_words, invites = EXCLUDED.invites, updated_at = EXCLUDED.updated_at`.execute(tx);
     },
 
+    async orderIdOfToken(token) {
+      const r = await sql<{ id: string }>`SELECT id FROM orders WHERE store_id = ${storeId} AND tracking_token = ${token}`.execute(tx);
+      return r.rows[0]?.id;
+    },
     async orderFacts(orderId) {
       const order = await sql<{ contact_name: string; delivered: boolean }>`SELECT contact_name, fulfilment_status = 'delivered' AS delivered FROM orders WHERE store_id = ${storeId} AND id = ${orderId}`.execute(tx);
       const head = order.rows[0];
@@ -93,7 +97,7 @@ export function reviewsTx(tx: Tx, storeId: string): ReviewsTx {
          WHERE r.store_id = ${storeId} AND ${wanted}
          ORDER BY r.created_at DESC, r.id LIMIT ${limit} OFFSET ${offset}`.execute(tx);
       const count = await sql<{ n: string }>`SELECT count(*)::text AS n FROM product_reviews r WHERE r.store_id = ${storeId} AND ${wanted}`.execute(tx);
-      const items: ReviewRow[] = r.rows.map((row) => ({ id: row.id, productId: row.product_id, productTitleAr: row.product_ar, productTitleEn: row.product_en, orderNumber: Number(row.number), rating: row.rating, title: row.title, body: row.body, author: row.author, status: row.status as ReviewStatus, reply: row.reply, photos: row.photos, createdAt: row.created_at }));
+      const items: ReviewRow[] = r.rows.map((row) => ({ id: row.id, productId: row.product_id, productTitleAr: row.product_ar, productTitleEn: row.product_en, orderNumber: Number(row.number), rating: row.rating, title: row.title, body: row.body, author: row.author, status: row.status, reply: row.reply, photos: row.photos, createdAt: row.created_at }));
       return { items, total: Number(count.rows[0]?.n ?? 0) };
     },
     setStatus: (reviewId, status, at) => changed(sql`UPDATE product_reviews SET status = ${status}, updated_at = ${at} WHERE store_id = ${storeId} AND id = ${reviewId} AND status <> 'deleted' RETURNING id`),

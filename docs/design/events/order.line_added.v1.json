@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "order.line_added",
+  "x-version": 1,
+  "description": "A line was added to an order after it was placed, by the offer after a purchase. The entity is the order; its lines and totals are read through the orders module.",
+  "type": "object",
+  "properties": {
+    "orderId": { "type": "string", "format": "uuid" }
+  }
+}

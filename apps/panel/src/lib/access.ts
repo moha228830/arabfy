@@ -46,6 +46,11 @@ export function needOf(screen: Screen): Need {
     case 'customer':
     case 'abandoned':
       return 'read_customers';
+    // Reviews, campaigns and offers: the marketing scopes (spec 18.15).
+    case 'reviews':
+    case 'campaigns':
+    case 'offers':
+      return 'read_marketing';
     case 'reports':
     case 'report':
       return 'read_reports';

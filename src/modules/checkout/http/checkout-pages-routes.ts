@@ -31,7 +31,7 @@ import { cookieValue, escapeRegExp, fromOtherSite, installFormParser, paramText,
 import { refusePreviewCheckout, type PreviewBarFor } from './preview-refusal.ts';
 import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
 import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
-import { trackingRoutes } from './tracking-routes.ts';
+import { trackingRoutes, type OrderExtras } from './tracking-routes.ts';
 
 /** What the pages ask of the platform's font folder (themes/_fonts): a file by name, nothing else. The themes module's `PlatformFonts` fits it. */
 export interface PageFonts {
@@ -50,6 +50,8 @@ export interface CheckoutPagesRouteDeps {
   readonly platformFonts?: PageFonts;
   /** The engine's preview bar for a preview address's store: the page that refuses a checkout from a preview carries it like every preview page (EDT-11). */
   readonly previewBar?: PreviewBarFor;
+  /** m27 B: the review link and the offer on an order's page. */
+  readonly orderExtras?: OrderExtras | undefined;
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
@@ -205,6 +207,6 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       }
     });
 
-    await app.register(trackingRoutes({ pages, replies, onCheckoutHost }));
+    await app.register(trackingRoutes({ pages, replies, onCheckoutHost, orderExtras: deps.orderExtras }));
   };
 }

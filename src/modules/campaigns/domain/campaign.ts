@@ -45,24 +45,31 @@ const id = (value: unknown): string => {
 };
 
 /** A path on the store's own site: never another host. */
-function path(value: unknown): string {
+function storePath(value: unknown): string {
   if (typeof value !== 'string' || !/^\/(?!\/)[^\\\s]{0,200}$/u.test(value)) throw invalid();
   return value;
 }
 
+const field = (raw: unknown, key: string): unknown => {
+  const value: unknown = typeof raw === 'object' && raw !== null ? Reflect.get(raw, key) : undefined;
+  return value;
+};
+
 function blockOf(raw: unknown): Block {
-  const b = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  switch (b['type']) {
+  switch (field(raw, 'type')) {
     case 'heading':
-      return { type: 'heading', text: text(b['text'], HEADING_MAX) };
+      return { type: 'heading', text: text(field(raw, 'text'), HEADING_MAX) };
     case 'text':
-      return { type: 'text', text: text(b['text'], TEXT_MAX) };
+      return { type: 'text', text: text(field(raw, 'text'), TEXT_MAX) };
     case 'image':
-      return { type: 'image', mediaId: id(b['mediaId']), alt: typeof b['alt'] === 'string' ? b['alt'].slice(0, 200) : '' };
+      {
+      const alt = field(raw, 'alt');
+      return { type: 'image', mediaId: id(field(raw, 'mediaId')), alt: typeof alt === 'string' ? alt.slice(0, 200) : '' };
+    }
     case 'button':
-      return { type: 'button', label: text(b['label'], 60), path: path(b['path']) };
+      return { type: 'button', label: text(field(raw, 'label'), 60), path: storePath(field(raw, 'path')) };
     case 'products': {
-      const list = b['productIds'];
+      const list = field(raw, 'productIds');
       if (!Array.isArray(list) || list.length === 0 || list.length > PRODUCTS_PER_BLOCK) throw invalid();
       return { type: 'products', productIds: list.map(id) };
     }
@@ -72,14 +79,13 @@ function blockOf(raw: unknown): Block {
 }
 
 export function cleanContent(raw: unknown): Content {
-  const object = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const out: Partial<Record<Language, Version>> = {};
   for (const language of ['ar', 'en'] as const) {
-    const given = object[language];
+    const given = field(raw, language);
     if (given === undefined || given === null) continue;
-    const version = given as { readonly subject?: unknown; readonly blocks?: unknown };
-    if (!Array.isArray(version.blocks) || version.blocks.length === 0 || version.blocks.length > BLOCKS_MAX) throw invalid();
-    out[language] = { subject: text(version.subject, SUBJECT_MAX), blocks: version.blocks.map(blockOf) };
+    const blocks = field(given, 'blocks');
+    if (!Array.isArray(blocks) || blocks.length === 0 || blocks.length > BLOCKS_MAX) throw invalid();
+    out[language] = { subject: text(field(given, 'subject'), SUBJECT_MAX), blocks: blocks.map(blockOf) };
   }
   if (out.ar === undefined && out.en === undefined) throw invalid();
   return out;

@@ -5,7 +5,7 @@ import { newId } from '../../../kernel/ids.ts';
 import type { Campaign, CampaignsTx, Claimed } from '../application/ports.ts';
 import type { CampaignStatus, Content, Language } from '../domain/campaign.ts';
 import type { ProductCard } from '../domain/render.ts';
-import type { CampaignData } from './postgres-campaigns.ts';
+import type { CampaignData } from './campaign-data.ts';
 
 interface Row {
   readonly id: string;
@@ -51,7 +51,7 @@ export function campaignsTx(tx: Tx, storeId: string, data: CampaignData): Campai
       hit(sql`
         UPDATE campaigns SET status = ${to}, updated_at = ${fields.at}, scheduled_at = coalesce(${fields.scheduledAt ?? null}::timestamptz, scheduled_at),
                started_at = CASE WHEN ${to} = 'sending' THEN coalesce(started_at, ${fields.at}::timestamptz) ELSE started_at END
-         WHERE store_id = ${storeId} AND id = ${campaignId} AND status = ANY(${from as string[]}::text[]) RETURNING id`),
+         WHERE store_id = ${storeId} AND id = ${campaignId} AND status = ANY(${[...from]}::text[]) RETURNING id`),
     async due(at) {
       const r = await sql<{ id: string; segment_id: string | null }>`SELECT id, segment_id FROM campaigns WHERE store_id = ${storeId} AND status = 'scheduled' AND scheduled_at <= ${at} FOR UPDATE SKIP LOCKED`.execute(tx);
       return r.rows.map((x) => ({ id: x.id, segmentId: x.segment_id }));
@@ -150,7 +150,7 @@ export function campaignsTx(tx: Tx, storeId: string, data: CampaignData): Campai
     async mailFacts(mediaIds, productIds, language) {
       const images = new Map<string, string>();
       if (mediaIds.length > 0) {
-        const r = await sql<{ id: string; content_type: string }>`SELECT id, content_type FROM media_objects WHERE store_id = ${storeId} AND id = ANY(${mediaIds as string[]}::uuid[])`.execute(tx);
+        const r = await sql<{ id: string; content_type: string }>`SELECT id, content_type FROM media_objects WHERE store_id = ${storeId} AND id = ANY(${[...mediaIds]}::uuid[])`.execute(tx);
         for (const row of r.rows) images.set(row.id, data.mediaSrc(storeId, { id: row.id, contentType: row.content_type }));
       }
       const products = new Map<string, ProductCard>();
@@ -160,7 +160,7 @@ export function campaignsTx(tx: Tx, storeId: string, data: CampaignData): Campai
                  (SELECT min(v.price_amount)::text FROM pub_catalog_variants v WHERE v.product_id = p.id) AS price,
                  (SELECT v.currency FROM pub_catalog_variants v WHERE v.product_id = p.id LIMIT 1) AS currency,
                  (SELECT i.src FROM pub_catalog_product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image
-            FROM pub_catalog_products p WHERE p.id = ANY(${productIds as string[]}::uuid[])`.execute(tx);
+            FROM pub_catalog_products p WHERE p.id = ANY(${[...productIds]}::uuid[])`.execute(tx);
         for (const row of r.rows) {
           products.set(row.id, {
             id: row.id,

@@ -32,6 +32,16 @@ import { createPostgresReviews } from '../modules/reviews/infra/postgres-reviews
 import { sql } from 'kysely';
 import type { PlanCode } from '../modules/plans/index.ts';
 import { createPostgresPlans } from '../modules/plans/infra/postgres-plans.ts';
+import { postgresHoldData } from '../modules/checkout/infra/postgres-checkout.ts';
+import type { OrderExtras } from '../modules/checkout/http/tracking-routes.ts';
+import { esc } from '../modules/checkout/http/pages-layout.ts';
+import { createOffersService, createShopperOffers, type OffersService } from '../modules/offers/index.ts';
+import { OFFERS_MESSAGES } from '../modules/offers/http/messages.ts';
+import { offerCardHtml } from '../modules/offers/http/offer-card-html.ts';
+import { offerPages } from '../modules/offers/http/offer-pages.ts';
+import { offerRoutes } from '../modules/offers/http/offer-routes.ts';
+import { createPostgresOffers } from '../modules/offers/infra/postgres-offers.ts';
+import type { PaymentsService } from '../modules/payments/index.ts';
 import { logLine } from './log.ts';
 
 export interface M27bInput {
@@ -41,6 +51,8 @@ export interface M27bInput {
   /** Asked when a photo is kept or dropped: the media service is composed after this. */
   readonly media: () => MediaService;
   readonly mail: { send(mail: MailPost): Promise<void> };
+  /** The card payment of a linked order (the offer after a card purchase). */
+  readonly payments: Pick<PaymentsService, 'startPayment'>;
   /** The e-mail of the person signed in: where a test campaign goes. */
   readonly emailOf: (actor: Actor) => Promise<string | undefined>;
 }
@@ -48,6 +60,9 @@ export interface M27bInput {
 export interface M27bComposition {
   readonly reviews: ReviewsService;
   readonly campaigns: CampaignsService;
+  readonly offers: OffersService;
+  /** What an order's own page on the checkout host shows from this part: the review link and the offer. */
+  readonly orderExtras: OrderExtras;
   readonly plugins: readonly RoutePlugin[];
   /** The buyer's pages, for the checkout host. */
   readonly pages: readonly FastifyPluginAsync[];
@@ -55,20 +70,21 @@ export interface M27bComposition {
   readonly messages: Readonly<Record<Language, Dictionary>>;
 }
 
-const PHOTO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const isPhoto = (type: string): boolean => type === 'image/png' || type === 'image/jpeg' || type === 'image/webp';
+
+const photoActor = (storeId: string): Actor => ({ kind: 'app', id: 'reviews', storeId, scopes: new Set(['write_products']) });
 
 /** The photos of reviews go through the media module's own upload: its type and size checks and its re-encoding. */
 function reviewPhotos(input: M27bInput): ReviewPhotos {
-  const actor = (storeId: string): Actor => ({ kind: 'app', id: 'reviews', storeId, scopes: new Set(['write_products']) });
   return {
     async keep(storeId, file) {
-      if (!PHOTO_TYPES.has(file.contentType)) throw new AppError('invalid', 'media.type_refused');
-      const { media, created } = await input.media().upload(actor(storeId), storeId, file);
+      if (!isPhoto(file.contentType)) throw new AppError('invalid', 'media.type_refused');
+      const { media, created } = await input.media().upload(photoActor(storeId), storeId, file);
       return { mediaId: media.id, src: mediaUrl(input.urls, storeId, media), owned: created };
     },
     async drop(storeId, mediaId) {
       try {
-        await input.media().remove(actor(storeId), storeId, mediaId);
+        await input.media().remove(photoActor(storeId), storeId, mediaId);
       } catch (error) {
         // Already gone, or something else uses the file: either way there is nothing left for the review to delete.
         if (!isAppError(error) || (error.kind !== 'not_found' && error.kind !== 'conflict')) throw error;
@@ -94,7 +110,7 @@ export function composeM27b(input: M27bInput): M27bComposition {
   const { db, clock, urls } = input;
   const origin = checkoutOrigin(urls);
   const onCheckoutHost = { host: new RegExp(`^checkout\\.${urls.storesDomain.replaceAll('.', '\\.')}(:\\d+)?$`, 'iu') };
-  const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, PAGES_MESSAGES, MEDIA_MESSAGES, REVIEWS_MESSAGES, CAMPAIGNS_MESSAGES));
+  const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, PAGES_MESSAGES, MEDIA_MESSAGES, REVIEWS_MESSAGES, CAMPAIGNS_MESSAGES, OFFERS_MESSAGES));
   const replies = pageReplies(urls, messages);
 
   const repository = createPostgresReviews(db);
@@ -129,15 +145,27 @@ export function composeM27b(input: M27bInput): M27bComposition {
     notFound: (request, reply) => replies.problem(request, reply, new AppError('not_found', 'campaigns.not_found')),
   };
 
+  const offerRepository = createPostgresOffers(db, postgresHoldData);
+  const offers = createOffersService({ repository: offerRepository, clock });
+  const shopper = createShopperOffers({ repository: offerRepository, payments: input.payments, clock });
+  const orderExtras: OrderExtras = async ({ subdomain, token, language }) => {
+    const link = await reviews.linkForVisit(subdomain, token);
+    const card = await shopper.card({ subdomain, token });
+    const review = link === undefined ? '' : `<p class="review-link"><a href="${esc(link)}">${language === 'ar' ? 'قيّم مشترياتك' : 'Review what you bought'}</a></p>\n`;
+    return review + (card === undefined ? '' : offerCardHtml(card, language, `/o/${encodeURIComponent(subdomain)}/${encodeURIComponent(token)}/offer`, { esc, amount }));
+  };
+
   return {
     reviews,
     campaigns,
-    plugins: [reviewRoutes({ reviews }), campaignRoutes({ campaigns })],
-    pages: [reviewPages({ reviews, frame, onCheckoutHost, origin }), unsubscribePages({ campaigns, frame: unsubscribeFrame, onCheckoutHost })],
+    offers,
+    orderExtras,
+    plugins: [reviewRoutes({ reviews }), campaignRoutes({ campaigns }), offerRoutes({ offers })],
+    pages: [reviewPages({ reviews, frame, onCheckoutHost, origin }), unsubscribePages({ campaigns, frame: unsubscribeFrame, onCheckoutHost }), offerPages({ offers: shopper, onCheckoutHost, origin, problem: (request, reply, error) => replies.problem(request, reply, error) })],
     jobs: [
       { name: 'review_invites', run: () => reviewJob.run(), everyMs: 60_000 },
       { name: 'campaign_sends', run: () => sender.run(), everyMs: 10_000 },
     ],
-    messages: mergeMessages(REVIEWS_MESSAGES, CAMPAIGNS_MESSAGES),
+    messages: mergeMessages(REVIEWS_MESSAGES, CAMPAIGNS_MESSAGES, OFFERS_MESSAGES),
   };
 }

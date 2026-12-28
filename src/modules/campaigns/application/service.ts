@@ -47,6 +47,20 @@ const TEST_TOKEN = 'test';
 const notFound = (): AppError => new AppError('not_found', 'campaigns.not_found');
 const wrongState = (): AppError => new AppError('conflict', 'campaigns.wrong_state');
 
+async function found(tx: CampaignsTx, id: string): Promise<Campaign> {
+  const campaign = UUID.test(id) ? await tx.find(id) : undefined;
+  if (campaign === undefined) throw notFound();
+  return campaign;
+}
+
+async function clean(tx: CampaignsTx, input: CampaignInput): Promise<{ readonly name: string; readonly segmentId: string | null; readonly content: ReturnType<typeof cleanContent> }> {
+  const name = input.name.trim();
+  if (name === '' || name.length > 120) throw new AppError('invalid', 'campaigns.name_invalid');
+  const segmentId = input.segmentId ?? null;
+  if (segmentId !== null && (!UUID.test(segmentId) || !(await tx.segmentExists(segmentId)))) throw new AppError('invalid', 'campaigns.segment_invalid');
+  return { name, segmentId, content: cleanContent(input.content) };
+}
+
 export function createCampaignsService(deps: CampaignsDeps): CampaignsService {
   const { repository } = deps;
   const clock = deps.clock ?? systemClock;
@@ -54,20 +68,6 @@ export function createCampaignsService(deps: CampaignsDeps): CampaignsService {
   function asActor<T>(actor: Actor | undefined, scope: Scope, fn: (tx: CampaignsTx, storeId: string, at: Date) => Promise<T>): Promise<T> {
     const checked = requireScope(actor, actor?.storeId ?? '', scope);
     return repository.inStore(checked.storeId, (tx) => fn(tx, checked.storeId, clock.now()));
-  }
-
-  async function found(tx: CampaignsTx, id: string): Promise<Campaign> {
-    const campaign = UUID.test(id) ? await tx.find(id) : undefined;
-    if (campaign === undefined) throw notFound();
-    return campaign;
-  }
-
-  async function clean(tx: CampaignsTx, input: CampaignInput): Promise<{ readonly name: string; readonly segmentId: string | null; readonly content: ReturnType<typeof cleanContent> }> {
-    const name = input.name.trim();
-    if (name === '' || name.length > 120) throw new AppError('invalid', 'campaigns.name_invalid');
-    const segmentId = input.segmentId ?? null;
-    if (segmentId !== null && (!UUID.test(segmentId) || !(await tx.segmentExists(segmentId)))) throw new AppError('invalid', 'campaigns.segment_invalid');
-    return { name, segmentId, content: cleanContent(input.content) };
   }
 
   const move = (actor: Actor | undefined, id: string, from: readonly Campaign['status'][], to: Campaign['status'], scheduledAt?: Date): Promise<void> =>

@@ -183,7 +183,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const mediaStorage = createMediaStorage(config.media);
   const m25 = composeM25({ db, clock: systemClock, files: mediaStorage.blobs, mismatch: () => observe.metrics.reportsMismatch() });
   const m26a = composeM26a({ db, clock: systemClock, keyring: config.secrets, orders, catalog, fetch: options.webhooksFetch });
-  const m27b = composeM27b({ db, clock: systemClock, urls: config.urls, media: () => media, mail: mail.marketing, emailOf: async (actor) => (await services.identity.emailsOf([actor.id])).get(actor.id) });
+  const m27b = composeM27b({ db, clock: systemClock, urls: config.urls, media: () => media, mail: mail.marketing, payments: payments.payments, emailOf: async (actor) => (await services.identity.emailsOf([actor.id])).get(actor.id) });
   const background = composeBackground({ marketing: m27b.jobs, config, db, clock: systemClock, webhooks: m26a, reports: m25, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, traffic: m25b.jobs, apps: appsFramework.apps, ...(m24.einvoice === undefined ? {} : { einvoice: m24.einvoice }), checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const media = createMediaService({
@@ -240,7 +240,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }, m25b.storefront, m27b.pages),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }, m25b.storefront, m27b.pages, m27b.orderExtras),
     metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,

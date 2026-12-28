@@ -1,6 +1,6 @@
 // The review page of the checkout host (spec 18.15): no script, no inline style; every word of a shopper or a merchant escaped.
 import type { ReviewPage } from '../application/service.ts';
-import { BODY_MAX, PHOTOS_MAX, TITLE_MAX } from '../domain/review.ts';
+import { BODY_MAX, PHOTOS_MAX, TITLE_MAX } from '../application/service.ts';
 
 export type Language = 'ar' | 'en';
 

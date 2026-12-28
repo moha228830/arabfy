@@ -1,5 +1,6 @@
 // REV-4 (spec 18.15): photos pass the media upload's checks and are written afresh, at most three, and their files go with
 // the review.
+import { buffer } from 'node:stream/consumers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { picture, startReviews, type ReviewsKit, type Shop } from './kit.ts';
 
@@ -30,9 +31,8 @@ describe('REV-4: photos', () => {
     const rows = await kit.query<{ src: string; media_id: string }>('SELECT p.src, p.media_id FROM review_photos p JOIN product_reviews r ON r.id = p.review_id WHERE r.order_id = $1 ORDER BY p.position', [orderId]);
     expect(rows).toHaveLength(2);
     const opened = await kit.media.open(shop.storeId, rows[0]?.media_id ?? '');
-    const chunks: Buffer[] = [];
-    for await (const chunk of opened!.stream) chunks.push(chunk as Buffer);
-    expect(Buffer.concat(chunks).includes('secret-place')).toBe(false);
+    const stored = await buffer(opened!.stream);
+    expect(stored.includes('secret-place')).toBe(false);
     expect(rows[0]?.src).toContain(rows[0]?.media_id ?? 'x');
   });
 

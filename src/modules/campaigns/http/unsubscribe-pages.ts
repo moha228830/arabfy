@@ -13,7 +13,8 @@ export interface UnsubscribeFrame {
 }
 
 const param = (request: FastifyRequest, name: string): string => {
-  const value: unknown = (request.params as Record<string, unknown> | undefined)?.[name];
+  const params: unknown = request.params;
+  const value: unknown = typeof params === 'object' && params !== null ? Reflect.get(params, name) : undefined;
   return typeof value === 'string' ? value : '';
 };
 

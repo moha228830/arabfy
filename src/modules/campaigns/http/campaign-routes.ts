@@ -12,9 +12,10 @@ const BODY = z.strictObject({ name: z.string().max(200), segmentId: z.string().m
 const LANGUAGE = z.object({ language: z.enum(['ar', 'en']).default('ar') });
 const SCHEDULE = z.strictObject({ at: z.iso.datetime({ offset: true }).optional() });
 
+const id = (params: unknown): string => parseInput(PARAMS, params).campaignId;
+
 export function campaignRoutes({ campaigns }: { readonly campaigns: CampaignsService }): RoutePlugin {
   return (routes: RouteScope) => {
-    const id = (params: unknown): string => parseInput(PARAMS, params).campaignId;
     routes.get(BASE, READ, async ({ actor }) => ({ items: await campaigns.list(actor) }));
     routes.post(BASE, WRITE, async ({ actor, request, reply }) => reply.code(201).send(await campaigns.create(actor, parseInput(BODY, request.body))));
     routes.get(`${BASE}/:campaignId`, READ, ({ actor, request }) => campaigns.get(actor, id(request.params)));

@@ -12,9 +12,10 @@ const LIST = z.object({ status: z.enum(['pending', 'approved', 'hidden']).option
 const SETTINGS = z.strictObject({ publishMode: z.enum(['hold', 'auto']), invites: z.boolean(), blockedWords: z.array(z.string().max(100)).max(300) });
 const REPLY = z.strictObject({ text: z.string().max(2000) });
 
+const id = (params: unknown): string => parseInput(PARAMS, params).reviewId;
+
 export function reviewRoutes({ reviews }: { readonly reviews: ReviewsService }): RoutePlugin {
   return (routes: RouteScope) => {
-    const id = (params: unknown): string => parseInput(PARAMS, params).reviewId;
     routes.get(BASE, READ, ({ actor, request }) => reviews.list(actor, parseInput(LIST, request.query)));
     routes.get(`${BASE}/settings`, READ, ({ actor }) => reviews.settings(actor));
     routes.put(`${BASE}/settings`, WRITE, ({ actor, request }) => reviews.saveSettings(actor, parseInput(SETTINGS, request.body)));

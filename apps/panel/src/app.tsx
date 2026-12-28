@@ -17,6 +17,9 @@ import { AdminAccessScreen } from './screens/admin-access.tsx';
 import { AbandonedScreen } from './screens/abandoned.tsx';
 import { CustomerScreen } from './screens/customer.tsx';
 import { CustomersScreen } from './screens/customers.tsx';
+import { CampaignsScreen } from './screens/campaigns.tsx';
+import { OffersScreen } from './screens/offers.tsx';
+import { ReviewsScreen } from './screens/reviews.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
 import { CustomizeScreen } from './screens/customize.tsx';
 import { EntriesScreen, EntryScreen } from './screens/entries.tsx';
@@ -104,6 +107,12 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <CustomerScreen key={route.customerId} customerId={route.customerId} />;
     case 'abandoned':
       return <AbandonedScreen />;
+    case 'reviews':
+      return <ReviewsScreen />;
+    case 'campaigns':
+      return <CampaignsScreen />;
+    case 'offers':
+      return <OffersScreen />;
     case 'discounts':
       return <DiscountsScreen />;
     case 'shipping':

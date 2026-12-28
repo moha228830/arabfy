@@ -72,6 +72,7 @@ export interface ReviewsTx {
   settings(): Promise<ReviewSettings>;
   saveSettings(settings: ReviewSettings, at: Date): Promise<void>;
   orderFacts(orderId: string): Promise<OrderFactsForReview | undefined>;
+  orderIdOfToken(token: string): Promise<string | undefined>;
   /** The link of the order, its row locked. */
   link(orderId: string): Promise<LinkRecord | undefined>;
   /** Makes the link if the order has none; either way answers the order's link. */

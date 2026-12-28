@@ -19,7 +19,8 @@ export interface ReviewFrame {
 const BODY_LIMIT = 7 * 1024 * 1024;
 
 const param = (request: FastifyRequest, name: string): string => {
-  const value: unknown = (request.params as Record<string, unknown> | undefined)?.[name];
+  const params: unknown = request.params;
+  const value: unknown = typeof params === 'object' && params !== null ? Reflect.get(params, name) : undefined;
   return typeof value === 'string' ? value : '';
 };
 
@@ -28,9 +29,10 @@ async function formOf(body: unknown, contentType: string): Promise<FormData | un
   return new Response(new Uint8Array(body), { headers: { 'content-type': contentType } }).formData().catch(() => undefined);
 }
 
+const addressOf = (request: FastifyRequest): LinkAddress => ({ subdomain: param(request, 'store'), orderId: param(request, 'order'), signature: param(request, 'signature') });
+
 export function reviewPages(deps: { readonly reviews: ReviewsService; readonly frame: ReviewFrame; readonly onCheckoutHost: { readonly host: RegExp }; readonly origin: string }): FastifyPluginAsync {
   const { reviews, frame, onCheckoutHost, origin } = deps;
-  const addressOf = (request: FastifyRequest): LinkAddress => ({ subdomain: param(request, 'store'), orderId: param(request, 'order'), signature: param(request, 'signature') });
 
   async function show(request: FastifyRequest, reply: FastifyReply, status: number, notice: { readonly sent?: 'approved' | 'pending'; readonly error?: string }): Promise<FastifyReply> {
     const link = addressOf(request);
