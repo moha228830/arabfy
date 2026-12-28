@@ -5,5 +5,7 @@ export function canonical(value: unknown): string {
     const entries = Object.entries(value).filter(([, v]) => v !== undefined).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
   }
+  // Points to redeem are a whole number past what JSON writes by itself.
+  if (typeof value === 'bigint') return `"${value.toString()}"`;
   return JSON.stringify(value) ?? 'null';
 }

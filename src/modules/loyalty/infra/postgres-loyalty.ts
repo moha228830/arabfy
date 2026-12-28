@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { LoyaltyRepository, LoyaltyTx, NewRow, Who } from '../application/ports.ts';
 import type { LoyaltySettings } from '../domain/types.ts';
+import { expiredUnspent } from '../domain/points.ts';
 
 const ISO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const AUDIT_KINDS = ['owner', 'staff', 'ai_job', 'platform_admin', 'app', 'account', 'worker', 'api_key'];
@@ -113,18 +114,19 @@ function loyaltyMethods(tx: Tx, storeId: string): LoyaltyTx {
       return r.rows.map((t) => ({ customerId: t.customer_id, name: t.name, phone: t.phone, available: t.available, pending: t.pending }));
     },
     async expirable(now, limit) {
-      // Points are spent oldest first: what is past its date and not yet taken by any spending, take-back or expiry is what expires.
-      const r = await sql<{ customer_id: string; points: string }>`
-        WITH totals AS (
-          SELECT customer_id,
-                 coalesce(sum(points) FILTER (WHERE bucket = 'available' AND points > 0 AND expires_at <= ${now}::timestamptz), 0) AS old,
-                 coalesce(-sum(points) FILTER (WHERE bucket = 'available' AND points < 0), 0) - coalesce(sum(points) FILTER (WHERE kind = 'redeem_return'), 0) AS spent
-            FROM loyalty_ledger WHERE store_id = ${storeId} GROUP BY customer_id
-        )
-        SELECT t.customer_id, least(t.old - t.spent, a.available)::text AS points
-          FROM totals t JOIN loyalty_accounts a ON a.store_id = ${storeId} AND a.customer_id = t.customer_id
-         WHERE t.old > t.spent AND a.available > 0 ORDER BY t.customer_id LIMIT ${limit} FOR UPDATE OF a`.execute(tx);
-      return r.rows.map((x) => ({ customerId: x.customer_id, points: BigInt(x.points) }));
+      // The customers with something past its date, their accounts locked so nothing is spent while it is worked out.
+      const accounts = await sql<{ customer_id: string }>`
+        SELECT a.customer_id FROM loyalty_accounts a
+         WHERE a.store_id = ${storeId} AND a.available > 0 AND EXISTS (SELECT 1 FROM loyalty_ledger l WHERE l.store_id = a.store_id AND l.customer_id = a.customer_id AND l.expires_at <= ${now}::timestamptz)
+         ORDER BY a.customer_id LIMIT ${limit} FOR UPDATE OF a`.execute(tx);
+      const lots: { customerId: string; points: bigint }[] = [];
+      for (const { customer_id: customerId } of accounts.rows) {
+        const rows = await sql<{ points: string; expires_at: Date | null }>`
+          SELECT points::text AS points, expires_at FROM loyalty_ledger WHERE store_id = ${storeId} AND customer_id = ${customerId}::uuid AND bucket = 'available' ORDER BY seq`.execute(tx);
+        const points = expiredUnspent(rows.rows.map((r) => ({ points: BigInt(r.points), expiresAt: r.expires_at })), now);
+        if (points > 0n) lots.push({ customerId, points });
+      }
+      return lots;
     },
     async completedBefore(customerId, orderId) {
       return (await sql`SELECT 1 FROM orders o WHERE o.store_id = ${storeId} AND o.customer_id = ${customerId}::uuid AND o.id <> ${orderId}::uuid AND o.status = 'completed'

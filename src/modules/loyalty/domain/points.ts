@@ -42,3 +42,28 @@ export function redemption(input: { readonly asked: bigint; readonly balance: bi
   if (points <= 0n || points < terms.minRedeemPoints) return { points: 0n, amountMinor: 0n };
   return { points, amountMinor: points * terms.pointValueMinor };
 }
+
+/**
+ * What is past its date and still unspent. The rows of the available balance, oldest first: each spending takes the points
+ * nearest their date first (those with no date last), and a balance owed (a take-back past zero) is paid by what comes next.
+ */
+export function expiredUnspent(rows: readonly { readonly points: bigint; readonly expiresAt: Date | null }[], now: Date): bigint {
+  const lots: { left: bigint; until: number }[] = [];
+  let owed = 0n;
+  for (const row of rows) {
+    if (row.points > 0n) {
+      const paid = owed < row.points ? owed : row.points;
+      owed -= paid;
+      if (row.points > paid) lots.push({ left: row.points - paid, until: row.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY });
+      continue;
+    }
+    let take = -row.points;
+    for (const lot of lots.toSorted((a, b) => a.until - b.until)) {
+      const used = lot.left < take ? lot.left : take;
+      lot.left -= used;
+      take -= used;
+    }
+    owed += take;
+  }
+  return lots.filter((lot) => lot.until <= now.getTime()).reduce((sum, lot) => sum + lot.left, 0n);
+}

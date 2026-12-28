@@ -91,7 +91,8 @@ async function statementIn(tx: AffiliateTx, id: string, at: Date): Promise<State
 export function createAffiliateService(deps: { readonly repository: AffiliateRepository; readonly clock?: Clock | undefined; readonly random?: ((size: number) => Uint8Array) | undefined }): AffiliateService {
   const clock = deps.clock ?? systemClock;
   const random = deps.random ?? randomBytes;
-  function inStore<T>(actor: Actor | undefined, scope: Scope, fn: (tx: AffiliateTx, who: Who, at: Date) => Promise<T>): Promise<T> {
+  // Async, so a refused scope is a rejected promise like every other refusal.
+  async function inStore<T>(actor: Actor | undefined, scope: Scope, fn: (tx: AffiliateTx, who: Who, at: Date) => Promise<T>): Promise<T> {
     const checked = requireScope(actor, actor?.storeId ?? '', scope);
     return deps.repository.inStore(checked.storeId, (tx) => fn(tx, { kind: checked.kind, id: checked.id }, clock.now()));
   }
