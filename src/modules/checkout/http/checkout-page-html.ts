@@ -114,6 +114,7 @@ ${input.couponNotice === undefined ? '' : `<p class="error" role="alert">${esc(i
 <button type="submit" name="intent" value="preview" class="secondary" formnovalidate>${esc(say('pages.preview'))}</button>
 <label for="f-notes">${esc(say('pages.notes'))}</label>
 <textarea id="f-notes" name="notes" maxlength="1000">${esc(typed['notes'] ?? '')}</textarea>
+<label class="choice"><input type="checkbox" name="marketing_consent" value="yes"${typed['marketing_consent'] === 'yes' ? ' checked' : ''}> ${esc(say('pages.marketing_consent'))}</label>
 <button type="submit" name="intent" value="place">${esc(say('pages.place_order'))}</button>
 </form>`;
 }

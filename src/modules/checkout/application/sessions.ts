@@ -69,6 +69,8 @@ export interface PlaceForm {
   readonly slotId: string;
   readonly method: string;
   readonly coupon: string;
+  /** The consent box (spec 18.15): ticked is the only way a shopper says yes to marketing mail. */
+  readonly marketingConsent?: boolean | undefined;
   /** The total the page showed, in minor units. Compared with the server's, never charged. */
   readonly seenTotal: string;
 }
@@ -227,6 +229,7 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
         ...(form.slotId === '' ? {} : { slotId: form.slotId }),
       },
     });
+    if (form.marketingConsent === true) await tx.recordMarketingConsent(order.orderId, now);
     if (!used) {
       await tx.consumeSession(session.id, key, now);
       if (session.cartId !== null) {

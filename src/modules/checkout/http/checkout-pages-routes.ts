@@ -53,7 +53,7 @@ export interface CheckoutPagesRouteDeps {
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
-const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon'] as const;
+const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon', 'marketing_consent'] as const;
 const KEY_MAX = 255;
 
 function plain(reply: FastifyReply, status: number, text: string): FastifyReply {
@@ -187,6 +187,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
             slotId: typed['slot_id'] ?? '',
             method: typed['payment_method'] ?? '',
             coupon: typed['coupon'] ?? '',
+            marketingConsent: typed['marketing_consent'] === 'yes',
             seenTotal: (typed['seen_total'] ?? '').trim(),
           },
         });
