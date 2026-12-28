@@ -164,3 +164,12 @@ describe('the merchant and the jobs (LOY-8, LOY-9, LOY-10)', () => {
     await rig.m.loyalty.saveSettings(rig.owner, SETTINGS);
   });
 });
+
+describe('erasing a shopper (LOY-11)', () => {
+  it('takes the reasons written about them out of the points ledger', async () => {
+    await rig.m.loyalty.adjust(rig.owner, customerId, { points: '1', reason: 'called about her order' });
+    await rig.p.app.orders.eraseShopper(rig.owner, { phone: PHONE });
+    const { n } = await one<{ n: string }>(rig, "SELECT count(*)::text AS n FROM loyalty_ledger WHERE customer_id = $1 AND reason <> ''", [customerId]);
+    expect(n).toBe('0');
+  });
+});

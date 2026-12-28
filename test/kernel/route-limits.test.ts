@@ -65,6 +65,7 @@ describe('the routes of the program', () => {
     ['GET', '/track/shop'],
     ['POST', '/track/shop'],
     ['GET', '/o/shop/token'],
+    ['GET', '/partner/abcdef'],
     ['POST', '/contact'],
     ['POST', '/newsletter'],
   ];
