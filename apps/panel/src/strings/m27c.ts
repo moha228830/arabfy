@@ -46,8 +46,8 @@ export const M27C = {
 
   'wa.title': { ar: 'إعداد واتساب', en: 'WhatsApp set-up' },
   'wa.missing': { ar: 'ثبّت تطبيق واتساب من صفحة التطبيقات لترى عنوان الإشعارات.', en: 'Install the WhatsApp app on the apps page to see the webhook address.' },
-  'wa.url': { ar: 'عنوان الإشعارات (Callback URL)', en: 'Callback URL' },
-  'wa.token': { ar: 'رمز التحقق (Verify token)', en: 'Verify token' },
+  'wa.url': { ar: 'عنوان استقبال الإشعارات', en: 'Callback URL' },
+  'wa.token': { ar: 'رمز التحقق', en: 'Verify token' },
   'wa.token.missing': { ar: 'يظهر بعد حفظ سرّ التطبيق.', en: 'Appears once the app secret is saved.' },
   'wa.templates': { ar: 'القوالب التي تنشئها في حسابك', en: 'Templates to create in your account' },
   'wa.templates.hint': {

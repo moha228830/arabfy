@@ -14,7 +14,8 @@ const CLOSED = [
   /\/(?:apps|payment-methods)(?:\/|$)/u,
   /\/(?:api-keys|webhooks)(?:\/|$)/u,
   /\/plan(?:\/|$)/u,
-  /\/(?:close|reopen|pause|resume|subdomain)$/u,
+  // The store's own life (spec 18.12), not a campaign's pause and resume (spec 18.15).
+  /\/stores\/:storeId\/(?:close|reopen|pause|resume|subdomain)$/u,
   /^(?:POST|PUT|PATCH|DELETE) \S+\/(?:sales\/settings|checkout-settings)$/u,
 ];
 
