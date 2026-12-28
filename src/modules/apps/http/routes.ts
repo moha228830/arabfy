@@ -63,7 +63,7 @@ function queryOf(request: FastifyRequest): Record<string, string> {
 }
 
 export interface AppsApi {
-  readonly apps: Pick<AppsService, 'list' | 'get' | 'install' | 'configure' | 'enable' | 'pause' | 'resume' | 'remove' | 'receive'>;
+  readonly apps: Pick<AppsService, 'list' | 'get' | 'install' | 'configure' | 'enable' | 'pause' | 'resume' | 'remove' | 'receive' | 'challenge'>;
 }
 
 export function appsRoutes({ apps }: AppsApi): RoutePlugin {
@@ -76,6 +76,14 @@ export function appsRoutes({ apps }: AppsApi): RoutePlugin {
     routes.post(`${BASE}/:appId/pause`, WRITE, ({ actor, request }) => apps.pause(actor, parseInput(APP, request.params).appId));
     routes.post(`${BASE}/:appId/resume`, WRITE, ({ actor, request }) => apps.resume(actor, parseInput(APP, request.params).appId));
     routes.delete(`${BASE}/:appId`, WRITE, ({ actor, request }) => apps.remove(actor, parseInput(APP, request.params).appId));
+
+    // The provider's check of the address (spec 18.16): public like the notification, and answered only to the right token.
+    routes.get(INBOUND_PATH, { kind: 'public' }, async ({ request, reply }) => {
+      const parsed = INBOUND.safeParse(request.params);
+      if (!parsed.success) throw new AppError('not_found', 'apps.not_found');
+      const answer = await apps.challenge(parsed.data.storeId, parsed.data.appId, queryOf(request));
+      return reply.code(200).header('content-type', 'text/plain; charset=utf-8').send(answer);
+    });
 
     routes.post(
       INBOUND_PATH,

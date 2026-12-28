@@ -30,3 +30,25 @@ export function setStorefrontHeaders(reply: FastifyReply, urls: UrlConfig, polic
   if (urls.scheme === 'https') reply.header('strict-transport-security', HSTS);
   return reply;
 }
+
+/** What a store's pixels add to a page's policy (spec 18.16): documented provider hosts, per directive. */
+export interface AddedSources {
+  readonly script: readonly string[];
+  readonly connect: readonly string[];
+  readonly img: readonly string[];
+  readonly frame: readonly string[];
+}
+
+/** The policy with these sources added. A directive the policy does not have starts from `'self'` (a frame directive from nothing); `'none'` is replaced. */
+export function addPolicySources(policy: string, added: AddedSources): string {
+  const directives = policy.split('; ');
+  for (const [name, sources] of [['script-src', added.script], ['connect-src', added.connect], ['img-src', added.img], ['frame-src', added.frame]] as const) {
+    if (sources.length === 0) continue;
+    const at = directives.findIndex((d) => d.startsWith(`${name} `));
+    const current = at === -1 ? (name === 'frame-src' ? name : `${name} 'self'`) : (directives[at] ?? name).replace(" 'none'", '');
+    const next = [current, ...sources].join(' ');
+    if (at === -1) directives.push(next);
+    else directives[at] = next;
+  }
+  return directives.join('; ');
+}

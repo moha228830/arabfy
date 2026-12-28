@@ -123,6 +123,8 @@ export interface BackgroundInput {
   readonly live: { sweep(): Promise<number> };
   /** The report aggregates and exports (spec 18.10). Absent: nothing is counted or made. */
   readonly reports?: ReportsJobs | undefined;
+  /** The marketing apps' consumers and jobs (spec 18.16). Absent: nothing is queued or sent. */
+  readonly marketing?: { readonly consumers: readonly EventConsumer[]; readonly jobs: readonly { readonly name: string; run(): Promise<unknown> }[] } | undefined;
   /** The webhook deliveries (spec 18.12). Absent: nothing is queued or sent. */
   readonly webhooks?: WebhooksJobs | undefined;
   /** The kept answers of idempotent requests, which the sweep clears once they have expired. Absent: nothing is swept. */
@@ -195,6 +197,7 @@ export function composeBackground(input: BackgroundInput): Background {
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
   if (input.reports !== undefined) dispatcher.register(input.reports.consumer);
   if (input.webhooks !== undefined) dispatcher.register(input.webhooks.consumer);
+  for (const consumer of input.marketing?.consumers ?? []) dispatcher.register(consumer);
   const buildSuccess = createBuildSuccessCheck({ db, clock });
   const retention = createRetention({
     stores: input.stores,
@@ -235,6 +238,7 @@ export function composeBackground(input: BackgroundInput): Background {
         ]),
     ...(payments === undefined ? [] : [repeating(leases, 'refund_forwards', () => payments.forwardDue(), intervals.appsMs, intervals.appsMs, input.jobRun)]),
     ...(traffic === undefined ? [] : [repeating(leases, 'traffic_rollup', () => traffic.run(), intervals.trafficMs, intervals.trafficMs, input.jobRun)]),
+    ...(input.marketing?.jobs ?? []).map((job) => repeating(leases, job.name, () => job.run(), intervals.appsMs, intervals.appsMs, input.jobRun)),
     repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
     repeating(leases, 'live_sweep', () => input.live.sweep(), intervals.liveSweepMs, intervals.liveSweepMs, input.jobRun),
     ...(idempotency === undefined ? [] : [repeating(leases, 'idempotency_sweep', () => idempotency.sweep(), intervals.idempotencySweepMs, intervals.idempotencySweepMs, input.jobRun)]),

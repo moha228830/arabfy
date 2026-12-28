@@ -66,6 +66,11 @@ describe('APP-9: the merchant’s routes', () => {
         { id: 'aramex', state: 'not_installed', installable: true },
         { id: 'oto', state: 'not_installed', installable: true },
         { id: 'zatca', state: 'not_installed', installable: false },
+        { id: 'meta_pixel', state: 'not_installed' },
+        { id: 'tiktok_pixel', state: 'not_installed' },
+        { id: 'snap_pixel', state: 'not_installed' },
+        { id: 'google_tag', state: 'not_installed' },
+        { id: 'whatsapp', state: 'not_installed' },
       ],
     });
     expect((await call(owner, 'POST', `${base()}/moyasar/install`)).status).toBe(201);

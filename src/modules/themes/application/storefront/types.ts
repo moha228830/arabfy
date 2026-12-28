@@ -28,6 +28,11 @@ export interface StorefrontDeps {
   readonly revisions?: RevisionSource;
   /** The tag of the visit beacon (spec 18.11) put on a store page: the platform writes it, never the theme. Never on a preview. */
   readonly beacon?: (page: { readonly page: string; readonly id: string | undefined }) => string;
+  /**
+   * What the store's pixels add to a store page (spec 18.16): the tag for its head and the policy that opens the providers'
+   * hosts, for this store only. Undefined when the store has none. Never asked for a preview.
+   */
+  readonly pixels?: (storeId: string, page: PixelPage) => Promise<{ readonly tag: string; readonly policy: string } | undefined>;
   /** The clock the memory ages by; the system's by default. */
   readonly clock?: Clock;
   /** Told whether a cacheable page was in the cache (spec 18.1): the hit rate is what tells a cache that works from one that does not. */
@@ -51,6 +56,15 @@ export interface StorefrontDeps {
 export interface StoreAdmission {
   enter(subdomain: string): number | undefined;
   leave(subdomain: string): void;
+}
+
+/** What the pixels are told about a page. */
+export interface PixelPage {
+  readonly page: string;
+  readonly language: 'ar' | 'en';
+  readonly subdomain: string;
+  /** A product page's product and its lowest price in minor units. */
+  readonly product?: { readonly id: string; readonly amount: string | undefined; readonly currency: string | undefined } | undefined;
 }
 
 export interface PageRequest {
@@ -97,6 +111,8 @@ export interface PageResponse {
   readonly retryAfterSeconds: number | undefined;
   /** Where a permanent redirect (301) points: a path on the same host, so a preview address stays a preview address. */
   readonly location: string | undefined;
+  /** The security policy of this page when it is not the storefront's own (a store with pixels). */
+  readonly policy?: string | undefined;
   /** Set for an engine-written page. */
   readonly engine: EnginePageKind | undefined;
 }

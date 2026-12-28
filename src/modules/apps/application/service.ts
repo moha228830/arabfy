@@ -2,7 +2,7 @@
 // main.ts builds it with Postgres, the apps of src/apps and the kinds' adapters.
 import type { AppsDeps } from './context.ts';
 import { contextOf } from './context.ts';
-import { receiveInbound, runDueInbound, type InboundInput } from './inbound.ts';
+import { answerChallenge, receiveInbound, runDueInbound, type InboundInput } from './inbound.ts';
 import { configureApp, enableApp, getApp, installApp, listApps, pauseApp, removeApp, resolveApp, resolveGateway, resumeApp } from './lifecycle.ts';
 import type { Actor } from '../../../kernel/actor.ts';
 
@@ -21,6 +21,8 @@ export function createAppsService(deps: AppsDeps) {
     remove: (actor: Actor | undefined, appId: string) => removeApp(ctx, actor, appId),
     /** For the provider's server: a notification, raw, as it arrived. Answers after writing it; the work is the worker's. */
     receive: (input: InboundInput) => receiveInbound(ctx, input),
+    /** For a provider that checks the address with a GET: the text to answer. */
+    challenge: (storeId: string, appId: string, query: Readonly<Record<string, string>>) => answerChallenge(ctx, storeId, appId, query),
     /** For the worker. */
     runDue: (limit?: number) => runDueInbound(ctx, limit),
     /** For payments: the gateway a store has for a method, and what it is given to work. */

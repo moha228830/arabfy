@@ -15,3 +15,8 @@ export { renderMail } from './domain/templates.ts';
 export { panelMessage } from './domain/panel-text.ts';
 export { MAIL_KINDS, PANEL_KINDS } from './domain/types.ts';
 export type { Locale, MailKind, MailParams, PanelKind, PanelParams } from './domain/types.ts';
+// The channel seam (spec 18.16): messages about an order on WhatsApp.
+export { createWhatsappChannel, MAX_MESSAGE_ATTEMPTS, MESSAGES_PER_HOUR, messageBackoff } from './application/whatsapp.ts';
+export type { WhatsappChannel, WhatsappDeps } from './application/whatsapp.ts';
+export { MESSAGE_KINDS } from './application/whatsapp-ports.ts';
+export type { MessageKind, MessageOutcome, MessageParam, MessageSender, MessageStore, OutgoingMessage, SenderDirectory, SendResult, WhatsappTemplate } from './application/whatsapp-ports.ts';

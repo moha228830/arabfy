@@ -7,7 +7,9 @@ import { myfatoorah } from './myfatoorah/myfatoorah.ts';
 import { oto } from './oto/oto.ts';
 import { paymob } from './paymob/paymob.ts';
 import { zatca } from './zatca/zatca.ts';
-import type { PaymentApp, ShippingApp, TaxInvoiceApp } from './types.ts';
+import { googleTag, metaPixel, snapPixel, tiktokPixel } from './pixels/pixels.ts';
+import { whatsapp } from './whatsapp/whatsapp.ts';
+import type { NotificationApp, PaymentApp, ShippingApp, TaxInvoiceApp, TrackingApp } from './types.ts';
 
 export const PAYMENT_APPS: readonly PaymentApp[] = [moyasar, paymob, myfatoorah];
 
@@ -16,3 +18,9 @@ export const SHIPPING_APPS: readonly ShippingApp[] = [bosta, aramex, oto];
 
 /** The tax invoice apps (spec 18.9): ZATCA's phase 2 for Saudi stores. */
 export const TAX_INVOICE_APPS: readonly TaxInvoiceApp[] = [zatca];
+
+/** The pixels (spec 18.16). */
+export const PIXEL_APPS: readonly TrackingApp[] = [metaPixel, tiktokPixel, snapPixel, googleTag];
+
+/** The messaging apps (spec 18.16). */
+export const NOTIFICATION_APPS: readonly NotificationApp[] = [whatsapp];

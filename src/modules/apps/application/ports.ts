@@ -119,6 +119,10 @@ export interface KindAdapter {
   verify(manifest: AppManifest, runtime: AppRuntime): Promise<VerifyOutcome>;
   /** Reads a notification: checks its signature and says what it is; undefined for one it does not recognise; throws for a bad signature. */
   read(manifest: AppManifest, runtime: AppRuntime, raw: RawInbound): Promise<InboundMessage | undefined>;
+  /** For a kind whose one notification carries several messages: all of them (used in place of `read`). */
+  readMany?(manifest: AppManifest, runtime: AppRuntime, raw: RawInbound): Promise<readonly InboundMessage[]>;
+  /** The text to answer a subscription check with; undefined when the check is not right (spec 18.16). */
+  challenge?(manifest: AppManifest, runtime: AppRuntime, query: Readonly<Record<string, string>>): string | undefined;
   /** The background work of one recorded notification. Safe to run again. */
   apply(storeId: string, manifest: AppManifest, payload: Readonly<Record<string, unknown>>): Promise<void>;
   /** Whether the app has work not yet finished that removing it would strand: a pending payment, a refund not yet given back, an open shipment. */
