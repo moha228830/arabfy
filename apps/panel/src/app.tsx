@@ -36,6 +36,7 @@ import { ReportsScreen } from './screens/reports.tsx';
 import { StockHistoryScreen } from './screens/stock-history.tsx';
 import { TaxScreen } from './screens/tax.tsx';
 import { TrafficScreen } from './screens/traffic.tsx';
+import { TrackingScreen } from './screens/tracking.tsx';
 import { SalesSettingsScreen } from './screens/sales-settings.tsx';
 import { AppsScreen } from './screens/apps.tsx';
 import { DiscountsScreen, PaymentScreen, ShippingScreen } from './screens/sales-screens.tsx';
@@ -116,6 +117,8 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <TaxScreen />;
     case 'traffic':
       return <TrafficScreen />;
+    case 'tracking':
+      return <TrackingScreen />;
     case 'sales-settings':
       return <SalesSettingsScreen />;
     case 'store-settings':

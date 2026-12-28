@@ -41,6 +41,7 @@ export type Route =
   | { readonly screen: 'payment'; readonly storeId: string }
   | { readonly screen: 'apps'; readonly storeId: string }
   | { readonly screen: 'tax'; readonly storeId: string }
+  | { readonly screen: 'tracking'; readonly storeId: string }
   | { readonly screen: 'reports'; readonly storeId: string }
   | { readonly screen: 'report'; readonly storeId: string; readonly kind: ReportKind }
   | { readonly screen: 'traffic'; readonly storeId: string }
@@ -99,6 +100,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'discounts' || area === 'shipping' || area === 'payment' || area === 'apps' || area === 'tax') return { screen: area, storeId };
   if (area === 'abandoned') return { screen: 'abandoned', storeId };
+  if (area === 'tracking') return { screen: 'tracking', storeId };
   if (area === 'traffic') return { screen: 'traffic', storeId };
   if (area === 'activity') return { screen: 'activity', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
@@ -220,6 +222,7 @@ export function hashOf(route: Route): string {
     case 'apps':
     case 'tax':
     case 'traffic':
+    case 'tracking':
     case 'admin-access':
     case 'customize':
       return `#/stores/${route.storeId}/${route.screen}`;

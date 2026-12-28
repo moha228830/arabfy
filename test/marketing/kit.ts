@@ -1,0 +1,71 @@
+// Shared set-up of the milestone 27 part C tests: the apps rig (a real database, the order service, a shop) on the growth
+// plan, with the pixels, WhatsApp and confirmations composed exactly as main.ts composes them, Meta replaced by the fake.
+import { composeM23 } from '../../src/compose/m23.ts';
+import { composeM27c, messageFactsOf, type M27cComposition } from '../../src/compose/m27c.ts';
+import { createDispatcher, type Dispatcher } from '../../src/kernel/events/index.ts';
+import { createPlansService } from '../../src/modules/plans/index.ts';
+import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { closeRig, createAppsRig, makeVariant, URLS, type AppsRig } from '../apps/kit.ts';
+import { freshPhone, place, type PlaceOptions } from '../orders/kit.ts';
+import { admin as adminPrincipal } from '../stores/kit.ts';
+import { ACCESS_TOKEN, APP_SECRET, CAPI_TOKEN, PHONE_ID, PIXEL_ID, WABA_ID, graphFake, type GraphFake } from './graph.ts';
+
+export * from './graph.ts';
+export { closeRig, freshPhone };
+
+export interface MarketingRig extends AppsRig {
+  readonly graph: GraphFake;
+  readonly m27c: M27cComposition;
+  readonly dispatcher: Dispatcher;
+  /** A new cash-on-delivery order (or as asked). */
+  order(options?: Partial<PlaceOptions>): Promise<{ readonly orderId: string; readonly phone: string }>;
+  /** Carries the outbox events to the consumers, then runs every job once. */
+  pump(): Promise<void>;
+  enableWhatsapp(): Promise<void>;
+  enableMetaPixel(options?: { token?: boolean }): Promise<void>;
+}
+
+export async function createMarketingRig(): Promise<MarketingRig> {
+  const graph = graphFake();
+  const rig = await createAppsRig({ graph: graph.fetch });
+  const stores = rig.catalog.stores;
+  const db = stores.td.db;
+  const clock = stores.clock;
+  await createPlansService({ repository: createPostgresPlans(db), clock }).changePlan(adminPrincipal(), { accountId: rig.shop.owner.id, plan: 'growth' });
+  const m23 = composeM23({ db, clock });
+  const m27c = composeM27c({ db, clock, urls: URLS, apps: rig.composition.apps, orders: rig.orders, customers: m23.customers });
+  rig.composition.bindMessageFacts(messageFactsOf(m27c));
+  const dispatcher = createDispatcher({ db, clock });
+  for (const consumer of m27c.consumers) dispatcher.register(consumer);
+  let variantId: string | undefined;
+  const marketing: MarketingRig = Object.assign(rig, {
+    graph,
+    m27c,
+    dispatcher,
+    async order(options: Partial<PlaceOptions> = {}) {
+      variantId ??= await makeVariant(rig, { stock: 1000 });
+      const phone = options.phone ?? freshPhone();
+      const placed = await place(rig, { variantId, ...options, phone });
+      return { orderId: placed.orderId, phone };
+    },
+    async pump() {
+      await dispatcher.runOnce();
+      for (const job of m27c.jobs) await job.run();
+      // A reply or a status recorded by the inbound door is applied by the apps' worker.
+      await rig.composition.apps.runDue();
+    },
+    async enableWhatsapp() {
+      const apps = rig.composition.apps;
+      await apps.install(rig.merchant, 'whatsapp');
+      await apps.configure(rig.merchant, 'whatsapp', { phone_number_id: PHONE_ID, business_account_id: WABA_ID, access_token: ACCESS_TOKEN, app_secret: APP_SECRET });
+      await apps.enable(rig.merchant, 'whatsapp');
+    },
+    async enableMetaPixel(options: { token?: boolean } = {}) {
+      const apps = rig.composition.apps;
+      await apps.install(rig.merchant, 'meta_pixel');
+      await apps.configure(rig.merchant, 'meta_pixel', { pixel_id: PIXEL_ID, ...(options.token === false ? {} : { access_token: CAPI_TOKEN }) });
+      await apps.enable(rig.merchant, 'meta_pixel');
+    },
+  });
+  return marketing;
+}

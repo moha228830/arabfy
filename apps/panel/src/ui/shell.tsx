@@ -41,6 +41,7 @@ const NAV: readonly NavItem[] = [
   { label: 'nav.shipping', route: (storeId) => ({ screen: 'shipping', storeId }), screens: ['shipping'] },
   { label: 'nav.payment', route: (storeId) => ({ screen: 'payment', storeId }), screens: ['payment'] },
   { label: 'nav.tax', route: (storeId) => ({ screen: 'tax', storeId }), screens: ['tax'] },
+  { label: 'nav.tracking', route: (storeId) => ({ screen: 'tracking', storeId }), screens: ['tracking'] },
   { label: 'nav.apps', route: (storeId) => ({ screen: 'apps', storeId }), screens: ['apps'] },
   { label: 'nav.settings', route: (storeId) => ({ screen: 'sales-settings', storeId }), screens: ['sales-settings'] },
   { label: 'nav.policies', route: (storeId) => ({ screen: 'policies', storeId }), screens: ['policies'] },

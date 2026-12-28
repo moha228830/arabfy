@@ -10,6 +10,8 @@ import { usePanel, useStore } from '../ui/context.tsx';
 import { CheckField } from '../ui/fields.tsx';
 import { Empty, Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
+import { canOpen } from '../lib/access.ts';
+import { CONFIRMATION_FILTERS, ConfirmationList } from './confirmation.tsx';
 import { Pills } from './order-parts.tsx';
 
 const PAGE = 50;
@@ -110,6 +112,9 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
   // The cursors of the pages already passed: the last one is the page in view, and going back drops it.
   const [trail, setTrail] = useState<readonly string[]>([]);
   const after = trail.at(-1);
+  const [confirmation, setConfirmation] = useState<string>('');
+  // The filter appears only where the store asks its customers: elsewhere the screen is as it was.
+  const confirms = useLoad(async () => canOpen(store, 'tracking') && (await api.marketing.confirmationSettings(store.id)).mode !== 'off', store.id);
   const filtered = status !== '' || payment !== '' || overdue || lateConfirm || phone.trim() !== '' || name.trim() !== '' || from !== '' || to !== '';
   const reset = (change: () => void): void => {
     change();
@@ -175,9 +180,24 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
           <label htmlFor="order-to">{tr('orders.filter.to')}</label>
           <input id="order-to" type="date" dir="ltr" value={to} min={from === '' ? undefined : from} onChange={(event) => reset(() => setTo(event.target.value))} />
         </div>
+        {confirms.load.state === 'ready' && confirms.load.data ? (
+          <div className="field">
+            <label htmlFor="order-confirmation">{tr('codc.filter')}</label>
+            <select id="order-confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)}>
+              <option value="">{tr('codc.filter.none')}</option>
+              {CONFIRMATION_FILTERS.map((value) => (
+                <option key={value} value={value}>
+                  {tr(`codc.state.${value}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <CheckField label={tr('orders.filter.overdue')} checked={overdue} onChange={(checked) => reset(() => setOverdue(checked))} />
         <CheckField label={tr('orders.filter.late', { hours: LATE_HOURS })} checked={lateConfirm} onChange={(checked) => reset(() => setLateConfirm(checked))} />
       </div>
+      {confirmation === '' ? null : <ConfirmationList key={confirmation} state={confirmation} />}
+      {confirmation !== '' ? null : (
       <Loaded loader={shown}>
         {(page) =>
           page.items.length === 0 && trail.length === 0 ? (
@@ -204,6 +224,7 @@ export function OrdersScreen({ preset }: { readonly preset?: OrderPreset | undef
           )
         }
       </Loaded>
+      )}
     </>
   );
 }

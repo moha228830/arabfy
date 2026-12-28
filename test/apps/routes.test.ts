@@ -172,3 +172,12 @@ describe('APP-9: the words of the module', () => {
     expect(found.size).toBeGreaterThan(10);
   });
 });
+
+describe('WAP-5: GET /v1/apps/:storeId/:appId/notify', () => {
+  it('is not found for another store, a store that does not exist, and an app that answers no such check', async () => {
+    for (const [storeId, appId] of [['99999999-9999-4999-8999-999999999999', 'whatsapp'], [rig.shop.storeId, 'whatsapp'], [rig.shop.storeId, 'moyasar']] as const) {
+      const response = await fx.server.app.inject({ method: 'GET', url: `/v1/apps/${storeId}/${appId}/notify?hub.mode=subscribe&hub.verify_token=x&hub.challenge=1` });
+      expect(response.statusCode, `${storeId} ${appId}`).toBe(404);
+    }
+  });
+});

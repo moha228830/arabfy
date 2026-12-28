@@ -64,6 +64,9 @@ export function needOf(screen: Screen): Need {
     // The visit numbers of the store (spec 18.11).
     case 'traffic':
       return 'read_traffic';
+    // The pixels' notice, WhatsApp and the confirmation of orders (spec 18.16).
+    case 'tracking':
+      return 'read_marketing';
     // The store's activity log (spec 18.13).
     case 'activity':
       return 'read_activity';
