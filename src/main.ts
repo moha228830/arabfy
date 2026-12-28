@@ -44,7 +44,7 @@ import { createPostgresAudit } from './kernel/http/postgres-audit.ts';
 import { listenAll, type RunningListeners } from './kernel/http/listen.ts';
 import { mergeMessages } from './kernel/http/merge-messages.ts';
 import { KERNEL_MESSAGES, createMessageCatalog, type Dictionary, type Language } from './kernel/http/messages.ts';
-import type { RoutePlugin } from './kernel/http/routes.ts';
+import type { DeclaredRoute, RoutePlugin } from './kernel/http/routes.ts';
 import { createHttpServer, type HttpServer } from './kernel/http/server.ts';
 import { listenerPlans, runsJobs } from './config.ts';
 import { CATALOG_MESSAGES } from './modules/catalog/http/messages.ts';
@@ -139,6 +139,8 @@ export interface Application {
   readonly checkoutHold: CheckoutHold<Tx>;
   /** The orders use cases: checkout's page places the order, the worker expires them (the next wave wires both). */
   readonly orders: OrdersService;
+  /** Every route the application server declares, in registration order: what a route-coverage test compares. */
+  routes(): readonly DeclaredRoute[];
   /** From now on `/readyz` answers 503, so the balancer stops sending requests; nothing is closed yet. */
   beginDrain(): void;
   /** Lets the requests in flight finish, closes the public listeners, halts the jobs, then closes the doors and the pools. */
@@ -289,6 +291,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     listeners,
     checkoutHold,
     orders,
+    routes: () => server.routes(),
     beginDrain: () => drain.begin(),
     async stop() {
       drain.begin();
