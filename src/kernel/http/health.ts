@@ -3,10 +3,14 @@
 // waiting event is not older than five minutes (the dispatcher that delivers events is running; spec 18 has this as an
 // alert too), and the program is not leaving (after SIGTERM it answers 503 at once, spec 18.1). Both are public and carry no data about anyone: a status word and one word per check.
 import { sql } from 'kysely';
-import type { Clock } from '../kernel/clock.ts';
-import type { Database } from '../kernel/db/index.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
-import type { Drain } from './shutdown.ts';
+import type { Clock } from '../clock.ts';
+import type { Database } from '../db/index.ts';
+import type { RoutePlugin } from './routes.ts';
+
+/** What says the program is leaving (compose/shutdown.ts gives it). */
+export interface Drain {
+  isDraining(): boolean;
+}
 
 /** An event waiting longer than this is a dispatcher that is not running. */
 export const OUTBOX_MAX_AGE_SECONDS = 300;

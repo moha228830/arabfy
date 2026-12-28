@@ -8,8 +8,8 @@ import { buildServer } from '../kernel/http/build-server.ts';
 import { combineTelemetry, type RequestRecord, type RequestTelemetry } from '../kernel/http/request-telemetry.ts';
 import { createMetrics, type Metrics } from '../kernel/observability/metrics.ts';
 import { createProviderCalls, type ProviderCalls } from '../kernel/providers/provider-calls.ts';
-import { oldestOutboxAgeSeconds } from './health.ts';
-import { createPlatformReader } from './platform-reading.ts';
+import { oldestOutboxAgeSeconds } from '../kernel/http/health.ts';
+import { createPlatformReader } from '../modules/studio/infra/health/postgres-platform-reading.ts';
 import { logLine } from './log.ts';
 
 export interface Observability {

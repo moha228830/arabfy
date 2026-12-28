@@ -1,7 +1,7 @@
 // Shared set-up of the milestone 27 part C tests: the apps rig (a real database, the order service, a shop) on the growth
 // plan, with the pixels, WhatsApp and confirmations composed exactly as main.ts composes them, Meta replaced by the fake.
-import { composeM23 } from '../../src/compose/m23.ts';
-import { composeM27c, messageFactsOf, type M27cComposition } from '../../src/compose/m27c.ts';
+import { composeCustomers } from '../../src/compose/customers.ts';
+import { composeMessaging, messageFactsOf, type MessagingComposition } from '../../src/compose/messaging.ts';
 import { createDispatcher, type Dispatcher } from '../../src/kernel/events/index.ts';
 import { createPlansService } from '../../src/modules/plans/index.ts';
 import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
@@ -9,13 +9,14 @@ import { closeRig, createAppsRig, makeVariant, URLS, type AppsRig } from '../app
 import { freshPhone, place, type PlaceOptions } from '../orders/kit.ts';
 import { admin as adminPrincipal } from '../stores/kit.ts';
 import { ACCESS_TOKEN, APP_SECRET, CAPI_TOKEN, PHONE_ID, PIXEL_ID, WABA_ID, graphFake, type GraphFake } from './graph.ts';
+import { consumersOf, jobsOf } from '../../src/compose/feature.ts';
 
 export * from './graph.ts';
 export { closeRig, freshPhone };
 
 export interface MarketingRig extends AppsRig {
   readonly graph: GraphFake;
-  readonly m27c: M27cComposition;
+  readonly m27c: MessagingComposition;
   /** The review link the reviews module would give each order, by order id. */
   readonly reviewLinks: Map<string, string>;
   readonly dispatcher: Dispatcher;
@@ -34,13 +35,13 @@ export async function createMarketingRig(): Promise<MarketingRig> {
   const db = stores.td.db;
   const clock = stores.clock;
   await createPlansService({ repository: createPostgresPlans(db), clock }).changePlan(adminPrincipal(), { accountId: rig.shop.owner.id, plan: 'growth' });
-  const m23 = composeM23({ db, clock });
+  const m23 = composeCustomers({ db, clock });
   // The reviews module's link, as main.ts passes it: a test names it with `reviewLinks`, none sends the plain template.
   const reviewLinks = new Map<string, string>();
-  const m27c = composeM27c({ db, clock, urls: URLS, apps: rig.composition.apps, orders: rig.orders, customers: m23.customers, reviewLink: (_storeId, _subdomain, orderId) => Promise.resolve(reviewLinks.get(orderId)) });
+  const m27c = composeMessaging({ db, clock, urls: URLS, apps: rig.composition.apps, orders: rig.orders, customers: m23.customers, reviewLink: (_storeId, _subdomain, orderId) => Promise.resolve(reviewLinks.get(orderId)) });
   rig.composition.bindMessageFacts(messageFactsOf(m27c));
   const dispatcher = createDispatcher({ db, clock });
-  for (const consumer of m27c.consumers) dispatcher.register(consumer);
+  for (const consumer of consumersOf(m27c.features)) dispatcher.register(consumer);
   let variantId: string | undefined;
   const marketing: MarketingRig = Object.assign(rig, {
     graph,
@@ -55,7 +56,7 @@ export async function createMarketingRig(): Promise<MarketingRig> {
     },
     async pump() {
       await dispatcher.runOnce();
-      for (const job of m27c.jobs) await job.run();
+      for (const job of jobsOf(m27c.features)) await job.run();
       // A reply or a status recorded by the inbound door is applied by the apps' worker.
       await rig.composition.apps.runDue();
     },

@@ -1,17 +1,12 @@
-// Milestone 27 part C put together (spec 18.16): the pixel apps on the stores' pages, the WhatsApp channel of the
+// The messaging features (spec 18.16): the pixel apps on the stores' pages, the WhatsApp channel of the
 // notifications module, and cash-on-delivery confirmation. The apps are in src/apps; what decides is here in the base.
 import { PIXEL_APPS, NOTIFICATION_APPS } from '../apps/catalogue.ts';
 import { sendPurchase } from '../apps/pixels/meta-capi.ts';
 import { TEMPLATES, verifyTokenOf } from '../apps/whatsapp/whatsapp.ts';
-import type { FastifyInstance } from 'fastify';
 import { OWNER_SCOPES, type Actor, type Scope } from '../kernel/actor.ts';
 import type { Clock } from '../kernel/clock.ts';
 import { currentStoreId, type Database, type Tx } from '../kernel/db/index.ts';
 import { isAppError } from '../kernel/errors.ts';
-import type { EventConsumer } from '../kernel/events/index.ts';
-import { classifyHost, normalizeHostHeader } from '../kernel/http/hosts.ts';
-import type { Dictionary, Language } from '../kernel/http/messages.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
 import { addPolicySources, storefrontCsp } from '../kernel/http/storefront-headers.ts';
 import { storeOrigin, type UrlConfig } from '../kernel/http/urls.ts';
 import type { AppsService } from '../modules/apps/index.ts';
@@ -24,32 +19,23 @@ import { createWhatsappChannel, type WhatsappChannel } from '../modules/notifica
 import { createPostgresWhatsapp } from '../modules/notifications/infra/postgres-whatsapp.ts';
 import { whatsappRoutes } from '../modules/notifications/http/whatsapp-routes.ts';
 import type { OrdersService } from '../modules/orders/index.ts';
-import { createPixelsService, major, pixelFrame, pixelTag, withPixelFrame, PIXEL_FRAME_PATH, type PageEvent, type PixelsService, type StorePixels } from '../modules/pixels/index.ts';
+import { createPixelsService, major, pixelFrame, pixelTag, PIXEL_FRAME_PATH, type PageEvent, type PixelsService, type StorePixels } from '../modules/pixels/index.ts';
+import type { PageEndSlot } from '../modules/checkout/http/page-end.ts';
 import { pixelDoors, pixelRoutes } from '../modules/pixels/http/routes.ts';
 import { createPostgresPixels } from '../modules/pixels/infra/postgres-pixels.ts';
 import type { PixelPage } from '../modules/themes/application/storefront/types.ts';
+import type { Feature } from './feature.ts';
 import { logLine } from './log.ts';
 
-export interface M27cStorefront {
-  /** For the storefront's pages: the tag and the policy of a store with pixels. */
-  pixels(storeId: string, page: PixelPage): Promise<{ readonly tag: string; readonly policy: string } | undefined>;
-  /** Put on the storefront listener before its routes: the script, the claim and the tags of the checkout host's pages. */
-  install(app: FastifyInstance, stores: { resolve(subdomain: string): Promise<{ readonly id: string; readonly status: string } | undefined> }): void;
-}
-
-export interface M27cComposition {
+export interface MessagingComposition {
   readonly pixels: PixelsService;
   readonly whatsapp: WhatsappChannel<Tx>;
   readonly confirmations: ConfirmationsService;
-  readonly consumers: readonly EventConsumer[];
-  /** What runs on a timer beside the outbox. */
-  readonly jobs: readonly { readonly name: string; run(): Promise<unknown> }[];
-  readonly storefront: M27cStorefront;
-  readonly plugins: readonly RoutePlugin[];
-  readonly messages: Readonly<Record<Language, Dictionary>>;
+  /** The pixels, the WhatsApp channel and cash-on-delivery confirmation, in that order. */
+  readonly features: readonly Feature[];
 }
 
-export interface M27cInput {
+export interface MessagingInput {
   readonly db: Database;
   readonly clock: Clock;
   readonly urls: UrlConfig;
@@ -71,14 +57,10 @@ const eventOf = (page: PixelPage): PageEvent => ({
     : { product: { id: page.product.id, value: page.product.amount === undefined || page.product.currency === undefined ? undefined : major(page.product.amount, page.product.currency), currency: page.product.currency } }),
 });
 
-/** The route's `:token`, when it has one. */
-const tokenOf = (params: unknown): string | undefined =>
-  typeof params === 'object' && params !== null && 'token' in params && typeof params.token === 'string' ? params.token : undefined;
-
 /** An actor of the app, with exactly the scopes the step needs. */
 const appActor = (storeId: string, id: string, scopes: readonly Scope[]): Actor => ({ kind: 'app', id, storeId, scopes: new Set(scopes.filter((s) => OWNER_SCOPES.has(s))) });
 
-export function composeM27c(input: M27cInput): M27cComposition {
+export function composeMessaging(input: MessagingInput): MessagingComposition {
   const { db, clock, urls, apps, orders, customers } = input;
 
   const pixels = createPixelsService({
@@ -147,66 +129,45 @@ export function composeM27c(input: M27cInput): M27cComposition {
   const confirming = confirmations;
 
   const contextOf = (language: 'ar' | 'en', subdomain: string) => ({ language, subdomain, cookieDomain: urls.storesDomain.replace(/:\d+$/u, '') });
-  const storefront: M27cStorefront = {
-    async pixels(storeId, page) {
-      const found = await pixels.forStore(storeId);
-      if (found === undefined) return undefined;
-      return { tag: pixelTag(found, eventOf(page), contextOf(page.language, page.subdomain)), policy: addPolicySources(storefrontCsp(urls), found.sources) };
-    },
-    install(app, stores) {
-      void app.register(pixelDoors({ pixels, stores, urls, warn: log }));
-      // The pages of the checkout host are the engine's own, and their addresses hold the order's secret token: no provider's
-      // library runs on them. They carry a hidden frame of the store's own address instead, and their policy opens that frame only.
-      app.addHook('onSend', async (request, reply, payload) => {
-        const route = request.routeOptions.url;
-        const kind = route === '/c/:token' ? 'checkout' : route === '/o/:store/:token' ? 'thanks' : route === '/track/:store' ? 'other' : undefined;
-        if (kind === undefined || typeof payload !== 'string' || classifyHost(normalizeHostHeader(request.headers.host), urls).kind !== 'checkout') return payload;
-        const subdomain = /href="\/checkout\.css\?s=([a-z0-9-]+)"/u.exec(payload)?.[1];
-        const policy = reply.getHeader('content-security-policy');
-        if (subdomain === undefined || typeof policy !== 'string') return payload;
-        try {
-          const store = await stores.resolve(subdomain);
-          if (store === undefined || store.status !== 'active') return payload;
-          const found: StorePixels | undefined = await pixels.forStore(store.id);
-          if (found === undefined) return payload;
-          const language = /<html lang="en"/u.test(payload) ? 'en' : 'ar';
-          const token = tokenOf(request.params);
-          const total = /name="seen_total" value="([0-9]{1,15})"/u.exec(payload)?.[1];
-          const currency = total === undefined ? undefined : await pixels.currencyOf(store.id);
-          const claim = kind === 'thanks' && token !== undefined ? await pixels.claimFor(store.id, token) : undefined;
-          const query = new URLSearchParams(
-            claim !== undefined
-              ? { l: language, p: 'thanks', o: claim }
-              : kind === 'checkout' && total !== undefined && currency !== undefined
-                ? { l: language, p: 'checkout', v: String(major(total, currency)), c: currency }
-                : { l: language },
-          );
-          const origin = storeOrigin(urls, subdomain);
-          reply.header('content-security-policy', addPolicySources(policy, { script: [], connect: [], img: [], frame: [origin] }));
-          return withPixelFrame(payload, pixelFrame(`${origin}${PIXEL_FRAME_PATH}?${query.toString()}`));
-        } catch (error) {
-          // A page is never lost for a pixel.
-          log('pixels.tag_failed', { error: error instanceof Error ? error.name : 'unknown' });
-          return payload;
-        }
-      });
-    },
+  // The checkout host's pages hold the order's secret token in their address: no provider's library runs on them. They
+  // carry a hidden frame of the store's own address instead, and their policy opens that frame only. The page's facts come
+  // typed from the routes that draw it.
+  const pageEnd: PageEndSlot = async (facts) => {
+    const store = await db.resolveStore(facts.subdomain);
+    if (store === undefined || store.status !== 'active' || (await pixels.forStore(store.id)) === undefined) return undefined;
+    const claim = facts.page === 'thanks' && facts.token !== undefined ? await pixels.claimFor(store.id, facts.token) : undefined;
+    const query = new URLSearchParams(
+      claim !== undefined
+        ? { l: facts.language, p: 'thanks', o: claim }
+        : facts.page === 'checkout' && facts.total !== undefined
+          ? { l: facts.language, p: 'checkout', v: String(major(facts.total.minor, facts.total.currency)), c: facts.total.currency }
+          : { l: facts.language },
+    );
+    const origin = storeOrigin(urls, facts.subdomain);
+    return { html: pixelFrame(`${origin}${PIXEL_FRAME_PATH}?${query.toString()}`), frameSources: [origin] };
   };
 
-  return {
-    pixels,
-    whatsapp,
-    confirmations: confirming,
-    consumers: [pixels.consumer, whatsapp.consumer, confirming.consumer],
-    jobs: [
-      { name: 'meta_server_events', run: () => pixels.sendDue() },
-      { name: 'confirmations', run: () => confirming.runDue() },
-      { name: 'whatsapp_messages', run: () => whatsapp.sendDue() },
-    ],
-    storefront,
-    plugins: [
-      pixelRoutes({ pixels }),
-      confirmationRoutes({ confirmations: confirming }),
+  const pixelsFeature: Feature = {
+    id: 'pixels',
+    routes: [pixelRoutes({ pixels })],
+    consumers: [pixels.consumer],
+    jobs: [{ name: 'meta_server_events', run: () => pixels.sendDue(), every: 'appsMs' }],
+    storefront: {
+      async themePixels(storeId, page) {
+        const found: StorePixels | undefined = await pixels.forStore(storeId);
+        if (found === undefined) return undefined;
+        return { tag: pixelTag(found, eventOf(page), contextOf(page.language, page.subdomain)), policy: addPolicySources(storefrontCsp(urls), found.sources) };
+      },
+      // The script, the frame and the claim of a purchase, before the routes.
+      install(app, { stores }) {
+        void app.register(pixelDoors({ pixels, stores, urls, warn: log }));
+      },
+      pageEnd,
+    },
+  };
+  const whatsappFeature: Feature = {
+    id: 'whatsapp',
+    routes: [
       whatsappRoutes({
         info: async (actor) => {
           const app = await apps.resolveApp(actor.storeId, 'whatsapp', 'setup');
@@ -220,12 +181,23 @@ export function composeM27c(input: M27cInput): M27cComposition {
         },
       }),
     ],
-    messages: CONFIRMATIONS_MESSAGES,
+    consumers: [whatsapp.consumer],
+    jobs: [{ name: 'whatsapp_messages', run: () => whatsapp.sendDue(), every: 'appsMs' }],
   };
+  const confirmationsFeature: Feature = {
+    id: 'confirmations',
+    routes: [confirmationRoutes({ confirmations: confirming })],
+    messages: CONFIRMATIONS_MESSAGES,
+    consumers: [confirming.consumer],
+    jobs: [{ name: 'confirmations', run: () => confirming.runDue(), every: 'appsMs' }],
+  };
+
+  // Order matters within one pass: a confirmation queued by its job goes out in the same pass of the WhatsApp sender.
+  return { pixels, whatsapp, confirmations: confirming, features: [pixelsFeature, confirmationsFeature, whatsappFeature] };
 }
 
 /** What the messaging app reports, applied by the confirmations. */
-export const messageFactsOf = (m27c: M27cComposition): { status(storeId: string, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed'): Promise<void>; reply(storeId: string, messageId: string, answer: 'confirmed' | 'declined'): Promise<void> } => ({
-  status: (storeId, messageId, status) => m27c.confirmations.messageStatus(storeId, messageId, status),
-  reply: (storeId, messageId, answer) => m27c.confirmations.reply(storeId, messageId, answer),
+export const messageFactsOf = (messaging: Pick<MessagingComposition, 'confirmations'>): { status(storeId: string, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed'): Promise<void>; reply(storeId: string, messageId: string, answer: 'confirmed' | 'declined'): Promise<void> } => ({
+  status: (storeId, messageId, status) => messaging.confirmations.messageStatus(storeId, messageId, status),
+  reply: (storeId, messageId, answer) => messaging.confirmations.reply(storeId, messageId, answer),
 });

@@ -13,11 +13,12 @@
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, refuseOwnerCredentials, type AppConfig } from './config.ts';
-import { healthRoutes } from './compose/health.ts';
+import { healthRoutes } from './kernel/http/health.ts';
 import { createDrain, createShutdown } from './compose/shutdown.ts';
 import { createMediaStorage } from './compose/media-storage.ts';
 import { composeBackground, type BackgroundIntervals } from './compose/background.ts';
-import { composeM7 } from './compose/m7.ts';
+import { composeOperations } from './compose/operations.ts';
+import { checkFeatures, messagesOf, routesOf, storefrontOf, type Feature } from './compose/feature.ts';
 import { composeMail } from './compose/mail.ts';
 import { createPostgresIdempotency } from './kernel/http/postgres-idempotency.ts';
 import { composeObservability } from './compose/observability.ts';
@@ -70,14 +71,14 @@ import { shippingRoutes } from './modules/checkout/http/shipping-routes.ts';
 import { shipmentRoutes } from './modules/orders/http/shipment-routes.ts';
 import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
 import { createPostgresSessions } from './modules/checkout/infra/postgres-sessions.ts';
-import { composeM27b } from './compose/m27b.ts';
-import { composeM23 } from './compose/m23.ts';
-import { composeM24 } from './compose/m24.ts';
-import { composeM25 } from './compose/m25.ts';
-import { composeM26a } from './compose/m26a.ts';
-import { checkoutTenders, codeAttempts, composeM27a } from './compose/m27a.ts';
-import { composeM27c, messageFactsOf } from './compose/m27c.ts';
-import { composeM25b } from './compose/m25b.ts';
+import { composeEngagement } from './compose/engagement.ts';
+import { composeCustomers } from './compose/customers.ts';
+import { composeTax } from './compose/tax.ts';
+import { composeReports } from './compose/reports.ts';
+import { composeDevelopers } from './compose/developers.ts';
+import { checkoutTenders, codeAttempts, composeRewards } from './compose/rewards.ts';
+import { composeMessaging, messageFactsOf } from './compose/messaging.ts';
+import { composeTraffic } from './compose/traffic.ts';
 import { createCheckoutHold, createCheckoutPages, createCheckoutService, type CheckoutHold } from './modules/checkout/index.ts';
 import { createPostgresContent } from './modules/content/infra/postgres-content.ts';
 import { createContentService } from './modules/content/index.ts';
@@ -169,28 +170,45 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const appsFramework = composeApps({ db, clock: systemClock, urls: config.urls, providers: observe.providers, keyring: config.secrets, fetch: options.appsFetch });
   const orders = createOrdersService({ repository: createPostgresOrders(db, checkoutHold, systemClock), clock: systemClock, carriers: appsFramework.carriers });
   appsFramework.bindOrders(orders);
-  const m23 = composeM23({ db, clock: systemClock });
-  const m24 = composeM24({ db, clock: systemClock, apps: appsFramework });
-  const m25b = composeM25b({ db, clock: systemClock });
+  const customers = composeCustomers({ db, clock: systemClock });
+  const tax = composeTax({ db, clock: systemClock, apps: appsFramework });
+  const traffic = composeTraffic({ db, clock: systemClock });
   const payments = composePayments({ db, checkoutHold, clock: systemClock, gateways: options.paymentGateways, holdMinutes: options.paymentHoldMinutes, storeProviders: appsFramework.storeProviders, inbound: appsFramework.inbound });
   appsFramework.bindPayments(payments.payments);
   const pages = createCheckoutPages({ sessions: createPostgresSessions(db, checkoutTenders), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock, codeAttempts: codeAttempts(fairUseOf(db).counter) });
-  const m27a = composeM27a({ db, clock: systemClock, urls: config.urls, keyring: config.secrets, mail: mail.gifts });
+  const rewards = composeRewards({ db, clock: systemClock, urls: config.urls, keyring: config.secrets, mail: mail.gifts });
   // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
   // It lives in a table, so any instance may build and any may show it (SCL-7).
   const live = createPostgresLiveSnapshots({ db });
   // What runs on timers once the doors are open: the outbox dispatcher and its consumers, the mail worker, the expiry of
-  // orders nobody answered, the sweep of idle carts, retention. Milestone 7's modules join the one server through `m7`.
+  // orders nobody answered, the sweep of idle carts, retention. The features' jobs are in their own files (compose/feature.ts).
   // The answers of requests that carried an Idempotency-Key (SCL-16); the background sweeps what has expired.
   const idempotency = createPostgresIdempotency({ db, clock: systemClock });
   const mediaStorage = createMediaStorage(config.media);
-  const m25 = composeM25({ db, clock: systemClock, files: mediaStorage.blobs, mismatch: () => observe.metrics.reportsMismatch() });
-  const m26a = composeM26a({ db, clock: systemClock, keyring: config.secrets, orders, catalog, fetch: options.webhooksFetch });
-  const m27b = composeM27b({ db, clock: systemClock, urls: config.urls, media: () => media, mail: mail.marketing, payments: payments.payments, emailOf: async (actor) => (await services.identity.emailsOf([actor.id])).get(actor.id) });
-  const m27c = composeM27c({ db, clock: systemClock, urls: config.urls, apps: appsFramework.apps, orders, customers: m23.customers, reviewLink: (storeId, subdomain, orderId) => m27b.reviews.linkFor(storeId, subdomain, orderId) });
-  appsFramework.bindMessageFacts(messageFactsOf(m27c));
-  const background = composeBackground({ config, db, clock: systemClock, marketing: m27a, campaigns: m27b.jobs, pixels: m27c, webhooks: m26a, reports: m25, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, traffic: m25b.jobs, apps: appsFramework.apps, ...(m24.einvoice === undefined ? {} : { einvoice: m24.einvoice }), checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
-  const m7 = composeM7({ config, db, services, background });
+  const reports = composeReports({ db, clock: systemClock, files: mediaStorage.blobs, mismatch: () => observe.metrics.reportsMismatch() });
+  const developers = composeDevelopers({ db, clock: systemClock, keyring: config.secrets, orders, catalog, fetch: options.webhooksFetch });
+  const engagement = composeEngagement({ db, clock: systemClock, urls: config.urls, media: () => media, mail: mail.marketing, payments: payments.payments, emailOf: async (actor) => (await services.identity.emailsOf([actor.id])).get(actor.id) });
+  const messaging = composeMessaging({ db, clock: systemClock, urls: config.urls, apps: appsFramework.apps, orders, customers: customers.customers, reviewLink: (storeId, subdomain, orderId) => engagement.reviews.linkFor(storeId, subdomain, orderId) });
+  appsFramework.bindMessageFacts(messageFactsOf(messaging));
+  // Every feature of the platform (compose/feature.ts): their routes, words, consumers, jobs and storefront parts. The
+  // order is the order of an order page's sections (a gift card, the review link, the offer).
+  const features: Feature[] = [
+    customers.feature,
+    ...tax.features,
+    reports.feature,
+    traffic,
+    developers.feature,
+    ...rewards.features,
+    ...engagement.features,
+    ...messaging.features,
+    { id: 'apps', routes: appsFramework.plugins, messages: appsFramework.messages },
+    { id: 'payments', routes: payments.plugins, messages: payments.messages },
+  ];
+  const background = composeBackground({ config, db, clock: systemClock, features, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, apps: appsFramework.apps, checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
+  const operations = composeOperations({ config, db, services, background });
+  // Operations need the background (the notifications' service): they join the list after it, with routes and words only.
+  features.push(...operations.features);
+  checkFeatures(features);
   const media = createMediaService({
     repository: mediaRepository,
     ...mediaStorage,
@@ -209,22 +227,22 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const server: HttpServer = createHttpServer({
     // On the merchant surface every session is an ordinary account, whatever flag it carries; the admin module adds only
     // the entry token of a platform admin inside a store (30 minutes, audited) and the admin host's cookie guard.
-    ...m7.server,
+    ...operations.server,
     audit: createPostgresAudit({ db, clock: systemClock }),
     idempotency,
     ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }),
     // An unknown path on the platform host is a page, as /support is; the API and the other hosts keep the problem.
     notFoundPage: platformNotFound(config.urls),
     telemetry: observe.telemetry,
-    apiKeys: { keys: m26a.keys, counter: fairUseOf(db).counter },
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, m23.messages, m24.messages, m25.messages, m25b.messages, m26a.messages, m27a.messages, m27b.messages, m27c.messages, payments.messages, appsFramework.messages, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    apiKeys: { keys: developers.keys, counter: fairUseOf(db).counter },
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, THEME_EDITOR_MESSAGES, ...messagesOf(features), ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), shippingRoutes({ checkout }), ordersRoutes({ orders }), shipmentRoutes({ orders }), ...m23.plugins, ...m24.plugins, ...m25.plugins, ...m25b.plugins, ...m26a.plugins, ...m27a.plugins, ...m27b.plugins, ...m27c.plugins, ...appsFramework.plugins, ...payments.plugins, ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), shippingRoutes({ checkout }), ordersRoutes({ orders }), shipmentRoutes({ orders }), ...routesOf(features), ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }),
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
@@ -245,7 +263,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }, m25b.storefront, m27a, m27b.pages, m27b.orderExtras, m27c.storefront),
+    storefront: storefrontServer({ config, db, renderer, media, forms: content, stores: services.stores, cart: checkout, pages, policies: operations.policyPages, live, watch: { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }, parts: storefrontOf(features) }),
     metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,

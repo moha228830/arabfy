@@ -27,10 +27,10 @@ import { mediaImagesOf } from '../catalog/kit.ts';
 import { compatRoutes, merchantPage, previewFrameSource } from '../../src/modules/compat/http/routes.ts';
 import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
 import { composePanelHome } from '../../src/compose/panel-home.ts';
-import { composeM24 } from '../../src/compose/m24.ts';
-import { composeM26a } from '../../src/compose/m26a.ts';
-import { composeM27a } from '../../src/compose/m27a.ts';
-import { composeM27c } from '../../src/compose/m27c.ts';
+import { composeTax } from '../../src/compose/tax.ts';
+import { composeDevelopers } from '../../src/compose/developers.ts';
+import { composeRewards } from '../../src/compose/rewards.ts';
+import { composeMessaging } from '../../src/compose/messaging.ts';
 import { createDispatcher } from '../../src/kernel/events/index.ts';
 import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { CONFIRMATIONS_MESSAGES } from '../../src/modules/confirmations/http/messages.ts';
@@ -68,6 +68,7 @@ import { createStaffService } from '../../src/modules/stores/index.ts';
 import { createStoresService } from '../../src/modules/stores/index.ts';
 import { createPostgresStores } from '../../src/modules/stores/infra/postgres-stores.ts';
 import { adminClient, adminPool, dropDatabase } from '../support/admin.ts';
+import { messagesOf, routesOf } from '../../src/compose/feature.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const WEB_ROOT = join(ROOT, 'apps/web');
@@ -162,7 +163,7 @@ export async function startPanelRig(): Promise<PanelRig> {
 
   // The developers area (spec 18.12), composed as src/main.ts composes it; the webhook addresses are never really reached.
   const orderless = { getOrder: () => Promise.reject(new Error('no orders here')), paymentLedger: () => Promise.reject(new Error('no orders here')), listReturns: () => Promise.reject(new Error('no orders here')) };
-  const developers = composeM26a({
+  const developers = composeDevelopers({
     db,
     clock,
     keyring: parseKeyring(`test:${randomBytes(32).toString('base64')}`, 'test'),
@@ -171,18 +172,18 @@ export async function startPanelRig(): Promise<PanelRig> {
     fetch: (url) => Promise.resolve({ status: 200, ok: true, url: String(url), contentType: undefined, bytes: new Uint8Array() }),
   });
 
-  const marketing = composeM27a({ db, clock, urls, keyring: parseKeyring(`test:${randomBytes(32).toString('base64')}`, 'test'), mail: { send: () => Promise.resolve() } });
+  const marketing = composeRewards({ db, clock, urls, keyring: parseKeyring(`test:${randomBytes(32).toString('base64')}`, 'test'), mail: { send: () => Promise.resolve() } });
   const server: HttpServer = createHttpServer({
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
     audit: createPostgresAudit({ db, clock }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages, marketing.messages, CONFIRMATIONS_MESSAGES)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, ...messagesOf(composeTax({ db, clock }).features), ...messagesOf([developers.feature]), ...messagesOf(marketing.features), CONFIRMATIONS_MESSAGES)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
   await server.register(identityRoutes({ identity }));
   await server.register(storeRoutes({ stores }));
-  // The team and its invitations, composed as src/compose/m9.ts composes them; the mail is dropped.
+  // The team and its invitations, composed as src/compose/staff.ts composes them; the mail is dropped.
   const staff = createStaffService({
     repository: createPostgresInvites(db, clock),
     directory: { emailsOf: (ids) => identity.emailsOf(ids) },
@@ -201,14 +202,14 @@ export async function startPanelRig(): Promise<PanelRig> {
   // The panel home's numbers and the general settings, composed as src/main.ts composes them.
   for (const plugin of composePanelHome({ db, stores, urls, clock })) await server.register(plugin);
   // The tax settings and documents, composed as src/main.ts composes them (the product and order screens ask for them).
-  for (const plugin of composeM24({ db, clock }).plugins) await server.register(plugin);
+  for (const plugin of routesOf(composeTax({ db, clock }).features)) await server.register(plugin);
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
-  for (const plugin of developers.plugins) await server.register(plugin);
+  for (const plugin of routesOf([developers.feature])) await server.register(plugin);
   // The pixels, WhatsApp and confirmation routes (spec 18.16), composed as src/main.ts composes them; no app is installed here.
-  const pixels = composeM27c({ db, clock, urls, apps: { resolveApp: () => Promise.resolve(undefined), get: () => Promise.reject(new Error('no apps here')) }, orders: { perform: () => Promise.reject(new Error('no orders here')) }, customers: { customerOfOrder: () => Promise.reject(new Error('no orders here')) } });
-  for (const plugin of pixels.plugins) await server.register(plugin);
-  for (const plugin of marketing.plugins) await server.register(plugin);
+  const pixels = composeMessaging({ db, clock, urls, apps: { resolveApp: () => Promise.resolve(undefined), get: () => Promise.reject(new Error('no apps here')) }, orders: { perform: () => Promise.reject(new Error('no orders here')) }, customers: { customerOfOrder: () => Promise.reject(new Error('no orders here')) } });
+  for (const plugin of routesOf(pixels.features)) await server.register(plugin);
+  for (const plugin of routesOf(marketing.features)) await server.register(plugin);
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();

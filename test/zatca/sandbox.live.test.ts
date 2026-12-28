@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGuardedFetch } from '../../src/kernel/http/fetch-guard.ts';
 import { createProviderCalls } from '../../src/kernel/providers/provider-calls.ts';
 import { composeApps } from '../../src/compose/apps.ts';
-import { composeM24 } from '../../src/compose/m24.ts';
+import { composeTax } from '../../src/compose/tax.ts';
 import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { randomBytes } from 'node:crypto';
 import { createTaxKit, type TaxKit } from '../tax/kit.ts';
@@ -44,7 +44,7 @@ describe.skipIf(!LIVE)('ZTC-15: ZATCA developer-portal sandbox (opt-in, ZATCA_SA
       keyring: parseKeyring(`k1:${randomBytes(32).toString('base64')}`, 'k1'),
       fetch: createGuardedFetch(),
     });
-    const m24 = composeM24({ db: td.db, clock, apps: composition });
+    const m24 = composeTax({ db: td.db, clock, apps: composition });
     const einvoice = m24.einvoice;
     if (einvoice === undefined) throw new Error('composed');
     const shop = await kit.newShop({ currency: 'SAR', registered: true });

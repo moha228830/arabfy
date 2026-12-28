@@ -1,7 +1,8 @@
 // A segment's rule as SQL (spec 18.6, CUS-4): the same conditions `matchesSegment` reads, written for the list.
 // The query that uses it names the customer `c` and the orders' totals `s` (see CUSTOMER_STATS).
 import { sql, type RawBuilder } from 'kysely';
-import type { SegmentRules } from '../domain/segments.ts';
+import type { Tx } from '../../../kernel/db/index.ts';
+import { parseRules, type SegmentRules } from '../domain/segments.ts';
 
 /** The orders of a customer, summed in the query: nothing about them is stored on the customer. */
 export const CUSTOMER_STATS = sql`
@@ -25,4 +26,10 @@ export function rulesCondition(rules: SegmentRules): RawBuilder<unknown> {
     parts.push(sql`EXISTS (SELECT 1 FROM customer_addresses a WHERE a.store_id = c.store_id AND a.customer_id = c.id AND lower(btrim(a.city)) = ${rules.city.trim().toLowerCase()})`);
   }
   return sql.join(parts, sql` AND `);
+}
+
+/** The condition of a store's saved segment, for another module's query of customers (campaigns), or undefined when there is no such segment. */
+export async function segmentConditionOf(tx: Tx, storeId: string, segmentId: string): Promise<RawBuilder<unknown> | undefined> {
+  const r = await sql<{ rules: unknown }>`SELECT rules FROM customer_segments WHERE store_id = ${storeId} AND id = ${segmentId}`.execute(tx);
+  return r.rows[0] === undefined ? undefined : rulesCondition(parseRules(r.rows[0].rules));
 }

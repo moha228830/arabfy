@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
 import sharp from 'sharp';
-import { composeM27b, type M27bComposition } from '../../src/compose/m27b.ts';
+import { composeEngagement, type EngagementComposition } from '../../src/compose/engagement.ts';
 import { composePayments } from '../../src/compose/payments.ts';
 import type { OrderExtras } from '../../src/modules/checkout/http/tracking-routes.ts';
 import type { PaymentsService } from '../../src/modules/payments/index.ts';
@@ -19,6 +19,7 @@ import { createPostgresMedia } from '../../src/modules/media/infra/postgres-medi
 import { createSharpImages } from '../../src/modules/media/infra/sharp-images.ts';
 import { CHECKOUT_HOST, CHECKOUT_ORIGIN, URLS, formFor, keyOf, startPages, type Pages, type Shop } from '../checkout-pages/kit.ts';
 import { freshIp } from '../orders/kit.ts';
+import { storefrontOf } from '../../src/compose/feature.ts';
 
 export { CHECKOUT_HOST, CHECKOUT_ORIGIN, type Shop };
 
@@ -38,7 +39,7 @@ export interface SentForm {
 
 export interface ReviewsKit {
   readonly pages: Pages;
-  readonly m27b: M27bComposition;
+  readonly m27b: EngagementComposition;
   readonly media: MediaService;
   /** Every mail the provider was given, in order; `status` is what it answers next (the default 200). */
   readonly mails: MailPost[];
@@ -91,10 +92,10 @@ export async function startReviews(): Promise<ReviewsKit> {
   });
   const card = createFakeCardProvider();
   const { payments } = composePayments({ db: td.db, checkoutHold: pages.rig.hold, clock, gateways: [card] });
-  const m27b = composeM27b({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: mail }, payments, emailOf: () => Promise.resolve('owner@example.com') });
-  composed = m27b.orderExtras;
+  const m27b = composeEngagement({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: mail }, payments, emailOf: () => Promise.resolve('owner@example.com') });
+  composed = async (visit) => (await Promise.all(storefrontOf(m27b.features).map((part) => part.orderSection?.(visit) ?? Promise.resolve('')))).join('');
   const app: FastifyInstance = Fastify({ logger: false });
-  for (const plugin of m27b.pages) await app.register(plugin);
+  for (const plugin of storefrontOf(m27b.features).flatMap((part) => part.checkoutHost ?? [])) await app.register(plugin);
   await app.ready();
 
   const query = async <T extends object>(text: string, values: readonly unknown[] = []): Promise<T[]> => (await td.admin.query<T>(text, [...values])).rows;

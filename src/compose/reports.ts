@@ -1,9 +1,7 @@
-// Milestone 25 part A put together (spec 18.10): the reports on their aggregate tables, the consumer and the jobs that keep
-// them, the background exports and their routes.
+// The reports feature (spec 18.10): the reports on their aggregate tables, the consumer and the jobs that keep them,
+// the background exports and their routes.
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
-import type { Dictionary, Language } from '../kernel/http/messages.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
 import { headersOf } from '../modules/export/index.ts';
 import { createPostgresExportPages } from '../modules/export/infra/postgres-export.ts';
 import type { BlobStore } from '../modules/media/application/ports.ts';
@@ -13,19 +11,17 @@ import { reportRoutes } from '../modules/reports/http/report-routes.ts';
 import { createPostgresMaintenance, orderCounter } from '../modules/reports/infra/postgres-aggregate.ts';
 import { createPostgresExportJobs } from '../modules/reports/infra/postgres-export-jobs.ts';
 import { createPostgresReportReader } from '../modules/reports/infra/postgres-reader.ts';
-import type { EventConsumer } from '../kernel/events/index.ts';
+import type { Feature } from './feature.ts';
 import { logLine } from './log.ts';
 
-export interface M25Composition {
+export interface ReportsComposition {
   readonly reports: ReportService;
   readonly exports: ReportExportService;
   readonly maintenance: Maintenance;
-  readonly consumer: EventConsumer;
-  readonly plugins: readonly RoutePlugin[];
-  readonly messages: Readonly<Record<Language, Dictionary>>;
+  readonly feature: Feature;
 }
 
-export function composeM25(input: { readonly db: Database; readonly clock: Clock; readonly files: BlobStore; readonly mismatch?: (() => void) | undefined }): M25Composition {
+export function composeReports(input: { readonly db: Database; readonly clock: Clock; readonly files: BlobStore; readonly mismatch?: (() => void) | undefined }): ReportsComposition {
   const { db, clock, files } = input;
   const reports = createReportService({ reader: createPostgresReportReader(db), clock });
   const pages = createPostgresExportPages(db);
@@ -43,5 +39,17 @@ export function composeM25(input: { readonly db: Database; readonly clock: Clock
       input.mismatch?.();
     },
   });
-  return { reports, exports, maintenance, consumer: createReportConsumer(orderCounter), plugins: [reportRoutes({ reports, exports })], messages: REPORTS_MESSAGES };
+  const feature: Feature = {
+    id: 'reports',
+    routes: [reportRoutes({ reports, exports })],
+    messages: REPORTS_MESSAGES,
+    consumers: [createReportConsumer(orderCounter)],
+    jobs: [
+      { name: 'reports_backfill', run: () => maintenance.backfill(), every: 'reportsBackfillMs' },
+      { name: 'reports_verify', run: () => maintenance.verify(), first: 'retentionFirstMs', every: 'reportsVerifyMs' },
+      { name: 'report_exports', run: () => exports.runDue(), every: 'exportsMs' },
+      { name: 'report_export_sweep', run: () => exports.sweep(), first: 'retentionFirstMs', every: 'idempotencySweepMs' },
+    ],
+  };
+  return { reports, exports, maintenance, feature };
 }

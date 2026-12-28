@@ -1,7 +1,7 @@
 // The storefront's listener: the stores' host (spec 11): store pages, theme files, the media host,
 // the shopper's forms, cart and checkout pages, and the platform's own fonts.
 import { fileURLToPath } from 'node:url';
-import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
@@ -19,6 +19,7 @@ import { CHECKOUT_MESSAGES } from '../modules/checkout/http/messages.ts';
 import { checkoutPagesRoutes } from '../modules/checkout/http/checkout-pages-routes.ts';
 import { PAGES_MESSAGES } from '../modules/checkout/http/pages-messages.ts';
 import { storefrontCartRoutes } from '../modules/checkout/http/storefront-cart-routes.ts';
+import type { PageEndSlot } from '../modules/checkout/http/page-end.ts';
 import type { OrderExtras } from '../modules/checkout/http/tracking-routes.ts';
 import type { CheckoutPages, StorefrontCheckout } from '../modules/checkout/index.ts';
 import { storefrontFormRoutes } from '../modules/content/http/storefront-form-routes.ts';
@@ -38,9 +39,7 @@ import { createPostgresStorefrontPorts, createSampleMedia } from '../modules/the
 import { createCartReader } from '../storefront-cart.ts';
 import { fairUseOf, storeAdmission, storefrontRefusalPage, STOREFRONT_IP_RULES } from './fair-use.ts';
 import { logLine } from './log.ts';
-import type { TrafficStorefront } from './m25b.ts';
-import type { M27aComposition } from './m27a.ts';
-import type { M27cStorefront } from './m27c.ts';
+import type { StorefrontParts } from './feature.ts';
 import { createHotPath } from '../modules/themes/application/storefront/hot-path.ts';
 
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
@@ -54,7 +53,50 @@ export interface StorefrontWatch {
   readonly pageCache: (result: 'hit' | 'miss') => void;
 }
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront, marketing?: Pick<M27aComposition, 'storefront' | 'orderExtras' | 'messages' | 'cartPoints'>, checkoutHostExtras: readonly FastifyPluginAsync[] = [], orderExtras?: OrderExtras, pixels?: M27cStorefront): FastifyInstance {
+/** What the stores' listener is built from: the platform's own services, and every feature's storefront parts (compose/feature.ts). */
+export interface StorefrontInput {
+  readonly config: AppConfig;
+  readonly db: Database;
+  readonly renderer: RenderPool;
+  readonly media: MediaService;
+  readonly forms: FormIntake;
+  readonly stores: StoresService;
+  readonly cart: StorefrontCheckout;
+  readonly pages: CheckoutPages;
+  readonly policies?: PolicyPageSource | undefined;
+  readonly live?: LiveSnapshotReader | undefined;
+  readonly watch?: StorefrontWatch | undefined;
+  readonly parts?: readonly StorefrontParts[] | undefined;
+}
+
+/** The one part of a kind that only one feature may give; two are a wiring mistake, refused at start. */
+function onlyOne<K extends 'beacon' | 'themePixels' | 'cartPoints'>(parts: readonly StorefrontParts[], key: K): StorefrontParts[K] | undefined {
+  const given = parts.filter((part) => part[key] !== undefined);
+  if (given.length > 1) throw new Error(`two features give the storefront's ${key}`);
+  return given[0]?.[key];
+}
+
+/** Every feature's section of an order's page, joined in the list's order. */
+function orderSections(parts: readonly StorefrontParts[]): OrderExtras | undefined {
+  const sources = parts.flatMap((part) => (part.orderSection === undefined ? [] : [part.orderSection]));
+  return sources.length === 0 ? undefined : async (visit) => (await Promise.all(sources.map((source) => source(visit)))).join('');
+}
+
+/** Every feature's end of a checkout-host page: the HTML joined, the frame sources together. */
+function pageEnds(parts: readonly StorefrontParts[]): PageEndSlot | undefined {
+  const slots = parts.flatMap((part) => (part.pageEnd === undefined ? [] : [part.pageEnd]));
+  if (slots.length === 0) return undefined;
+  return async (facts) => {
+    const ends = (await Promise.all(slots.map((slot) => slot(facts)))).filter((end) => end !== undefined);
+    return ends.length === 0 ? undefined : { html: ends.map((end) => end.html).join(''), frameSources: ends.flatMap((end) => end.frameSources) };
+  };
+}
+
+export function storefrontServer(given: StorefrontInput): FastifyInstance {
+  const { config, db, renderer, media, forms, stores, cart, pages, policies, live, watch } = given;
+  const parts = given.parts ?? [];
+  const beacon = onlyOne(parts, 'beacon');
+  const themePixels = onlyOne(parts, 'themePixels');
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -64,14 +106,14 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     ...ports,
     previews,
     renderer,
-    cart: createCartReader(cart, marketing?.cartPoints),
+    cart: createCartReader(cart, onlyOne(parts, 'cartPoints')),
     ...(policies === undefined ? {} : { policies }),
     ...(live === undefined ? {} : { live }),
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
     ...(watch === undefined ? {} : { onPageCache: watch.pageCache }),
     log: { error: (event, fields) => logLine(event, fields) },
-    ...(traffic === undefined ? {} : { beacon: traffic.tag }),
-    ...(pixels === undefined ? {} : { pixels: (storeId, page) => pixels.pixels(storeId, page) }),
+    ...(beacon === undefined ? {} : { beacon }),
+    ...(themePixels === undefined ? {} : { pixels: themePixels }),
   });
   // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
   const app = buildServer({ listener: 'storefront', ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }), ...(watch === undefined ? {} : { telemetry: watch.telemetry }) });
@@ -86,13 +128,10 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // The media host (media.<stores domain>) is answered first; every other host goes on to the storefront.
   // A store whose pages are not shown does not show its files (SEC-11): the stores module says what its status is.
   installMediaHost(app, { media, urls: config.urls, storeStatus: async (storeId) => (await stores.storefrontVisibility(storeId))?.status });
-  // The visit script, its beacon and the cart's events (spec 18.11): before the routes it counts, so its hook sees them.
+  // The features' hooks and doors (the visit count, the affiliate link, the pixels): before the routes, so their hooks see them.
   // A host's store is remembered for a few seconds, as the storefront remembers it, so a beacon costs one write.
-  traffic?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, config.urls);
-  // The affiliate's link and page (spec 18.14): before the routes, so its hook sees them.
-  marketing?.storefront(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores);
-  // Pixels (spec 18.16): the script, the claim of a purchase and the tags of the checkout host's pages, before the routes they count.
-  pixels?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores);
+  const hot = createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores;
+  for (const part of parts) part.install?.(app, { stores: hot, urls: config.urls });
   // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
@@ -103,12 +142,14 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     return store === undefined ? undefined : previewBarHtml({ urls: config.urls, storeId: store.id, locale: input.language });
   };
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
-  // Gift cards (m27 A) and the review link and offer (m27 B) each add a section to an order's page.
-  const extraSources = [marketing?.orderExtras, orderExtras].filter((source): source is OrderExtras => source !== undefined);
-  const pageExtras: OrderExtras | undefined = extraSources.length === 0 ? undefined : async (visit) => (await Promise.all(extraSources.map((source) => source(visit)))).join('');
-  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES, ...(marketing === undefined ? [] : [marketing.messages]))), previewBar, ...(pageExtras === undefined ? {} : { orderExtras: pageExtras }) }));
+  // The features' sections of an order's page (a gift card, the review link, the offer) and the end of every checkout-host page (the pixels' frame).
+  const sections = orderSections(parts);
+  const ends = pageEnds(parts);
+  const pageMessages = parts.flatMap((part) => (part.pageMessages === undefined ? [] : [part.pageMessages]));
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES, ...pageMessages)), previewBar, ...(sections === undefined ? {} : { orderExtras: sections }), ...(ends === undefined ? {} : { pageEnd: ends }) }));
+  // The features' own pages of the checkout host (reviews, unsubscribing, the offer).
+  for (const part of parts) for (const plugin of part.checkoutHost ?? []) void app.register(plugin);
   // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
-  for (const plugin of checkoutHostExtras) void app.register(plugin);
   void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
 }

@@ -8,6 +8,7 @@ import { mediaOrigin, type UrlConfig } from '../../../kernel/http/urls.ts';
 import { queryText } from './pages-request.ts';
 import { sayIn, type Say } from './pages-layout.ts';
 import { noticePageHtml } from './tracking-html.ts';
+import { withPageEnd, type PageEnd } from './page-end.ts';
 
 export const STATUS: Readonly<Record<string, number>> = { invalid: 400, unprocessable: 422, not_found: 404, conflict: 409, limit: 429, forbidden: 403, unavailable: 503 };
 
@@ -17,6 +18,8 @@ export interface PageReplies {
   sayFor(language: Language): Say;
   secure(reply: FastifyReply): FastifyReply;
   html(reply: FastifyReply, status: number, body: string): FastifyReply;
+  /** The page with what another module adds at its end (`page-end.ts`), and the policy opened for it. */
+  page(reply: FastifyReply, status: number, body: string, end: PageEnd | undefined): FastifyReply;
   /** The notice page for an error. Unknown errors are logged without their message (it may hold what the shopper typed). */
   problem(request: FastifyRequest, reply: FastifyReply, error: unknown): FastifyReply;
   sentence(error: { readonly kind: Parameters<typeof messageFor>[1]; readonly code: string }, language: Language): string;
@@ -37,6 +40,10 @@ export function pageReplies(urls: UrlConfig, messages: MessageCatalog): PageRepl
     },
     html(reply, status, body) {
       return replies.secure(reply).code(status).header('content-type', 'text/html; charset=utf-8').send(body);
+    },
+    page(reply, status, body, end) {
+      const added = withPageEnd(policy, body, end);
+      return replies.secure(reply).header('content-security-policy', added.policy).code(status).header('content-type', 'text/html; charset=utf-8').send(added.body);
     },
     problem(request, reply, error) {
       const language = replies.languageOf(request);

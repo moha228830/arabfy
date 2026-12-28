@@ -1,13 +1,9 @@
-// Milestone 27 part A put together (spec 18.14): gift cards, the loyalty programme and affiliates, what they do at the
-// checkout and on the storefront, and the work they do on their own.
-import type { FastifyInstance } from 'fastify';
+// The rewards features (spec 18.14): gift cards, the loyalty programme and affiliates, each a feature of its own: what
+// they do at the checkout and on the storefront, and the work they do on their own.
 import type { Clock } from '../kernel/clock.ts';
 import type { Database, Tx } from '../kernel/db/index.ts';
-import type { ConsumerContext, EventConsumer } from '../kernel/events/index.ts';
+import type { ConsumerContext } from '../kernel/events/index.ts';
 import type { SharedCounter } from '../kernel/fair-use.ts';
-import type { Dictionary, Language } from '../kernel/http/messages.ts';
-import { mergeMessages } from '../kernel/http/merge-messages.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
 import type { UrlConfig } from '../kernel/http/urls.ts';
 import { openSecret, sealSecret } from '../kernel/secrets/envelope.ts';
 import type { Keyring } from '../kernel/secrets/keyring.ts';
@@ -29,7 +25,8 @@ import { LOYALTY_MESSAGES } from '../modules/loyalty/http/messages.ts';
 import { loyaltyRoutes } from '../modules/loyalty/http/routes.ts';
 import { createPostgresLoyalty } from '../modules/loyalty/infra/postgres-loyalty.ts';
 import { loyaltyTenders } from '../modules/loyalty/infra/tenders.ts';
-import type { CartPoints } from '../storefront-cart.ts';
+import { checkoutHostPattern } from '../kernel/http/hosts.ts';
+import type { Feature } from './feature.ts';
 import { logLine } from './log.ts';
 
 /** Gift cards and points on the transaction of an order or of a checkout page. */
@@ -67,23 +64,15 @@ const orderOfEvent = (context: ConsumerContext): string | undefined => {
   return typeof id === 'string' ? id : undefined;
 };
 
-export interface M27aComposition {
+export interface RewardsComposition {
   readonly giftCards: GiftCardService;
   readonly loyalty: LoyaltyService;
   readonly affiliates: AffiliateService;
-  readonly plugins: readonly RoutePlugin[];
-  readonly messages: Readonly<Record<Language, Dictionary>>;
-  readonly consumers: readonly EventConsumer[];
-  /** The work done on timers: the mails of bought cards, and the points whose time came. */
-  readonly sendCardMails: () => Promise<number>;
-  readonly runLoyalty: () => Promise<unknown>;
-  /** What the storefront installs: the affiliate link and the affiliate's page. */
-  readonly storefront: (app: FastifyInstance, stores: Parameters<typeof installAffiliateLinks>[1]['stores']) => void;
-  readonly orderExtras: ReturnType<typeof giftCardOrderExtras>;
-  readonly cartPoints: CartPoints;
+  /** Gift cards, loyalty and affiliates, in that order. */
+  readonly features: readonly Feature[];
 }
 
-export interface M27aInput {
+export interface RewardsInput {
   readonly db: Database;
   readonly clock: Clock;
   readonly urls: UrlConfig;
@@ -93,17 +82,15 @@ export interface M27aInput {
   readonly loyaltyOpen?: boolean | undefined;
 }
 
-export function composeM27a(input: M27aInput): M27aComposition {
+export function composeRewards(input: RewardsInput): RewardsComposition {
   const { db, clock, urls, keyring } = input;
   const giftCards = createGiftCardService({ repository: createPostgresGiftCards(db), vault: keyring === undefined ? undefined : vaultOf(keyring), mail: input.mail, clock });
   const loyalty = createLoyaltyService({ repository: createPostgresLoyalty(db), clock, open: input.loyaltyOpen });
   const affiliates = createAffiliateService({ repository: createPostgresAffiliates(db), clock });
-  return {
-    giftCards,
-    loyalty,
-    affiliates,
-    plugins: [giftCardRoutes({ giftCards }), loyaltyRoutes({ loyalty }), affiliateRoutes({ affiliates, urls })],
-    messages: mergeMessages(GIFTCARD_MESSAGES, LOYALTY_MESSAGES, AFFILIATE_MESSAGES),
+  const giftCardsFeature: Feature = {
+    id: 'gift-cards',
+    routes: [giftCardRoutes({ giftCards })],
+    messages: GIFTCARD_MESSAGES,
     consumers: [
       {
         name: 'gift_cards',
@@ -114,6 +101,16 @@ export function composeM27a(input: M27aInput): M27aComposition {
           if (order !== undefined) await giftCards.issueForOrder(context.event.storeId, order);
         },
       },
+    ],
+    // The mails of bought cards.
+    jobs: [{ name: 'gift_card_mail', run: () => giftCards.sendDueMails(), every: 'workerMs' }],
+    storefront: { orderSection: giftCardOrderExtras(giftCards), pageMessages: GIFTCARD_MESSAGES },
+  };
+  const loyaltyFeature: Feature = {
+    id: 'loyalty',
+    routes: [loyaltyRoutes({ loyalty })],
+    messages: LOYALTY_MESSAGES,
+    consumers: [
       {
         name: 'loyalty',
         types: ['order.created', 'order.confirmed', 'order.status_changed', 'payment.captured', 'payment.corrected', 'refund.recorded', 'return.completed'],
@@ -124,16 +121,28 @@ export function composeM27a(input: M27aInput): M27aComposition {
         },
       },
     ],
-    sendCardMails: () => giftCards.sendDueMails(),
-    runLoyalty: () => loyalty.runDue(),
-    storefront(app, stores) {
-      installAffiliateLinks(app, { affiliates, stores, urls, warn: (event, fields) => logLine(event, fields) });
-      void app.register(affiliatePageRoutes({ affiliates, host: new RegExp(`^checkout\\.${urls.storesDomain.replaceAll('.', '\\.')}(:\\d+)?$`, 'iu') }));
-    },
-    orderExtras: giftCardOrderExtras(giftCards),
-    async cartPoints({ subdomain, amountMinor, currency }) {
-      const store = await db.resolveStore(subdomain);
-      return store === undefined ? 0 : loyalty.earnedFor(store.id, amountMinor, currency);
+    // The points whose time came.
+    jobs: [{ name: 'loyalty_due', run: () => loyalty.runDue(), first: 'retentionFirstMs', every: 'idempotencySweepMs' }],
+    storefront: {
+      pageMessages: LOYALTY_MESSAGES,
+      async cartPoints({ subdomain, amountMinor, currency }) {
+        const store = await db.resolveStore(subdomain);
+        return store === undefined ? 0 : loyalty.earnedFor(store.id, amountMinor, currency);
+      },
     },
   };
+  const affiliatesFeature: Feature = {
+    id: 'affiliates',
+    routes: [affiliateRoutes({ affiliates, urls })],
+    messages: AFFILIATE_MESSAGES,
+    storefront: {
+      pageMessages: AFFILIATE_MESSAGES,
+      // The affiliate link and the affiliate's page, before the routes, so its hook sees them.
+      install(app, { stores }) {
+        installAffiliateLinks(app, { affiliates, stores, urls, warn: (event, fields) => logLine(event, fields) });
+        void app.register(affiliatePageRoutes({ affiliates, host: checkoutHostPattern(urls) }));
+      },
+    },
+  };
+  return { giftCards, loyalty, affiliates, features: [giftCardsFeature, loyaltyFeature, affiliatesFeature] };
 }

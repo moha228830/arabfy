@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { systemClock } from '../../src/kernel/clock.ts';
-import { checkoutTenders } from '../../src/compose/m27a.ts';
+import { checkoutTenders } from '../../src/compose/rewards.ts';
 import { createCheckoutHold, createCheckoutPages, type VerifiedShopper } from '../../src/modules/checkout/index.ts';
 import { postgresHoldData } from '../../src/modules/checkout/infra/postgres-checkout.ts';
 import { createOrdersService } from '../../src/modules/orders/index.ts';

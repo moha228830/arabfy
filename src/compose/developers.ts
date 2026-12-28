@@ -1,13 +1,10 @@
-// Milestone 26 part A put together (spec 18.12): API keys, webhook endpoints, the consumer that queues their deliveries,
+// The developers feature (spec 18.12): API keys, webhook endpoints, the consumer that queues their deliveries,
 // the job that sends them, and the routes.
 import type { Actor, Scope } from '../kernel/actor.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { AppError, isAppError } from '../kernel/errors.ts';
-import type { EventConsumer } from '../kernel/events/index.ts';
 import { createGuardedFetch, type GuardedFetch } from '../kernel/http/fetch-guard.ts';
-import type { Dictionary, Language } from '../kernel/http/messages.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
 import { newId } from '../kernel/ids.ts';
 import { safeError } from '../kernel/redact.ts';
 import { createSecretStore, type Keyring } from '../kernel/secrets/index.ts';
@@ -31,18 +28,17 @@ import { createPostgresEndpoints } from '../modules/developers/infra/postgres-en
 import { createPostgresKeys } from '../modules/developers/infra/postgres-keys.ts';
 import type { OrdersService } from '../modules/orders/index.ts';
 import { createPostgresStores } from '../modules/stores/infra/postgres-stores.ts';
+import type { Feature } from './feature.ts';
 import { logLine } from './log.ts';
 
-export interface M26aComposition {
+export interface DevelopersComposition {
   readonly keys: ApiKeyService;
   readonly webhooks: WebhookService;
-  readonly consumer: EventConsumer;
   readonly worker: DeliveryWorker;
-  readonly plugins: readonly RoutePlugin[];
-  readonly messages: Readonly<Record<Language, Dictionary>>;
+  readonly feature: Feature;
 }
 
-export interface M26aInput {
+export interface DevelopersInput {
   readonly db: Database;
   readonly clock: Clock;
   readonly keyring: Keyring | undefined;
@@ -59,7 +55,7 @@ const NO_VAULT: SecretVault = {
 };
 
 /** The resource as its read route shows it: the same use case, called as an app of the store that may only read it. */
-function resourceReader(input: Pick<M26aInput, 'orders' | 'catalog'>): ResourceReader {
+function resourceReader(input: Pick<DevelopersInput, 'orders' | 'catalog'>): ResourceReader {
   const { orders, catalog } = input;
   const read: Record<string, (actor: Actor, id: string) => Promise<unknown>> = {
     order: (actor, id) => orders.getOrder(actor, id),
@@ -81,7 +77,7 @@ function resourceReader(input: Pick<M26aInput, 'orders' | 'catalog'>): ResourceR
   };
 }
 
-export function composeM26a(input: M26aInput): M26aComposition {
+export function composeDevelopers(input: DevelopersInput): DevelopersComposition {
   const { db, clock } = input;
   const stores = createPostgresStores(db);
   const keys = createApiKeyService({ repository: createPostgresKeys(db), clock, newId, storeStatus: (storeId) => stores.statusOf(storeId) });
@@ -97,5 +93,17 @@ export function composeM26a(input: M26aInput): M26aComposition {
     random: Math.random,
     onError: (error) => logLine('webhooks.failed', { error: safeError(error) }),
   });
-  return { keys, webhooks, consumer: createWebhookConsumer(deliveries), worker, plugins: [developerRoutes({ keys, webhooks })], messages: DEVELOPERS_MESSAGES };
+  const feature: Feature = {
+    id: 'developers',
+    routes: [developerRoutes({ keys, webhooks })],
+    messages: DEVELOPERS_MESSAGES,
+    consumers: [createWebhookConsumer(deliveries)],
+    jobs: [
+      { name: 'webhook_deliveries', run: () => worker.runDue(), every: 'webhooksMs' },
+      { name: 'webhook_sweep', run: () => worker.sweep(), first: 'retentionFirstMs', every: 'retentionMs' },
+    ],
+    // The deliveries in flight finish before the database closes.
+    halt: () => worker.drain(),
+  };
+  return { keys, webhooks, worker, feature };
 }

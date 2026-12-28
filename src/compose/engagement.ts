@@ -1,14 +1,12 @@
-// Milestone 27 part B put together (spec 18.15): reviews, campaigns and the post-purchase offer. The merchant's routes go
-// on the application server; the buyer's pages go on the checkout host; the jobs go to the background.
-import type { FastifyPluginAsync } from 'fastify';
+// The engagement features (spec 18.15): reviews, campaigns and the post-purchase offer, each a feature of its own. The
+// merchant's routes go on the application server; the buyer's pages go on the checkout host; the jobs go to the background.
 import type { Actor } from '../kernel/actor.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
 import { AppError, isAppError } from '../kernel/errors.ts';
 import type { Tx } from '../kernel/db/index.ts';
 import { mergeMessages } from '../kernel/http/merge-messages.ts';
-import { KERNEL_MESSAGES, createMessageCatalog, type Dictionary, type Language } from '../kernel/http/messages.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
+import { KERNEL_MESSAGES, createMessageCatalog } from '../kernel/http/messages.ts';
 import { checkoutOrigin, mediaOrigin, storeOrigin, type UrlConfig } from '../kernel/http/urls.ts';
 import { mailNotTaken, type MailPost } from '../kernel/mail/http-mail.ts';
 import { safeError } from '../kernel/redact.ts';
@@ -18,23 +16,21 @@ import { CAMPAIGNS_MESSAGES } from '../modules/campaigns/http/messages.ts';
 import { unsubscribePages, type UnsubscribeFrame } from '../modules/campaigns/http/unsubscribe-pages.ts';
 import { createPostgresCampaigns, type CampaignData } from '../modules/campaigns/infra/postgres-campaigns.ts';
 import { pageReplies } from '../modules/checkout/http/pages-reply.ts';
-import { amount, pick, shell } from '../modules/checkout/http/pages-layout.ts';
+import { amount, esc, pick, shell } from '../modules/checkout/http/pages-layout.ts';
 import { PAGES_MESSAGES } from '../modules/checkout/http/pages-messages.ts';
-import { parseRules } from '../modules/customers/index.ts';
-import { CUSTOMER_STATS, rulesCondition } from '../modules/customers/infra/segment-sql.ts';
+import { CUSTOMER_STATS, segmentConditionOf } from '../modules/customers/infra/segment-sql.ts';
 import { isMediaType, mediaPath, mediaUrl, type MediaService } from '../modules/media/index.ts';
 import { MEDIA_MESSAGES } from '../modules/media/http/messages.ts';
 import { createReviewJob, createReviewsService, type ReviewPhotos, type ReviewsService } from '../modules/reviews/index.ts';
 import { REVIEWS_MESSAGES } from '../modules/reviews/http/messages.ts';
 import { reviewPages, type ReviewFrame } from '../modules/reviews/http/review-pages.ts';
+import { reviewLinkHtml } from '../modules/reviews/http/review-page-html.ts';
 import { reviewRoutes } from '../modules/reviews/http/review-routes.ts';
 import { createPostgresReviews } from '../modules/reviews/infra/postgres-reviews.ts';
-import { sql } from 'kysely';
 import type { PlanCode } from '../modules/plans/index.ts';
 import { createPostgresPlans } from '../modules/plans/infra/postgres-plans.ts';
 import { postgresHoldData } from '../modules/checkout/infra/postgres-checkout.ts';
 import type { OrderExtras } from '../modules/checkout/http/tracking-routes.ts';
-import { esc } from '../modules/checkout/http/pages-layout.ts';
 import { createOffersService, createShopperOffers, type OffersService } from '../modules/offers/index.ts';
 import { OFFERS_MESSAGES } from '../modules/offers/http/messages.ts';
 import { offerCardHtml } from '../modules/offers/http/offer-card-html.ts';
@@ -42,9 +38,11 @@ import { offerPages } from '../modules/offers/http/offer-pages.ts';
 import { offerRoutes } from '../modules/offers/http/offer-routes.ts';
 import { createPostgresOffers } from '../modules/offers/infra/postgres-offers.ts';
 import type { PaymentsService } from '../modules/payments/index.ts';
+import { checkoutHostPattern } from '../kernel/http/hosts.ts';
+import type { Feature } from './feature.ts';
 import { logLine } from './log.ts';
 
-export interface M27bInput {
+export interface EngagementInput {
   readonly db: Database;
   readonly clock: Clock;
   readonly urls: UrlConfig;
@@ -57,17 +55,12 @@ export interface M27bInput {
   readonly emailOf: (actor: Actor) => Promise<string | undefined>;
 }
 
-export interface M27bComposition {
+export interface EngagementComposition {
   readonly reviews: ReviewsService;
   readonly campaigns: CampaignsService;
   readonly offers: OffersService;
-  /** What an order's own page on the checkout host shows from this part: the review link and the offer. */
-  readonly orderExtras: OrderExtras;
-  readonly plugins: readonly RoutePlugin[];
-  /** The buyer's pages, for the checkout host. */
-  readonly pages: readonly FastifyPluginAsync[];
-  readonly jobs: readonly { readonly name: string; readonly run: () => Promise<unknown>; readonly everyMs: number }[];
-  readonly messages: Readonly<Record<Language, Dictionary>>;
+  /** Reviews, campaigns and the offer, in that order. */
+  readonly features: readonly Feature[];
 }
 
 const isPhoto = (type: string): boolean => type === 'image/png' || type === 'image/jpeg' || type === 'image/webp';
@@ -75,7 +68,7 @@ const isPhoto = (type: string): boolean => type === 'image/png' || type === 'ima
 const photoActor = (storeId: string): Actor => ({ kind: 'app', id: 'reviews', storeId, scopes: new Set(['write_products']) });
 
 /** The photos of reviews go through the media module's own upload: its type and size checks and its re-encoding. */
-function reviewPhotos(input: M27bInput): ReviewPhotos {
+function reviewPhotos(input: EngagementInput): ReviewPhotos {
   return {
     async keep(storeId, file) {
       if (!isPhoto(file.contentType)) throw new AppError('invalid', 'media.type_refused');
@@ -97,19 +90,16 @@ function reviewPhotos(input: M27bInput): ReviewPhotos {
 function campaignData(urls: UrlConfig): CampaignData {
   return {
     statsJoin: CUSTOMER_STATS,
-    async segmentCondition(tx: Tx, storeId, segmentId) {
-      const r = await sql<{ rules: unknown }>`SELECT rules FROM customer_segments WHERE store_id = ${storeId} AND id = ${segmentId}`.execute(tx);
-      return r.rows[0] === undefined ? undefined : rulesCondition(parseRules(r.rows[0].rules));
-    },
+    segmentCondition: (tx: Tx, storeId, segmentId) => segmentConditionOf(tx, storeId, segmentId),
     mediaSrc: (storeId, object) => (isMediaType(object.contentType) ? `${mediaOrigin(urls)}${mediaPath(storeId, { id: object.id, contentType: object.contentType })}` : ''),
     money: (minor, currency, language) => amount(minor, currency, language),
   };
 }
 
-export function composeM27b(input: M27bInput): M27bComposition {
+export function composeEngagement(input: EngagementInput): EngagementComposition {
   const { db, clock, urls } = input;
   const origin = checkoutOrigin(urls);
-  const onCheckoutHost = { host: new RegExp(`^checkout\\.${urls.storesDomain.replaceAll('.', '\\.')}(:\\d+)?$`, 'iu') };
+  const onCheckoutHost = { host: checkoutHostPattern(urls) };
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, PAGES_MESSAGES, MEDIA_MESSAGES, REVIEWS_MESSAGES, CAMPAIGNS_MESSAGES, OFFERS_MESSAGES));
   const replies = pageReplies(urls, messages);
 
@@ -148,24 +138,35 @@ export function composeM27b(input: M27bInput): M27bComposition {
   const offerRepository = createPostgresOffers(db, postgresHoldData);
   const offers = createOffersService({ repository: offerRepository, clock });
   const shopper = createShopperOffers({ repository: offerRepository, payments: input.payments, clock });
-  const orderExtras: OrderExtras = async ({ subdomain, token, language }) => {
+  // What an order's own page shows: the review link, then the offer.
+  const reviewSection: OrderExtras = async ({ subdomain, token, language }) => {
     const link = await reviews.linkForVisit(subdomain, token);
+    return link === undefined ? '' : reviewLinkHtml(link, language);
+  };
+  const offerSection: OrderExtras = async ({ subdomain, token, language }) => {
     const card = await shopper.card({ subdomain, token });
-    const review = link === undefined ? '' : `<p class="review-link"><a href="${esc(link)}">${language === 'ar' ? 'قيّم مشترياتك' : 'Review what you bought'}</a></p>\n`;
-    return review + (card === undefined ? '' : offerCardHtml(card, language, `/o/${encodeURIComponent(subdomain)}/${encodeURIComponent(token)}/offer`, { esc, amount }));
+    return card === undefined ? '' : offerCardHtml(card, language, `/o/${encodeURIComponent(subdomain)}/${encodeURIComponent(token)}/offer`, { esc, amount });
   };
 
-  return {
-    reviews,
-    campaigns,
-    offers,
-    orderExtras,
-    plugins: [reviewRoutes({ reviews }), campaignRoutes({ campaigns }), offerRoutes({ offers })],
-    pages: [reviewPages({ reviews, frame, onCheckoutHost, origin }), unsubscribePages({ campaigns, frame: unsubscribeFrame, onCheckoutHost }), offerPages({ offers: shopper, onCheckoutHost, origin, problem: (request, reply, error) => replies.problem(request, reply, error) })],
-    jobs: [
-      { name: 'review_invites', run: () => reviewJob.run(), everyMs: 60_000 },
-      { name: 'campaign_sends', run: () => sender.run(), everyMs: 10_000 },
-    ],
-    messages: mergeMessages(REVIEWS_MESSAGES, CAMPAIGNS_MESSAGES, OFFERS_MESSAGES),
+  const reviewsFeature: Feature = {
+    id: 'reviews',
+    routes: [reviewRoutes({ reviews })],
+    messages: REVIEWS_MESSAGES,
+    jobs: [{ name: 'review_invites', run: () => reviewJob.run(), every: 'reviewInvitesMs' }],
+    storefront: { checkoutHost: [reviewPages({ reviews, frame, onCheckoutHost, origin })], orderSection: reviewSection },
   };
+  const campaignsFeature: Feature = {
+    id: 'campaigns',
+    routes: [campaignRoutes({ campaigns })],
+    messages: CAMPAIGNS_MESSAGES,
+    jobs: [{ name: 'campaign_sends', run: () => sender.run(), every: 'campaignSendsMs' }],
+    storefront: { checkoutHost: [unsubscribePages({ campaigns, frame: unsubscribeFrame, onCheckoutHost })] },
+  };
+  const offersFeature: Feature = {
+    id: 'offers',
+    routes: [offerRoutes({ offers })],
+    messages: OFFERS_MESSAGES,
+    storefront: { checkoutHost: [offerPages({ offers: shopper, onCheckoutHost, origin, problem: (request, reply, error) => replies.problem(request, reply, error) })], orderSection: offerSection },
+  };
+  return { reviews, campaigns, offers, features: [reviewsFeature, campaignsFeature, offersFeature] };
 }

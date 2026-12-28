@@ -1,5 +1,5 @@
 // The activity log names an API key's lines by the key's name (spec 18.12, 18.13), from the store's own keys only: what
-// compose/m9.ts hands the activity service for actor kind `api_key`.
+// compose/staff.ts hands the activity service for actor kind `api_key`.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPostgresKeyNames } from '../../src/modules/developers/infra/postgres-keys.ts';
