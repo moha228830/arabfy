@@ -33,6 +33,8 @@ done
 rm -rf "$BACKUP_DIR"/base/*.partial 2>/dev/null || true
 first_wal="$(sed -n 's/^START WAL LOCATION: .*(file \([0-9A-F]\{24\}\)).*/\1/p' "$BACKUP_DIR/base/$oldest/backup_label")"
 if [ -n "$first_wal" ]; then
+  # Compressed segments (archive-wal.sh), then any plain ones an older archive left.
+  pg_archivecleanup -x .gz "$BACKUP_DIR/wal" "$first_wal"
   pg_archivecleanup "$BACKUP_DIR/wal" "$first_wal"
 fi
 date -u +%Y-%m-%dT%H:%M:%SZ > "$BACKUP_DIR/last-backup"

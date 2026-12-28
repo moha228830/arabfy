@@ -101,6 +101,14 @@ $C up -d app
 until [ "$($C ps app --format '{{.Health}}')" = healthy ]; do sleep 3; done
 ```
 
+**النسخة الأساسية اليومية (إلزامية):** هي وحدها التي تحذف من أرشيف WAL ما لم تعد النسخ المحفوظة تحتاجه. بدونها يكبر الأرشيف حتى يمتلئ القرص المشترك مع سويحا، وهذا ما حدث في 2026-12-28.
+
+```sh
+install -m 644 /opt/arabfy-trial/ops/trial/arabfy-trial-backup.cron /etc/cron.d/arabfy-trial-backup
+docker exec -u postgres arabfy-trial-db-1 sh /ops/postgres/base-backup.sh   # أول نسخة الآن، لا غدًا
+docker exec -u postgres arabfy-trial-db-1 sh /ops/postgres/backup-status.sh # يجب أن يخرج بصفر
+```
+
 إن توقّف `app` عن البدء فاقرأ `$C logs app --tail 30`: أسباب الرفض تسمّي المتغير (مثل `MAIL_URL is required when MAIL_TRANSPORT=http`) ولا تكرّر قيمته.
 
 ## 4. أول مدير

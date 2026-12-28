@@ -12,6 +12,7 @@
 #
 # Runs as root inside a postgres:17 container (it needs to hand the files to the postgres user).
 set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-/backup}"
 DATA_DIR="${DATA_DIR:-/var/lib/postgresql/restore}"
 : "${TARGET_TIME:?TARGET_TIME is required, UTC, YYYY-MM-DD HH:MM:SS}"
@@ -41,7 +42,7 @@ mkdir -p "$DATA_DIR"
 cp -a "$BACKUP_DIR/base/$base/." "$DATA_DIR/"
 rm -f "$DATA_DIR/postmaster.pid"
 {
-  echo "restore_command = 'cp $BACKUP_DIR/wal/%f %p'"
+  echo "restore_command = 'sh $here/fetch-wal.sh $BACKUP_DIR/wal %f %p'"
   echo "recovery_target_time = '$TARGET_TIME+00'"
   echo "recovery_target_action = 'promote'"
   echo "recovery_target_inclusive = true"

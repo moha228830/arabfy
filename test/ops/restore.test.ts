@@ -22,7 +22,7 @@ import { tarFile } from '../../src/modules/studio/infra/workshop/tar.ts';
 
 const IMAGE = process.env['DRILL_POSTGRES_IMAGE'] ?? 'postgres:17-alpine';
 const LABEL = 'arabfy.drill';
-const OPS = ['archive-wal.sh', 'entrypoint.sh', 'base-backup.sh', 'restore.sh', 'backup-status.sh'];
+const OPS = ['archive-wal.sh', 'fetch-wal.sh', 'entrypoint.sh', 'base-backup.sh', 'restore.sh', 'backup-status.sh'];
 const OPS_DIR = fileURLToPath(new URL('../../ops/postgres/', import.meta.url));
 const BOOTSTRAP = fileURLToPath(new URL('../../db/bootstrap.sql', import.meta.url));
 const docker = createDockerApi({ socketPath: '/var/run/docker.sock' });
@@ -122,6 +122,7 @@ let restoredApp: Database | undefined;
 let restoredHost = '';
 const stores = { a: randomUUID(), b: randomUUID(), c: randomUUID(), late: randomUUID() };
 let target = '';
+let archivedSegment = '';
 let migrationsBefore: readonly unknown[] = [];
 
 const policiesIn = async (c: pg.Client): Promise<number> => Number((await c.query<{ n: string }>('SELECT count(*) AS n FROM pg_policies')).rows[0]?.n);
@@ -197,9 +198,16 @@ describe('the restore drill', () => {
       const last = r.rows[0]?.last;
       return last !== null && last !== undefined && last >= segment ? true : undefined;
     });
+    archivedSegment = segment;
     const archived = await exec(primaryId, ['ls', '/backup/wal']);
-    expect(archived.out).toContain(segment);
+    expect(archived.out).toContain(`${segment}.gz`);
     expect(archived.out).not.toContain('.tmp');
+    // Every segment is stored compressed: a segment closed early is zero-padded to 16 MB, and archived raw once a
+    // minute it filled the trial server's disk in a week. Compressed it is a few kilobytes.
+    const raw = archived.out.trim().split(/\s+/u).filter((name) => /^[0-9A-F]{24}$/u.test(name));
+    expect(raw).toEqual([]);
+    const size = await exec(primaryId, ['stat', '-c', '%s', `/backup/wal/${segment}.gz`]);
+    expect(Number(size.out.trim())).toBeLessThan(1_000_000);
   }, 60_000);
 
   it('restores a fresh Postgres to that instant from the backup volume alone', async () => {
@@ -246,6 +254,14 @@ describe('the restore drill', () => {
     expect(second.code).toBe(0);
     const bases = (await exec(primaryId, ['ls', '/backup/base'])).out.trim().split(/\s+/u);
     expect(bases).toHaveLength(1);
+    // The WAL before the surviving backup is gone, compressed or not: the archive does not grow without end.
+    const label = (await exec(primaryId, ['cat', `/backup/base/${bases[0]}/backup_label`])).out;
+    const first = /START WAL LOCATION: .*\(file ([0-9A-F]{24})\)/u.exec(label)?.[1] ?? '';
+    expect(first).toMatch(/^[0-9A-F]{24}$/u);
+    // (The few-byte `.backup` history files are kept: pg_archivecleanup removes segments only.)
+    const left = (await exec(primaryId, ['ls', '/backup/wal'])).out.trim().split(/\s+/u).filter((name) => /^[0-9A-F]{24}/u.test(name));
+    expect(left.filter((name) => name.slice(0, 24) < first && !name.includes('.backup'))).toEqual([]);
+    expect(left.join(' ')).not.toContain(archivedSegment);
     // The restore of the instant before the surviving backup is refused with a reason, not guessed.
     const refused = await exec(primaryId, ['sh', '/ops/postgres/restore.sh'], { env: [`TARGET_TIME=${target}`, 'DATA_DIR=/tmp/never'] });
     expect(refused.code).toBe(3);

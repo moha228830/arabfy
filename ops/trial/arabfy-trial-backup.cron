@@ -1,0 +1,5 @@
+# /etc/cron.d/arabfy-trial-backup: the trial database's daily base backup (ops/postgres/base-backup.sh). It is also what
+# trims the WAL archive to what the kept backups need; without it the archive grows until the shared disk is full.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 3 * * * root docker exec -u postgres arabfy-trial-db-1 sh /ops/postgres/base-backup.sh >> /var/log/arabfy-trial-backup.log 2>&1
