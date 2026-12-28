@@ -3,7 +3,7 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { t, type MessageKey } from '../../apps/panel/src/lib/i18n.ts';
 import { ACCESS_TOKEN, APP_SECRET, PHONE_ID, WABA_ID } from '../marketing/graph.ts';
 import { bootPixels, merchantOf, placeOrder, type Program, type Shop } from '../pixels/program.ts';
@@ -38,7 +38,8 @@ beforeAll(async () => {
   }
   const placed = await placeOrder(program, shop);
   orderId = (await program.td.admin.query<{ id: string }>('SELECT id FROM orders WHERE tracking_token = $1', [placed.token])).rows[0]?.id ?? '';
-  await expect.poll(async () => (await program.td.admin.query<{ state: string }>('SELECT state FROM order_confirmations WHERE order_id = $1', [orderId])).rows[0]?.state, { timeout: 30_000 }).toBe('requested');
+  // The question goes out from the background jobs.
+  await vi.waitFor(async () => expect((await program.td.admin.query<{ state: string }>('SELECT state FROM order_confirmations WHERE order_id = $1', [orderId])).rows[0]?.state).toBe('requested'), { timeout: 30_000, interval: 100 });
   token = (await program.services.identity.login({ email: shop.email, password: 'correct horse battery', ip: '10.9.9.7' })).sessionToken;
   browser = await chromium.launch();
   const context = await browser.newContext({ locale: 'ar', viewport: { width: 1280, height: 900 } });
@@ -76,7 +77,9 @@ describe('PXL-11 and WAP-6: the pixels and WhatsApp screen', () => {
     await expectNoSidewaysScroll(page);
     const box = page.getByLabel(ar('tracking.consent.label'));
     expect(await box.isChecked()).toBe(false);
-    await box.check();
+    // The switch follows the server: it is drawn checked once the save answered.
+    await box.click();
+    await expect.poll(() => box.isChecked()).toBe(true);
     await expect.poll(async () => (await program.td.admin.query<{ cookie_banner: boolean }>('SELECT cookie_banner FROM pixel_settings WHERE store_id = $1', [shop.storeId])).rows[0]?.cookie_banner).toBe(true);
     await page.screenshot({ path: `${SHOTS}tracking-ar.png`, fullPage: true });
 
