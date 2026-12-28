@@ -228,6 +228,8 @@ describe('THM-8: each object has the fields of the contract and no others', () =
   const PRODUCT = ['available', 'compare_at_price', 'description', 'featured_image', 'fields', 'handle', 'id', 'images', 'options', 'price', 'price_max', 'price_min', 'selected_or_first_available_variant', 'suggested', 'title', 'url', 'variants'];
   // The first addition to contract 1 (spec 18.5, THM-27): what the catalog gives a product, a variant and a collection. No cost, no count.
   const PRODUCT_M22 = ['addon_groups', 'attribute', 'attributes', 'brand', 'has_addons', 'max_quantity', 'min_quantity', 'preorder', 'preorder_expected_on', 'quantity_step', 'sold_by_weight', 'tags', 'unit'];
+  // Added by the reviews of م27 (spec 18.15): the average and count, the approved reviews, and their structured data.
+  const PRODUCT_M27 = ['rating', 'rating_json_ld', 'reviews'];
   const VARIANT = ['available', 'barcode', 'compare_at_price', 'id', 'image', 'options', 'price', 'sku', 'title', 'weight'];
   const COLLECTION = ['children', 'description', 'fields', 'filters', 'handle', 'id', 'image', 'parent', 'products', 'products_count', 'suggested', 'title', 'url'];
   const SHOP = ['currency', 'description', 'email', 'locale', 'locales', 'logo', 'name', 'phone', 'taxes_included', 'whatsapp', 'whatsapp_digits'];
@@ -235,7 +237,7 @@ describe('THM-8: each object has the fields of the contract and no others', () =
 
   it('a product, its variants and its pictures', async () => {
     const objects = jsonObjects((await h.get(storeHost('objects-shop'), '/products/shown')).body);
-    onlyKeys(withKeys(objects, 'selected_or_first_available_variant'), [...PRODUCT, ...PRODUCT_M22]);
+    onlyKeys(withKeys(objects, 'selected_or_first_available_variant'), [...PRODUCT, ...PRODUCT_M22, ...PRODUCT_M27]);
     onlyKeys(withKeys(objects, 'src'), IMAGE);
     // The three variants say whether they can be bought, and nothing more: no 31337, no 4242, no 0 as a count.
     const variants = objects.filter((o) => Object.hasOwn(o, 'options') && Object.hasOwn(o, 'price') && !Object.hasOwn(o, 'handle'));

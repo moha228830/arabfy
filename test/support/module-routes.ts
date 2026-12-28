@@ -14,6 +14,7 @@ import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-
 import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
 import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
 import { CUSTOMERS_ROUTE_PLUGINS } from './customers-routes.ts';
+import { MARKETING_ROUTE_PLUGINS } from './marketing-routes.ts';
 import { TAX_ROUTE_PLUGINS } from './tax-routes.ts';
 import { REPORTS_ROUTE_PLUGINS } from './reports-routes.ts';
 import { DEVELOPERS_ROUTE_PLUGINS } from './developers-routes.ts';
@@ -183,6 +184,7 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...CHECKOUT_ROUTE_PLUGINS,
   ...ORDERS_ROUTE_PLUGINS,
   ...CUSTOMERS_ROUTE_PLUGINS,
+  ...MARKETING_ROUTE_PLUGINS,
   ...TAX_ROUTE_PLUGINS,
   ...REPORTS_ROUTE_PLUGINS,
   ...DEVELOPERS_ROUTE_PLUGINS,

@@ -46,6 +46,8 @@ export interface SessionData {
   /** The session with this token hash, its row locked until the transaction ends: two submits of one session take turns. */
   lockSession(tokenHash: string): Promise<SessionRecord | undefined>;
   consumeSession(id: string, key: string, at: Date): Promise<void>;
+  /** The customer of the order said yes to marketing mail on the checkout page (spec 18.15). */
+  recordMarketingConsent(orderId: string, at: Date): Promise<void>;
   /** The cart's lines are gone once its order is made. */
   clearCart(cartId: string): Promise<void>;
   /** Names the cart of the order made next in this transaction, for the visit session it takes (spec 18.11); null names none. */

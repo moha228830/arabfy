@@ -1,6 +1,6 @@
 // Affiliates (spec 18.14): who they are, what each has earned, adding and editing them, and the programme's two settings.
 import { useState, type FormEvent, type ReactElement } from 'react';
-import type { Affiliate, AffiliateSettings } from '../api/marketing-api.ts';
+import type { Affiliate, AffiliateSettings } from '../api/rewards-api.ts';
 import { formatMinor, normaliseNumber } from '../lib/money.ts';
 import { useConfirm } from '../ui/confirm.tsx';
 import { usePanel, useStore } from '../ui/context.tsx';

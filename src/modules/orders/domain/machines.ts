@@ -6,7 +6,7 @@
 // This table is written once. The migration (0017_orders.sql) holds a copy that the
 // database enforces, and test/orders/model.test.ts fails if the two differ, or if
 // either differs from docs/spec/order-model.py, the exhaustive model of the machines.
-import { PAYMENT_METHOD_IDS, methodsCollecting, paymentMethodRule, type PaymentMethod } from './payment-methods.ts';
+import { COD_METHOD, PAYMENT_METHOD_IDS, methodsCollecting, paymentMethodRule, type PaymentMethod } from './payment-methods.ts';
 
 export type { PaymentMethod };
 
@@ -23,6 +23,14 @@ export const ENDED_STATUSES: readonly OrderStatus[] = ['rejected', 'expired', 'c
 export const awaitsConfirmation = (status: OrderStatus): boolean => status === 'pending_confirmation';
 /** The money for the order is in the merchant's hands. */
 export const isCollected = (payment: PaymentStatus): boolean => payment === 'collected';
+// m27 B (spec 18.15): what the offer after a purchase asks of an order.
+/** Waiting for the merchant, or confirmed. */
+export const stillOpen = (status: string): boolean => status === 'pending_confirmation' || status === 'confirmed';
+/** Nothing of it has been prepared or sent. */
+export const notStarted = (fulfilment: string): boolean => fulfilment === 'unfulfilled';
+/** No money has moved. */
+export const nothingCollected = (payment: string): boolean => payment === 'pending';
+export const isCashOnDelivery = (method: string): boolean => method === COD_METHOD;
 
 /**
  * Where the order stands for the shopper: its own status, or, once it is confirmed and on its way, where its delivery

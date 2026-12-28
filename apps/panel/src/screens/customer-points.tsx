@@ -1,6 +1,6 @@
 // A customer's points on their page (spec 18.14): the balance, every movement, and a manual adjustment with its reason.
 import { useState, type FormEvent, type ReactElement } from 'react';
-import type { CustomerPoints } from '../api/marketing-api.ts';
+import type { CustomerPoints } from '../api/rewards-api.ts';
 import { named } from '../lib/i18n.ts';
 import { normaliseNumber } from '../lib/money.ts';
 import { usePanel, useStore } from '../ui/context.tsx';

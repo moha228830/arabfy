@@ -8,6 +8,7 @@ export const REPORT_EVENT_TYPES = [
   'order.confirmed',
   'order.status_changed',
   'order.cancelled',
+  'order.line_added',
   'payment.captured',
   'payment.corrected',
   'refund.recorded',

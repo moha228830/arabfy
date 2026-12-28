@@ -1,6 +1,6 @@
 // Gift cards (spec 18.14): the list, a card's movements, issuing one (the code is shown once), and which products are cards.
 import { useState, type FormEvent, type ReactElement } from 'react';
-import type { GiftCard } from '../api/marketing-api.ts';
+import type { GiftCard } from '../api/rewards-api.ts';
 import type { SearchHit } from '../api/schemas.ts';
 import { named, pick } from '../lib/i18n.ts';
 import { digitsOf, formatMinor, majorToMinor } from '../lib/money.ts';

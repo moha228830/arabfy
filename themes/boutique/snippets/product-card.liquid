@@ -12,6 +12,7 @@
       {%- unless product.available -%}<span class="badge">{{ 'product.sold_out' | t }}</span>{%- endunless -%}
     </div>
     <p class="card__title">{{ product.title }}</p>
+    {% render 'rating', rating: product.rating %}
     {%- if product.price_min != product.price_max -%}
       {% render 'price', price: product.price_min, compare: false, from: true %}
     {%- else -%}

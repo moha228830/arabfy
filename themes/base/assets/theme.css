@@ -670,3 +670,20 @@ html[lang="en"] [data-radius="0"] .button:not([lang="ar"]) { font-size: var(--t-
 .tags { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 .tags__item { padding: 0.2rem 0.8rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--c-text) 7%, transparent); font-size: var(--t-small); }
 .cart__addon, .cart__note { font-size: var(--t-small); }
+
+/* Reviews (spec 18.15). */
+.rating { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; font-size: var(--t-small); }
+.rating__stars, .review__stars { color: var(--c-accent); letter-spacing: 0; }
+.rating__count { color: var(--c-muted); }
+.reviews { margin-block: 2rem; }
+.reviews__title { font-size: var(--t-xl); }
+.reviews__list, .review__photos { margin: 0; padding: 0; list-style: none; }
+.review { margin-block-end: 0.75rem; padding: 1rem; border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); }
+.review__stars, .review__title { margin: 0 0 0.25rem; }
+.review__title { font-size: var(--t-body); }
+.review__body { white-space: pre-line; overflow-wrap: anywhere; }
+.review__photos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-end: 0.5rem; }
+.review__photos img { inline-size: 6rem; block-size: 6rem; object-fit: cover; border-radius: var(--radius-md); }
+.review__by, .reviews__none { color: var(--c-muted); font-size: var(--t-small); }
+.review__reply { margin-block-start: 0.5rem; padding-inline-start: 0.75rem; border-inline-start: 3px solid var(--c-border); }
+.review__reply-label { margin: 0; font-weight: 700; font-size: var(--t-small); }

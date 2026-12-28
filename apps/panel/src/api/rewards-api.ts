@@ -1,4 +1,4 @@
-// The marketing calls of the panel (spec 18.14): gift cards, loyalty and affiliates.
+// The rewards calls of the panel (spec 18.14): gift cards, loyalty and affiliates.
 import './zod-setup.ts';
 import { z } from 'zod';
 import type { Http } from './http.ts';
@@ -57,7 +57,7 @@ const e = encodeURIComponent;
 const base = (storeId: string): string => `/v1/stores/${e(storeId)}/marketing`;
 const nothing = z.unknown();
 
-export function createMarketingApi(http: Http) {
+export function createRewardsApi(http: Http) {
   return {
     giftCards: {
       list: (storeId: string) => http.json('GET', `${base(storeId)}/gift-cards`, { schema: z.object({ cards: z.array(Card) }) }),

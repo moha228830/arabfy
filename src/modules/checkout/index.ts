@@ -3,6 +3,8 @@
 // the orders module calls on its own transaction (spec 10.2). Postgres lives in
 // infra/ and is built in the composition root.
 export { createCheckoutHold } from './application/hold.ts';
+// m27 B: the offer after a purchase prices its one line the way every line is priced.
+export { priceLine } from './application/line-pricing.ts';
 export type { HoldDeps } from './application/hold.ts';
 export { MAX_GIFT_CARDS, NO_VERIFIED_SHOPPER } from './application/tenders.ts';
 export type { CodeAttempts, Tenders, VerifiedShopper } from './application/tenders.ts';

@@ -48,6 +48,7 @@ export {
   transitionFor,
 } from './domain/machines.ts';
 export type { FulfilmentStatus, OrderAction, OrderState, OrderStatus, PaymentMethod, PaymentStatus, Transition } from './domain/machines.ts';
+export { isCashOnDelivery, isCollected, notStarted, nothingCollected, stillOpen } from './domain/machines.ts';
 export { COD_METHOD, GIFT_ONLY_METHOD, DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_IDS, PAYMENT_METHOD_RULES, isPaymentMethod, defaultTerms, methodsCollecting, methodsOffered, methodsShown, termsFor, paidOnline, paymentMethodRule, showsInstructions } from './domain/payment-methods.ts';
 export type { Collect, MethodTerms, PaymentMethodRule, PaymentSetup, Shown } from './domain/payment-methods.ts';
 export { CHANNELS } from './domain/types.ts';

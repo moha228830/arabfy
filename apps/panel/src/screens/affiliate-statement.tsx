@@ -1,7 +1,7 @@
 // One affiliate's account (spec 18.14): each order's commission, marking what is payable as paid, the payments made,
 // and the private page's link (shown once, when made).
 import { useState, type FormEvent, type ReactElement } from 'react';
-import type { Statement } from '../api/marketing-api.ts';
+import type { Statement } from '../api/rewards-api.ts';
 import { named } from '../lib/i18n.ts';
 import { formatMinor } from '../lib/money.ts';
 import { usePanel, useStore } from '../ui/context.tsx';

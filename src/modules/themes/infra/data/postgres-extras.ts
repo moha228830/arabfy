@@ -65,6 +65,7 @@ const NUMBER = /^-?\d{1,18}(?:\.\d{1,6})?$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 export interface Extras {
+  /** The average and count of approved reviews, of the products that have any (spec 18.15). */
   addonGroups(productIds: readonly string[]): Promise<Map<string, AddonGroupView[]>>;
   attributes(productIds: readonly string[]): Promise<Map<string, AttributeView[]>>;
   parents(parentIds: readonly string[]): Promise<Map<string, CollectionLink>>;
@@ -110,6 +111,7 @@ function attributeOf(row: ValueRow, locale: Locale): AttributeView | undefined {
 
 export function createExtras(session: RenderSession, locale: Locale, views: DataViews): Extras {
   return {
+
     async addonGroups(productIds) {
       const out = new Map<string, AddonGroupView[]>();
       if (productIds.length === 0) return out;

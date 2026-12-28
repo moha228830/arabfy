@@ -39,6 +39,9 @@ export type Route =
   | { readonly screen: 'gift-cards'; readonly storeId: string }
   | { readonly screen: 'loyalty'; readonly storeId: string }
   | { readonly screen: 'affiliates'; readonly storeId: string }
+  | { readonly screen: 'reviews'; readonly storeId: string }
+  | { readonly screen: 'campaigns'; readonly storeId: string }
+  | { readonly screen: 'offers'; readonly storeId: string }
   | { readonly screen: 'discounts'; readonly storeId: string }
   | { readonly screen: 'shipping'; readonly storeId: string }
   | { readonly screen: 'payment'; readonly storeId: string }
@@ -94,6 +97,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   }
   if (first !== undefined) return NOT_FOUND;
   if (area === 'collections') return { screen: 'collections', storeId };
+  if (area === 'reviews' || area === 'campaigns' || area === 'offers') return { screen: area, storeId };
   if (area === 'submissions') return { screen: 'submissions', storeId };
   if (area === 'media') return { screen: 'media', storeId };
   if (area === 'settings') return { screen: 'sales-settings', storeId };
@@ -209,6 +213,10 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/customers/${route.customerId}`;
     case 'abandoned':
       return `#/stores/${route.storeId}/abandoned`;
+    case 'reviews':
+    case 'campaigns':
+    case 'offers':
+      return `#/stores/${route.storeId}/${route.screen}`;
     case 'sales-settings':
       return `#/stores/${route.storeId}/settings`;
     case 'store-settings':

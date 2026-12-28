@@ -17,8 +17,8 @@ export interface TrackingRouteDeps {
   readonly orderExtras?: OrderExtras | undefined;
 }
 
-/** More sections for the page of an order opened by its link (spec 18.14: gift card codes, what cards paid). */
-export type OrderExtras = (input: { readonly subdomain: string; readonly token: string; readonly currency: string; readonly language: 'ar' | 'en' }) => Promise<string>;
+/** HTML other modules add to an order's page (spec 18.14 gift cards, 18.15 review link and offer), already escaped; the composition root supplies it. */
+export type OrderExtras = (visit: { readonly subdomain: string; readonly token: string; readonly currency: string; readonly language: 'ar' | 'en' }) => Promise<string>;
 
 const ORDER_NUMBER = /^\d{1,12}$/u;
 
@@ -29,7 +29,11 @@ export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
       try {
         const page = await pages.track({ subdomain: paramText(request, 'store'), ip: request.ip, query: { token: paramText(request, 'token') } });
         const language = replies.languageOf(request);
-        const extra = await orderExtras?.({ subdomain: page.subdomain, token: paramText(request, 'token'), currency: page.view.currency, language });
+        // The order's page is shown with or without what others add to it.
+        const extra = await orderExtras?.({ subdomain: page.subdomain, token: paramText(request, 'token'), currency: page.view.currency, language }).catch((error: unknown) => {
+          request.log.warn({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.order_extras_failed');
+          return '';
+        });
         return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language), extra));
       } catch (error) {
         return replies.problem(request, reply, error);

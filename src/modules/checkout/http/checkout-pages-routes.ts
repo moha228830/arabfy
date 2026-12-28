@@ -51,11 +51,12 @@ export interface CheckoutPagesRouteDeps {
   readonly platformFonts?: PageFonts;
   /** The engine's preview bar for a preview address's store: the page that refuses a checkout from a preview carries it like every preview page (EDT-11). */
   readonly previewBar?: PreviewBarFor;
-  readonly orderExtras?: OrderExtras;
+  /** m27 B: the review link and the offer on an order's page. */
+  readonly orderExtras?: OrderExtras | undefined;
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
-const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon', 'redeem_points', ...GIFT_FIELDS] as const;
+const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon', 'redeem_points', 'marketing_consent', ...GIFT_FIELDS] as const;
 const KEY_MAX = 255;
 
 function plain(reply: FastifyReply, status: number, text: string): FastifyReply {
@@ -191,6 +192,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
             coupon: typed['coupon'] ?? '',
             giftCodes: giftCodesOf(typed),
             redeemPoints: typed['redeem_points'] ?? '',
+            marketingConsent: typed['marketing_consent'] === 'yes',
             seenTotal: (typed['seen_total'] ?? '').trim(),
           },
         });

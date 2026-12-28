@@ -40,7 +40,8 @@ function parcelsHtml(view: TrackedPage['view'], language: Language, say: Say): s
   return `<section class="card" aria-label="${esc(say('pages.parcels'))}">\n<h2>${esc(say('pages.parcels'))}</h2>\n<ul class="parcels">\n${items.join('\n')}\n</ul>\n</section>\n`;
 }
 
-export function trackingPageHtml(page: TrackedPage, language: Language, say: Say, extraHtml = ''): string {
+/** `extra` is what other modules put on the order's page (m27 B: the review link and the offer), already escaped. */
+export function trackingPageHtml(page: TrackedPage, language: Language, say: Say, extra = ''): string {
   const { view } = page;
   const lines = view.lines.map((l) => {
     const variant = pick(language, l.variantTitleAr, l.variantTitleEn);
@@ -57,7 +58,7 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
 <p class="muted">${esc(say(`pages.fulfilment.${view.fulfilmentStatus}`))} &middot; ${esc(say(`pages.payment_status.${view.paymentStatus}`))} &middot; ${esc(say(`pages.method.${view.paymentMethod}`))}</p>
 ${courier}</section>
 ${instructions}
-${extraHtml}${parcelsHtml(view, language, say)}<section class="card">
+${parcelsHtml(view, language, say)}<section class="card">
 <h2>${esc(say('pages.items'))}</h2>
 <ul class="lines">
 ${lines.join('\n')}
@@ -66,7 +67,7 @@ ${zone}
 ${deliveryHtml(view, language, say)}
 <table class="totals">${view.tax === undefined ? '' : `<tr class="tax"><td>${esc(say(view.tax.inclusive ? 'pages.tax_included' : 'pages.tax_added'))} ${esc(view.tax.rate)}%</td><td>${esc(amount(view.tax.taxMinor, view.currency, language))}</td></tr>`}<tr class="grand"><td>${esc(say('pages.total'))}</td><td>${esc(amount(view.totalMinor, view.currency, language))}</td></tr></table>
 </section>
-<p><a href="/track/${esc(page.subdomain)}?lang=${language}">${esc(say('pages.track_link'))}</a></p>`;
+${extra}<p><a href="/track/${esc(page.subdomain)}?lang=${language}">${esc(say('pages.track_link'))}</a></p>`;
   return shell({ language, title: `${say('pages.order_number')} #${view.number}`, shopName: pick(language, page.shop.nameAr, page.shop.nameEn), subdomain: page.subdomain, body });
 }
 

@@ -2625,6 +2625,162 @@
   tests:
     - test/panel/developers.browser.test.ts
 
+- id: REV-1
+  milestone: m27
+  text: "لا يقيّم إلا مشتري طلب وصل، وتقييم واحد لكل سطر"
+  tests:
+    - test/reviews/reviews.test.ts
+
+- id: REV-2
+  milestone: m27
+  text: "الرابط ينتهي، ويُعدَّل به ما دام حيًّا، وكل رابط فاسد يردّ الرد نفسه، وللإرسال حد"
+  tests:
+    - test/reviews/reviews.test.ts
+
+- id: REV-3
+  milestone: m27
+  text: "الانتظار أو النشر بحسب الإعداد، وكلمة القائمة أو الرابط يوقف دائمًا، والرد مرة واحدة"
+  tests:
+    - test/reviews/moderation.test.ts
+
+- id: REV-4
+  milestone: m27
+  text: "الصور تمرّ بفحص الرفع وتُعاد كتابتها، وحدّها 3، وتُحذف ملفاتها مع التقييم"
+  tests:
+    - test/reviews/photos.test.ts
+
+- id: REV-5
+  milestone: m27
+  text: "كل ثيم جاهز يعرض التقييمات والنجوم مهرَّبة، بالعربية والإنجليزية"
+  tests:
+    - test/themes/reviews-block.test.ts
+
+- id: REV-6
+  milestone: m27
+  text: "`aggregateRating` فقط حين يوجد تقييم"
+  tests:
+    - test/themes/reviews-block.test.ts
+
+- id: REV-7
+  milestone: m27
+  text: "المتوسط يتبع الإخفاء والحذف ومسح بيانات المتسوّق"
+  tests:
+    - test/reviews/moderation.test.ts
+
+- id: REV-8
+  milestone: m27
+  text: "دعوة واحدة بالبريد بعد التوصيل، والرابط في صفحة حالة الطلب"
+  tests:
+    - test/reviews/invites.test.ts
+
+- id: REV-9
+  milestone: m27
+  text: "إشراف التقييمات في اللوحة بالعربية والإنجليزية"
+  tests:
+    - test/panel/reviews.browser.test.ts
+
+- id: REV-10
+  milestone: m27
+  text: "قسم التقييمات يُرسم في المتصفح في كل ثيم جاهز"
+  tests:
+    - test/themes/reviews.browser.test.ts
+
+- id: CNS-1
+  milestone: m27
+  text: "الخانة غير مؤشَّرة، والحالات الثلاث"
+  tests:
+    - test/checkout-pages/consent.test.ts
+
+- id: CNS-2
+  milestone: m27
+  text: "الإلغاء بنقرة بالترويستين، وتكراره لا يغيّر شيئًا"
+  tests:
+    - test/campaigns/unsubscribe.test.ts
+
+- id: CMP-1
+  milestone: m27
+  text: "الجمهور يستبعد من قال لا ومن لا يُعرف ومن بلا بريد"
+  tests:
+    - test/campaigns/campaigns.test.ts
+
+- id: CMP-2
+  milestone: m27
+  text: "لا رسالتان مع إعادة المحاولة وعاملين معًا"
+  tests:
+    - test/campaigns/sending.test.ts
+
+- id: CMP-3
+  milestone: m27
+  text: "الإيقاف والاستئناف"
+  tests:
+    - test/campaigns/sending.test.ts
+
+- id: CMP-4
+  milestone: m27
+  text: "معدّل الإرسال وسقف اليوم"
+  tests:
+    - test/campaigns/sending.test.ts
+
+- id: CMP-5
+  milestone: m27
+  text: "الطلب من زيارة الحملة خلال 5 أيام يُحسب لها"
+  tests:
+    - test/campaigns/attribution.test.ts
+
+- id: CMP-6
+  milestone: m27
+  text: "المعاينة ورسالة التجربة والجدولة، والنص مهرَّب"
+  tests:
+    - test/campaigns/campaigns.test.ts
+
+- id: CMP-7
+  milestone: m27
+  text: "مسارات التقييمات والحملات والعروض بنطاقي التسويق، ومتجر آخر 404"
+  tests:
+    - test/campaigns/routes.test.ts
+
+- id: CMP-8
+  milestone: m27
+  text: "شاشة الحملات في اللوحة بالعربية والإنجليزية"
+  tests:
+    - test/panel/campaigns.browser.test.ts
+
+- id: UPS-1
+  milestone: m27
+  text: "قبول طلب الاستلام يضيف سطرًا بسعر المحرّك، ويحجز المخزون، وتصح المجاميع والدفتر"
+  tests:
+    - test/offers/accept.test.ts
+
+- id: UPS-2
+  milestone: m27
+  text: "قاعدة البيانات ترفض تغيير المجاميع لغير طلب استلام لم يُجهَّز، والقبول بعد التجهيز مرفوض"
+  tests:
+    - test/offers/guard.test.ts
+
+- id: UPS-3
+  milestone: m27
+  text: "طلب البطاقة يأخذ طلبًا مرتبطًا يذهب إلى الدفع"
+  tests:
+    - test/offers/accept.test.ts
+
+- id: UPS-4
+  milestone: m27
+  text: "قسمة A/B ثابتة، ولا فائز مع عدد قليل"
+  tests:
+    - test/offers/ab.test.ts
+
+- id: UPS-5
+  milestone: m27
+  text: "عرض واحد لكل شرط، والأخصّ يغلب، والمدة، والظهور مرة"
+  tests:
+    - test/offers/offers.test.ts
+
+- id: UPS-6
+  milestone: m27
+  text: "شاشة العروض في اللوحة بالعربية والإنجليزية"
+  tests:
+    - test/panel/offers.browser.test.ts
+
 - id: ROL-1
   milestone: m26
   text: "دور مخصّص يمنح ما فيه فقط: مسار بنطاقه مسموح وغيره 403، والكتابة تلزم قراءتها"

@@ -79,6 +79,8 @@ export interface PlaceForm {
   /** Gift card codes and points to spend, when typed (spec 18.14). */
   readonly giftCodes?: readonly string[] | undefined;
   readonly redeemPoints?: string | undefined;
+  /** The consent box (spec 18.15): ticked is the only way a shopper says yes to marketing mail. */
+  readonly marketingConsent?: boolean | undefined;
   /** The total the page showed, in minor units. Compared with the server's, never charged. */
   readonly seenTotal: string;
 }
@@ -270,6 +272,7 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
         ...(redeem === undefined ? {} : { redeem }),
       },
     });
+    if (form.marketingConsent === true) await tx.recordMarketingConsent(order.orderId, now);
     if (!used) {
       await tx.consumeSession(session.id, key, now);
       if (session.cartId !== null) {

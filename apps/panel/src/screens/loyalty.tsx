@@ -1,6 +1,6 @@
 // The loyalty programme (spec 18.14): its settings and the customers holding the most points.
 import { useState, type FormEvent, type ReactElement } from 'react';
-import type { LoyaltySettings } from '../api/marketing-api.ts';
+import type { LoyaltySettings } from '../api/rewards-api.ts';
 import { digitsOf, majorToMinor, minorToMajor, normaliseNumber } from '../lib/money.ts';
 import { hashOf } from '../lib/router.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
