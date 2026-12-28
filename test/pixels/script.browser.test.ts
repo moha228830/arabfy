@@ -1,7 +1,7 @@
 // PXL (spec 18.16) in real Chromium against the real program: the store's strict policy lets the providers' libraries load,
 // the events are queued as each provider documents, consent holds everything back, and nothing personal is sent. The
 // providers' hosts are answered here with empty scripts: nothing reaches Meta, TikTok, Snap or Google.
-import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Frame, type Page, type Route } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BROWSER } from '../traffic/kit.ts';
@@ -38,6 +38,14 @@ async function visitor(): Promise<{ context: BrowserContext; page: Page; asked: 
     asked.push(route.request().url());
     return route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
   });
+  // The platform writes a store's address without the test's port, as it does in production; the browser is sent on to the program.
+  await context.route((url) => url.port === '' && url.hostname.endsWith(`.${program.domains.stores}`), async (route) => {
+    const to = new URL(route.request().url());
+    const host = to.hostname;
+    to.hostname = '127.0.0.1';
+    to.port = String(program.storefrontPort);
+    await route.fulfill({ response: await route.fetch({ url: to.href, headers: { ...route.request().headers(), host } }) });
+  });
   context.on('console', (message) => {
     if (/Content Security Policy|Refused to/iu.test(message.text())) refused.push(message.text());
   });
@@ -51,7 +59,7 @@ const READ = `(() => {
 })()`;
 const Rows = z.array(z.array(z.unknown()));
 const Queues = z.object({ meta: Rows, tiktok: Rows, snap: Rows, google: Rows });
-const queues = async (page: Page): Promise<z.infer<typeof Queues>> => Queues.parse(JSON.parse(z.string().parse(await page.evaluate(READ))));
+const queues = async (page: Page | Frame): Promise<z.infer<typeof Queues>> => Queues.parse(JSON.parse(z.string().parse(await page.evaluate(READ))));
 
 describe('PXL: the pixel script in a browser', () => {
   it('loads the four libraries asynchronously under the store’s policy and sends PageView and ViewContent', async () => {
@@ -79,13 +87,23 @@ describe('PXL: the pixel script in a browser', () => {
     await context.close();
   });
 
-  it('sends Purchase once on the thank-you page of the checkout host, and not again on reload', async () => {
+  it('sends Purchase once from the store’s own frame on the thank-you page, never on the checkout host, and not again on reload', async () => {
     const made = await placeOrder(program, shop);
     const { context, page, refused } = await visitor();
-    const thanks = `http://checkout.${program.domains.stores}:${String(program.storefrontPort)}${made.thanksPath}`;
-    const purchases = async (): Promise<unknown[][]> => (await queues(page)).meta.filter((row) => row[1] === 'Purchase');
+    // The checkout host as the platform writes it, without the test's port, so the frame's policy names its parent exactly.
+    const thanks = `http://checkout.${program.domains.stores}${made.thanksPath}`;
+    const pixelFrame = (): Frame | undefined => page.frames().find((f) => new URL(f.url()).pathname === '/_px/frame');
+    const purchases = async (): Promise<unknown[][]> => {
+      const found = pixelFrame();
+      return found === undefined ? [] : (await queues(found)).meta.filter((row) => row[1] === 'Purchase');
+    };
     await page.goto(thanks, { waitUntil: 'load' });
     await expect.poll(async () => (await purchases()).length).toBe(1);
+    // The checkout page itself ran no provider, and the frame, on the store's address, cannot read the page's token.
+    expect((await queues(page)).meta).toEqual([]);
+    expect(new URL(pixelFrame()?.url() ?? 'http://x').origin).toBe(`http://${shop.host}`);
+    expect(await pixelFrame()?.evaluate('(() => { try { return String(parent.location.href); } catch (e) { return "blocked"; } })()')).toBe('blocked');
+    expect(await pixelFrame()?.evaluate('document.referrer')).toBe('');
     const order = await program.td.admin.query<{ id: string }>('SELECT id FROM orders WHERE tracking_token = $1', [made.token]);
     expect((await purchases())[0]?.[3]).toEqual({ eventID: order.rows[0]?.id });
     expect((await purchases())[0]?.[2]).toMatchObject({ currency: 'SAR' });

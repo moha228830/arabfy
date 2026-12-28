@@ -37,6 +37,11 @@ function storeTx(tx: Tx): PixelsTx {
       const r = await sql<OrderRow>`SELECT id, status, total_minor::text AS total_minor, currency, created_at FROM orders WHERE store_id = ${STORE} AND tracking_token = ${token}`.execute(tx);
       return r.rows[0] === undefined ? undefined : orderOf(r.rows[0]);
     },
+    async orderForClaim(orderId) {
+      const r = await sql<OrderRow & { tracking_token: string }>`SELECT id, status, total_minor::text AS total_minor, currency, created_at, tracking_token FROM orders WHERE store_id = ${STORE} AND id = ${orderId}::uuid`.execute(tx);
+      const row = r.rows[0];
+      return row === undefined ? undefined : { ...orderOf(row), token: row.tracking_token };
+    },
     async claimPurchase(orderId, at) {
       const r = await sql`INSERT INTO pixel_purchase_claims (store_id, order_id, claimed_at) VALUES (${STORE}, ${orderId}::uuid, ${at}::timestamptz) ON CONFLICT DO NOTHING`.execute(tx);
       return Number(r.numAffectedRows ?? 0) > 0;

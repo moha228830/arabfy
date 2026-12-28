@@ -1,16 +1,24 @@
 // Pixels (spec 18.16): what a store's pages load, the merchant's consent switch, the once-per-order claim of the browser's
 // Purchase, and the job that reports the purchase to Meta from the server. No name, phone, e-mail or address is ever given to
 // a browser; the server event carries hashes, and hashes of the shopper only when they agreed to marketing.
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { requireScope, type Actor } from '../../../kernel/actor.ts';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import type { EventConsumer } from '../../../kernel/events/index.ts';
 import { isCurrencyCode } from '../../../kernel/money/currencies.ts';
 import { formatMoney, money } from '../../../kernel/money/money.ts';
 import { isEnded } from '../../orders/index.ts';
-import { PIXEL_CLAIM_PATH, PIXEL_SCRIPT_PATH, type Loader, type PixelDefinition, type PolicySources, type StorePixels } from '../domain/pixel.ts';
+import { PIXEL_CLAIM_PATH, PIXEL_FRAME_PATH, PIXEL_SCRIPT_PATH, pixelTag, type Loader, type PageEvent, type PixelDefinition, type PolicySources, type StorePixels } from '../domain/pixel.ts';
 import type { PixelsRepository, PixelsTx, ServerEvents } from './ports.ts';
 
-export { PIXEL_CLAIM_PATH, PIXEL_SCRIPT_PATH };
+export { PIXEL_CLAIM_PATH, PIXEL_FRAME_PATH, PIXEL_SCRIPT_PATH, pixelTag };
+export type { PageEvent };
+
+const CLAIM = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([0-9a-f]{32})$/u;
+/** A one-way digest of the tracking token: it proves the claim came from the order's page without the token leaving it. */
+const digestOf = (token: string): string => createHash('sha256').update(`arabfy-pixel-claim:${token}`).digest('hex').slice(0, 32);
+/** The claim of an order's Purchase that the frame of its thank-you page holds: the order id and the digest. */
+export const purchaseClaim = (orderId: string, token: string): string => `${orderId}.${digestOf(token)}`;
 
 export const MAX_EVENT_ATTEMPTS = 8;
 /** A purchase is claimed only on the day the order was made: the tracking link opened weeks later counts nothing. */
@@ -98,10 +106,20 @@ export function createPixelsService(deps: PixelsDeps) {
       return input;
     },
 
-    /** The browser's claim of an order's Purchase: the event once, for the order of this tracking token, then never again. */
-    async claimPurchase(storeId: string, token: string): Promise<Purchase | undefined> {
+    /** The claim the thank-you page of this tracking token hands its frame, or undefined when there is no such order. */
+    async claimFor(storeId: string, token: string): Promise<string | undefined> {
+      const order = await repository.inStore(storeId, (tx) => tx.orderByToken(token));
+      return order === undefined ? undefined : purchaseClaim(order.orderId, token);
+    },
+
+    /** The browser's claim of an order's Purchase: the event once, for the order the claim names, then never again. */
+    async claimPurchase(storeId: string, claim: string): Promise<Purchase | undefined> {
+      const parts = CLAIM.exec(claim);
+      if (parts === null) return undefined;
+      const [, orderId = '', digest = ''] = parts;
       return repository.inStore(storeId, async (tx) => {
-        const order = await tx.orderByToken(token);
+        const order = await tx.orderForClaim(orderId);
+        if (order === undefined || !timingSafeEqual(Buffer.from(digestOf(order.token)), Buffer.from(digest))) return undefined;
         const at = clock.now();
         if (order === undefined || isEnded(order.status) || at.getTime() - order.createdAt.getTime() > CLAIM_WINDOW_MS) return undefined;
         if ((await pixelsOf(tx, definitions)) === undefined || !(await tx.claimPurchase(order.orderId, at))) return undefined;

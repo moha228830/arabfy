@@ -3177,6 +3177,13 @@
   tests:
     - test/panel/tracking.browser.test.ts
 
+- id: PXL-12
+  milestone: m27
+  text: "صفحات مضيف الإتمام (الإتمام والشكر والتتبع) لا تشغّل مكتبة أي مزوّد، لأن عناوينها تحمل رمز الطلب السري. يحمل الوسمَ إطارٌ مخفي من عنوان المتجر نفسه، يُطلب بلا مُحيل ولا يقرأ الصفحة، ويطالب بحدث الشراء ببصمة لا تكشف الرمز"
+  tests:
+    - test/pixels/storefront.test.ts
+    - test/pixels/script.browser.test.ts
+
 - id: WAP-1
   milestone: m27
   text: "التفعيل يتحقق من الرمز بقراءة رقم الهاتف دون إرسال"

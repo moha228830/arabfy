@@ -50,6 +50,12 @@ export function configOf(html: string): Record<string, unknown> | undefined {
   return raw === undefined ? undefined : z.record(z.string(), z.unknown()).parse(JSON.parse(raw.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')));
 }
 
+/** The address of the pixel frame a checkout-host page carries, or undefined when it has none. */
+export function frameOf(html: string): URL | undefined {
+  const raw = /<iframe src="([^"]*\/_px\/frame[^"]*)"/u.exec(html)?.[1];
+  return raw === undefined ? undefined : new URL(raw.replaceAll('&amp;', '&'));
+}
+
 export const FORM = { 'content-type': 'application/x-www-form-urlencoded' };
 /** Made-up shopper data. */
 export const TYPED = { name: 'Huda Nasser', phone: '0551234567', email: 'huda@example.com', city: 'Riyadh', line1: 'Olaya street 7' };

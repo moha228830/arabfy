@@ -29,6 +29,8 @@ export interface PixelsTx {
   banner(): Promise<boolean>;
   saveBanner(on: boolean, at: Date): Promise<void>;
   orderByToken(token: string): Promise<OrderForPurchase | undefined>;
+  /** The order of this id with its tracking token, for a claim to be checked against. */
+  orderForClaim(orderId: string): Promise<(OrderForPurchase & { readonly token: string }) | undefined>;
   /** True the first time an order is claimed, false ever after. */
   claimPurchase(orderId: string, at: Date): Promise<boolean>;
   queueServerEvent(orderId: string, at: Date): Promise<void>;

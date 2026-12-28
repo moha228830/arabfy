@@ -135,7 +135,7 @@ export const PIXEL_SCRIPT = `(function () {
 
   function claimPurchase() {
     if (!cfg.o) return;
-    fetch('${PIXEL_CLAIM_PATH}', { method: 'POST', body: JSON.stringify({ s: cfg.o.store, t: cfg.o.token }), keepalive: true })
+    fetch('${PIXEL_CLAIM_PATH}', { method: 'POST', body: JSON.stringify({ c: cfg.o.claim }), keepalive: true })
       .then(function (response) { return response.status === 200 ? response.json() : null; })
       .then(function (p) { if (p) track('purchase', { eventId: p.eventId, value: p.value, currency: p.currency }); })
       .catch(function () {});
@@ -216,7 +216,8 @@ export const PIXEL_SCRIPT = `(function () {
     if (!cfg.b) return start();
     var chosen = choice();
     if (chosen === 'yes') return start();
-    if (chosen !== 'no') banner();
+    // A frame is never seen: it waits for the choice the store's own pages ask for.
+    if (chosen !== 'no' && !cfg.f) banner();
   }
   begin();
 })();
