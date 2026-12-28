@@ -17,6 +17,9 @@ export interface MailPost {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
+  /** The same words as a page, and extra headers (spec 18.15: campaign mail, one-click unsubscribe). */
+  readonly html?: string | undefined;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
 }
 
 export type HttpMailPost = (mail: MailPost) => Promise<void>;
@@ -79,12 +82,23 @@ class MailFailure extends Error {
   readonly retryable: boolean;
   /** Whether it says the provider is unwell (a refused request is the mail's fault, not the provider's). */
   readonly unwell: boolean;
-  constructor(message: string, retryable: boolean, unwell: boolean) {
+  /** The breaker was open: nothing left the program. */
+  readonly paused: boolean;
+  constructor(message: string, retryable: boolean, unwell: boolean, paused = false) {
     super(message);
+    this.paused = paused;
     this.name = 'MailFailure';
     this.retryable = retryable;
     this.unwell = unwell;
   }
+}
+
+/**
+ * Whether a failed send is known not to have taken the mail: a refused connection, a 429, a 5xx, or a provider that was not
+ * asked at all. Only such a mail may be sent again by a caller that must never send twice.
+ */
+export function mailNotTaken(error: unknown): boolean {
+  return error instanceof MailFailure && (error.retryable || error.paused);
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -129,14 +143,14 @@ export function createHttpMailPost(options: HttpMailOptions): HttpMailPost {
       await client.call((signal) => sendOnce(body, signal));
     } catch (error) {
       if (error instanceof ProviderTimeoutError) throw new MailFailure('mail provider timed out', false, true);
-      if (error instanceof ProviderCircuitOpenError) throw new MailFailure('mail provider is paused after repeated failures', false, true);
+      if (error instanceof ProviderCircuitOpenError) throw new MailFailure('mail provider is paused after repeated failures', false, true, true);
       throw error;
     }
   }
 
   return async (mail) => {
     if (!isMailbox(mail.to)) throw new Error('mail recipient is not a single mailbox');
-    const body = JSON.stringify({ from: options.from, to: mail.to, subject: oneLine(mail.subject), text: mail.text });
+    const body = JSON.stringify({ from: options.from, to: mail.to, subject: oneLine(mail.subject), text: mail.text, ...(mail.html === undefined ? {} : { html: mail.html }), ...(mail.headers === undefined ? {} : { headers: mail.headers }) });
     for (let attempt = 1; ; attempt += 1) {
       try {
         await once(body);

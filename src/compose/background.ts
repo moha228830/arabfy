@@ -103,6 +103,8 @@ export interface WebhooksJobs {
 }
 
 export interface BackgroundInput {
+  /** The jobs of reviews and campaigns (spec 18.15). */
+  readonly marketing?: readonly { readonly name: string; readonly run: () => Promise<unknown>; readonly everyMs: number }[] | undefined;
   readonly config: AppConfig;
   readonly db: Database;
   readonly clock: Clock;
@@ -254,6 +256,7 @@ export function composeBackground(input: BackgroundInput): Background {
           repeating(leases, 'webhook_deliveries', () => webhooks.worker.runDue(), intervals.webhooksMs, intervals.webhooksMs, input.jobRun),
           repeating(leases, 'webhook_sweep', () => webhooks.worker.sweep(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
         ]),
+    ...(input.marketing ?? []).map((job) => repeating(leases, job.name, job.run, job.everyMs, job.everyMs, input.jobRun)),
     ...(detectAbandoned === undefined ? [] : [repeating(leases, 'abandoned_carts', () => detectAbandoned(), intervals.abandonedMs, intervals.abandonedMs, input.jobRun)]),
   ];
   return {

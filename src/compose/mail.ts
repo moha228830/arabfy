@@ -5,7 +5,7 @@
 // The outbox retries a failed notification itself, so the notification mailer makes one attempt; the other two have no
 // outbox behind them and make two.
 import type { MailConfig } from '../config.ts';
-import { createHttpMailPost, type HttpMailPost, type MailTraceLog } from '../kernel/mail/http-mail.ts';
+import { createHttpMailPost, type HttpMailPost, type MailPost, type MailTraceLog } from '../kernel/mail/http-mail.ts';
 import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import type { FormMailer } from '../modules/content/index.ts';
 import { createLogFormMailer } from '../modules/content/infra/log-form-mailer.ts';
@@ -18,6 +18,8 @@ export interface Mailers {
   readonly confirmations: MailSender;
   readonly notifications: Mailer;
   readonly forms: FormMailer;
+  /** Campaign mail and review invitations (spec 18.15): one attempt; their own rows are the outbox. */
+  readonly marketing: { send(mail: MailPost): Promise<void> };
 }
 
 const KIND_WORDS: Readonly<Record<string, string>> = { contact: 'رسالة تواصل', newsletter: 'اشتراك في النشرة' };
@@ -25,7 +27,7 @@ const KIND_WORDS: Readonly<Record<string, string>> = { contact: 'رسالة تو
 
 export function composeMail(config: MailConfig, log: MailTraceLog, providers: ProviderCalls, fetchImpl?: typeof fetch): Mailers {
   if (config.transport === 'log') {
-    return { confirmations: createLogMailSender(log), notifications: createLogMailer(log), forms: createLogFormMailer(log) };
+    return { confirmations: createLogMailSender(log), notifications: createLogMailer(log), forms: createLogFormMailer(log), marketing: { send: () => Promise.resolve(log('mail.marketing', {})) } };
   }
   const make = (attempts: number): HttpMailPost => createHttpMailPost({ url: config.url, key: config.key, from: config.from, attempts, log, providers, ...(fetchImpl === undefined ? {} : { fetchImpl }) });
   const once = make(1);
@@ -40,6 +42,7 @@ export function composeMail(config: MailConfig, log: MailTraceLog, providers: Pr
         }),
     },
     notifications: { send: (mail) => once({ to: mail.to, subject: mail.subject, text: mail.text }) },
+    marketing: { send: once },
     forms: {
       send: (mail) => {
         const { submission } = mail;

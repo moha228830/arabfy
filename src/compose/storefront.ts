@@ -1,7 +1,7 @@
 // The storefront's listener: the stores' host (spec 11): store pages, theme files, the media host,
 // the shopper's forms, cart and checkout pages, and the platform's own fonts.
 import { fileURLToPath } from 'node:url';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { AppConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
@@ -51,7 +51,7 @@ export interface StorefrontWatch {
   readonly pageCache: (result: 'hit' | 'miss') => void;
 }
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront): FastifyInstance {
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront, checkoutHostExtras: readonly FastifyPluginAsync[] = []): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -97,6 +97,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
   void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)), previewBar }));
   // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
+  for (const plugin of checkoutHostExtras) void app.register(plugin);
   void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
 }

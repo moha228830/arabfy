@@ -1,0 +1,109 @@
+// What the review tests stand on: the checkout pages' real shop and orders, the composed reviews of the program, a real
+// media service on a temporary folder, and the mail it would send kept in a list.
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
+import sharp from 'sharp';
+import { composeM27b, type M27bComposition } from '../../src/compose/m27b.ts';
+import type { MailPost } from '../../src/kernel/mail/http-mail.ts';
+import { createMediaService, type MediaService } from '../../src/modules/media/index.ts';
+import { createDiskBlobStore } from '../../src/modules/media/infra/disk-blob-store.ts';
+import { createDiskDerivatives } from '../../src/modules/media/infra/disk-derivatives.ts';
+import { createPostgresMedia } from '../../src/modules/media/infra/postgres-media.ts';
+import { createSharpImages } from '../../src/modules/media/infra/sharp-images.ts';
+import { CHECKOUT_HOST, CHECKOUT_ORIGIN, URLS, formFor, keyOf, startPages, type Pages, type Shop } from '../checkout-pages/kit.ts';
+import { freshIp } from '../orders/kit.ts';
+
+export { CHECKOUT_HOST, CHECKOUT_ORIGIN, type Shop };
+
+export interface Bought {
+  readonly orderId: string;
+  readonly lineId: string;
+}
+
+export interface SentForm {
+  readonly line: string;
+  readonly rating?: string;
+  readonly title?: string;
+  readonly body?: string;
+  readonly nameMode?: 'name' | 'verified';
+  readonly photos?: readonly { readonly name: string; readonly type: string; readonly bytes: Uint8Array }[];
+}
+
+export interface ReviewsKit {
+  readonly pages: Pages;
+  readonly m27b: M27bComposition;
+  readonly media: MediaService;
+  readonly mails: MailPost[];
+  query<T extends object>(text: string, values?: readonly unknown[]): Promise<T[]>;
+  /** A cash order of the shop's product, placed through the checkout pages. */
+  buy(shop: Shop, overrides?: Readonly<Record<string, string>>): Promise<Bought>;
+  deliver(shop: Shop, orderId: string): Promise<void>;
+  /** The path of a delivered order's review page. */
+  linkPath(shop: Shop, orderId: string): Promise<string>;
+  get(path: string): Promise<LightMyRequestResponse>;
+  send(path: string, form: SentForm, headers?: Readonly<Record<string, string>>): Promise<LightMyRequestResponse>;
+  close(): Promise<void>;
+}
+
+export const picture = (red = 200): Promise<Uint8Array> => sharp({ create: { width: 40, height: 30, channels: 3, background: { r: red, g: 10, b: 10 } } }).jpeg().withExif({ IFD0: { Copyright: 'secret-place' } }).toBuffer();
+
+export async function startReviews(): Promise<ReviewsKit> {
+  const pages = await startPages();
+  const td = pages.rig.catalog.stores.td;
+  const clock = pages.rig.clock;
+  const dir = await mkdtemp(join(tmpdir(), 'arabfy-reviews-'));
+  const media = createMediaService({ repository: createPostgresMedia(td.db), blobs: createDiskBlobStore(dir), derivatives: createDiskDerivatives(join(dir, 'derived')), images: createSharpImages(), clock });
+  const mails: MailPost[] = [];
+  const m27b = composeM27b({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: async (mail) => void mails.push(mail) } });
+  const app: FastifyInstance = Fastify({ logger: false });
+  for (const plugin of m27b.pages) await app.register(plugin);
+  await app.ready();
+
+  const query = async <T extends object>(text: string, values: readonly unknown[] = []): Promise<T[]> => (await td.admin.query<T>(text, [...values])).rows;
+  return {
+    pages,
+    m27b,
+    media,
+    mails,
+    query,
+    async buy(shop, overrides = {}) {
+      const path = await pages.checkout(shop, await pages.cart(shop));
+      const key = keyOf((await pages.get(CHECKOUT_HOST, path)).body);
+      const reply = await pages.post(CHECKOUT_HOST, path, formFor(shop, key, overrides));
+      if (reply.statusCode !== 303) throw new Error(`no order: ${reply.statusCode}`);
+      const [row] = await query<{ order_id: string; line_id: string }>('SELECT o.id AS order_id, l.id AS line_id FROM orders o JOIN order_lines l ON l.order_id = o.id WHERE o.store_id = $1 ORDER BY o.number DESC LIMIT 1', [shop.storeId]);
+      if (row === undefined) throw new Error('no order');
+      return { orderId: row.order_id, lineId: row.line_id };
+    },
+    async deliver(shop, orderId) {
+      for (const action of ['confirm', 'ship', 'deliver'] as const) await pages.orders.perform(shop.owner, orderId, { action });
+    },
+    async linkPath(shop, orderId) {
+      const link = await m27b.reviews.linkFor(shop.storeId, shop.subdomain, orderId);
+      if (link === undefined) throw new Error('no link');
+      return link.slice(CHECKOUT_ORIGIN.length);
+    },
+    get: (path) => app.inject({ method: 'GET', url: path, headers: { host: CHECKOUT_HOST, 'accept-language': 'en' }, remoteAddress: freshIp() }),
+    async send(path, form, headers = {}) {
+      const data = new FormData();
+      data.set('line', form.line);
+      data.set('rating', form.rating ?? '5');
+      data.set('title', form.title ?? '');
+      data.set('body', form.body ?? '');
+      data.set('name_mode', form.nameMode ?? 'name');
+      for (const photo of form.photos ?? []) data.append('photo', new Blob([new Uint8Array(photo.bytes)], { type: photo.type }), photo.name);
+      const encoded = new Response(data);
+      return app.inject({ method: 'POST', url: path, headers: { host: CHECKOUT_HOST, 'accept-language': 'en', 'content-type': encoded.headers.get('content-type') ?? '', ...headers }, payload: Buffer.from(await encoded.arrayBuffer()), remoteAddress: freshIp() });
+    },
+    async close() {
+      await app.close();
+      await pages.close();
+      await rm(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+export const newId = randomUUID;
