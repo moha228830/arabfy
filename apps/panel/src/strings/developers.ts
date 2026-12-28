@@ -36,6 +36,7 @@ export const DEVELOPERS = {
   'dev.resource.settings': { ar: 'الإعدادات', en: 'Settings' },
   'dev.resource.traffic': { ar: 'الزيارات', en: 'Visits' },
   'dev.resource.reports': { ar: 'التقارير', en: 'Reports' },
+  'dev.resource.marketing': { ar: 'التسويق', en: 'Marketing' },
 
   'dev.col.name': { ar: 'الاسم', en: 'Name' },
   'dev.col.id': { ar: 'رقم المفتاح', en: 'Key id' },

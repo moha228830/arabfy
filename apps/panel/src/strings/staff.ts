@@ -29,6 +29,7 @@ export const STAFF = {
   'staff.group.theme': { ar: 'التصميم والبناء بالذكاء', en: 'Design and AI building' },
   'staff.group.settings': { ar: 'الإعدادات', en: 'Settings' },
   'staff.group.reports': { ar: 'التقارير', en: 'Reports' },
+  'staff.group.marketing': { ar: 'التسويق', en: 'Marketing' },
   'staff.role.owner': { ar: 'المالك', en: 'Owner' },
   'staff.role.staff': { ar: 'موظف', en: 'Staff' },
   'staff.nogroup': { ar: 'بلا صلاحيات', en: 'No permissions' },
