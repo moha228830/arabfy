@@ -9,6 +9,7 @@ export const LOYALTY_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'loyalty.balance_too_low': 'الرصيد لا يكفي لهذا الخصم',
     'loyalty.not_verified': 'لا تُستعمل النقاط إلا بعد تأكيد رقم جوالك',
     'loyalty.balance_changed': 'تغيّر رصيد النقاط، أعد المحاولة',
+    'loyalty.not_yet': 'برنامج النقاط يعمل حين يستطيع المشتري الدخول إلى حسابه، وهو قيد البناء',
   },
   en: {
     'loyalty.settings_invalid': 'The loyalty settings are not valid',
@@ -18,5 +19,6 @@ export const LOYALTY_MESSAGES: Readonly<Record<Language, Dictionary>> = {
     'loyalty.balance_too_low': 'The balance does not cover this deduction',
     'loyalty.not_verified': 'Points can be used only after your phone number is verified',
     'loyalty.balance_changed': 'The points balance changed. Try again',
+    'loyalty.not_yet': 'The points programme opens once shoppers can sign in to their accounts, which is being built',
   },
 };

@@ -27,9 +27,9 @@ export const OUTSIDE_CONFIG: readonly { readonly name: string; readonly doc: str
   { name: 'ARABFY_APP_PASSWORD', doc: 'Password of the arabfy_app role (every use case).', required: 'نعم' },
   { name: 'ARABFY_PLATFORM_PASSWORD', doc: 'Password of the arabfy_platform role (cross-store reads, read only).', required: 'نعم' },
   { name: 'ARABFY_RENDER_PASSWORD', doc: 'Password of the arabfy_render role (theme render threads).', required: 'نعم' },
-  { name: 'ARABFY_MIGRATOR_PASSWORD', doc: 'Password of the arabfy_migrator role (migrations only: the program does not use it).', required: 'عند الترحيل' },
+  { name: 'ARABFY_MIGRATOR_PASSWORD', doc: 'Password of the arabfy_migrator role, for the one-off tools only: the program refuses to start while it holds it.', required: 'عند الترحيل' },
   { name: 'ARABFY_ADMIN_USER', doc: 'The database superuser for pnpm admin:promote and the bootstrap.', required: 'عند التهيئة' },
-  { name: 'ARABFY_ADMIN_PASSWORD', doc: 'Its password.', required: 'عند التهيئة' },
+  { name: 'ARABFY_ADMIN_PASSWORD', doc: 'Its password, for the one-off tools only: the program refuses to start while it holds it.', required: 'عند التهيئة' },
   { name: 'ARABFY_WORKSHOP_IMAGE', doc: 'The workshop image the studio starts (default arabfy-workshop:dev).', required: 'لا' },
   { name: 'ARABFY_EXTRACT_IMAGE', doc: 'The file-extraction image (default arabfy-extract:dev).', required: 'لا' },
 ];

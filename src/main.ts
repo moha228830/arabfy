@@ -12,7 +12,7 @@
 // Only the relay and the tool door bind the workshop address; no listener binds a wildcard.
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
-import { loadConfig, type AppConfig } from './config.ts';
+import { loadConfig, refuseOwnerCredentials, type AppConfig } from './config.ts';
 import { healthRoutes } from './compose/health.ts';
 import { createDrain, createShutdown } from './compose/shutdown.ts';
 import { createMediaStorage } from './compose/media-storage.ts';
@@ -186,9 +186,9 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const mediaStorage = createMediaStorage(config.media);
   const m25 = composeM25({ db, clock: systemClock, files: mediaStorage.blobs, mismatch: () => observe.metrics.reportsMismatch() });
   const m26a = composeM26a({ db, clock: systemClock, keyring: config.secrets, orders, catalog, fetch: options.webhooksFetch });
-  const m27c = composeM27c({ db, clock: systemClock, urls: config.urls, apps: appsFramework.apps, orders, customers: m23.customers });
-  appsFramework.bindMessageFacts(messageFactsOf(m27c));
   const m27b = composeM27b({ db, clock: systemClock, urls: config.urls, media: () => media, mail: mail.marketing, payments: payments.payments, emailOf: async (actor) => (await services.identity.emailsOf([actor.id])).get(actor.id) });
+  const m27c = composeM27c({ db, clock: systemClock, urls: config.urls, apps: appsFramework.apps, orders, customers: m23.customers, reviewLink: (storeId, subdomain, orderId) => m27b.reviews.linkFor(storeId, subdomain, orderId) });
+  appsFramework.bindMessageFacts(messageFactsOf(m27c));
   const background = composeBackground({ config, db, clock: systemClock, marketing: m27a, campaigns: m27b.jobs, pixels: m27c, webhooks: m26a, reports: m25, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, traffic: m25b.jobs, apps: appsFramework.apps, ...(m24.einvoice === undefined ? {} : { einvoice: m24.einvoice }), checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const media = createMediaService({
@@ -286,6 +286,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 }
 
 async function main(): Promise<void> {
+  refuseOwnerCredentials(process.env);
   const config = loadConfig(process.env);
   // The handlers are in place before anything starts: a signal during start-up must stop the
   // program the orderly way, not by the default kill.

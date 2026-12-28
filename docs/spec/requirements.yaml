@@ -3041,8 +3041,9 @@
 
 - id: LOY-12
   milestone: m27
-  text: "شاشة الولاء بالعربية والإنجليزية تحفظ الإعدادات"
+  text: "حتى دخول المشتري (م28) يرفض الخادم تشغيل البرنامج ولا يغيّر متجرًا كان مفعّلًا، وشاشة الولاء خارج القائمة ولا تُفتح"
   tests:
+    - test/loyalty/held.test.ts
     - test/panel/marketing.browser.test.ts
 
 - id: AFF-1
@@ -3175,6 +3176,13 @@
   text: "إعدادات البكسلات في اللوحة بالعربية والإنجليزية"
   tests:
     - test/panel/tracking.browser.test.ts
+
+- id: PXL-12
+  milestone: m27
+  text: "صفحات مضيف الإتمام (الإتمام والشكر والتتبع) لا تشغّل مكتبة أي مزوّد، لأن عناوينها تحمل رمز الطلب السري. يحمل الوسمَ إطارٌ مخفي من عنوان المتجر نفسه، يُطلب بلا مُحيل ولا يقرأ الصفحة، ويطالب بحدث الشراء ببصمة لا تكشف الرمز"
+  tests:
+    - test/pixels/storefront.test.ts
+    - test/pixels/script.browser.test.ts
 
 - id: WAP-1
   milestone: m27

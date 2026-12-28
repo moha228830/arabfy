@@ -30,7 +30,7 @@ export async function boot(): Promise<Rig> {
   const shop = await p.shop();
   const config = loadConfig({ APP_PORT: '0', STOREFRONT_PORT: '0', PUBLIC_SCHEME: 'http' });
   const mails: Mailed[] = [];
-  const m = composeM27a({ db: p.td.db, clock: systemClock, urls: config.urls, keyring: config.secrets, mail: { send: async (mail) => void mails.push(mail) } });
+  const m = composeM27a({ db: p.td.db, clock: systemClock, urls: config.urls, keyring: config.secrets, loyaltyOpen: true, mail: { send: async (mail) => void mails.push(mail) } });
   return { p, shop, owner: ownerOf(shop), m, mails, stop: () => p.stop() };
 }
 

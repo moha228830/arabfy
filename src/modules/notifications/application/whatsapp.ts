@@ -23,7 +23,8 @@ export interface WhatsappDeps<Scope> {
   readonly urls: UrlConfig;
   readonly clock?: Clock;
   /** Gives the review link of an order when reviews exist (spec 18.15); without it the plain template goes. */
-  readonly reviewLink?: (scope: Scope, orderId: string) => Promise<string | undefined>;
+  /** The buyer's review link of a delivered order (spec 18.15), from the reviews module; none sends the plain delivered template. */
+  readonly reviewLink?: (scope: Scope, order: { readonly id: string; readonly subdomain: string }) => Promise<string | undefined>;
   readonly outcome?: MessageOutcome<Scope>;
   readonly log?: (event: string, fields: Readonly<Record<string, unknown>>) => void;
 }
@@ -81,7 +82,7 @@ export function createWhatsappChannel<Scope>(deps: WhatsappDeps<Scope>): Whatsap
     // An erased order has no number left to send to; a request to confirm is stale once the order moved.
     if (order === undefined || !/^\+[0-9]{8,15}$/u.test(order.phone)) return undefined;
     if (queued.kind === 'cod_confirm' && !awaitsConfirmation(order.status)) return undefined;
-    const review = queued.kind === 'order_delivered' ? await deps.reviewLink?.(scope, queued.orderId) : undefined;
+    const review = queued.kind === 'order_delivered' ? await deps.reviewLink?.(scope, { id: queued.orderId, subdomain: order.subdomain }) : undefined;
     return {
       to: order.phone,
       kind: queued.kind,

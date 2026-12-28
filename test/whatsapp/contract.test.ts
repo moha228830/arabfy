@@ -1,5 +1,6 @@
 // WAP (spec 18.16): the WhatsApp Cloud API contract against a fake Graph server: activation, the order templates, the signed
 // notifications and the subscription check.
+import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyTokenOf } from '../../src/apps/whatsapp/whatsapp.ts';
@@ -61,6 +62,20 @@ describe('WAP: WhatsApp on the merchant’s number', () => {
     await rig.orders.perform(rig.merchant, order.orderId, { action: 'deliver' });
     await rig.pump();
     expect(rig.graph.sent.at(-1)?.template).toBe('arabfy_order_delivered');
+  });
+
+  it('sends the delivered template with the review link when the reviews module gives one (spec 18.15)', async () => {
+    const order = await rig.order();
+    rig.reviewLinks.set(order.orderId, 'https://shop.stores.test/r/x/y/z');
+    for (const action of ['confirm', 'prepare', 'ship', 'deliver'] as const) await rig.orders.perform(rig.merchant, order.orderId, { action });
+    await rig.pump();
+    const delivered = rig.graph.sent.at(-1);
+    expect(delivered?.template).toBe('arabfy_order_delivered_review');
+    expect(delivered?.params).toContain('https://shop.stores.test/r/x/y/z');
+  });
+
+  it('is given the reviews module\'s link by the program itself', () => {
+    expect(readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8')).toMatch(/composeM27c\(\{[^\n]*reviewLink: \(storeId, subdomain, orderId\) => m27b\.reviews\.linkFor\(storeId, subdomain, orderId\)/u);
   });
 
   it('retries a failed send, records it, and never stops the order', async () => {

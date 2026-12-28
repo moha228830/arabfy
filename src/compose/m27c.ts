@@ -13,7 +13,7 @@ import { classifyHost, normalizeHostHeader } from '../kernel/http/hosts.ts';
 import type { Dictionary, Language } from '../kernel/http/messages.ts';
 import type { RoutePlugin } from '../kernel/http/routes.ts';
 import { addPolicySources, storefrontCsp } from '../kernel/http/storefront-headers.ts';
-import type { UrlConfig } from '../kernel/http/urls.ts';
+import { storeOrigin, type UrlConfig } from '../kernel/http/urls.ts';
 import type { AppsService } from '../modules/apps/index.ts';
 import { createConfirmationsService, type ConfirmationsService } from '../modules/confirmations/index.ts';
 import { CONFIRMATIONS_MESSAGES } from '../modules/confirmations/http/messages.ts';
@@ -24,7 +24,7 @@ import { createWhatsappChannel, type WhatsappChannel } from '../modules/notifica
 import { createPostgresWhatsapp } from '../modules/notifications/infra/postgres-whatsapp.ts';
 import { whatsappRoutes } from '../modules/notifications/http/whatsapp-routes.ts';
 import type { OrdersService } from '../modules/orders/index.ts';
-import { createPixelsService, major, pixelTag, withPixelTag, type PageEvent, type PixelsService, type StorePixels } from '../modules/pixels/index.ts';
+import { createPixelsService, major, pixelFrame, pixelTag, withPixelFrame, PIXEL_FRAME_PATH, type PageEvent, type PixelsService, type StorePixels } from '../modules/pixels/index.ts';
 import { pixelDoors, pixelRoutes } from '../modules/pixels/http/routes.ts';
 import { createPostgresPixels } from '../modules/pixels/infra/postgres-pixels.ts';
 import type { PixelPage } from '../modules/themes/application/storefront/types.ts';
@@ -56,6 +56,8 @@ export interface M27cInput {
   readonly apps: Pick<AppsService, 'resolveApp' | 'get'>;
   readonly orders: Pick<OrdersService, 'perform'>;
   readonly customers: Pick<CustomersService, 'customerOfOrder'>;
+  /** The review link of a delivered order (spec 18.15, from the reviews module): the delivered message carries it. */
+  readonly reviewLink?: ((storeId: string, subdomain: string, orderId: string) => Promise<string | undefined>) | undefined;
 }
 
 const whatsappApp = (appId: string) => NOTIFICATION_APPS.find((a) => a.manifest.id === appId);
@@ -94,9 +96,14 @@ export function composeM27c(input: M27cInput): M27cComposition {
   });
 
   let confirmations: ConfirmationsService | undefined;
+  const { reviewLink } = input;
   const whatsapp = createWhatsappChannel({
     db,
     store: createPostgresWhatsapp(db),
+    ...(reviewLink === undefined ? {} : { reviewLink: (_scope: Tx, order: { readonly id: string; readonly subdomain: string }) => {
+      const storeId = currentStoreId();
+      return storeId === undefined ? Promise.resolve(undefined) : reviewLink(storeId, order.subdomain, order.id);
+    } }),
     urls,
     clock,
     log,
@@ -148,7 +155,8 @@ export function composeM27c(input: M27cInput): M27cComposition {
     },
     install(app, stores) {
       void app.register(pixelDoors({ pixels, stores, urls, warn: log }));
-      // The pages of the checkout host are the engine's own: the tag goes on the finished page, and its policy opens for this store only.
+      // The pages of the checkout host are the engine's own, and their addresses hold the order's secret token: no provider's
+      // library runs on them. They carry a hidden frame of the store's own address instead, and their policy opens that frame only.
       app.addHook('onSend', async (request, reply, payload) => {
         const route = request.routeOptions.url;
         const kind = route === '/c/:token' ? 'checkout' : route === '/o/:store/:token' ? 'thanks' : route === '/track/:store' ? 'other' : undefined;
@@ -165,14 +173,17 @@ export function composeM27c(input: M27cInput): M27cComposition {
           const token = tokenOf(request.params);
           const total = /name="seen_total" value="([0-9]{1,15})"/u.exec(payload)?.[1];
           const currency = total === undefined ? undefined : await pixels.currencyOf(store.id);
-          const event: PageEvent =
-            kind === 'thanks' && token !== undefined
-              ? { page: 'thanks', order: { store: subdomain, token } }
+          const claim = kind === 'thanks' && token !== undefined ? await pixels.claimFor(store.id, token) : undefined;
+          const query = new URLSearchParams(
+            claim !== undefined
+              ? { l: language, p: 'thanks', o: claim }
               : kind === 'checkout' && total !== undefined && currency !== undefined
-                ? { page: 'checkout', checkout: { value: major(total, currency), currency } }
-                : { page: 'other' };
-          reply.header('content-security-policy', addPolicySources(policy, found.sources));
-          return withPixelTag(payload, pixelTag(found, event, contextOf(language, subdomain)));
+                ? { l: language, p: 'checkout', v: String(major(total, currency)), c: currency }
+                : { l: language },
+          );
+          const origin = storeOrigin(urls, subdomain);
+          reply.header('content-security-policy', addPolicySources(policy, { script: [], connect: [], img: [], frame: [origin] }));
+          return withPixelFrame(payload, pixelFrame(`${origin}${PIXEL_FRAME_PATH}?${query.toString()}`));
         } catch (error) {
           // A page is never lost for a pixel.
           log('pixels.tag_failed', { error: error instanceof Error ? error.name : 'unknown' });

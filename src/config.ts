@@ -297,6 +297,18 @@ export function listenerPlans(config: AppConfig): ListenerPlan[] {
   return plans;
 }
 
+/** The passwords of the database's owners (the migrator role owns the tables; the superuser owns everything). The
+ * running program never needs them, and holding them would let any flaw in it lift row-level security for every store:
+ * only the one-off tools get them. A message names the variable, never its value. */
+const OWNER_CREDENTIALS = ['ARABFY_MIGRATOR_PASSWORD', 'ARABFY_ADMIN_PASSWORD', 'POSTGRES_PASSWORD'] as const;
+
+/** Refuses to start the program in production while its environment holds an owner's password. */
+export function refuseOwnerCredentials(env: Readonly<Record<string, string | undefined>>): void {
+  if (env['NODE_ENV'] !== 'production') return;
+  const held = OWNER_CREDENTIALS.filter((name) => (env[name] ?? '') !== '');
+  if (held.length > 0) throw new Error(`invalid configuration: the program must not hold ${held.join(', ')} (only the one-off tools do)`);
+}
+
 export function loadConfig(env: Readonly<Record<string, string | undefined>>): AppConfig {
   const parsed = Env.safeParse(env);
   if (!parsed.success) {

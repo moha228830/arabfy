@@ -89,12 +89,14 @@ export interface M27aInput {
   readonly urls: UrlConfig;
   readonly keyring: Keyring | undefined;
   readonly mail: GiftCardMail;
+  /** Whether stores may switch loyalty on (only once shoppers sign in, m28). Absent: they may not. */
+  readonly loyaltyOpen?: boolean | undefined;
 }
 
 export function composeM27a(input: M27aInput): M27aComposition {
   const { db, clock, urls, keyring } = input;
   const giftCards = createGiftCardService({ repository: createPostgresGiftCards(db), vault: keyring === undefined ? undefined : vaultOf(keyring), mail: input.mail, clock });
-  const loyalty = createLoyaltyService({ repository: createPostgresLoyalty(db), clock });
+  const loyalty = createLoyaltyService({ repository: createPostgresLoyalty(db), clock, open: input.loyaltyOpen });
   const affiliates = createAffiliateService({ repository: createPostgresAffiliates(db), clock });
   return {
     giftCards,

@@ -93,6 +93,10 @@ services:
       NODE_ENV: production
       PGHOST: db
       PGDATABASE: arabfy
+      # The owners' passwords, from /etc/arabfy/.env, for the migrations and the first admin only: the app never holds them.
+      ARABFY_MIGRATOR_PASSWORD: ${ARABFY_MIGRATOR_PASSWORD:?}
+      ARABFY_ADMIN_USER: postgres
+      ARABFY_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?}
     networks: [core]
     depends_on:
       db:

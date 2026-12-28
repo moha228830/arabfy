@@ -8,7 +8,8 @@ import type { Route } from './router.ts';
 type Screen = Route['screen'];
 
 /** `owner`: the owner's alone. `any`: every member. Otherwise the one scope the screen reads with. */
-export type Need = 'any' | 'owner' | `read_${string}`;
+/** `never`: a screen no one opens yet (loyalty, until shoppers sign in: spec 18.14). */
+export type Need = 'any' | 'owner' | 'never' | `read_${string}`;
 
 export function needOf(screen: Screen): Need {
   switch (screen) {
@@ -70,8 +71,10 @@ export function needOf(screen: Screen): Need {
     case 'traffic':
       return 'read_traffic';
     // Gift cards, loyalty points and affiliates (spec 18.14).
-    case 'gift-cards':
+    // Loyalty waits for the shoppers' sign-in (m28): the server refuses to switch it on, so its screen is not shown.
     case 'loyalty':
+      return 'never';
+    case 'gift-cards':
     case 'affiliates':
     // The pixels' notice, WhatsApp and the confirmation of orders (spec 18.16).
     case 'tracking':
@@ -93,6 +96,7 @@ export function canOpen(store: Pick<StoreSummary, 'role' | 'scopes' | 'mfaRequir
   if (store.mfaRequired === true) return false;
   const need = needOf(screen);
   if (need === 'any') return true;
+  if (need === 'never') return false;
   if (need === 'owner') return store.role === 'owner';
   return store.role === 'owner' || store.scopes.includes(need);
 }

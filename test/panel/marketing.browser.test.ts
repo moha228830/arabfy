@@ -66,7 +66,6 @@ describe.each(['ar', 'en'] as const)('the marketing screens in %s', (lang) => {
 
   it.each([
     ['gift-cards', 'gc.title', 'nav.gift_cards'],
-    ['loyalty', 'lo.title', 'nav.loyalty'],
     ['affiliates', 'af.title', 'nav.affiliates'],
   ] as const)('%s is in the menu and reads in the language’s direction', async (screen, title, nav) => {
     await open(lang, screen);
@@ -97,15 +96,11 @@ describe.each(['ar', 'en'] as const)('the marketing screens in %s', (lang) => {
     await expect.poll(() => row.innerText()).toContain(say('gc.status.disabled'));
   });
 
-  it('saves the loyalty programme and keeps it', async () => {
+  // Loyalty waits for the shoppers' sign-in (m28): not in the menu, and its address answers like a closed screen.
+  it('keeps loyalty out of the menu and out of reach until shoppers sign in', async () => {
     await open(lang, 'loyalty');
-    await owner.getByRole('checkbox', { name: say('lo.enabled') }).check();
-    await field(say('lo.min')).fill(lang === 'ar' ? '10' : '20');
-    await button(say('lo.save')).click();
-    await owner.getByText(say('lo.saved')).waitFor();
-    await open(lang, 'loyalty');
-    expect(await field(say('lo.min')).inputValue()).toBe(lang === 'ar' ? '10' : '20');
-    expect(await owner.getByRole('checkbox', { name: say('lo.enabled') }).isChecked()).toBe(true);
+    expect(await owner.locator('main h1').innerText()).toBe(say('noaccess.title'));
+    expect(await owner.locator('nav.nav a').allInnerTexts()).not.toContain(say('nav.loyalty'));
   });
 
   it('adds an affiliate, edits them, shows the statement and the page link, and deletes them', async () => {
