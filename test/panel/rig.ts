@@ -29,6 +29,7 @@ import { panelPage } from '../../src/modules/compat/http/panel-page.ts';
 import { composePanelHome } from '../../src/compose/panel-home.ts';
 import { composeM24 } from '../../src/compose/m24.ts';
 import { composeM26a } from '../../src/compose/m26a.ts';
+import { composeM27a } from '../../src/compose/m27a.ts';
 import { createDispatcher } from '../../src/kernel/events/index.ts';
 import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
@@ -168,11 +169,12 @@ export async function startPanelRig(): Promise<PanelRig> {
     fetch: (url) => Promise.resolve({ status: 200, ok: true, url: String(url), contentType: undefined, bytes: new Uint8Array() }),
   });
 
+  const marketing = composeM27a({ db, clock, urls, keyring: parseKeyring(`test:${randomBytes(32).toString('base64')}`, 'test'), mail: { send: () => Promise.resolve() } });
   const server: HttpServer = createHttpServer({
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
     audit: createPostgresAudit({ db, clock }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages, marketing.messages)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
@@ -201,6 +203,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
   for (const plugin of developers.plugins) await server.register(plugin);
+  for (const plugin of marketing.plugins) await server.register(plugin);
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();
