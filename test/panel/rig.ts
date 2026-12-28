@@ -208,6 +208,7 @@ export async function startPanelRig(): Promise<PanelRig> {
   // The pixels, WhatsApp and confirmation routes (spec 18.16), composed as src/main.ts composes them; no app is installed here.
   const pixels = composeM27c({ db, clock, urls, apps: { resolveApp: () => Promise.resolve(undefined), get: () => Promise.reject(new Error('no apps here')) }, orders: { perform: () => Promise.reject(new Error('no orders here')) }, customers: { customerOfOrder: () => Promise.reject(new Error('no orders here')) } });
   for (const plugin of pixels.plugins) await server.register(plugin);
+  for (const plugin of marketing.plugins) await server.register(plugin);
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();
