@@ -11,6 +11,7 @@ import { createDevelopersApi } from './developers-api.ts';
 import { createSecurityApi } from './security-api.ts';
 import { createActivityApi } from './activity-api.ts';
 import { createCustomersApi } from './customers-api.ts';
+import { createMarketingApi } from './marketing-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
@@ -231,6 +232,7 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     ...createAccountApi(http),
     ...createStaffApi(http),
     developers: createDevelopersApi(http),
+    ...createMarketingApi(http),
     ...createSecurityApi(http),
     ...createActivityApi(http),
     ...createCustomersApi(http),

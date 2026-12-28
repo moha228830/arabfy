@@ -78,8 +78,8 @@ export async function view(rig: Rig, orderId: string) {
   return rig.p.app.orders.getOrder(rig.owner, orderId);
 }
 
-export async function act(rig: Rig, orderId: string, action: string): Promise<void> {
-  await rig.p.app.orders.perform(rig.owner, orderId, { action: action as 'confirm', refundedToCustomer: true, courierName: 'courier' });
+export async function act(rig: Rig, orderId: string, action: Parameters<Rig['p']['app']['orders']['perform']>[2]['action']): Promise<void> {
+  await rig.p.app.orders.perform(rig.owner, orderId, { action, refundedToCustomer: true, courierName: 'courier' });
 }
 
 /** Confirmed, shipped, delivered and its money collected: the order completes. */
@@ -92,8 +92,10 @@ export async function complete(rig: Rig, orderId: string): Promise<void> {
 }
 
 export async function one<T>(rig: Rig, query: string, params: readonly unknown[] = []): Promise<T> {
-  const r = await rig.p.td.admin.query(query, [...params]);
-  return r.rows[0] as T;
+  const r = await rig.p.td.admin.query<T & Record<string, unknown>>(query, [...params]);
+  const [row] = r.rows;
+  if (row === undefined) throw new Error(`no row: ${query}`);
+  return row;
 }
 
 export async function productOf(rig: Rig, variantId: string): Promise<string> {

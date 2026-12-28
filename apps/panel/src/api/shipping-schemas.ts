@@ -139,6 +139,8 @@ export interface ReturnBody {
 }
 
 export interface ReceiveBody {
+  /** Where the refund goes when a gift card paid part of the order (spec 18.14). */
+  readonly refundTo?: 'original' | 'gift_card';
   readonly lines: readonly { readonly lineId: string; readonly receivedQuantity: number; readonly disposition: 'restock' | 'write_off' }[];
 }
 

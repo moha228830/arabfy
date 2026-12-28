@@ -14,6 +14,8 @@ import { useAction } from '../ui/use-action.ts';
 import { useLoad } from '../ui/use-load.ts';
 import { Fact, statusWord } from './order-parts.tsx';
 import { dayText } from './customers.tsx';
+import { CustomerPointsCard } from './customer-points.tsx';
+import { canOpen } from '../lib/access.ts';
 
 const TAG_MAX = 40;
 const CONSENTS: readonly Consent[] = ['unknown', 'yes', 'no'];
@@ -49,6 +51,7 @@ function Body({ customer, onChanged }: { readonly customer: CustomerDetail; read
         </dl>
       </section>
       {customer.erased ? null : <CustomerForm key={`${customer.id}|${customer.consentAt ?? ''}|${customer.notes}|${customer.tags.join(',')}`} customer={customer} onChanged={onChanged} />}
+      {canOpen(store, 'loyalty') && !customer.erased ? <CustomerPointsCard customerId={customer.id} /> : null}
       <Addresses customer={customer} />
       <Orders customer={customer} />
     </>

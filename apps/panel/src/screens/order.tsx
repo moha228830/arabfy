@@ -12,6 +12,8 @@ import { useLoad } from '../ui/use-load.ts';
 import { OrderActions } from './order-actions.tsx';
 import { OrderCustomerCard } from './order-customer.tsx';
 import { OrderPayments } from './order-payments.tsx';
+import { OrderGiftCardsCard } from './order-gift-cards.tsx';
+import { canOpen } from '../lib/access.ts';
 import { OrderReturns } from './order-returns.tsx';
 import { OrderShipments, showsParcels } from './order-shipments.tsx';
 import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, deliveryText, methodName, statusWord, zoneText } from './order-parts.tsx';
@@ -43,6 +45,7 @@ function Body({ order, onChanged }: { readonly order: OrderDetail; readonly onCh
       {order.shipments.some((p) => p.status === 'delivered') ? <OrderReturns key={`returns|${order.id}`} order={order} onOrder={onChanged} /> : null}
       <OrderCustomerCard orderId={order.id} currency={order.currency} cashOnDelivery={order.paymentMethod === 'cod'} />
       <OrderPayments key={`${order.id}|${String(order.version)}`} order={order} />
+      {canOpen(store, 'gift-cards') ? <OrderGiftCardsCard orderId={order.id} currency={order.currency} version={String(order.version)} /> : null}
       <History key={`${order.id}|${String(order.version)}|${order.status}`} orderId={order.id} />
     </>
   );

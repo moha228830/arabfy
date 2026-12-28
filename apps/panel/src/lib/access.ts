@@ -64,6 +64,11 @@ export function needOf(screen: Screen): Need {
     // The visit numbers of the store (spec 18.11).
     case 'traffic':
       return 'read_traffic';
+    // Gift cards, loyalty points and affiliates (spec 18.14).
+    case 'gift-cards':
+    case 'loyalty':
+    case 'affiliates':
+      return 'read_marketing';
     // The store's activity log (spec 18.13).
     case 'activity':
       return 'read_activity';

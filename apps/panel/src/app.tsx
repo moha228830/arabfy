@@ -15,6 +15,9 @@ import type { Route } from './lib/router.ts';
 import { NoAccessScreen, NotFoundScreen, SignInScreen, StoresScreen } from './screens/basic.tsx';
 import { AdminAccessScreen } from './screens/admin-access.tsx';
 import { AbandonedScreen } from './screens/abandoned.tsx';
+import { AffiliatesScreen } from './screens/affiliates.tsx';
+import { GiftCardsScreen } from './screens/gift-cards.tsx';
+import { LoyaltyScreen } from './screens/loyalty.tsx';
 import { CustomerScreen } from './screens/customer.tsx';
 import { CustomersScreen } from './screens/customers.tsx';
 import { CollectionsScreen } from './screens/collections.tsx';
@@ -116,6 +119,12 @@ function screenOf(route: Route, store: StoreSummary): ReactElement {
       return <TaxScreen />;
     case 'traffic':
       return <TrafficScreen />;
+    case 'gift-cards':
+      return <GiftCardsScreen />;
+    case 'loyalty':
+      return <LoyaltyScreen />;
+    case 'affiliates':
+      return <AffiliatesScreen />;
     case 'sales-settings':
       return <SalesSettingsScreen />;
     case 'store-settings':

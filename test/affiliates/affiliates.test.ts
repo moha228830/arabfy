@@ -96,9 +96,9 @@ describe('commission and payment (AFF-3, AFF-4, AFF-5)', () => {
   });
 });
 
-describe('the affiliate’s own page (AFF-7)', () => {
-  const page = (token: string) => rig.p.send({ host: `checkout.${rig.p.domains.stores}`, path: `/partner/${token}` });
+const page = (token: string) => rig.p.send({ host: `checkout.${rig.p.domains.stores}`, path: `/partner/${token}` });
 
+describe('the affiliate’s own page (AFF-7)', () => {
   it('shows counts and money and no shopper, and stops when the link is taken back', async () => {
     const a = await affiliate('paged1');
     await shopperOrder(['paged1'], { phone: '0504440009' });

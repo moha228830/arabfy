@@ -153,14 +153,17 @@ describe('paying with a card (GFT-4, GFT-7, GFT-8)', () => {
   }, 90_000);
 });
 
+async function giftShop(): Promise<{ variantId: string }> {
+  const variantId = rig.shop.variantId;
+  await rig.m.giftCards.markProduct(rig.owner, await productOf(rig, variantId));
+  return { variantId };
+}
+
+const unmark = async (): Promise<void> => rig.m.giftCards.unmarkProduct(rig.owner, await productOf(rig, rig.shop.variantId));
+
+const cardsOf = async (orderId: string) => (await rig.m.giftCards.ofOrder(rig.owner, orderId)).bought;
+
 describe('a card a shopper buys (GFT-2, GFT-3)', () => {
-  async function giftShop(): Promise<{ variantId: string }> {
-    const variantId = rig.shop.variantId;
-    await rig.m.giftCards.markProduct(rig.owner, await productOf(rig, variantId));
-    return { variantId };
-  }
-  const unmark = async (): Promise<void> => rig.m.giftCards.unmarkProduct(rig.owner, await productOf(rig, rig.shop.variantId));
-  const cardsOf = async (orderId: string) => (await rig.m.giftCards.ofOrder(rig.owner, orderId)).bought;
 
   it('is issued once per unit when the money is collected, shown to whoever holds the order’s link, and mailed', async () => {
     const { variantId } = await giftShop();

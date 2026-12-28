@@ -227,6 +227,8 @@ export const PaymentLedger = z.object({
   netCapturedMinor: MONEY,
   refundedMinor: MONEY,
   refundableMinor: MONEY,
+  /** How much of the refundable amount came from gift cards (spec 18.14). */
+  giftRefundableMinor: MONEY.default('0'),
 });
 export type PaymentLedger = z.infer<typeof PaymentLedger>;
 
@@ -237,4 +239,5 @@ export interface RefundBody {
   readonly lines: readonly { readonly lineId: string; readonly quantity: number; readonly restock: boolean }[];
   readonly shippingMinor?: string;
   readonly reason?: string;
+  readonly refundTo?: 'original' | 'gift_card';
 }

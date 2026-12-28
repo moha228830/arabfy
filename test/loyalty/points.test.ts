@@ -19,8 +19,9 @@ describe('points arithmetic (LOY-1, LOY-5)', () => {
   });
 });
 
+const day = (n: number): Date => new Date(Date.UTC(2026, 0, n));
+
 describe('expiry arithmetic (LOY-9)', () => {
-  const day = (n: number): Date => new Date(Date.UTC(2026, 0, n));
   it('expires what is past its date and was not spent, the nearest date being spent first', () => {
     const rows = [
       { points: 100n, expiresAt: null },

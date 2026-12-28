@@ -1,7 +1,7 @@
 // The loyalty programme against the whole program (spec 18.14). No shopper can sign in yet (م28), so redemption is
 // driven through the order with a verified shopper the test stands in for.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { systemClock } from '../../src/kernel/clock.ts';
 import { checkoutTenders } from '../../src/compose/m27a.ts';
 import { createCheckoutHold, createCheckoutPages, type VerifiedShopper } from '../../src/modules/checkout/index.ts';
@@ -75,11 +75,24 @@ describe('earning (LOY-2, LOY-3)', () => {
   });
 });
 
+const have = async (n: bigint): Promise<void> => {
+  const current = BigInt((await points()).available);
+  if (current !== n) await rig.m.loyalty.adjust(rig.owner, customerId, { points: String(n - current), reason: 'for the test' });
+};
+
+const submit = async (shoppers: VerifiedShopper | undefined) => {
+  // Orders of its own on the same database object, so the page's transaction is the one the order joins.
+  const orders = createOrdersService({ repository: createPostgresOrders(rig.p.td.db, createCheckoutHold({ data: postgresHoldData, clock: systemClock, tenders: checkoutTenders }), systemClock), clock: systemClock });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(rig.p.td.db, checkoutTenders), stores: { resolve: (s) => rig.p.td.db.resolveStore(s) }, orders, clock: systemClock, ...(shoppers === undefined ? {} : { shoppers }) });
+  const added = await rig.p.send({ host: rig.shop.host, path: '/cart/add', method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `id=${rig.shop.variantId}&quantity=1` });
+  const cartToken = /__Host-cart=([^;]+)/u.exec(String(added.headers['set-cookie']))?.[1] ?? '';
+  const token = (await pages.start({ subdomain: rig.shop.subdomain, cartToken }))?.token ?? '';
+  const open = await pages.open(token);
+  const who = nextShopper();
+  return pages.place({ token, idempotencyKey: open.formKey || randomUUID(), ip: who.ip, language: 'ar', form: { name: 'مشترٍ', phone: who.phone, email: '', city: 'Riyadh', line1: 'Test 1', line2: '', notes: '', zoneId: rig.shop.zoneId, methodId: '', pickupId: '', slotId: '', method: 'cod', coupon: '', redeemPoints: '100', seenTotal: '' } });
+};
+
 describe('spending (LOY-5, LOY-6, LOY-7)', () => {
-  const have = async (n: bigint): Promise<void> => {
-    const current = BigInt((await points()).available);
-    if (current !== n) await rig.m.loyalty.adjust(rig.owner, customerId, { points: String(n - current), reason: 'for the test' });
-  };
 
   it('is a discount within the share of the goods, and comes back when the order is cancelled', async () => {
     await have(1000n);
@@ -103,17 +116,6 @@ describe('spending (LOY-5, LOY-6, LOY-7)', () => {
 
   it('LOY-7: at the checkout it is refused without a verified shopper, and works with one', async () => {
     await have(100n);
-    const submit = async (shoppers: VerifiedShopper | undefined) => {
-      // Orders of its own on the same database object, so the page's transaction is the one the order joins.
-      const orders = createOrdersService({ repository: createPostgresOrders(rig.p.td.db, createCheckoutHold({ data: postgresHoldData, clock: systemClock, tenders: checkoutTenders }), systemClock), clock: systemClock });
-      const pages = createCheckoutPages({ sessions: createPostgresSessions(rig.p.td.db, checkoutTenders), stores: { resolve: (s) => rig.p.td.db.resolveStore(s) }, orders, clock: systemClock, ...(shoppers === undefined ? {} : { shoppers }) });
-      const added = await rig.p.send({ host: rig.shop.host, path: '/cart/add', method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `id=${rig.shop.variantId}&quantity=1` });
-      const cartToken = /__Host-cart=([^;]+)/u.exec(String(added.headers['set-cookie']))?.[1] ?? '';
-      const token = (await pages.start({ subdomain: rig.shop.subdomain, cartToken }))?.token ?? '';
-      const open = await pages.open(token);
-      const who = nextShopper();
-      return pages.place({ token, idempotencyKey: open.formKey || randomUUID(), ip: who.ip, language: 'ar', form: { name: 'مشترٍ', phone: who.phone, email: '', city: 'Riyadh', line1: 'Test 1', line2: '', notes: '', zoneId: rig.shop.zoneId, methodId: '', pickupId: '', slotId: '', method: 'cod', coupon: '', redeemPoints: '100', seenTotal: '' } });
-    };
     await expect(submit(undefined)).rejects.toMatchObject({ code: 'loyalty.not_verified' });
     expect((await balance()).available).toBe('100');
     const placed = await submit({ verified: () => Promise.resolve({ customerId }) });
