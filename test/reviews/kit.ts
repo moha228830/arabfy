@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
 import sharp from 'sharp';
 import { composeM27b, type M27bComposition } from '../../src/compose/m27b.ts';
-import type { MailPost } from '../../src/kernel/mail/http-mail.ts';
+import { createHttpMailPost, type MailPost } from '../../src/kernel/mail/http-mail.ts';
 import { createMediaService, type MediaService } from '../../src/modules/media/index.ts';
 import { createDiskBlobStore } from '../../src/modules/media/infra/disk-blob-store.ts';
 import { createDiskDerivatives } from '../../src/modules/media/infra/disk-derivatives.ts';
@@ -36,7 +36,9 @@ export interface ReviewsKit {
   readonly pages: Pages;
   readonly m27b: M27bComposition;
   readonly media: MediaService;
+  /** Every mail the provider was given, in order; `status` is what it answers next (the default 200). */
   readonly mails: MailPost[];
+  readonly provider: { status: number; delayMs: number };
   query<T extends object>(text: string, values?: readonly unknown[]): Promise<T[]>;
   /** A cash order of the shop's product, placed through the checkout pages. */
   buy(shop: Shop, overrides?: Readonly<Record<string, string>>): Promise<Bought>;
@@ -44,6 +46,8 @@ export interface ReviewsKit {
   /** The path of a delivered order's review page. */
   linkPath(shop: Shop, orderId: string): Promise<string>;
   get(path: string): Promise<LightMyRequestResponse>;
+  /** A urlencoded post, as a mail provider's one click sends it. */
+  postRaw(path: string, body: string): Promise<LightMyRequestResponse>;
   send(path: string, form: SentForm, headers?: Readonly<Record<string, string>>): Promise<LightMyRequestResponse>;
   close(): Promise<void>;
 }
@@ -57,7 +61,19 @@ export async function startReviews(): Promise<ReviewsKit> {
   const dir = await mkdtemp(join(tmpdir(), 'arabfy-reviews-'));
   const media = createMediaService({ repository: createPostgresMedia(td.db), blobs: createDiskBlobStore(dir), derivatives: createDiskDerivatives(join(dir, 'derived')), images: createSharpImages(), clock });
   const mails: MailPost[] = [];
-  const m27b = composeM27b({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: async (mail) => void mails.push(mail) } });
+  const provider = { status: 200, delayMs: 0 };
+  // The program's own mail transport over a stand-in provider, so a refusal is classified exactly as it is in production.
+  const mail = createHttpMailPost({
+    url: 'http://mail.invalid/send',
+    key: 'test-key',
+    from: 'shop@example.com',
+    fetchImpl: async (_url, init) => {
+      if (provider.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, provider.delayMs));
+      if (provider.status === 200) mails.push(JSON.parse(String(init?.body)) as MailPost);
+      return new Response('', { status: provider.status });
+    },
+  });
+  const m27b = composeM27b({ db: td.db, clock, urls: URLS, media: () => media, mail: { send: mail }, emailOf: () => Promise.resolve('owner@example.com') });
   const app: FastifyInstance = Fastify({ logger: false });
   for (const plugin of m27b.pages) await app.register(plugin);
   await app.ready();
@@ -68,6 +84,7 @@ export async function startReviews(): Promise<ReviewsKit> {
     m27b,
     media,
     mails,
+    provider,
     query,
     async buy(shop, overrides = {}) {
       const path = await pages.checkout(shop, await pages.cart(shop));
@@ -87,6 +104,7 @@ export async function startReviews(): Promise<ReviewsKit> {
       return link.slice(CHECKOUT_ORIGIN.length);
     },
     get: (path) => app.inject({ method: 'GET', url: path, headers: { host: CHECKOUT_HOST, 'accept-language': 'en' }, remoteAddress: freshIp() }),
+    postRaw: (path, body) => app.inject({ method: 'POST', url: path, headers: { host: CHECKOUT_HOST, 'content-type': 'application/x-www-form-urlencoded' }, payload: body, remoteAddress: freshIp() }),
     async send(path, form, headers = {}) {
       const data = new FormData();
       data.set('line', form.line);
