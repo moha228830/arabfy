@@ -21,6 +21,7 @@ interface OrderRow {
   readonly status: string;
   readonly payment_method: string;
   readonly payment_status: PaymentStatus;
+  readonly paid_with_rewards: boolean;
   readonly fulfilment_status: string;
   readonly currency: string;
   readonly language: 'ar' | 'en';
@@ -49,7 +50,9 @@ async function orderByToken(tx: Tx, storeId: string, token: string, lock: boolea
   const found = await sql<OrderRow>`
     SELECT o.id, o.number, o.created_at, o.status, o.payment_method, o.payment_status, o.fulfilment_status, o.currency, o.language, o.contact_name, o.phone, o.contact_email,
            a.city, a.line1, a.line2, a.notes, o.zone_id, o.zone_name_ar, o.zone_name_en, o.tax_registered, o.tax_rate::text AS tax_rate, o.tax_inclusive, o.tax_country, o.tax_number,
-           o.seller_name_ar, o.seller_name_en, o.seller_address_ar, o.seller_address_en
+           o.seller_name_ar, o.seller_name_en, o.seller_address_ar, o.seller_address_en,
+           (EXISTS (SELECT 1 FROM order_gift_tenders g WHERE g.store_id = o.store_id AND g.order_id = o.id)
+            OR EXISTS (SELECT 1 FROM loyalty_redemptions r WHERE r.store_id = o.store_id AND r.order_id = o.id)) AS paid_with_rewards
       FROM orders o LEFT JOIN order_addresses a ON a.store_id = o.store_id AND a.order_id = o.id
      WHERE o.store_id = ${storeId} AND o.tracking_token = ${token}
      ${lock ? sql`FOR UPDATE OF o` : sql``}`.execute(tx);
@@ -65,6 +68,7 @@ async function orderByToken(tx: Tx, storeId: string, token: string, lock: boolea
     status: row.status,
     paymentMethod: row.payment_method,
     paymentStatus: row.payment_status,
+    paidWithRewards: row.paid_with_rewards,
     fulfilmentStatus: row.fulfilment_status,
     currency: row.currency,
     language: row.language,

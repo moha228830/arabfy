@@ -5,7 +5,7 @@
 import { AppError } from '../../../kernel/errors.ts';
 import { finishesOldWork } from '../domain/lifecycle.ts';
 import { adapterOf, runtimeOf, type AppsContext } from './context.ts';
-import type { RawInbound } from './ports.ts';
+import type { InboundMessage, RawInbound } from './ports.ts';
 
 /** How old a notification may be: providers retry for hours, never for days. */
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -28,20 +28,38 @@ export async function receiveInbound(ctx: AppsContext, input: InboundInput): Pro
   // An app that is not there, or was removed, hears nothing; a paused one still hears about what it started.
   if (record === undefined || !finishesOldWork(record.state)) throw new AppError('not_found', 'apps.not_found');
   const runtime = await runtimeOf(ctx, input.storeId, manifest, record);
-  let message;
+  const raw = { body: input.body, headers: input.headers, query: input.query };
+  let messages: readonly InboundMessage[];
   try {
-    message = await adapter.read(manifest, runtime, { body: input.body, headers: input.headers, query: input.query });
+    if (adapter.readMany === undefined) {
+      const one = await adapter.read(manifest, runtime, raw);
+      messages = one === undefined ? [] : [one];
+    } else messages = await adapter.readMany(manifest, runtime, raw);
   } catch (error) {
     // Whatever the app's reason (a bad signature, a body it cannot read), the sender gets one answer and no detail.
     throw new AppError('invalid', 'apps.notification_rejected', { cause: error });
   }
-  if (message === undefined) return;
   const now = ctx.clock.now().getTime();
-  if (message.occurredAt !== undefined && (now - message.occurredAt.getTime() > MAX_AGE_MS || message.occurredAt.getTime() - now > MAX_AHEAD_MS)) {
-    throw new AppError('invalid', 'apps.notification_stale');
-  }
+  const fresh = messages.filter((m) => m.occurredAt === undefined || (now - m.occurredAt.getTime() <= MAX_AGE_MS && m.occurredAt.getTime() - now <= MAX_AHEAD_MS));
+  // One stale message is refused; a batch keeps its fresh ones, since a provider resends the whole batch when refused.
+  if (fresh.length === 0 && messages.length > 0) throw new AppError('invalid', 'apps.notification_stale');
   const at = ctx.clock.now();
-  await ctx.repository.inStore(input.storeId, (tx) => tx.recordInbound({ id: ctx.newId(), appId: manifest.id, kind: manifest.kind, eventKey: message.eventKey, payload: message.payload, receivedAt: at }));
+  for (const message of fresh) {
+    await ctx.repository.inStore(input.storeId, (tx) => tx.recordInbound({ id: ctx.newId(), appId: manifest.id, kind: manifest.kind, eventKey: message.eventKey, payload: message.payload, receivedAt: at }));
+  }
+}
+
+/** The answer to a provider's check of the notification address: the app's challenge text, or not found. */
+export async function answerChallenge(ctx: AppsContext, storeId: string, appId: string, query: Readonly<Record<string, string>>): Promise<string> {
+  const manifest = ctx.manifest(appId);
+  const adapter = manifest === undefined ? undefined : ctx.adapter(manifest.kind);
+  if (manifest === undefined || manifest.verifiesByGet !== true || adapter?.challenge === undefined || !UUID.test(storeId)) throw new AppError('not_found', 'apps.not_found');
+  const record = await ctx.repository.inStore(storeId, async (tx) => (await tx.installs()).find((i) => i.appId === manifest.id));
+  // The merchant registers the address while still setting the app up, so a configured app answers too.
+  if (record === undefined || record.state === 'removed' || record.state === 'installed') throw new AppError('not_found', 'apps.not_found');
+  const answer = adapter.challenge(manifest, await runtimeOf(ctx, storeId, manifest, record), query);
+  if (answer === undefined) throw new AppError('forbidden', 'apps.notification_rejected');
+  return answer;
 }
 
 /** One pass of the worker: the notifications that are due. Returns how many it finished (done or given up). */

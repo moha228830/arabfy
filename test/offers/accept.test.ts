@@ -92,6 +92,24 @@ describe('UPS-1: a cash order takes the line', () => {
     expect(await available(extra.variantId)).toBe(5);
   });
 
+  it('makes no offer to an order a gift card paid part of, and refuses the click (spec 18.14)', async () => {
+    const { shop, extra } = await kit.shop();
+    await kit.offer(shop, extra);
+    const placed = await kit.order(shop);
+    const client = await kit.pages.rig.catalog.stores.td.admin.connect();
+    try {
+      await client.query('SET session_replication_role = replica');
+      await client.query('INSERT INTO order_gift_tenders (store_id, order_id, gift_card_id, amount_minor, at) SELECT store_id, id, gen_random_uuid(), 500, now() FROM orders WHERE id = $1', [placed.orderId]);
+      await client.query('SET session_replication_role = DEFAULT');
+    } finally {
+      client.release();
+    }
+    expect(await kit.page(placed)).not.toContain('Add this');
+    expect((await kit.accept(placed)).statusCode).toBe(409);
+    expect(await lines(placed.orderId)).toHaveLength(1);
+    expect(await available(extra.variantId)).toBe(5);
+  });
+
   it('refuses an item that sold out in between, and changes nothing', async () => {
     const { shop, extra } = await kit.shop();
     await kit.offer(shop, extra);

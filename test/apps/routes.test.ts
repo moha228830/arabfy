@@ -66,6 +66,11 @@ describe('APP-9: the merchant’s routes', () => {
         { id: 'aramex', state: 'not_installed', installable: true },
         { id: 'oto', state: 'not_installed', installable: true },
         { id: 'zatca', state: 'not_installed', installable: false },
+        { id: 'meta_pixel', state: 'not_installed' },
+        { id: 'tiktok_pixel', state: 'not_installed' },
+        { id: 'snap_pixel', state: 'not_installed' },
+        { id: 'google_tag', state: 'not_installed' },
+        { id: 'whatsapp', state: 'not_installed' },
       ],
     });
     expect((await call(owner, 'POST', `${base()}/moyasar/install`)).status).toBe(201);
@@ -165,5 +170,14 @@ describe('APP-9: the words of the module', () => {
     }
     for (const code of ['apps.keys_rejected', 'apps.provider_unreachable']) expect(APPS_MESSAGES.ar[code] && APPS_MESSAGES.en[code]).toBeTruthy();
     expect(found.size).toBeGreaterThan(10);
+  });
+});
+
+describe('WAP-5: GET /v1/apps/:storeId/:appId/notify', () => {
+  it('is not found for another store, a store that does not exist, and an app that answers no such check', async () => {
+    for (const [storeId, appId] of [['99999999-9999-4999-8999-999999999999', 'whatsapp'], [rig.shop.storeId, 'whatsapp'], [rig.shop.storeId, 'moyasar']] as const) {
+      const response = await fx.server.app.inject({ method: 'GET', url: `/v1/apps/${storeId}/${appId}/notify?hub.mode=subscribe&hub.verify_token=x&hub.challenge=1` });
+      expect(response.statusCode, `${storeId} ${appId}`).toBe(404);
+    }
   });
 });

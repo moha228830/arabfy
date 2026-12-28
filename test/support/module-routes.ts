@@ -14,7 +14,6 @@ import { storeRoutes, type StoreApi } from '../../src/modules/stores/http/store-
 import { CHECKOUT_ROUTE_PLUGINS } from './checkout-routes.ts';
 import { ORDERS_ROUTE_PLUGINS } from './orders-routes.ts';
 import { CUSTOMERS_ROUTE_PLUGINS } from './customers-routes.ts';
-import { MARKETING_ROUTE_PLUGINS } from './marketing-routes.ts';
 import { TAX_ROUTE_PLUGINS } from './tax-routes.ts';
 import { REPORTS_ROUTE_PLUGINS } from './reports-routes.ts';
 import { DEVELOPERS_ROUTE_PLUGINS } from './developers-routes.ts';
@@ -27,6 +26,8 @@ import { M9_ROUTE_PLUGINS } from './m9-routes.ts';
 import { THEME_EDITOR_ROUTE_PLUGINS } from './theme-editor-routes.ts';
 import { TRAFFIC_ROUTE_PLUGINS } from './traffic-routes.ts';
 import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
+import { MARKETING_ROUTE_PLUGINS } from './marketing-routes.ts';
+import { PIXELS_ROUTE_PLUGINS } from './pixels-routes.ts';
 import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
 import type { Member, StoreSummary } from '../../src/modules/stores/domain/store.ts';
 
@@ -184,7 +185,6 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...CHECKOUT_ROUTE_PLUGINS,
   ...ORDERS_ROUTE_PLUGINS,
   ...CUSTOMERS_ROUTE_PLUGINS,
-  ...MARKETING_ROUTE_PLUGINS,
   ...TAX_ROUTE_PLUGINS,
   ...REPORTS_ROUTE_PLUGINS,
   ...DEVELOPERS_ROUTE_PLUGINS,
@@ -196,4 +196,6 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...M9_ROUTE_PLUGINS,
   ...THEME_EDITOR_ROUTE_PLUGINS,
   ...TRAFFIC_ROUTE_PLUGINS,
+  ...MARKETING_ROUTE_PLUGINS,
+  ...PIXELS_ROUTE_PLUGINS,
 ];

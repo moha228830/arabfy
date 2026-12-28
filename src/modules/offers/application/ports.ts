@@ -26,6 +26,8 @@ export interface OfferOrder {
   readonly paymentMethod: string;
   readonly paymentStatus: PaymentStatus;
   readonly fulfilmentStatus: string;
+  /** A gift card or loyalty points paid part of it (spec 18.14): no line may be added to it. */
+  readonly paidWithRewards: boolean;
   readonly currency: string;
   readonly language: 'ar' | 'en';
   readonly name: string;

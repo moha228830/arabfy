@@ -104,9 +104,14 @@
 | `GET /v1/stores/:storeId/marketing/campaigns` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/marketing/campaigns/:campaignId` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/marketing/campaigns/:campaignId/preview` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/marketing/confirmation-settings` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/marketing/confirmations` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/marketing/confirmations/:orderId` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/marketing/offers` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/marketing/pixels` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/marketing/reviews` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/marketing/reviews/settings` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
+| `GET /v1/stores/:storeId/marketing/whatsapp` (`read_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/media` (`read_products`) | مسموح | مسموح | مسموح | ممنوع | مسموح | ممنوع | ممنوع | مسموح | مسموح | مسموح | ممنوع | مسموح |
 | `GET /v1/stores/:storeId/members` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `GET /v1/stores/:storeId/notifications` (`read_orders`) | مسموح | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | مسموح | ممنوع | مسموح |
@@ -215,6 +220,7 @@
 | `POST /v1/stores/:storeId/marketing/campaigns/:campaignId/resume` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/marketing/campaigns/:campaignId/send` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/marketing/campaigns/:campaignId/test` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
+| `POST /v1/stores/:storeId/marketing/confirmations/:orderId/resend` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/marketing/offers` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/marketing/offers/:offerId/activate` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `POST /v1/stores/:storeId/marketing/offers/:offerId/pause` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
@@ -307,7 +313,9 @@
 | `PUT /v1/stores/:storeId/delivery-zones/:zoneId` (`write_settings`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/inventory/variants/:variantId/levels` (`write_inventory`) | مسموح | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/marketing/campaigns/:campaignId` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
+| `PUT /v1/stores/:storeId/marketing/confirmation-settings` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/marketing/offers/:offerId` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
+| `PUT /v1/stores/:storeId/marketing/pixels` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/marketing/reviews/settings` (`write_marketing`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | مسموح |
 | `PUT /v1/stores/:storeId/members/:accountId` (`write_staff`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
 | `PUT /v1/stores/:storeId/payment-methods` (`write_payments`) | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | مسموح | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع | ممنوع |
@@ -374,6 +382,7 @@
 | `GET /v1/admin/stores/:storeId` | مدير المنصة من لوحة المدير |
 | `GET /v1/admin/stores/:storeId/plan` | مدير المنصة من لوحة المدير |
 | `GET /v1/admin/usage` | مدير المنصة من لوحة المدير |
+| `GET /v1/apps/:storeId/:appId/notify` | أي أحد بلا جلسة |
 | `GET /v1/impersonation` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |
 | `GET /v1/report-exports/:storeId/:exportId/file` | أي أحد بلا جلسة |
 | `GET /v1/stores` | حساب مسجّل (التاجر؛ حساب عادي حتى لو كان مديرًا) |

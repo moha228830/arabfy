@@ -5,12 +5,14 @@
 import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import type { RoutePlugin } from '../../src/kernel/http/routes.ts';
+import type { GuardedFetch } from '../../src/kernel/http/fetch-guard.ts';
 import { OWNER_SCOPES, type Actor } from '../../src/kernel/actor.ts';
 import { systemClock } from '../../src/kernel/clock.ts';
 import { loadConfig } from '../../src/config.ts';
 import { createCatalogService } from '../../src/modules/catalog/index.ts';
 import { createPostgresCatalog } from '../../src/modules/catalog/infra/postgres-catalog.ts';
 import { createPostgresMedia } from '../../src/modules/media/infra/postgres-media.ts';
+import type { BackgroundIntervals } from '../../src/compose/background.ts';
 import { startApplication, type Application, type PlatformServices } from '../../src/main.ts';
 import { MEDIA_URLS, mediaImagesOf } from '../catalog/kit.ts';
 import { makeVariantVia } from '../checkout/kit.ts';
@@ -45,6 +47,8 @@ export interface Program {
   readonly domains: { readonly stores: string; readonly platform: string };
   /** The port of the stores' listener, for a test that drives it with a real browser. */
   readonly storefrontPort: number;
+  /** The port of the application listener, for a browser that drives the panel. */
+  readonly appPort: number;
   /** One request to the stores' listener (`storefront: true`) or to the application listener, with the Host header given. */
   send(options: { readonly host: string; readonly method?: string; readonly path: string; readonly headers?: Readonly<Record<string, string>>; readonly body?: string; readonly storefront?: boolean }): Promise<Answer>;
   /** A store with a published theme, one product, one delivery zone and a merchant who owns it. */
@@ -52,7 +56,7 @@ export interface Program {
   stop(): Promise<void>;
 }
 
-export async function bootProgram(options: { readonly scheme: 'http' | 'https'; readonly background?: Partial<typeof FAST>; readonly plugins?: readonly RoutePlugin[]; readonly env?: Readonly<Record<string, string>> }): Promise<Program> {
+export async function bootProgram(options: { readonly scheme: 'http' | 'https'; readonly background?: Partial<BackgroundIntervals>; readonly plugins?: readonly RoutePlugin[]; readonly env?: Readonly<Record<string, string>>; readonly appsFetch?: GuardedFetch }): Promise<Program> {
   const td = await createTestDatabase();
   const savedDatabase = process.env['PGDATABASE'];
   process.env['PGDATABASE'] = td.name;
@@ -61,6 +65,7 @@ export async function bootProgram(options: { readonly scheme: 'http' | 'https'; 
   const config = loadConfig({ APP_PORT: '0', STOREFRONT_PORT: '0', PUBLIC_SCHEME: options.scheme, ...options.env });
   const app = await startApplication(config, {
     background: { ...FAST, ...options.background },
+    ...(options.appsFetch === undefined ? {} : { appsFetch: options.appsFetch }),
     extraPlugins: (services) => {
       captured = services;
       return [...(options.plugins ?? [])];
@@ -86,6 +91,7 @@ export async function bootProgram(options: { readonly scheme: 'http' | 'https'; 
 
   return {
     storefrontPort: portOf('storefront'),
+    appPort: portOf('app'),
     td,
     app,
     services,

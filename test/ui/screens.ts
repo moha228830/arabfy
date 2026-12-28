@@ -88,6 +88,7 @@ const PANEL: Readonly<Record<PanelScreen, PanelSpec>> = {
   'gift-cards': { hash: (w) => inStore(w, '/gift-cards') },
   loyalty: { hash: (w) => inStore(w, '/loyalty') },
   affiliates: { hash: (w) => inStore(w, '/affiliates') },
+  tracking: { hash: (w) => inStore(w, '/tracking') },
   activity: { hash: (w) => inStore(w, '/activity') },
   security: { hash: () => '#/account/security' },
   'sales-settings': { hash: (w) => inStore(w, '/settings') },

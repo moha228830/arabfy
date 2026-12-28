@@ -2753,9 +2753,10 @@
 
 - id: UPS-2
   milestone: m27
-  text: "قاعدة البيانات ترفض تغيير المجاميع لغير طلب استلام لم يُجهَّز، والقبول بعد التجهيز مرفوض"
+  text: "قاعدة البيانات ترفض تغيير المجاميع لغير طلب استلام لم يُجهَّز، والقبول بعد التجهيز مرفوض، ولا عرض لطلب دفعت بعضه بطاقة هدية أو نقاط"
   tests:
     - test/offers/guard.test.ts
+    - test/offers/accept.test.ts
 
 - id: UPS-3
   milestone: m27
@@ -3106,3 +3107,161 @@
   text: "شاشة المسوّقين بالعربية والإنجليزية"
   tests:
     - test/panel/marketing.browser.test.ts
+
+- id: PXL-1
+  milestone: m27
+  text: "أربعة تطبيقات تتبّع بحقل رقم بنمط صارم، ويُرفض ما سواه من نص أو برنامج"
+  tests:
+    - test/pixels/manifest.test.ts
+
+- id: PXL-2
+  milestone: m27
+  text: "وسم البكسل في رأس صفحات المتجر المفعِّل وحده"
+  tests:
+    - test/pixels/storefront.test.ts
+
+- id: PXL-3
+  milestone: m27
+  text: "سياسة المحتوى تفتح عناوين المزوّدين للمتجر المفعِّل وحده، وسياسة غيره كما هي"
+  tests:
+    - test/pixels/storefront.test.ts
+
+- id: PXL-4
+  milestone: m27
+  text: "المعاينة لا تحمّل بكسلات"
+  tests:
+    - test/pixels/storefront.test.ts
+
+- id: PXL-5
+  milestone: m27
+  text: "كل حدث بحقوله (الصفحة، المنتج بالسعر، الإتمام، الشكر) بلا بيانات شخصية"
+  tests:
+    - test/pixels/storefront.test.ts
+    - test/pixels/script.browser.test.ts
+
+- id: PXL-6
+  milestone: m27
+  text: "`Purchase` يُعطى مرة واحدة للطلب بمعرّفه، وإعادة التحميل ومتجر آخر وموقع آخر لا يأخذونه"
+  tests:
+    - test/pixels/storefront.test.ts
+
+- id: PXL-7
+  milestone: m27
+  text: "المكتبات تُحمَّل بلا انتظار تحت سياسة المحتوى، وحدث الإضافة إلى السلة يصل"
+  tests:
+    - test/pixels/script.browser.test.ts
+
+- id: PXL-8
+  milestone: m27
+  text: "مع التنبيه لا يُحمَّل شيء قبل القبول ولا بعد الرفض"
+  tests:
+    - test/pixels/script.browser.test.ts
+    - test/pixels/storefront.test.ts
+
+- id: PXL-9
+  milestone: m27
+  text: "حدث الخادم بمعرّف حدث المتصفح، والبصمات فقط مع إذن التسويق، ويُعاد عند الفشل ولا يوقف طلبًا"
+  tests:
+    - test/pixels/server-events.test.ts
+
+- id: PXL-10
+  milestone: m27
+  text: "إيقاف التطبيق يعيد صفحات المتجر وسياسته كأي متجر"
+  tests:
+    - test/pixels/storefront.test.ts
+
+- id: PXL-11
+  milestone: m27
+  text: "إعدادات البكسلات في اللوحة بالعربية والإنجليزية"
+  tests:
+    - test/panel/tracking.browser.test.ts
+
+- id: WAP-1
+  milestone: m27
+  text: "التفعيل يتحقق من الرمز بقراءة رقم الهاتف دون إرسال"
+  tests:
+    - test/whatsapp/contract.test.ts
+
+- id: WAP-2
+  milestone: m27
+  text: "قوالب الاستلام والشحن برابط التتبّع والوصول إلى هاتف الطلب مرة واحدة، ومتجر بلا تطبيق لا يُرسل شيئًا"
+  tests:
+    - test/whatsapp/contract.test.ts
+
+- id: WAP-3
+  milestone: m27
+  text: "فشل الإرسال يُسجَّل ويُعاد ولا يوقف الطلب"
+  tests:
+    - test/whatsapp/contract.test.ts
+
+- id: WAP-4
+  milestone: m27
+  text: "توقيع الوارد الصحيح يُقبل، والخاطئ والمتغيّر يُرفضان، وكل رسالة تُسجَّل مرة"
+  tests:
+    - test/whatsapp/contract.test.ts
+
+- id: WAP-5
+  milestone: m27
+  text: "`GET` يجيب التحدي لرمز المتجر وحده"
+  tests:
+    - test/whatsapp/contract.test.ts
+
+- id: WAP-6
+  milestone: m27
+  text: "صفحة إعداد واتساب في اللوحة تعرض عنوان الإشعارات ورمز التحقق والقوالب بالعربية والإنجليزية"
+  tests:
+    - test/panel/tracking.browser.test.ts
+
+- id: COD-1
+  milestone: m27
+  text: "يُسأل عن طلبات الدفع عند الاستلام بحسب الإعداد (الكل، أو الحدّ، أو لا شيء) بزرَّي ردّ"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-2
+  milestone: m27
+  text: "التأكيد والرفض بالإجراء القائم مسجّلًا بفاعل تطبيق، أو التعليم فقط بحسب الإعداد"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-3
+  milestone: m27
+  text: "الحالة وأوقاتها: طُلب، وصل، أكّد، رفض، لم يرد بعد المدة"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-4
+  milestone: m27
+  text: "الردّ لا يحرّك طلبًا حرّكه التاجر، ولو وصلا معًا، ويُؤخذ الردّ الأول فقط"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-5
+  milestone: m27
+  text: "ردّ من متجر آخر لا يغيّر شيئًا"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-6
+  milestone: m27
+  text: "إعادة الإرسال محدودة بالعدد والمدة"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-7
+  milestone: m27
+  text: "القائمة بمرشّح الحالة وترقيم بالمفتاح"
+  tests:
+    - test/confirmations/flow.test.ts
+
+- id: COD-8
+  milestone: m27
+  text: "المسارات بصلاحيتي التسويق، ومتجر آخر 404"
+  tests:
+    - test/confirmations/routes.test.ts
+
+- id: COD-9
+  milestone: m27
+  text: "الحالة والمرشّح وإعادة الإرسال والإعداد في اللوحة بالعربية والإنجليزية"
+  tests:
+    - test/panel/tracking.browser.test.ts

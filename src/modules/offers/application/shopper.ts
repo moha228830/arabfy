@@ -42,7 +42,7 @@ export interface ShopperDeps {
 
 const gone = (): AppError => new AppError('conflict', 'offers.not_available');
 
-const cashOpen = (order: OfferOrder): boolean => isCashOnDelivery(order.paymentMethod) && nothingCollected(order.paymentStatus) && notStarted(order.fulfilmentStatus) && stillOpen(order.status);
+const cashOpen = (order: OfferOrder): boolean => !order.paidWithRewards && isCashOnDelivery(order.paymentMethod) && nothingCollected(order.paymentStatus) && notStarted(order.fulfilmentStatus) && stillOpen(order.status);
 
 /** Whether an offer may be made on this order at all. */
 function open(order: OfferOrder): boolean {

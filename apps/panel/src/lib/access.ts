@@ -73,6 +73,8 @@ export function needOf(screen: Screen): Need {
     case 'gift-cards':
     case 'loyalty':
     case 'affiliates':
+    // The pixels' notice, WhatsApp and the confirmation of orders (spec 18.16).
+    case 'tracking':
       return 'read_marketing';
     // The store's activity log (spec 18.13).
     case 'activity':

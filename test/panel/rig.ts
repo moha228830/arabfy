@@ -30,8 +30,10 @@ import { composePanelHome } from '../../src/compose/panel-home.ts';
 import { composeM24 } from '../../src/compose/m24.ts';
 import { composeM26a } from '../../src/compose/m26a.ts';
 import { composeM27a } from '../../src/compose/m27a.ts';
+import { composeM27c } from '../../src/compose/m27c.ts';
 import { createDispatcher } from '../../src/kernel/events/index.ts';
 import { parseKeyring } from '../../src/kernel/secrets/index.ts';
+import { CONFIRMATIONS_MESSAGES } from '../../src/modules/confirmations/http/messages.ts';
 import { NOTIFICATIONS_MESSAGES } from '../../src/modules/notifications/http/messages.ts';
 import { notificationsRoutes } from '../../src/modules/notifications/http/notifications-routes.ts';
 import { createPostgresNotifications } from '../../src/modules/notifications/infra/create-notifications.ts';
@@ -174,7 +176,7 @@ export async function startPanelRig(): Promise<PanelRig> {
     authenticator: createSessionAuthenticator({ store, clock }),
     storeActors: { actorIn: (principal, storeId) => stores.actorIn(principal, storeId) },
     audit: createPostgresAudit({ db, clock }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages, marketing.messages)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, NOTIFICATIONS_MESSAGES, composeM24({ db, clock }).messages, developers.messages, marketing.messages, CONFIRMATIONS_MESSAGES)),
   });
   installMediaBody(server.app);
   await server.register(compatRoutes({ identity, stores, clock, urls }));
@@ -203,7 +205,9 @@ export async function startPanelRig(): Promise<PanelRig> {
   // The panel's shell asks for the unread count on every screen, as the real server answers it (src/compose/m7.ts).
   await server.register(notificationsRoutes({ notifications: createPostgresNotifications({ db, mailer: createLogMailer(() => undefined), clock }).service }));
   for (const plugin of developers.plugins) await server.register(plugin);
-  for (const plugin of marketing.plugins) await server.register(plugin);
+  // The pixels, WhatsApp and confirmation routes (spec 18.16), composed as src/main.ts composes them; no app is installed here.
+  const pixels = composeM27c({ db, clock, urls, apps: { resolveApp: () => Promise.resolve(undefined), get: () => Promise.reject(new Error('no apps here')) }, orders: { perform: () => Promise.reject(new Error('no orders here')) }, customers: { customerOfOrder: () => Promise.reject(new Error('no orders here')) } });
+  for (const plugin of pixels.plugins) await server.register(plugin);
   await server.register(merchantPage({ webRoot: WEB_ROOT }));
   await server.register(panelPage({ distRoot: PANEL_DIST, mediaOrigin: mediaOrigin(urls), previewFrameSource: previewFrameSource(urls) }));
   await server.ready();

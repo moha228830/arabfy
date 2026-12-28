@@ -41,6 +41,7 @@ export {
   actionsFrom,
   applyTransition,
   awaitsConfirmation,
+  isEnded,
   derive,
   invariantProblems,
   shopperLead,

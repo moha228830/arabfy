@@ -79,6 +79,24 @@ describe('the orders guard and the offer', () => {
     expect(await totals(id)).toEqual(['4500', '5500']);
   });
 
+  // A card or points paid part of the order (spec 18.14): what the shopper pays on delivery would no longer match them.
+  it.each([
+    ['part paid by a gift card', "INSERT INTO order_gift_tenders (store_id, order_id, gift_card_id, amount_minor, at) VALUES ($1, $2, gen_random_uuid(), 500, now())"],
+    ['part paid with loyalty points', "INSERT INTO loyalty_redemptions (store_id, order_id, customer_id, points, amount_minor, at) VALUES ($1, $2, gen_random_uuid(), 50, 500, now())"],
+  ])('refuses the offer for an order %s', async (_name, insert) => {
+    const id = await placeCod();
+    const client = await kit.rig.catalog.stores.td.admin.connect();
+    try {
+      await client.query('SET session_replication_role = replica');
+      await client.query(insert, [shop.storeId, id]);
+      await client.query('SET session_replication_role = DEFAULT');
+    } finally {
+      client.release();
+    }
+    await expect(addLine(id, 'offer_add')).rejects.toThrow(/offers\.paid_with_rewards/u);
+    expect(await totals(id)).toEqual(['4500', '5500']);
+  });
+
   it('refuses a total that the lines do not add up to', async () => {
     const id = await placeCod();
     await expect(

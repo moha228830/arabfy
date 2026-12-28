@@ -82,6 +82,9 @@ export const LABELS: Readonly<Partial<Record<Category, Readonly<Record<string, W
     'DELETE /v1/stores/:storeId/shipping/zones/:zoneId/methods/:methodId': ['حذف طريقة شحن', 'Delete a shipping method'],
   },
   apps: {
+    'PUT /v1/stores/:storeId/marketing/pixels': ['تعديل إعدادات البكسلات', 'Change the pixel settings'],
+    'PUT /v1/stores/:storeId/marketing/confirmation-settings': ['تعديل إعدادات تأكيد الطلب', 'Change the order confirmation settings'],
+    'POST /v1/stores/:storeId/marketing/confirmations/:orderId/resend': ['إعادة إرسال طلب تأكيد', 'Send a confirmation request again'],
     'POST /v1/stores/:storeId/apps/:appId/install': ['تثبيت تطبيق', 'Install an app'],
     'PUT /v1/stores/:storeId/apps/:appId/settings': ['إعداد تطبيق', 'Configure an app'],
     'POST /v1/stores/:storeId/apps/:appId/enable': ['تفعيل تطبيق', 'Enable an app'],
