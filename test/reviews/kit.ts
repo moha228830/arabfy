@@ -42,6 +42,8 @@ export interface ReviewsKit {
   query<T extends object>(text: string, values?: readonly unknown[]): Promise<T[]>;
   /** A cash order of the shop's product, placed through the checkout pages. */
   buy(shop: Shop, overrides?: Readonly<Record<string, string>>): Promise<Bought>;
+  /** Checks out the cart of `token` on the checkout page. */
+  place(shop: Shop, token: string, overrides?: Readonly<Record<string, string>>): Promise<Bought>;
   deliver(shop: Shop, orderId: string): Promise<void>;
   /** The path of a delivered order's review page. */
   linkPath(shop: Shop, orderId: string): Promise<string>;
@@ -79,6 +81,16 @@ export async function startReviews(): Promise<ReviewsKit> {
   await app.ready();
 
   const query = async <T extends object>(text: string, values: readonly unknown[] = []): Promise<T[]> => (await td.admin.query<T>(text, [...values])).rows;
+  async function place(shop: Shop, token: string, overrides: Readonly<Record<string, string>> = {}): Promise<Bought> {
+    const path = await pages.checkout(shop, token);
+    const key = keyOf((await pages.get(CHECKOUT_HOST, path)).body);
+    const reply = await pages.post(CHECKOUT_HOST, path, formFor(shop, key, overrides));
+    if (reply.statusCode !== 303) throw new Error(`no order: ${reply.statusCode}`);
+    const [row] = await query<{ order_id: string; line_id: string }>('SELECT o.id AS order_id, l.id AS line_id FROM orders o JOIN order_lines l ON l.order_id = o.id WHERE o.store_id = $1 ORDER BY o.number DESC LIMIT 1', [shop.storeId]);
+    if (row === undefined) throw new Error('no order');
+    return { orderId: row.order_id, lineId: row.line_id };
+  }
+
   return {
     pages,
     m27b,
@@ -86,15 +98,8 @@ export async function startReviews(): Promise<ReviewsKit> {
     mails,
     provider,
     query,
-    async buy(shop, overrides = {}) {
-      const path = await pages.checkout(shop, await pages.cart(shop));
-      const key = keyOf((await pages.get(CHECKOUT_HOST, path)).body);
-      const reply = await pages.post(CHECKOUT_HOST, path, formFor(shop, key, overrides));
-      if (reply.statusCode !== 303) throw new Error(`no order: ${reply.statusCode}`);
-      const [row] = await query<{ order_id: string; line_id: string }>('SELECT o.id AS order_id, l.id AS line_id FROM orders o JOIN order_lines l ON l.order_id = o.id WHERE o.store_id = $1 ORDER BY o.number DESC LIMIT 1', [shop.storeId]);
-      if (row === undefined) throw new Error('no order');
-      return { orderId: row.order_id, lineId: row.line_id };
-    },
+    place,
+    buy: async (shop, overrides = {}) => place(shop, await pages.cart(shop), overrides),
     async deliver(shop, orderId) {
       for (const action of ['confirm', 'ship', 'deliver'] as const) await pages.orders.perform(shop.owner, orderId, { action });
     },
