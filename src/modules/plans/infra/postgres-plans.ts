@@ -6,8 +6,10 @@
 // from there matches no row.
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
-import type { Database } from '../../../kernel/db/index.ts';
+import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { AppError } from '../../../kernel/errors.ts';
+import type { OpenPlanUpgradeRequest } from '../../compat/index.ts';
+import type { FollowPlanCredit } from '../../studio/index.ts';
 import type { PlansRepository } from '../application/ports.ts';
 import { parsePlanCode, type AiCredit, type PlanLimits, type PlanOverview, type PlanView } from '../domain/plans.ts';
 
@@ -47,7 +49,13 @@ function toPlan(row: PlanRow): PlanView {
   return { code, nameAr: row.name_ar, nameEn: row.name_en, limits };
 }
 
-export function createPostgresPlans(db: Pick<Database, 'withStore' | 'withPlatform'>): PlansRepository {
+/** The writes of tables other modules own, each on this module's own transaction. */
+export interface PlanOwners {
+  readonly openPlanUpgradeRequest: OpenPlanUpgradeRequest<Tx>;
+  readonly followPlanCredit: FollowPlanCredit<Tx>;
+}
+
+export function createPostgresPlans(db: Pick<Database, 'withStore' | 'withPlatform'>, owners: PlanOwners): PlansRepository {
   return {
     plans: () =>
       db.withStore(PLATFORM_SCOPE, async (tx) => (await sql<PlanRow>`SELECT ${PLAN_COLUMNS} FROM plans ORDER BY position`.execute(tx)).rows.map(toPlan)),
@@ -112,11 +120,7 @@ export function createPostgresPlans(db: Pick<Database, 'withStore' | 'withPlatfo
         // The text the platform team reads in its queue: who, from which store, on which plan. No phone: the address is the way back.
         const need = `طلب ترقية الباقة. الباقة الحالية: ${plan?.code ?? '-'}. المتجر: ${store.name}. البريد: ${account.email}`;
         const source = createHash('sha256').update(`arabfy.plan-upgrade|${accountId}`).digest('hex');
-        const made = await sql`
-          INSERT INTO service_requests (id, kind, status, account_id, source, name, phone, need, created_at, updated_at)
-          VALUES (${id}::uuid, 'plan-upgrade', 'pending', ${accountId}::uuid, ${source}, ${store.name}, NULL, ${need}, ${at}::timestamptz, ${at}::timestamptz)
-          ON CONFLICT (account_id) WHERE kind = 'plan-upgrade' AND status <> 'closed' DO NOTHING`.execute(tx);
-        return Number(made.numAffectedRows ?? 0) === 1 ? 'created' : 'exists';
+        return owners.openPlanUpgradeRequest(tx, { id, accountId, source, name: store.name, need, at });
       }),
 
     setPlan: ({ accountId, plan, by, at }) =>
@@ -128,12 +132,8 @@ export function createPostgresPlans(db: Pick<Database, 'withStore' | 'withPlatfo
           INSERT INTO account_plans (account_id, plan_code, started_at, changed_at, changed_by)
           VALUES (${accountId}::uuid, ${plan}, ${account.created_at}::timestamptz, ${at}::timestamptz, ${by}::uuid)
           ON CONFLICT (account_id) DO UPDATE SET plan_code = EXCLUDED.plan_code, changed_at = EXCLUDED.changed_at, changed_by = EXCLUDED.changed_by`.execute(tx);
-        // The monthly AI credit follows the plan (migration 0006: "from its plan"); an unlimited plan leaves the configured default.
-        await sql`
-          INSERT INTO usage_limits (id, kind, account_id, limit_micro_usd, updated_at)
-          SELECT gen_random_uuid(), 'account_monthly', ${accountId}::uuid, p.ai_monthly_micro_usd, ${at}::timestamptz FROM plans p
-           WHERE p.code = ${plan} AND p.ai_monthly_micro_usd IS NOT NULL
-          ON CONFLICT (account_id) WHERE kind = 'account_monthly' DO UPDATE SET limit_micro_usd = EXCLUDED.limit_micro_usd, updated_at = EXCLUDED.updated_at`.execute(tx);
+        // The monthly AI credit follows the plan (migration 0006: "from its plan").
+        await owners.followPlanCredit(tx, accountId, plan, at);
         return 'ok';
       }),
   };

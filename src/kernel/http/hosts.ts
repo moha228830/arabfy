@@ -58,3 +58,8 @@ function classifyPreview(token: string, subdomain: string): HostKind {
   if (!PREVIEW_TOKEN.test(token) || !isValidSubdomain(subdomain)) return UNKNOWN;
   return { kind: 'preview', token, subdomain };
 }
+
+/** The checkout host, with any port, as a route's host constraint: the one pattern every page of that host is matched by. */
+export function checkoutHostPattern(config: Pick<HostConfig, 'storesDomain'>): RegExp {
+  return new RegExp(`^checkout\\.${config.storesDomain.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(:\\d+)?$`, 'iu');
+}

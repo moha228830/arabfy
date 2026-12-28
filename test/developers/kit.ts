@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import type { InjectOptions } from 'fastify';
 import { z } from 'zod';
 import { composeObservability } from '../../src/compose/observability.ts';
-import { composeM26a, type M26aComposition } from '../../src/compose/m26a.ts';
+import { composeDevelopers, type DevelopersComposition } from '../../src/compose/developers.ts';
 import { createDispatcher, type Dispatcher } from '../../src/kernel/events/index.ts';
 import { createSharedCounter, type SharedCounter } from '../../src/kernel/fair-use.ts';
 import { createPostgresCounterStore } from '../../src/kernel/fair-use-store.ts';
@@ -31,6 +31,7 @@ import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
 import { createHttpKit, type HttpKit, type Merchant } from '../checkout/http-kit.ts';
 import { freshIp, freshPhone } from '../orders/kit.ts';
+import { consumersOf, messagesOf, routesOf } from '../../src/compose/feature.ts';
 
 export type { Merchant } from '../checkout/http-kit.ts';
 
@@ -140,7 +141,7 @@ export interface Shop {
 
 export interface DevKit {
   readonly http: HttpKit;
-  readonly m26a: M26aComposition;
+  readonly m26a: DevelopersComposition;
   readonly orders: OrdersService;
   readonly first: Instance;
   readonly dispatcher: Dispatcher;
@@ -174,9 +175,9 @@ export async function createDevKit(options: DevKitOptions = {}): Promise<DevKit>
   const receiver = await createReceiver();
   const orders = createOrdersService({ repository: createPostgresOrders(td.db, createCheckoutHold({ data: postgresHoldData, clock }), clock), clock });
   const fetch = options.fetch ?? createGuardedFetch({ resolve: () => Promise.resolve([PUBLIC_ADDRESS]), transport: transportTo(receiver), ...options.guard });
-  const m26a = composeM26a({ db: td.db, clock, keyring: KEYRING, orders, catalog: http.catalog, fetch });
+  const m26a = composeDevelopers({ db: td.db, clock, keyring: KEYRING, orders, catalog: http.catalog, fetch });
   const dispatcher = createDispatcher({ db: td.db, clock });
-  dispatcher.register(m26a.consumer);
+  for (const consumer of consumersOf([m26a.feature])) dispatcher.register(consumer);
   const logs: string[] = [];
   const instances: Instance[] = [];
 
@@ -190,13 +191,13 @@ export async function createDevKit(options: DevKitOptions = {}): Promise<DevKit>
       apiKeys: { keys: m26a.keys, counter },
       // The program's own request line, on stdout.
       telemetry: composeObservability({ instance: 'test', studio: undefined }).telemetry,
-      messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, ORDERS_MESSAGES, m26a.messages)),
+      messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, ORDERS_MESSAGES, ...messagesOf([m26a.feature]))),
       logger: { level: 'trace', stream: { write: (line: string) => void logs.push(line) } },
     });
     await server.register(storeRoutes({ stores: http.stores }));
     await server.register(catalogRoutes({ catalog: http.catalog }));
     await server.register(ordersRoutes({ orders }));
-    for (const plugin of m26a.plugins) await server.register(plugin);
+    for (const plugin of routesOf([m26a.feature])) await server.register(plugin);
     await server.ready();
     const made = { server, counter };
     instances.push(made);
@@ -262,7 +263,7 @@ export async function createDevKit(options: DevKitOptions = {}): Promise<DevKit>
     async settle() {
       for (let round = 0; round < 200; round += 1) {
         await dispatcher.runOnce();
-        const waiting = await td.admin.query<{ type: string; last_error: string | null }>('SELECT type, last_error FROM outbox_events WHERE done_at IS NULL AND type = ANY($1) LIMIT 3', [m26a.consumer.types]);
+        const waiting = await td.admin.query<{ type: string; last_error: string | null }>('SELECT type, last_error FROM outbox_events WHERE done_at IS NULL AND type = ANY($1) LIMIT 3', [consumersOf([m26a.feature]).flatMap((c) => c.types)]);
         if (waiting.rows.length === 0) return;
         if (waiting.rows.some((w) => w.last_error !== null)) throw new Error(`events failed: ${JSON.stringify(waiting.rows)}`);
       }

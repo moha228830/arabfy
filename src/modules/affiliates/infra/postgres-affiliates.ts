@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { AffiliateRepository, AffiliateTx } from '../application/ports.ts';
@@ -91,8 +92,7 @@ function methods(tx: Tx, storeId: string): AffiliateTx {
       return { name: r?.name ?? '', subdomain: r?.subdomain ?? '' };
     },
     async audit(action, entityId, who, at) {
-      await sql`INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-                VALUES (${storeId}, gen_random_uuid(), ${ISO_ID.test(who.id) ? who.id : null}::uuid, ${AUDIT_KINDS.includes(who.kind) ? who.kind : 'worker'}, ${action}, 'affiliate', ${entityId}::uuid, '{}'::jsonb, ${at}::timestamptz)`.execute(tx);
+      await writeAuditLine(tx, { storeId, actorId: ISO_ID.test(who.id) ? who.id : null, actorKind: AUDIT_KINDS.includes(who.kind) ? who.kind : 'worker', action, entityType: 'affiliate', entityId: entityId, details: '{}', at });
     },
   };
 }

@@ -3,6 +3,7 @@
 // two lookups that name no store (a bearer token's entry, an admin's live entries) use the platform
 // role, which reads this table through the policy of migration 0026 and writes nothing.
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Database } from '../../../kernel/db/index.ts';
 import type { EntryRecord, EntryStore } from '../application/ports.ts';
 
@@ -55,10 +56,7 @@ export function createPostgresEntries(db: Pick<Database, 'withStore' | 'withPlat
             return r.rows.map(toEntry);
           },
           async audit(line) {
-            await sql`
-              INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-              VALUES (${storeId}, ${line.id}, ${line.adminAccountId}, 'platform_admin', ${line.action}, 'store', ${line.entryId}::uuid,
-                      ${JSON.stringify(line.details)}::jsonb, ${line.at})`.execute(tx);
+            await writeAuditLine(tx, { storeId, id: line.id, actorId: line.adminAccountId, actorKind: 'platform_admin', action: line.action, entityType: 'store', entityId: line.entryId, details: JSON.stringify(line.details), at: line.at });
           },
         }),
       ),

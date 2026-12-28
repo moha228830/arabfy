@@ -1,9 +1,10 @@
 // The loyalty programme against the whole program (spec 18.14). No shopper can sign in yet (م28), so redemption is
 // driven through the order with a verified shopper the test stands in for.
+import { recordMarketingConsent } from '../../src/modules/customers/infra/consent-sql.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { systemClock } from '../../src/kernel/clock.ts';
-import { checkoutTenders } from '../../src/compose/m27a.ts';
+import { checkoutTenders } from '../../src/compose/rewards.ts';
 import { createCheckoutHold, createCheckoutPages, type VerifiedShopper } from '../../src/modules/checkout/index.ts';
 import { postgresHoldData } from '../../src/modules/checkout/infra/postgres-checkout.ts';
 import { createOrdersService } from '../../src/modules/orders/index.ts';
@@ -83,7 +84,7 @@ const have = async (n: bigint): Promise<void> => {
 const submit = async (shoppers: VerifiedShopper | undefined) => {
   // Orders of its own on the same database object, so the page's transaction is the one the order joins.
   const orders = createOrdersService({ repository: createPostgresOrders(rig.p.td.db, createCheckoutHold({ data: postgresHoldData, clock: systemClock, tenders: checkoutTenders }), systemClock), clock: systemClock });
-  const pages = createCheckoutPages({ sessions: createPostgresSessions(rig.p.td.db, checkoutTenders), stores: { resolve: (s) => rig.p.td.db.resolveStore(s) }, orders, clock: systemClock, ...(shoppers === undefined ? {} : { shoppers }) });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(rig.p.td.db, recordMarketingConsent, checkoutTenders), stores: { resolve: (s) => rig.p.td.db.resolveStore(s) }, orders, clock: systemClock, ...(shoppers === undefined ? {} : { shoppers }) });
   const added = await rig.p.send({ host: rig.shop.host, path: '/cart/add', method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `id=${rig.shop.variantId}&quantity=1` });
   const cartToken = /__Host-cart=([^;]+)/u.exec(String(added.headers['set-cookie']))?.[1] ?? '';
   const token = (await pages.start({ subdomain: rig.shop.subdomain, cartToken }))?.token ?? '';

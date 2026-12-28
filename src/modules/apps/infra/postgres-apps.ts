@@ -1,6 +1,8 @@
 // AppsRepository on Postgres (migrations 0090 and 0091): the installs of one store and the notifications waiting for the
 // worker, on a transaction of the store (the app role, row level security on). Keys are not here: they are in store_secrets.
+import type { SwitchOnPaymentMethod } from '../../checkout/index.ts';
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Database } from '../../../kernel/db/index.ts';
 import { newId } from '../../../kernel/ids.ts';
 import { PLAN_CODES, type PlanCode } from '../../plans/index.ts';
@@ -39,9 +41,9 @@ function recordOf(row: InstallRow): InstallRecord {
   };
 }
 
-export function createPostgresApps(db: Database): AppsRepository {
+export function createPostgresApps(db: Database, switchOnPaymentMethod: SwitchOnPaymentMethod<Tx>): AppsRepository {
   return {
-    inStore: (storeId, fn) => db.withStore(storeId, (tx) => fn(appsTx(tx, storeId))),
+    inStore: (storeId, fn) => db.withStore(storeId, (tx) => fn(appsTx(tx, storeId, switchOnPaymentMethod))),
 
     // The worker sees, across stores, two columns of the notifications that are due and nothing more (migration 0091).
     async dueInbound(now, limit) {
@@ -53,7 +55,7 @@ export function createPostgresApps(db: Database): AppsRepository {
 
 type Tx = Parameters<Parameters<Database['withStore']>[1]>[0];
 
-function appsTx(tx: Tx, storeId: string): AppsTx {
+function appsTx(tx: Tx, storeId: string, switchOnPaymentMethod: SwitchOnPaymentMethod<Tx>): AppsTx {
   return {
     async currency() {
       const r = await sql<{ currency: string }>`SELECT currency FROM store_profile WHERE store_id = ${storeId}`.execute(tx);
@@ -98,9 +100,7 @@ function appsTx(tx: Tx, storeId: string): AppsTx {
 
     async audit(who, line, at) {
       const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(who.id);
-      await sql`
-        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-        VALUES (${storeId}, ${newId()}::uuid, ${isId ? who.id : null}::uuid, ${who.kind}, ${line.action}, 'app_install', ${line.entityId}::uuid, ${JSON.stringify(line.details)}::jsonb, ${at}::timestamptz)`.execute(tx);
+      await writeAuditLine(tx, { storeId, id: newId(), actorId: isId ? who.id : null, actorKind: who.kind, action: line.action, entityType: 'app_install', entityId: line.entityId, details: JSON.stringify(line.details), at });
     },
 
     async recordInbound(row) {
@@ -126,11 +126,6 @@ function appsTx(tx: Tx, storeId: string): AppsTx {
       await sql`UPDATE app_inbound SET status = ${outcome}, processed_at = ${at}::timestamptz, last_error = ${error} WHERE store_id = ${storeId} AND id = ${id}::uuid`.execute(tx);
     },
 
-    async switchOnMethod(method, at) {
-      // A store that never set the method gets it on; one that set it (on or off) keeps its own choice.
-      await sql`
-        INSERT INTO store_payment_methods (store_id, method, enabled, updated_at, version) VALUES (${storeId}, ${method}, true, ${at}::timestamptz, 1)
-        ON CONFLICT (store_id, method) DO NOTHING`.execute(tx);
-    },
+    switchOnMethod: (method, at) => switchOnPaymentMethod(tx, storeId, method, at),
   };
 }

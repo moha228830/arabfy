@@ -152,6 +152,8 @@ export interface Quote {
 export interface HoldPort {
   priceAndHold(orderId: string, request: QuoteRequest): Promise<Quote>;
   releaseHold(orderId: string): Promise<void>;
+  /** Counts again the coupon use `releaseHold` gave back, for an order whose money came late. */
+  retakeCoupon(orderId: string): Promise<void>;
 }
 
 /**

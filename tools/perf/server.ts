@@ -12,7 +12,7 @@
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import Fastify from 'fastify';
-import { composeM25b } from '../../src/compose/m25b.ts';
+import { composeTraffic } from '../../src/compose/traffic.ts';
 import { createFixedClock, systemClock } from '../../src/kernel/clock.ts';
 import { createDatabase } from '../../src/kernel/db/index.ts';
 import { createPreviewTokens } from '../../src/modules/themes/application/preview-token.ts';
@@ -37,11 +37,11 @@ const clock = createFixedClock(new Date());
 const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock });
 const ports = createPostgresStorefrontPorts(db);
 const log = { error: (event: string, fields: Readonly<Record<string, unknown>>): void => console.error(`PERF log ${event} ${JSON.stringify(fields)}`) };
-const traffic = values.traffic ? composeM25b({ db, clock: systemClock }).storefront : undefined;
-const storefront = createStorefront({ urls, ...ports, previews, renderer: { render: (request) => pool.render(request), close: () => pool.close() }, log, ...(traffic === undefined ? {} : { beacon: traffic.tag }) });
+const traffic = values.traffic ? composeTraffic({ db, clock: systemClock }).storefront : undefined;
+const storefront = createStorefront({ urls, ...ports, previews, renderer: { render: (request) => pool.render(request), close: () => pool.close() }, log, ...(traffic?.beacon === undefined ? {} : { beacon: traffic.beacon }) });
 
 const app = Fastify({ logger: false });
-traffic?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, urls);
+traffic?.install?.(app, { stores: createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, urls });
 await app.register(storefrontRoutes({ storefront, urls }));
 await app.listen({ host: '0.0.0.0', port: Number(values.port) });
 const address = app.server.address();

@@ -25,7 +25,7 @@ describe('the environment reference', () => {
   it('knows every other environment variable the program reads', () => {
     const named = new Set(OUTSIDE_CONFIG.map((v) => v.name));
     const used = new Set<string>();
-    for (const file of ['src/studio-runtime.ts', 'src/studio-uploads.ts', 'src/kernel/db/config.ts', 'src/modules/admin/infra/promote-cli.ts']) {
+    for (const file of ['src/studio-runtime.ts', 'src/studio-uploads.ts', 'src/kernel/db/config.ts', 'src/compose/promote-cli.ts']) {
       for (const m of read(file).matchAll(/process\.env\['([A-Z][A-Z0-9_]+)'\]/gu)) used.add(m[1] ?? '');
     }
     for (const name of used) if (name !== 'NODE_ENV') expect(named, name).toContain(name);

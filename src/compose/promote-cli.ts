@@ -4,19 +4,16 @@
 // the admin host and enrols the two-step code on the first sign-in.
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { directConnectionConfig } from '../../../kernel/db/config.ts';
+import { writeOperatorAuditLine } from '../kernel/audit-lines.ts';
+import { directConnectionConfig } from '../kernel/db/config.ts';
+import { revokeAdminSessions } from '../modules/admin/infra/revoke-sessions-sql.ts';
+import { setPlatformAdminFlag } from '../modules/identity/infra/platform-admin-sql.ts';
 
 export async function setPlatformAdmin(client: Pick<pg.Client, 'query'>, email: string, on: boolean, now: Date): Promise<boolean> {
-  const found = await client.query<{ id: string }>('UPDATE accounts SET is_platform_admin = $2 WHERE lower(email) = lower($1) RETURNING id', [email.trim(), on]);
-  const id = found.rows[0]?.id;
+  const id = await setPlatformAdminFlag(client, email, on);
   if (id === undefined) return false;
-  await client.query(`INSERT INTO account_audit_log (id, actor_kind, actor_id, action, outcome, status, request_id, created_at) VALUES ($1, 'platform_admin', $2, $3, 'ok', 200, 'promote-cli', $4)`, [
-    randomUUID(),
-    id,
-    on ? 'admin.promoted' : 'admin.revoked',
-    now,
-  ]);
-  if (!on) await client.query('UPDATE admin_sessions SET revoked_at = $2 WHERE account_id = $1 AND revoked_at IS NULL', [id, now]);
+  await writeOperatorAuditLine(client, { id: randomUUID(), actorId: id, name: on ? 'admin.promoted' : 'admin.revoked', tool: 'promote-cli', at: now });
+  if (!on) await revokeAdminSessions(client, id, now);
   return true;
 }
 

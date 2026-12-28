@@ -17,7 +17,7 @@
 // field `idempotency_key`; a submit with neither is refused. The page needs no script to send it.
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { AppError, isAppError } from '../../../kernel/errors.ts';
-import { classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
+import { checkoutHostPattern, classifyHost, normalizeHostHeader } from '../../../kernel/http/hosts.ts';
 import { languageChoice, withLanguage } from '../../../kernel/http/language.ts';
 import type { MessageCatalog } from '../../../kernel/http/messages.ts';
 import { setStorefrontHeaders } from '../../../kernel/http/storefront-headers.ts';
@@ -28,11 +28,12 @@ import type { CheckoutView } from '../application/sessions.ts';
 import { checkoutPageHtml } from './checkout-page-html.ts';
 import { fieldsOf } from './form-fields.ts';
 import { GIFT_FIELDS, giftCodesOf } from './gift-card-field.ts';
-import { cookieValue, escapeRegExp, fromOtherSite, installFormParser, paramText, queryText, typedOf } from './pages-request.ts';
+import { cookieValue, fromOtherSite, installFormParser, paramText, queryText, typedOf } from './pages-request.ts';
 import { refusePreviewCheckout, type PreviewBarFor } from './preview-refusal.ts';
 import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
 import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
 import { trackingRoutes, type OrderExtras } from './tracking-routes.ts';
+import type { PageEndSlot } from './page-end.ts';
 
 /** What the pages ask of the platform's font folder (themes/_fonts): a file by name, nothing else. The themes module's `PlatformFonts` fits it. */
 export interface PageFonts {
@@ -53,6 +54,8 @@ export interface CheckoutPagesRouteDeps {
   readonly previewBar?: PreviewBarFor;
   /** m27 B: the review link and the offer on an order's page. */
   readonly orderExtras?: OrderExtras | undefined;
+  /** What other modules add at the end of the checkout host's pages, from their facts. */
+  readonly pageEnd?: PageEndSlot | undefined;
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
@@ -63,11 +66,17 @@ function plain(reply: FastifyReply, status: number, text: string): FastifyReply 
   return reply.code(status).header('content-type', 'text/plain; charset=utf-8').send(text);
 }
 
-function render(deps: CheckoutPagesRouteDeps, replies: PageReplies, request: FastifyRequest, reply: FastifyReply, input: { readonly token: string; readonly view: CheckoutView; readonly status: number; readonly typed: Record<string, string>; readonly error: string | undefined; readonly waitMinutes?: number | undefined }): FastifyReply {
+async function render(deps: CheckoutPagesRouteDeps, replies: PageReplies, request: FastifyRequest, reply: FastifyReply, input: { readonly token: string; readonly view: CheckoutView; readonly status: number; readonly typed: Record<string, string>; readonly error: string | undefined; readonly waitMinutes?: number | undefined }): Promise<FastifyReply> {
   const language = replies.languageOf(request);
   const couponNotice = input.view.couponError === undefined ? undefined : replies.sentence(input.view.couponError, language);
   const page = checkoutPageHtml({ view: input.view, language, say: replies.sayFor(language), token: input.token, typed: input.typed, error: input.error, waitMinutes: input.waitMinutes, couponNotice, storeUrl: `${storeOrigin(deps.urls, input.view.subdomain)}/cart?lang=${language}` });
-  return replies.html(reply, input.status, page);
+  const totals = input.view.totals;
+  // The form is shown with or without what another module adds at its end.
+  const end = await deps.pageEnd?.({ page: 'checkout', subdomain: input.view.subdomain, language, total: totals === undefined ? undefined : { minor: totals.totalMinor, currency: input.view.currency } }).catch((error: unknown) => {
+    request.log.warn({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.page_end_failed');
+    return undefined;
+  });
+  return replies.page(reply, input.status, page, end);
 }
 
 /** ORD-16: the minutes a shopper must wait, when the refusal is the hourly cap (orders say the seconds). */
@@ -80,7 +89,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
   const { pages, urls } = deps;
   const replies = pageReplies(urls, deps.messages);
   const origin = checkoutOrigin(urls);
-  const onCheckoutHost = { host: new RegExp(`^checkout\\.${escapeRegExp(urls.storesDomain)}(:\\d+)?$`, 'iu') };
+  const onCheckoutHost = { host: checkoutHostPattern(urls) };
 
   return async (app: FastifyInstance): Promise<void> => {
     installFormParser(app);
@@ -210,6 +219,6 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       }
     });
 
-    await app.register(trackingRoutes({ pages, replies, onCheckoutHost, orderExtras: deps.orderExtras }));
+    await app.register(trackingRoutes({ pages, replies, onCheckoutHost, orderExtras: deps.orderExtras, pageEnd: deps.pageEnd }));
   };
 }

@@ -1,6 +1,6 @@
 // Set-up for the staff invitation tests: the stores rig, the invitation service on the same database, the
 // directory of account addresses as the identity module answers it (its own transaction on the same database,
-// as src/compose/m9.ts wires it), and a mailer that keeps what it was asked to send.
+// as src/compose/staff.ts wires it), and a mailer that keeps what it was asked to send.
 import { randomUUID } from 'node:crypto';
 import type { Actor, Principal } from '../../src/kernel/actor.ts';
 import { createPostgresIdentityStore } from '../../src/modules/identity/infra/postgres-identity-store.ts';

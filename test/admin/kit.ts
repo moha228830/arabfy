@@ -1,6 +1,7 @@
 // Shared set-up for the admin tests: a real database, a fixed clock, the identity, stores and
 // admin modules on it, an admin account that signed in through the real two steps, and a
 // merchant with a store. Every instant comes from the one fixed clock; a test moves time with it.
+import { setPlatformDailyLimit } from '../../src/modules/studio/infra/usage/limit-writes.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { parseKeyring, type Keyring } from '../../src/kernel/secrets/keyring.ts';
 import type { Principal } from '../../src/kernel/actor.ts';
@@ -9,7 +10,7 @@ import { totpCode } from '../../src/modules/admin/domain/totp.ts';
 import { createPostgresAdmin } from '../../src/modules/admin/infra/create-admin.ts';
 import type { Identity } from '../../src/modules/identity/index.ts';
 import { createPlansService, type PlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { createArgon2Hasher } from '../../src/modules/identity/infra/argon2-hasher.ts';
 import { createPostgresIdentity } from '../../src/modules/identity/infra/create-identity.ts';
 import { createFakeMail, freshIp } from '../identity/kit.ts';
@@ -43,8 +44,8 @@ export function createAdminRigOn(stores: Rig, defaultDailyCapMicroUsd?: bigint, 
     clock: stores.clock,
     hasher: createArgon2Hasher({ memoryKiB: 16, passes: 2, parallelism: 1 }),
   });
-  const plans = createPlansService({ repository: createPostgresPlans(stores.td.db), clock: stores.clock });
-  const admin = createPostgresAdmin({ db: stores.td.db, identity, stores: stores.strict, plans, clock: stores.clock, ...(secrets === null ? {} : { secrets }), ...(defaultDailyCapMicroUsd === undefined ? {} : { defaultDailyCapMicroUsd }) });
+  const plans = createPlansService({ repository: planRepository(stores.td.db), clock: stores.clock });
+  const admin = createPostgresAdmin({ db: stores.td.db, setPlatformDailyLimit, identity, stores: stores.strict, plans, clock: stores.clock, ...(secrets === null ? {} : { secrets }), ...(defaultDailyCapMicroUsd === undefined ? {} : { defaultDailyCapMicroUsd }) });
   return { stores, identity, admin, plans };
 }
 

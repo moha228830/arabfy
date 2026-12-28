@@ -9,12 +9,14 @@ import { paramText, typedOf } from './pages-request.ts';
 import { STATUS, type PageReplies } from './pages-reply.ts';
 import { pick } from './pages-layout.ts';
 import { trackFormHtml, trackingPageHtml } from './tracking-html.ts';
+import type { PageEnd, PageEndFacts, PageEndSlot } from './page-end.ts';
 
 export interface TrackingRouteDeps {
   readonly pages: CheckoutPages;
   readonly replies: PageReplies;
   readonly onCheckoutHost: { readonly host: RegExp };
   readonly orderExtras?: OrderExtras | undefined;
+  readonly pageEnd?: PageEndSlot | undefined;
 }
 
 /** HTML other modules add to an order's page (spec 18.14 gift cards, 18.15 review link and offer), already escaped; the composition root supplies it. */
@@ -22,8 +24,17 @@ export type OrderExtras = (visit: { readonly subdomain: string; readonly token: 
 
 const ORDER_NUMBER = /^\d{1,12}$/u;
 
+/** The page is shown with or without what another module adds at its end. */
+async function pageEndOf(slot: PageEndSlot | undefined, log: FastifyInstance['log'], facts: PageEndFacts): Promise<PageEnd | undefined> {
+  return slot?.(facts).catch((error: unknown) => {
+    log.warn({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.page_end_failed');
+    return undefined;
+  });
+}
+
 export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
   const { pages, replies, onCheckoutHost, orderExtras } = deps;
+  const endOf = (log: FastifyInstance['log'], facts: PageEndFacts): Promise<PageEnd | undefined> => pageEndOf(deps.pageEnd, log, facts);
   return async (app: FastifyInstance): Promise<void> => {
     app.get('/o/:store/:token', { constraints: onCheckoutHost }, async (request, reply) => {
       try {
@@ -34,7 +45,8 @@ export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
           request.log.warn({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.order_extras_failed');
           return '';
         });
-        return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language), extra));
+        const end = await endOf(request.log, { page: 'thanks', subdomain: page.subdomain, language, token: paramText(request, 'token') });
+        return replies.page(reply, 200, trackingPageHtml(page, language, replies.sayFor(language), extra), end);
       } catch (error) {
         return replies.problem(request, reply, error);
       }
@@ -45,7 +57,8 @@ export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
         const subdomain = paramText(request, 'store');
         const shop = await pages.shop(subdomain);
         const language = replies.languageOf(request);
-        return replies.html(reply, 200, trackFormHtml({ subdomain, shopName: pick(language, shop.nameAr, shop.nameEn), language, say: replies.sayFor(language), typed: {}, error: undefined }));
+        const end = await endOf(request.log, { page: 'track', subdomain, language });
+        return replies.page(reply, 200, trackFormHtml({ subdomain, shopName: pick(language, shop.nameAr, shop.nameEn), language, say: replies.sayFor(language), typed: {}, error: undefined }), end);
       } catch (error) {
         return replies.problem(request, reply, error);
       }
@@ -60,13 +73,13 @@ export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
         // A number that is no number is a miss like any other: the same words.
         if (!ORDER_NUMBER.test(digits)) throw new AppError('not_found', 'orders.tracking_not_found');
         const page = await pages.track({ subdomain, ip: request.ip, query: { number: Number(digits), phone: typed['phone'] ?? '' } });
-        return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language)));
+        return replies.page(reply, 200, trackingPageHtml(page, language, replies.sayFor(language)), await endOf(request.log, { page: 'track', subdomain, language }));
       } catch (error) {
         if (!isAppError(error) || (error.kind !== 'not_found' && error.kind !== 'limit') || error.code === 'store.not_found') return replies.problem(request, reply, error);
         // The lookup again, with the reason on top and what was typed kept.
         const shop = await pages.shop(subdomain).catch(() => undefined);
         const html = trackFormHtml({ subdomain, shopName: shop === undefined ? '' : pick(language, shop.nameAr, shop.nameEn), language, say: replies.sayFor(language), typed, error: replies.sentence(error, language) });
-        return replies.html(reply, STATUS[error.kind] ?? 404, html);
+        return replies.page(reply, STATUS[error.kind] ?? 404, html, await endOf(request.log, { page: 'track', subdomain, language }));
       }
     });
   };

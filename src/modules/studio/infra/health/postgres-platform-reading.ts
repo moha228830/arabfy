@@ -2,10 +2,10 @@
 // alert is raised from, the builds by state, and the day's AI cost against the cut-off the breaker opens at. Read
 // as the platform role, which only reads; counts and money only, nothing about a store or a person.
 import { sql } from 'kysely';
-import type { Clock } from '../kernel/clock.ts';
-import type { Database } from '../kernel/db/index.ts';
-import type { PlatformReading } from '../kernel/observability/metrics.ts';
-import { BUILD_SUCCESS } from '../modules/studio/index.ts';
+import type { Clock } from '../../../../kernel/clock.ts';
+import type { Database } from '../../../../kernel/db/index.ts';
+import type { PlatformReading } from '../../../../kernel/observability/metrics.ts';
+import { BUILD_SUCCESS } from '../../domain/build-success.ts';
 
 const MICRO_USD = 1_000_000;
 

@@ -1,6 +1,7 @@
 // What the campaign tests stand on: the review tests' composed program, with customers written straight into the store.
 import { randomBytes } from 'node:crypto';
 import { startReviews, type ReviewsKit, type Shop } from '../reviews/kit.ts';
+import { jobsOf } from '../../src/compose/feature.ts';
 
 export type { Shop };
 
@@ -45,7 +46,7 @@ export async function startCampaigns(): Promise<CampaignsKit> {
     },
     create: async (shop, content = CONTENT) => (await base.m27b.campaigns.create(shop.owner, { name: 'حملة', content })).id,
     async runJob() {
-      await base.m27b.jobs.find((j) => j.name === 'campaign_sends')?.run();
+      await jobsOf(base.m27b.features).find((j) => j.name === 'campaign_sends')?.run();
     },
     advance: (ms) => base.pages.rig.clock.advance(ms),
     async statuses(campaignId) {

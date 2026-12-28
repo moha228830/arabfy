@@ -2,6 +2,7 @@
 // modules on Postgres, the real route plugins on ONE Fastify instance (the store host's
 // listener, as main.ts builds it), asked the way a browser asks: a Host header, a cookie,
 // a urlencoded form. Nothing here knows what the pages look like beyond their wording.
+import { recordMarketingConsent } from '../../src/modules/customers/infra/consent-sql.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
@@ -62,7 +63,7 @@ export async function startPages(setup: { readonly trustProxy?: readonly string[
   const td = rig.catalog.stores.td;
   const clock = rig.clock;
   const orders = createOrdersService({ repository: createPostgresOrders(td.db, rig.hold, clock), clock });
-  const pages = createCheckoutPages({ sessions: createPostgresSessions(td.db), stores: { resolve: (subdomain) => td.db.resolveStore(subdomain) }, orders, clock });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(td.db, recordMarketingConsent), stores: { resolve: (subdomain) => td.db.resolveStore(subdomain) }, orders, clock });
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES));
   const app = Fastify({ logger: false, ...(setup.trustProxy === undefined ? {} : { trustProxy: [...setup.trustProxy] }) });
   await app.register(storefrontCartRoutes({ checkout: rig.service, urls: URLS }));

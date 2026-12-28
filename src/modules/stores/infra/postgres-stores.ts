@@ -9,6 +9,7 @@
 // DEFINER functions of migration 0008, which refuse any store but the one the
 // transaction was opened for.
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import { systemClock, type Clock } from '../../../kernel/clock.ts';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import { appendEvent } from '../../../kernel/events/append.ts';
@@ -132,10 +133,7 @@ export function storeTransaction(tx: Tx, storeId: string, clock: Clock): StoreTr
     },
 
     async audit(e) {
-      await sql`
-        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-        VALUES (${storeId}, ${e.id}, ${e.actorId ?? null}, ${e.actorKind}, ${e.action}, ${e.entityType}, ${e.entityId},
-                ${JSON.stringify(e.details)}::jsonb, ${e.at})`.execute(tx);
+      await writeAuditLine(tx, { storeId, id: e.id, actorId: e.actorId ?? null, actorKind: e.actorKind, action: e.action, entityType: e.entityType, entityId: e.entityId, details: JSON.stringify(e.details), at: e.at });
     },
 
     async appendEvent(event) {

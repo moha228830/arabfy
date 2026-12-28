@@ -112,6 +112,7 @@ export interface Quote {
 export interface HoldPort {
   priceAndHold(orderId: string, request: QuoteRequest): Promise<Quote>;
   releaseHold(orderId: string): Promise<void>;
+  retakeCoupon(orderId: string): Promise<void>;
 }
 
 /** What the composition root hands to the orders infrastructure; `Scope` is the driver's own transaction, which no use case sees. */

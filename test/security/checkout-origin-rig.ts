@@ -3,6 +3,7 @@
 // the real storefront, cart and checkout-page routes on ONE listener answering every host, the way main.ts builds
 // the stores' listener. Chromium resolves `*.localhost` itself; the Host header tells the hosts apart. HTTPS,
 // because Chromium keeps no `__Host-` cookie over plain http (spec 4.2, SEC-7).
+import { recordMarketingConsent } from '../../src/modules/customers/infra/consent-sql.ts';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -143,7 +144,7 @@ export async function startCheckoutRig(script: (links: Links) => string): Promis
 
   const checkout = createCheckoutService({ repository: createPostgresCheckout(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
   const orders = createOrdersService({ repository: createPostgresOrders(db, createCheckoutHold({ data: postgresHoldData, clock: systemClock }), systemClock), clock: systemClock });
-  const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(db, recordMarketingConsent), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
 
   const newCart = async (): Promise<string> => {
     const added = await checkout.addToCart({ subdomain: SUBDOMAIN, token: undefined, variantId, quantity: 1 });

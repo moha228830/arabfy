@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scopesOfGroups, type Actor } from '../../../src/kernel/actor.ts';
 import { AppError } from '../../../src/kernel/errors.ts';
 import { createEditorFacts, createEditorSuggestions } from '../../../src/compose/theme-editor-extras.ts';
+import { createPostgresStoreTimeZone } from '../../../src/modules/themes/infra/postgres-store-time-zone.ts';
 import { ACCOUNT_A, STORE_A, actorOf } from '../../support/http-fixture.ts';
 import { createTestDatabase, type TestDatabase } from '../../support/test-database.ts';
 import { seedStore } from '../db-seed.ts';
@@ -100,7 +101,7 @@ describe('the store clock', () => {
     // The store's own row says its currency (the profile's copy is the page's text), and the clock follows it.
     await td.admin.query("UPDATE stores SET currency = 'SAR' WHERE id = $1", [riyadh.id]);
     await td.admin.query("UPDATE stores SET currency = 'EGP' WHERE id = $1", [cairo.id]);
-    const facts = createEditorFacts({ db: td.db, emailsOf: (ids) => Promise.resolve(new Map(ids.map((id) => [id, `${id}@x.test`]))) });
+    const facts = createEditorFacts({ timeZone: createPostgresStoreTimeZone(td.db), emailsOf: (ids) => Promise.resolve(new Map(ids.map((id) => [id, `${id}@x.test`]))) });
     expect(await facts.timeZone(riyadh.id)).toBe('Asia/Riyadh');
     expect(await facts.timeZone(cairo.id)).toBe('Africa/Cairo');
     expect(await facts.labels(riyadh.id, ['a'])).toEqual(new Map([['a', 'a@x.test']]));

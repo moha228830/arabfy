@@ -9,19 +9,20 @@ import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
 import { createProviderCalls } from '../../src/kernel/providers/provider-calls.ts';
 import { parseKeyring } from '../../src/kernel/secrets/index.ts';
 import { composeApps, type AppsComposition } from '../../src/compose/apps.ts';
-import { composeM24 } from '../../src/compose/m24.ts';
+import { composeTax } from '../../src/compose/tax.ts';
 import { identityRoutes } from '../../src/modules/identity/http/account-routes.ts';
 import { IDENTITY_MESSAGES } from '../../src/modules/identity/http/messages.ts';
 import { STORES_MESSAGES } from '../../src/modules/stores/http/messages.ts';
 import { storeRoutes } from '../../src/modules/stores/http/store-routes.ts';
 import { APPS_MESSAGES } from '../../src/modules/apps/http/messages.ts';
 import { createPlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import type { EinvoiceService, UnitDetails } from '../../src/modules/einvoice/index.ts';
 import { admin as adminPrincipal } from '../stores/kit.ts';
 import { createTaxKit, type OrderOptions, type ShopOptions, type TaxKit, type TaxShop } from '../tax/kit.ts';
 import { fakeZatca, ZATCA_TEST_OTP, type FakeZatca } from './fake-zatca.ts';
 import { UNIT } from './fixtures.ts';
+import { messagesOf, routesOf } from '../../src/compose/feature.ts';
 
 export { ZATCA_TEST_OTP };
 
@@ -59,19 +60,19 @@ export async function createZatcaKit(): Promise<ZatcaKit> {
     keyring: parseKeyring(`k1:${randomBytes(32).toString('base64')}`, 'k1'),
     fetch: zatca.fetch,
   });
-  const m24 = composeM24({ db: td.db, clock, apps: composition });
+  const m24 = composeTax({ db: td.db, clock, apps: composition });
   if (m24.einvoice === undefined) throw new Error('the e-invoicing module is composed');
   const einvoice = m24.einvoice;
-  const plans = createPlansService({ repository: createPostgresPlans(td.db), clock });
+  const plans = createPlansService({ repository: planRepository(td.db), clock });
   const api = createHttpServer({
     authenticator: tax.http.h.identity.authenticator,
     storeActors: tax.http.stores,
     audit: createPostgresAudit({ db: td.db, clock }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, APPS_MESSAGES, m24.messages)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, APPS_MESSAGES, ...messagesOf(m24.features))),
   });
   await api.register(identityRoutes({ identity: tax.http.h.identity }));
   await api.register(storeRoutes({ stores: tax.http.stores }));
-  for (const plugin of [...composition.plugins, ...m24.plugins]) await api.register(plugin);
+  for (const plugin of [...composition.plugins, ...routesOf(m24.features)]) await api.register(plugin);
   await api.ready();
 
   const kit: ZatcaKit = {

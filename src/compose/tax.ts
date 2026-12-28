@@ -1,11 +1,8 @@
-// Milestone 24 put together (spec 18.8, 18.9): the tax module on Postgres, its routes and the words of its refusals; and the e-invoicing module
+// The tax and e-invoicing features (spec 18.8, 18.9): the tax module on Postgres, its routes and the words of its refusals; and the e-invoicing module
 // (the merchant's unit and documents, the signing and the sending) over the tax invoice apps. The tax of an order, its invoice and its
 // credit notes are made by pricing and by the database; this is the merchant's side.
 import type { Clock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
-import type { Dictionary, Language } from '../kernel/http/messages.ts';
-import { mergeMessages } from '../kernel/http/merge-messages.ts';
-import type { RoutePlugin } from '../kernel/http/routes.ts';
 import { createEinvoiceService, type EinvoiceService } from '../modules/einvoice/index.ts';
 import { EINVOICE_MESSAGES } from '../modules/einvoice/http/messages.ts';
 import { einvoiceRoutes } from '../modules/einvoice/http/einvoice-routes.ts';
@@ -15,21 +12,23 @@ import { TAX_MESSAGES } from '../modules/tax/http/messages.ts';
 import { taxRoutes } from '../modules/tax/http/tax-routes.ts';
 import { createPostgresTax } from '../modules/tax/infra/postgres-tax.ts';
 import type { AppsComposition } from './apps.ts';
+import type { Feature } from './feature.ts';
 
-export interface M24Composition {
+export interface TaxComposition {
   readonly tax: TaxService;
   /** Absent when no apps are composed (a rig that tests the tax module alone). */
   readonly einvoice: EinvoiceService | undefined;
-  readonly plugins: readonly RoutePlugin[];
-  readonly messages: Readonly<Record<Language, Dictionary>>;
+  /** Tax, and e-invoicing with its signing and sending jobs when apps are composed. */
+  readonly features: readonly Feature[];
 }
 
 const APP_ID = 'zatca';
 
-export function composeM24(input: { readonly db: Database; readonly clock: Clock; readonly apps?: AppsComposition | undefined }): M24Composition {
+export function composeTax(input: { readonly db: Database; readonly clock: Clock; readonly apps?: AppsComposition | undefined }): TaxComposition {
   const taxRepository = createPostgresTax(input.db);
   const tax = createTaxService({ repository: taxRepository, clock: input.clock });
-  if (input.apps === undefined) return { tax, einvoice: undefined, plugins: [taxRoutes({ tax })], messages: TAX_MESSAGES };
+  const taxFeature: Feature = { id: 'tax', routes: [taxRoutes({ tax })], messages: TAX_MESSAGES };
+  if (input.apps === undefined) return { tax, einvoice: undefined, features: [taxFeature] };
   const { apps } = input.apps;
   const source = createDocumentSource({ repository: taxRepository });
   const einvoice = createEinvoiceService({
@@ -52,5 +51,14 @@ export function composeM24(input: { readonly db: Database; readonly clock: Clock
     clock: input.clock,
   });
   input.apps.bindEinvoice(einvoice);
-  return { tax, einvoice, plugins: [taxRoutes({ tax }), einvoiceRoutes({ einvoice })], messages: mergeMessages(TAX_MESSAGES, EINVOICE_MESSAGES) };
+  const einvoiceFeature: Feature = {
+    id: 'einvoice',
+    routes: [einvoiceRoutes({ einvoice })],
+    messages: EINVOICE_MESSAGES,
+    jobs: [
+      { name: 'einvoice_sign', run: () => einvoice.signDue(), every: 'einvoiceMs' },
+      { name: 'einvoice_report', run: () => einvoice.reportDue(), every: 'einvoiceMs' },
+    ],
+  };
+  return { tax, einvoice, features: [taxFeature, einvoiceFeature] };
 }

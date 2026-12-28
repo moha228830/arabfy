@@ -10,6 +10,7 @@ import type { RoutePlugin } from '../kernel/http/routes.ts';
 import type { UrlConfig } from '../kernel/http/urls.ts';
 import { createPreviewTokens } from '../modules/themes/application/preview-token.ts';
 import { createEditorFacts, createEditorSuggestions } from './theme-editor-extras.ts';
+import { createPostgresStoreTimeZone } from '../modules/themes/infra/postgres-store-time-zone.ts';
 import { createThemeEditor, createUploadStage, type PresetLibrary, type ThemeEditorDraftPort, type ThemeEditorHeads } from '../modules/themes/index.ts';
 import { themeEditorRoutes } from '../modules/themes/http/theme-editor-routes.ts';
 import { createPostgresBuildJobActivity } from '../modules/themes/infra/postgres-build-job-activity.ts';
@@ -42,7 +43,7 @@ export function composeThemeEditor(input: ThemeEditorComposition): readonly Rout
     ...(draft === undefined ? {} : { draft }),
     ...(input.presets === undefined ? {} : { presets: input.presets }),
     suggestions: createEditorSuggestions({ catalog: input.catalog, content: input.content }),
-    facts: createEditorFacts({ db, emailsOf: input.emailsOf }),
+    facts: createEditorFacts({ timeZone: createPostgresStoreTimeZone(db), emailsOf: input.emailsOf }),
   });
   return [themeEditorRoutes({ editor })];
 }

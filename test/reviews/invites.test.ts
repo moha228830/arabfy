@@ -1,6 +1,7 @@
 // REV-8 (spec 18.15): after delivery one invitation goes to the buyer's address, once, and its link opens the review page.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHECKOUT_ORIGIN, startReviews, type ReviewsKit, type Shop } from './kit.ts';
+import { jobsOf } from '../../src/compose/feature.ts';
 
 let kit: ReviewsKit;
 let shop: Shop;
@@ -14,7 +15,7 @@ afterAll(async () => {
 });
 
 const run = async (): Promise<void> => {
-  for (const job of kit.m27b.jobs) await job.run();
+  for (const job of jobsOf(kit.m27b.features)) await job.run();
 };
 
 describe('REV-8: the invitation', () => {

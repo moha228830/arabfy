@@ -172,7 +172,7 @@ describe('audit and health', () => {
 
 describe('the first admin (promote-cli)', () => {
   it('sets and clears the flag as the operator, writes an audit line, and kills the sessions when revoked', async () => {
-    const { setPlatformAdmin } = await import('../../src/modules/admin/infra/promote-cli.ts');
+    const { setPlatformAdmin } = await import('../../src/compose/promote-cli.ts');
     const signed = await signInAdmin(rig);
     const now = rig.stores.clock.now();
     expect(await setPlatformAdmin(rig.stores.td.admin, 'nobody-at-all@example.com', true, now)).toBe(false);

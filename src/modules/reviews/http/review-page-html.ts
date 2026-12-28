@@ -57,3 +57,8 @@ export function reviewBody(page: ReviewPage, language: Language, path: string, n
   });
   return [...top, ...forms].join('\n');
 }
+
+/** The link an order's own page carries to the review of what was bought (spec 18.15). */
+export function reviewLinkHtml(link: string, language: Language): string {
+  return `<p class="review-link"><a href="${esc(link)}">${language === 'ar' ? 'قيّم مشترياتك' : 'Review what you bought'}</a></p>\n`;
+}

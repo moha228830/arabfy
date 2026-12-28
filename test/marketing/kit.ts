@@ -5,7 +5,7 @@ import { expect, vi } from 'vitest';
 import { OWNER_SCOPES, type Actor } from '../../src/kernel/actor.ts';
 import { systemClock } from '../../src/kernel/clock.ts';
 import { loadConfig } from '../../src/config.ts';
-import { composeM27a, type M27aComposition } from '../../src/compose/m27a.ts';
+import { composeRewards, type RewardsComposition } from '../../src/compose/rewards.ts';
 import type { PlaceOrderInput, PlacedOrder } from '../../src/modules/orders/index.ts';
 import { bootProgram, type Program, type Shop } from '../security/program-kit.ts';
 
@@ -19,7 +19,7 @@ export interface Rig {
   readonly p: Program;
   readonly shop: Shop;
   readonly owner: Actor;
-  readonly m: M27aComposition;
+  readonly m: RewardsComposition;
   readonly mails: Mailed[];
   stop(): Promise<void>;
 }
@@ -30,7 +30,7 @@ export async function boot(): Promise<Rig> {
   const shop = await p.shop();
   const config = loadConfig({ APP_PORT: '0', STOREFRONT_PORT: '0', PUBLIC_SCHEME: 'http' });
   const mails: Mailed[] = [];
-  const m = composeM27a({ db: p.td.db, clock: systemClock, urls: config.urls, keyring: config.secrets, loyaltyOpen: true, mail: { send: async (mail) => void mails.push(mail) } });
+  const m = composeRewards({ db: p.td.db, clock: systemClock, urls: config.urls, keyring: config.secrets, loyaltyOpen: true, mail: { send: async (mail) => void mails.push(mail) } });
   return { p, shop, owner: ownerOf(shop), m, mails, stop: () => p.stop() };
 }
 

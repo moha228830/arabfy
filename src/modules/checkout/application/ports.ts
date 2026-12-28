@@ -161,6 +161,8 @@ export interface HoldData extends DiscountReads, ShippingReads, SlotHold {
   }): Promise<UseRefused | 'already_held' | undefined>;
   /** Marks the order's redemption given back; false when there was none or it was already given back. */
   releaseCoupon(orderId: string, at: Date): Promise<boolean>;
+  /** Unmarks a redemption that was given back, past the discount's limit if it must. */
+  retakeCoupon(orderId: string): Promise<void>;
 }
 
 export interface CartLineRow {

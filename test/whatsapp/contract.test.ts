@@ -75,7 +75,7 @@ describe('WAP: WhatsApp on the merchant’s number', () => {
   });
 
   it('is given the reviews module\'s link by the program itself', () => {
-    expect(readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8')).toMatch(/composeM27c\(\{[^\n]*reviewLink: \(storeId, subdomain, orderId\) => m27b\.reviews\.linkFor\(storeId, subdomain, orderId\)/u);
+    expect(readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8')).toMatch(/composeMessaging\(\{[^\n]*reviewLink: \(storeId, subdomain, orderId\) => engagement\.reviews\.linkFor\(storeId, subdomain, orderId\)/u);
   });
 
   it('retries a failed send, records it, and never stops the order', async () => {

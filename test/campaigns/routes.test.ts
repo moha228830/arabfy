@@ -1,7 +1,7 @@
 // CMP-7 (spec 18.15): every merchant route of reviews, campaigns and offers asks for `read_marketing` to read and
 // `write_marketing` to change, and is nothing (404) to a merchant of another store.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { composeM27b } from '../../src/compose/m27b.ts';
+import { composeEngagement } from '../../src/compose/engagement.ts';
 import { createPostgresAudit } from '../../src/kernel/http/postgres-audit.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
 import { mergeMessages } from '../../src/kernel/http/merge-messages.ts';
@@ -14,6 +14,7 @@ import { createHttpKit, type HttpKit, type Merchant } from '../checkout/http-kit
 import { URLS } from '../checkout-pages/kit.ts';
 import { createFixture } from '../support/http-fixture.ts';
 import { MARKETING_ROUTE_PLUGINS } from '../support/marketing-routes.ts';
+import { messagesOf, routesOf } from '../../src/compose/feature.ts';
 
 const ID = '99999999-9999-4999-8999-999999999999';
 
@@ -25,7 +26,7 @@ let other: Merchant;
 beforeAll(async () => {
   http = await createHttpKit();
   const td = http.h.td;
-  const m27b = composeM27b({
+  const m27b = composeEngagement({
     db: td.db,
     clock: http.h.clock,
     urls: URLS,
@@ -40,11 +41,11 @@ beforeAll(async () => {
     authenticator: http.h.identity.authenticator,
     storeActors: http.stores,
     audit: createPostgresAudit({ db: td.db, clock: http.h.clock }),
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, m27b.messages)),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, ...messagesOf(m27b.features))),
   });
   await server.register(identityRoutes({ identity: http.h.identity }));
   await server.register(storeRoutes({ stores: http.stores }));
-  for (const plugin of m27b.plugins) await server.register(plugin);
+  for (const plugin of routesOf(m27b.features)) await server.register(plugin);
   await server.ready();
   mine = await http.newMerchant();
   other = await http.newMerchant();

@@ -34,6 +34,7 @@ export type { ListOrdersInput } from './application/queries.ts';
 export type { SettingsPatch } from './application/settings.ts';
 export type { TrackOrderInput } from './application/shopper.ts';
 export type { ErasureResult } from './application/erasure.ts';
+export type { AddedOrderLine, AddOfferLine } from './application/offer-line.ts';
 export {
   ACTIONS,
   CONFIRM_LATE_HOURS,

@@ -185,7 +185,7 @@ describe('a card a shopper buys (GFT-2, GFT-3)', () => {
       expect(page.body).toContain(shown.cards[0]?.code);
 
       rig.mails.length = 0;
-      await rig.m.sendCardMails();
+      await rig.m.giftCards.sendDueMails();
       expect(rig.mails.map((mail) => mail.to)).toEqual(['buyer@example.com', 'buyer@example.com']);
       expect(rig.mails.map((mail) => mail.text).join('\n')).toContain(shown.cards[0]?.code);
 

@@ -1,12 +1,8 @@
 // What the theme editor's approval window and history take from other modules, composed here so no module imports
 // another (spec 5.2): the AI's draft products and pages through the catalog's and the content's own operations (never
 // a table of the editor's own), the store's clock, and who a member is.
-import { sql } from 'kysely';
 import type { Actor } from '../kernel/actor.ts';
-import type { Database } from '../kernel/db/index.ts';
 import { AppError } from '../kernel/errors.ts';
-import { isCurrencyCode } from '../kernel/money/currencies.ts';
-import { timeZoneOf } from '../modules/overview/index.ts';
 import type { EditorFacts, EditorSuggestions } from '../modules/themes/index.ts';
 
 /** How many drafts of each kind the window lists; a store the AI filled beyond this still approves the first ones. */
@@ -67,13 +63,9 @@ export function createEditorSuggestions({ catalog, content }: SuggestionsDeps): 
   };
 }
 
-export function createEditorFacts(deps: { readonly db: Pick<Database, 'withStore'>; readonly emailsOf: (accountIds: readonly string[]) => Promise<ReadonlyMap<string, string>> }): EditorFacts {
+export function createEditorFacts(deps: { readonly timeZone: (storeId: string) => Promise<string>; readonly emailsOf: (accountIds: readonly string[]) => Promise<ReadonlyMap<string, string>> }): EditorFacts {
   return {
-    timeZone: (storeId) =>
-      deps.db.withStore(storeId, async (tx) => {
-        const row = (await sql<{ currency: string }>`SELECT currency FROM current_store()`.execute(tx)).rows[0];
-        return row !== undefined && isCurrencyCode(row.currency) ? timeZoneOf(row.currency) : 'UTC';
-      }),
+    timeZone: deps.timeZone,
     labels: (_storeId, accountIds) => deps.emailsOf(accountIds),
   };
 }

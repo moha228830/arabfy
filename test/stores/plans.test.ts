@@ -8,7 +8,7 @@ import { isAppError } from '../../src/kernel/errors.ts';
 import { PLAN_CODES, createPlansService, type PlansService } from '../../src/modules/plans/index.ts';
 import { planRoutes } from '../../src/modules/plans/http/plan-routes.ts';
 import { PLANS_MESSAGES } from '../../src/modules/plans/http/messages.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { exportRoutes } from '../../src/modules/export/http/export-routes.ts';
 import { createExportService } from '../../src/modules/export/index.ts';
 import { KERNEL_MESSAGES, createMessageCatalog } from '../../src/kernel/http/messages.ts';
@@ -22,7 +22,7 @@ let plans: PlansService;
 
 beforeAll(async () => {
   rig = await createCatalogRig();
-  plans = createPlansService({ repository: createPostgresPlans(rig.stores.td.db), clock: rig.stores.clock });
+  plans = createPlansService({ repository: planRepository(rig.stores.td.db), clock: rig.stores.clock });
 });
 afterAll(async () => {
   await rig.stores.td.drop();

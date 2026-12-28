@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
 import type { LoyaltyRepository, LoyaltyTx, NewRow, Who } from '../application/ports.ts';
 import type { LoyaltySettings } from '../domain/types.ts';
@@ -133,9 +134,7 @@ function loyaltyMethods(tx: Tx, storeId: string): LoyaltyTx {
                           AND o.number < (SELECT number FROM orders WHERE store_id = ${storeId} AND id = ${orderId}::uuid) LIMIT 1`.execute(tx)).rows.length > 0;
     },
     async audit(action, entityId, who, at) {
-      await sql`
-        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-        VALUES (${storeId}, gen_random_uuid(), ${ISO_ID.test(who.id) ? who.id : null}::uuid, ${AUDIT_KINDS.includes(who.kind) ? who.kind : 'worker'}, ${action}, 'loyalty', ${ISO_ID.test(entityId) ? entityId : null}::uuid, '{}'::jsonb, ${at}::timestamptz)`.execute(tx);
+      await writeAuditLine(tx, { storeId, actorId: ISO_ID.test(who.id) ? who.id : null, actorKind: AUDIT_KINDS.includes(who.kind) ? who.kind : 'worker', action, entityType: 'loyalty', entityId: ISO_ID.test(entityId) ? entityId : null, details: '{}', at });
     },
   };
 }

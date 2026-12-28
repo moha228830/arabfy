@@ -3,6 +3,7 @@
 import { buffer } from 'node:stream/consumers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { picture, startReviews, type ReviewsKit, type Shop } from './kit.ts';
+import { jobsOf } from '../../src/compose/feature.ts';
 
 let kit: ReviewsKit;
 let shop: Shop;
@@ -53,7 +54,7 @@ describe('REV-4: photos', () => {
     const [made] = await kit.query<{ id: string; media_id: string }>('SELECT r.id, p.media_id FROM product_reviews r JOIN review_photos p ON p.review_id = r.id WHERE r.order_id = $1', [orderId]);
     await kit.m27b.reviews.remove(shop.owner, made?.id ?? '');
     expect(await kit.media.open(shop.storeId, made?.media_id ?? '')).toBeDefined();
-    for (const job of kit.m27b.jobs) await job.run();
+    for (const job of jobsOf(kit.m27b.features)) await job.run();
     expect(await kit.media.open(shop.storeId, made?.media_id ?? '')).toBeUndefined();
     expect(await kit.query('SELECT 1 FROM review_photo_purge WHERE store_id = $1', [shop.storeId])).toEqual([]);
   });

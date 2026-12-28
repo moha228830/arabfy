@@ -6,6 +6,7 @@ import { createHttp } from '../../apps/panel/src/api/http.ts';
 import { createEngagementApi } from '../../apps/panel/src/api/engagement-api.ts';
 import { startOffers, type OffersKit, type Product, type Shop } from '../offers/kit.ts';
 import { ACCOUNT_A, createFixture, type Fixture } from '../support/http-fixture.ts';
+import { routesOf } from '../../src/compose/feature.ts';
 
 let kit: OffersKit;
 let fx: Fixture;
@@ -16,7 +17,7 @@ let api: ReturnType<typeof createEngagementApi>;
 beforeAll(async () => {
   kit = await startOffers();
   ({ shop, extra } = await kit.shop());
-  fx = await createFixture({ bare: true, extra: kit.m27b.plugins });
+  fx = await createFixture({ bare: true, extra: routesOf(kit.m27b.features) });
   const token = fx.join(ACCOUNT_A, shop.owner);
   const door: typeof fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

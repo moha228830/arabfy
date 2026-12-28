@@ -2,13 +2,14 @@
 // session's own, on one store transaction; and the one question asked with the platform role.
 import { sql } from 'kysely';
 import type { Database, Tx } from '../../../kernel/db/index.ts';
+import type { RecordMarketingConsent } from '../../customers/index.ts';
 import type { SessionRepository } from '../application/session-ports.ts';
 import type { Tenders } from '../application/tenders.ts';
 import { translate } from './errors.ts';
 import { checkoutMethods } from './postgres-checkout.ts';
 import { sessionMethods } from './session-sql.ts';
 
-export function createPostgresSessions(db: Database, tenders?: (tx: Tx, storeId: string) => Tenders): SessionRepository {
+export function createPostgresSessions(db: Database, recordConsent: RecordMarketingConsent<Tx>, tenders?: (tx: Tx, storeId: string) => Tenders): SessionRepository {
   return {
     async storeOfSession(tokenHash) {
       const rows = await db.withPlatform(
@@ -24,7 +25,7 @@ export function createPostgresSessions(db: Database, tenders?: (tx: Tx, storeId:
 
     async inStore(storeId, fn) {
       try {
-        return await db.withStore(storeId, (tx) => fn({ ...checkoutMethods(tx, storeId), ...sessionMethods(tx, storeId), tenders: tenders?.(tx, storeId) }));
+        return await db.withStore(storeId, (tx) => fn({ ...checkoutMethods(tx, storeId), ...sessionMethods(tx, storeId, recordConsent), tenders: tenders?.(tx, storeId) }));
       } catch (error) {
         throw translate(error);
       }

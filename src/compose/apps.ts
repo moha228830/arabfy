@@ -24,6 +24,7 @@ import { APPS_MESSAGES } from '../modules/apps/http/messages.ts';
 import { appsRoutes } from '../modules/apps/http/routes.ts';
 import { createPostgresApps } from '../modules/apps/infra/postgres-apps.ts';
 import type { TaxInvoicers } from '../modules/einvoice/index.ts';
+import { switchOnPaymentMethod } from '../modules/checkout/infra/owner-sql.ts';
 import type { CarrierDirectory, OrdersService } from '../modules/orders/index.ts';
 import type { InboundHandoff, PaymentsService, StoreProviders } from '../modules/payments/index.ts';
 
@@ -89,7 +90,7 @@ export function composeApps(input: AppsInput): AppsComposition {
   };
   const fetch = input.fetch ?? createGuardedFetch();
   const apps = createAppsService({
-    repository: createPostgresApps(input.db),
+    repository: createPostgresApps(input.db, switchOnPaymentMethod),
     manifests: [...PAYMENT_APPS, ...SHIPPING_APPS, ...TAX_INVOICE_APPS, ...PIXEL_APPS, ...NOTIFICATION_APPS].map((a) => a.manifest),
     kinds: [
       createPaymentKind(PAYMENT_APPS, { applyEvent: (s, m, e) => bound().applyEvent(s, m, e), hasOpenWork: (s, m) => bound().hasOpenWork(s, m) }),

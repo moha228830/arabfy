@@ -1,12 +1,13 @@
 // APP-7 (spec 18.4): payment and shipping apps are in every plan; the other kinds come with a better plan. An app installed under
 // a better plan keeps working when the plan goes down: it can be paused, resumed and removed, and takes its work; only a new
 // install is refused. The kinds of the other apps are tried with an app of this test, because the catalogue has payment apps only.
+import { switchOnPaymentMethod } from '../../src/modules/checkout/infra/owner-sql.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppsService, type AppManifest, type KindAdapter } from '../../src/modules/apps/index.ts';
 import { createPostgresApps } from '../../src/modules/apps/infra/postgres-apps.ts';
 import { createPlansService } from '../../src/modules/plans/index.ts';
-import { createPostgresPlans } from '../../src/modules/plans/infra/postgres-plans.ts';
+import { planRepository } from '../../src/compose/plan-repository.ts';
 import { admin as adminPrincipal } from '../stores/kit.ts';
 import { MOYASAR_FIELDS, closeRig, createAppsRig, refusal, type AppsRig } from './kit.ts';
 
@@ -34,9 +35,9 @@ const sealed = new Map<string, string>();
 beforeAll(async () => {
   rig = await createAppsRig();
   const db = rig.catalog.stores.td.db;
-  plans = createPlansService({ repository: createPostgresPlans(db), clock: rig.catalog.stores.clock });
+  plans = createPlansService({ repository: planRepository(db), clock: rig.catalog.stores.clock });
   apps = createAppsService({
-    repository: createPostgresApps(db),
+    repository: createPostgresApps(db, switchOnPaymentMethod),
     manifests: [notifier('notify_a'), notifier('notify_b')],
     kinds: [ADAPTER],
     vault: {

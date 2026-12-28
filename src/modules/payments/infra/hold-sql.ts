@@ -1,5 +1,6 @@
 // The statements of the holds (migration 0067), on the transaction the payments use case opened.
 import { sql } from 'kysely';
+import { writeAuditLine } from '../../../kernel/audit-lines.ts';
 import type { Tx } from '../../../kernel/db/index.ts';
 import { newId } from '../../../kernel/ids.ts';
 import { parseSnapshot, isPaymentMethod, type PaymentMethod } from '../../orders/index.ts';
@@ -104,9 +105,7 @@ export function holdMethods(tx: Tx, storeId: string): HoldStore {
     },
 
     async audit(line, at) {
-      await sql`
-        INSERT INTO audit_log (store_id, id, actor_id, actor_kind, action, entity_type, entity_id, details, created_at)
-        VALUES (${storeId}, ${newId()}::uuid, NULL, 'worker', ${line.action}, 'payment_hold', ${line.entityId}::uuid, ${JSON.stringify(line.details)}::jsonb, ${at}::timestamptz)`.execute(tx);
+      await writeAuditLine(tx, { storeId, id: newId(), actorId: null, actorKind: 'worker', action: line.action, entityType: 'payment_hold', entityId: line.entityId, details: JSON.stringify(line.details), at });
     },
   };
 }
