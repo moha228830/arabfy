@@ -95,8 +95,8 @@ function Entries({ cardId }: { readonly cardId: string }): ReactElement {
   return (
     <Loaded loader={loader}>
       {(card) => (
-        <section className="card" aria-label={tr('gc.entries', { last4: card.last4 })}>
-          <h2>{tr('gc.entries', { last4: card.last4 })}</h2>
+        <section className="card" aria-label={tr('gc.entries', { digits: card.last4 })}>
+          <h2>{tr('gc.entries', { digits: card.last4 })}</h2>
           {card.note === '' ? null : <p className="hint">{card.note}</p>}
           <ul className="plain">
             {card.entries.map((entry, index) => (

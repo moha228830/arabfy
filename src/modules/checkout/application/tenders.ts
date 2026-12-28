@@ -1,6 +1,7 @@
 // What pays for an order besides its payment method (spec 18.14): gift cards, which are money already received, and
 // loyalty points, which are a discount within the programme's limits. The pieces that keep them are the gift cards and
 // loyalty modules; checkout asks them through this port, on the transaction of the order or of the page.
+import { GIFT_ONLY_METHOD } from '../../orders/index.ts';
 import { AppError } from '../../../kernel/errors.ts';
 import type { PaymentMethod, Quote } from '../domain/quote.ts';
 
@@ -77,7 +78,7 @@ export async function applyTenders(tenders: Tenders | undefined, ask: TenderAsk)
   // A card cannot buy a card: the gift lines of the order are paid otherwise.
   const giftLines = priced.lines.filter((l) => ask.giftProductIds.has(l.productId)).reduce((sum, l) => sum + l.lineTotalMinor, 0n);
   const balance = [...found.values()].reduce((sum, c) => sum + c.balanceMinor, 0n);
-  const unfeed = ask.compute('manual', points);
+  const unfeed = ask.compute(GIFT_ONLY_METHOD, points);
   const paidByGift = giftLines === 0n && unfeed.totalMinor > 0n && balance >= unfeed.totalMinor;
   const quote = paidByGift ? unfeed : priced;
   let remaining = quote.totalMinor - giftLines;

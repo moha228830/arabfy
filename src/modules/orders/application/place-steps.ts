@@ -5,7 +5,7 @@
 import { AppError } from '../../../kernel/errors.ts';
 import { textIn } from '../../../kernel/localized-text.ts';
 import { isCollected } from '../domain/machines.ts';
-import { paymentMethodRule, showsInstructions } from '../domain/payment-methods.ts';
+import { GIFT_ONLY_METHOD, paymentMethodRule, showsInstructions } from '../domain/payment-methods.ts';
 import type { AddressInput, Channel, Language, OrderSettings, PlacedOrder, Who } from '../domain/types.ts';
 import { applyAction } from './actions.ts';
 import type { HoldPort, Quote, QuoteRequest, RequestedLine } from './checkout.ts';
@@ -143,7 +143,7 @@ export async function priceAndHold(tx: HoldPort, placement: Placement, currency:
 export async function insertOrder(tx: Pick<OrderStore, 'nextNumber' | 'insertOrder'>, ctx: Pick<OrdersContext, 'newId'>, placement: Placement, quote: Quote, settings: OrderSettings): Promise<number> {
   const number = await tx.nextNumber();
   // Cards that cover the whole order leave no method to choose: it is filed as a payment already made (spec 18.14).
-  const method = quote.paidByGift === true ? 'manual' : placement.request.paymentMethod;
+  const method = quote.paidByGift === true ? GIFT_ONLY_METHOD : placement.request.paymentMethod;
   await tx.insertOrder({
     id: placement.orderId,
     number,

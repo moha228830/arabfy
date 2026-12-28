@@ -84,7 +84,9 @@ DECLARE
   other_net bigint;
   given bigint;
 BEGIN
-  IF NEW.kind <> 'capture' THEN
+  -- An order no card paid for has one tender, and the m19 guard already holds it.
+  IF NEW.kind <> 'capture' AND (NEW.gift_minor > 0 OR EXISTS (
+      SELECT 1 FROM public.payment_transactions g WHERE g.store_id = NEW.store_id AND g.order_id = NEW.order_id AND g.gift_minor > 0)) THEN
     SELECT coalesce(sum(CASE t.kind WHEN 'capture' THEN t.gift_minor ELSE -t.gift_minor END), 0)::bigint,
            coalesce(sum(CASE t.kind WHEN 'capture' THEN t.amount_minor - t.gift_minor ELSE -(t.amount_minor - t.gift_minor) END), 0)::bigint
       INTO gift_net, other_net

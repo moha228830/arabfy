@@ -18,13 +18,13 @@ export function OrderGiftCardsCard({ orderId, currency, version }: { readonly or
       <ul className="plain">
         {paid.map((p) => (
           <li key={p.cardId}>
-            {tr('gc.order.paid', { last4: p.last4, amount: money(p.amountMinor) })}
+            {tr('gc.order.paid', { digits: p.last4, amount: money(p.amountMinor) })}
             {p.returnedMinor === '0' ? '' : ` · ${tr('gc.order.returned', { amount: money(p.returnedMinor) })}`}
           </li>
         ))}
         {bought.map((c) => (
           <li key={c.cardId}>
-            {tr('gc.order.bought', { last4: c.last4, amount: money(c.balanceMinor) })} · {tr(c.status === 'active' ? 'gc.status.active' : 'gc.status.disabled')}
+            {tr('gc.order.bought', { digits: c.last4, amount: money(c.balanceMinor) })} · {tr(c.status === 'active' ? 'gc.status.active' : 'gc.status.disabled')}
           </li>
         ))}
       </ul>

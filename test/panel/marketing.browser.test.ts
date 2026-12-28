@@ -89,7 +89,9 @@ describe.each(['ar', 'en'] as const)('the marketing screens in %s', (lang) => {
     await row.waitFor();
     expect(await owner.content()).not.toContain(code);
     await row.getByRole('button', { name: say('gc.open'), exact: true }).click();
-    await expect.poll(() => owner.locator(`section[aria-label="${say('gc.entries', { last4 })}"]`).innerText()).toContain(say('gc.entry.issue'));
+    await expect.poll(() => owner.locator(`section[aria-label="${say('gc.entries', { digits: last4 })}"]`).innerText()).toContain(say('gc.entry.issue'));
+    expect(await owner.locator('main').innerText()).toContain(say('gc.entries', { digits: last4 }));
+    expect(await owner.locator('main').innerText()).not.toContain('{');
     await row.getByRole('button', { name: say('gc.disable'), exact: true }).click();
     await owner.locator('[role="alertdialog"] button.primary').click();
     await expect.poll(() => row.innerText()).toContain(say('gc.status.disabled'));
