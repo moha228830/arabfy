@@ -36,7 +36,9 @@ export type Route =
   | { readonly screen: 'customers'; readonly storeId: string }
   | { readonly screen: 'customer'; readonly storeId: string; readonly customerId: string }
   | { readonly screen: 'abandoned'; readonly storeId: string }
-  | { readonly screen: 'reviews' | 'campaigns' | 'offers'; readonly storeId: string }
+  | { readonly screen: 'reviews'; readonly storeId: string }
+  | { readonly screen: 'campaigns'; readonly storeId: string }
+  | { readonly screen: 'offers'; readonly storeId: string }
   | { readonly screen: 'discounts'; readonly storeId: string }
   | { readonly screen: 'shipping'; readonly storeId: string }
   | { readonly screen: 'payment'; readonly storeId: string }
