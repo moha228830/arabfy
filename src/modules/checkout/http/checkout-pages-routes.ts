@@ -27,11 +27,12 @@ import { NO_STYLE } from '../application/page-style.ts';
 import type { CheckoutView } from '../application/sessions.ts';
 import { checkoutPageHtml } from './checkout-page-html.ts';
 import { fieldsOf } from './form-fields.ts';
+import { GIFT_FIELDS, giftCodesOf } from './gift-card-field.ts';
 import { cookieValue, escapeRegExp, fromOtherSite, installFormParser, paramText, queryText, typedOf } from './pages-request.ts';
 import { refusePreviewCheckout, type PreviewBarFor } from './preview-refusal.ts';
 import { pageReplies, STATUS, type PageReplies } from './pages-reply.ts';
 import { STYLESHEET_PATH, stylesheetFor } from './pages-layout.ts';
-import { trackingRoutes } from './tracking-routes.ts';
+import { trackingRoutes, type OrderExtras } from './tracking-routes.ts';
 
 /** What the pages ask of the platform's font folder (themes/_fonts): a file by name, nothing else. The themes module's `PlatformFonts` fits it. */
 export interface PageFonts {
@@ -50,10 +51,12 @@ export interface CheckoutPagesRouteDeps {
   readonly platformFonts?: PageFonts;
   /** The engine's preview bar for a preview address's store: the page that refuses a checkout from a preview carries it like every preview page (EDT-11). */
   readonly previewBar?: PreviewBarFor;
+  /** m27 B: the review link and the offer on an order's page. */
+  readonly orderExtras?: OrderExtras | undefined;
 }
 
 const BODY_LIMIT_BYTES = 16 * 1024;
-const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon'] as const;
+const FIELDS = ['seen_total', 'name', 'phone', 'email', 'city', 'line1', 'line2', 'notes', 'zone_id', 'method_id', 'pickup_id', 'slot_id', 'payment_method', 'coupon', 'redeem_points', 'marketing_consent', ...GIFT_FIELDS] as const;
 const KEY_MAX = 255;
 
 function plain(reply: FastifyReply, status: number, text: string): FastifyReply {
@@ -139,7 +142,7 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       if (fromOtherSite(request, origin)) return replies.problem(request, reply, new AppError('forbidden', 'csrf.origin'));
       const fields = fieldsOf(request.body);
       const typed = typedOf(fields, FIELDS);
-      const selection = { zoneId: typed['zone_id'], methodId: typed['method_id'], pickupId: typed['pickup_id'], slotId: typed['slot_id'], method: typed['payment_method'], coupon: typed['coupon'] };
+      const selection = { zoneId: typed['zone_id'], methodId: typed['method_id'], pickupId: typed['pickup_id'], slotId: typed['slot_id'], method: typed['payment_method'], coupon: typed['coupon'], giftCodes: giftCodesOf(typed), redeemPoints: typed['redeem_points'], ip: request.ip };
       // The preview button, and the buttons of the choices that move the total (a zone, a payment method): the server's quote for what is
       // typed with the choice applied, the page again with every typed value in it, and nothing placed, held, consumed or kept.
       const pickedZone = fields.first('pick_zone');
@@ -187,6 +190,9 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
             slotId: typed['slot_id'] ?? '',
             method: typed['payment_method'] ?? '',
             coupon: typed['coupon'] ?? '',
+            giftCodes: giftCodesOf(typed),
+            redeemPoints: typed['redeem_points'] ?? '',
+            marketingConsent: typed['marketing_consent'] === 'yes',
             seenTotal: (typed['seen_total'] ?? '').trim(),
           },
         });
@@ -204,6 +210,6 @@ export function checkoutPagesRoutes(deps: CheckoutPagesRouteDeps): FastifyPlugin
       }
     });
 
-    await app.register(trackingRoutes({ pages, replies, onCheckoutHost }));
+    await app.register(trackingRoutes({ pages, replies, onCheckoutHost, orderExtras: deps.orderExtras }));
   };
 }

@@ -47,6 +47,8 @@ interface ProductRow {
   readonly buy_step: number;
   readonly buy_min: number;
   readonly buy_max: number | null;
+  readonly review_count: number | null;
+  readonly review_average: string | null;
 }
 
 interface VariantRow {
@@ -135,7 +137,10 @@ function logoOf(row: ProfileRow, storeId: string, name: string, mediaOrigin: str
 
 export function createCatalog(session: RenderSession, locale: Locale, fields: FieldDecoder, profile: Profile, storeId: string, mediaOrigin?: string, views: DataViews = PUBLISHED_VIEWS): Catalog {
   // The columns of a product and of a collection, with the views' own `suggested` (a constant false on a store address).
-  const productColumns = `${PRODUCT_COLUMNS}, ${views.suggested('p')}`;
+  // The rating travels with the product's own row, so a page of products costs no statement more for it.
+  const rating = (column: string): string => `(SELECT pr.${column} FROM ${views.ratings} pr WHERE pr.product_id = p.id)`;
+  const productColumns = `${PRODUCT_COLUMNS}, ${views.suggested('p')},
+  ${rating('review_count')} AS review_count, ${rating('average')} AS review_average`;
   const collectionColumns = `${COLLECTION_COLUMNS}, ${views.suggested('c')}`;
   const extras = createExtras(session, locale, views);
 
@@ -187,6 +192,7 @@ export function createCatalog(session: RenderSession, locale: Locale, fields: Fi
         ...(row.buy_max === null ? {} : { buyMax: row.buy_max }),
         addonGroups: groups.get(row.id) ?? [],
         attributes: attributes.get(row.id) ?? [],
+        ...(row.review_count === null || row.review_average === null ? {} : { rating: { average: row.review_average, count: row.review_count } }),
       };
     });
   }

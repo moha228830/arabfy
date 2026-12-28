@@ -26,6 +26,8 @@ import { M9_ROUTE_PLUGINS } from './m9-routes.ts';
 import { THEME_EDITOR_ROUTE_PLUGINS } from './theme-editor-routes.ts';
 import { TRAFFIC_ROUTE_PLUGINS } from './traffic-routes.ts';
 import { CONTENT_ROUTE_PLUGINS } from './content-routes.ts';
+import { MARKETING_ROUTE_PLUGINS } from './marketing-routes.ts';
+import { PIXELS_ROUTE_PLUGINS } from './pixels-routes.ts';
 import type { CollectionView, ProductView } from '../../src/modules/catalog/index.ts';
 import type { Member, StoreSummary } from '../../src/modules/stores/domain/store.ts';
 
@@ -194,4 +196,6 @@ export const MODULE_ROUTE_PLUGINS: readonly RoutePlugin[] = [
   ...M9_ROUTE_PLUGINS,
   ...THEME_EDITOR_ROUTE_PLUGINS,
   ...TRAFFIC_ROUTE_PLUGINS,
+  ...MARKETING_ROUTE_PLUGINS,
+  ...PIXELS_ROUTE_PLUGINS,
 ];

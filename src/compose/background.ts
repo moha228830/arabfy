@@ -103,6 +103,8 @@ export interface WebhooksJobs {
 }
 
 export interface BackgroundInput {
+  /** The jobs of reviews and campaigns (spec 18.15). */
+  readonly campaigns?: readonly { readonly name: string; readonly run: () => Promise<unknown>; readonly everyMs: number }[] | undefined;
   readonly config: AppConfig;
   readonly db: Database;
   readonly clock: Clock;
@@ -123,8 +125,12 @@ export interface BackgroundInput {
   readonly live: { sweep(): Promise<number> };
   /** The report aggregates and exports (spec 18.10). Absent: nothing is counted or made. */
   readonly reports?: ReportsJobs | undefined;
+  /** The marketing apps' consumers and jobs (spec 18.16). Absent: nothing is queued or sent. */
+  readonly pixels?: { readonly consumers: readonly EventConsumer[]; readonly jobs: readonly { readonly name: string; run(): Promise<unknown> }[] } | undefined;
   /** The webhook deliveries (spec 18.12). Absent: nothing is queued or sent. */
   readonly webhooks?: WebhooksJobs | undefined;
+  /** Gift cards and loyalty (spec 18.14). Absent: no card is made and no points move on their own. */
+  readonly marketing?: { readonly consumers: readonly EventConsumer[]; sendCardMails(): Promise<number>; runLoyalty(): Promise<unknown> } | undefined;
   /** The kept answers of idempotent requests, which the sweep clears once they have expired. Absent: nothing is swept. */
   readonly idempotency?: { sweep(): Promise<number> } | undefined;
   readonly intervals?: Partial<BackgroundIntervals> | undefined;
@@ -195,6 +201,8 @@ export function composeBackground(input: BackgroundInput): Background {
   dispatcher.register(createFunnelConsumer((context, event) => insertFunnelEvent(context.tx, event), () => clock.now()));
   if (input.reports !== undefined) dispatcher.register(input.reports.consumer);
   if (input.webhooks !== undefined) dispatcher.register(input.webhooks.consumer);
+  for (const consumer of input.marketing?.consumers ?? []) dispatcher.register(consumer);
+  for (const consumer of input.pixels?.consumers ?? []) dispatcher.register(consumer);
   const buildSuccess = createBuildSuccessCheck({ db, clock });
   const retention = createRetention({
     stores: input.stores,
@@ -203,7 +211,7 @@ export function composeBackground(input: BackgroundInput): Background {
     clock,
   });
   const leases = createJobLeases({ db, holder: `${config.instance}-${randomUUID().slice(0, 8)}`, onError: (error) => logLine('lease.failed', failureFields(error)) });
-  const { idempotency, payments, apps, tracking, einvoice, reports, traffic, webhooks } = input;
+  const { idempotency, payments, apps, tracking, einvoice, reports, traffic, webhooks, marketing } = input;
   const detectAbandoned = input.checkout.detectAbandonedCarts?.bind(input.checkout);
   const jobs = [
     repeating(leases, 'outbox', () => dispatcher.runOnce(), intervals.dispatchMs, intervals.dispatchMs, input.jobRun),
@@ -235,6 +243,7 @@ export function composeBackground(input: BackgroundInput): Background {
         ]),
     ...(payments === undefined ? [] : [repeating(leases, 'refund_forwards', () => payments.forwardDue(), intervals.appsMs, intervals.appsMs, input.jobRun)]),
     ...(traffic === undefined ? [] : [repeating(leases, 'traffic_rollup', () => traffic.run(), intervals.trafficMs, intervals.trafficMs, input.jobRun)]),
+    ...(input.pixels?.jobs ?? []).map((job) => repeating(leases, job.name, () => job.run(), intervals.appsMs, intervals.appsMs, input.jobRun)),
     repeating(leases, 'build_success', () => buildSuccess.run(), intervals.buildSuccessMs, intervals.buildSuccessMs, input.jobRun),
     repeating(leases, 'live_sweep', () => input.live.sweep(), intervals.liveSweepMs, intervals.liveSweepMs, input.jobRun),
     ...(idempotency === undefined ? [] : [repeating(leases, 'idempotency_sweep', () => idempotency.sweep(), intervals.idempotencySweepMs, intervals.idempotencySweepMs, input.jobRun)]),
@@ -248,12 +257,19 @@ export function composeBackground(input: BackgroundInput): Background {
           repeating(leases, 'report_exports', () => reports.exports.runDue(), intervals.exportsMs, intervals.exportsMs, input.jobRun),
           repeating(leases, 'report_export_sweep', () => reports.exports.sweep(), intervals.retentionFirstMs, intervals.idempotencySweepMs, input.jobRun),
         ]),
+    ...(marketing === undefined
+      ? []
+      : [
+          repeating(leases, 'gift_card_mail', () => marketing.sendCardMails(), intervals.workerMs, intervals.workerMs, input.jobRun),
+          repeating(leases, 'loyalty_due', () => marketing.runLoyalty(), intervals.retentionFirstMs, intervals.idempotencySweepMs, input.jobRun),
+        ]),
     ...(webhooks === undefined
       ? []
       : [
           repeating(leases, 'webhook_deliveries', () => webhooks.worker.runDue(), intervals.webhooksMs, intervals.webhooksMs, input.jobRun),
           repeating(leases, 'webhook_sweep', () => webhooks.worker.sweep(), intervals.retentionFirstMs, intervals.retentionMs, input.jobRun),
         ]),
+    ...(input.campaigns ?? []).map((job) => repeating(leases, job.name, job.run, job.everyMs, job.everyMs, input.jobRun)),
     ...(detectAbandoned === undefined ? [] : [repeating(leases, 'abandoned_carts', () => detectAbandoned(), intervals.abandonedMs, intervals.abandonedMs, input.jobRun)]),
   ];
   return {

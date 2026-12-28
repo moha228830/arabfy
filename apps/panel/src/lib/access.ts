@@ -46,6 +46,11 @@ export function needOf(screen: Screen): Need {
     case 'customer':
     case 'abandoned':
       return 'read_customers';
+    // Reviews, campaigns and offers: the marketing scopes (spec 18.15).
+    case 'reviews':
+    case 'campaigns':
+    case 'offers':
+      return 'read_marketing';
     case 'reports':
     case 'report':
       return 'read_reports';
@@ -64,6 +69,13 @@ export function needOf(screen: Screen): Need {
     // The visit numbers of the store (spec 18.11).
     case 'traffic':
       return 'read_traffic';
+    // Gift cards, loyalty points and affiliates (spec 18.14).
+    case 'gift-cards':
+    case 'loyalty':
+    case 'affiliates':
+    // The pixels' notice, WhatsApp and the confirmation of orders (spec 18.16).
+    case 'tracking':
+      return 'read_marketing';
     // The store's activity log (spec 18.13).
     case 'activity':
       return 'read_activity';

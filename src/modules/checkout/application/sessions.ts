@@ -14,6 +14,7 @@ import { previewQuote, type PageDelivery, type PageLine, type PageTotals, type P
 import type { ErrorKind } from '../../../kernel/errors.ts';
 import type { SessionRepository, SessionRecord, SessionTx } from './session-ports.ts';
 import type { StoreDirectory } from './ports.ts';
+import type { CodeAttempts, VerifiedShopper } from './tenders.ts';
 
 export const SESSION_HOURS = 2;
 const HOUR_MS = 60 * 60 * 1000;
@@ -27,6 +28,9 @@ export interface SessionsContext {
   readonly sessions: SessionRepository;
   readonly stores: StoreDirectory;
   readonly placeOrder: (input: PlaceOrderInput) => Promise<PlacedOrder>;
+  /** Who may spend points, and the limit on wrong gift card codes (spec 18.14). */
+  readonly shoppers: VerifiedShopper;
+  readonly codeAttempts?: CodeAttempts | undefined;
 }
 
 /** What the checkout page prints. Every number is the server's; none was sent by a browser. */
@@ -51,6 +55,9 @@ export interface CheckoutView {
   readonly whatsapp: string;
   /** Why the typed coupon does not apply (the totals are then without it); absent when none was typed or it applies. */
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
+  readonly giftError: { readonly kind: ErrorKind; readonly code: string } | undefined;
+  /** The gift cards cover the total: the page asks for no payment method (spec 18.14). */
+  readonly paidByGift: boolean;
 }
 
 /** What the shopper typed. Orders cleans and checks every field of it. */
@@ -69,6 +76,11 @@ export interface PlaceForm {
   readonly slotId: string;
   readonly method: string;
   readonly coupon: string;
+  /** Gift card codes and points to spend, when typed (spec 18.14). */
+  readonly giftCodes?: readonly string[] | undefined;
+  readonly redeemPoints?: string | undefined;
+  /** The consent box (spec 18.15): ticked is the only way a shopper says yes to marketing mail. */
+  readonly marketingConsent?: boolean | undefined;
   /** The total the page showed, in minor units. Compared with the server's, never charged. */
   readonly seenTotal: string;
 }
@@ -167,7 +179,34 @@ async function viewFor(tx: SessionTx, session: SessionRecord, subdomain: string,
     formKey: session.formKey,
     whatsapp: preview.whatsapp,
     couponError: preview.couponError,
+    giftError: preview.giftError,
+    paidByGift: preview.paidByGift,
   };
+}
+
+/** The points typed, when this request is proven to be a shopper's; anyone else is refused. */
+async function redeemOf(ctx: SessionsContext, storeId: string, sessionId: string, typed: string | undefined): Promise<Selection['redeem']> {
+  const text = (typed ?? '').trim();
+  if (text === '' || text === '0') return undefined;
+  const shopper = await ctx.shoppers.verified({ storeId, sessionId });
+  if (shopper === undefined) throw new AppError('forbidden', 'loyalty.not_verified');
+  if (!/^\d{1,12}$/u.test(text)) throw new AppError('invalid', 'loyalty.nothing_to_redeem');
+  return { customerId: shopper.customerId, points: BigInt(text) };
+}
+
+const typedCodes = (codes: readonly string[] | undefined): readonly string[] => (codes ?? []).map((c) => c.trim()).filter((c) => c !== '');
+
+const TOO_MANY = { kind: 'limit', code: 'giftcards.too_many_attempts' } as const;
+
+/** The quote for a selection, behind the limit on wrong codes: past it no code is even looked at. */
+async function guardedView(ctx: SessionsContext, tx: SessionTx, storeId: string, session: SessionRecord, subdomain: string, selection: Selection): Promise<CheckoutView> {
+  const who = { cart: `${storeId}:${session.cartId ?? session.id}`, ip: selection.ip ?? '' };
+  const hasCodes = typedCodes(selection.giftCodes).length > 0;
+  const blocked = hasCodes && ctx.codeAttempts?.blocked(who) === true;
+  const redeem = await redeemOf(ctx, storeId, session.id, selection.redeemPoints);
+  const view = await viewFor(tx, session, subdomain, { ...selection, redeem, ...(blocked ? { giftCodes: [] } : {}) }, ctx.clock.now());
+  if (view.giftError?.code === 'giftcards.code_invalid') ctx.codeAttempts?.failed(who);
+  return blocked ? { ...view, giftError: TOO_MANY } : view;
 }
 
 /** The checkout page of a session that is still open. A token that is unknown, expired or used is `not_found`. */
@@ -176,7 +215,7 @@ export async function openCheckout(ctx: SessionsContext, token: string, selectio
   return ctx.sessions.inStore(storeId, async (tx) => {
     const session = await tx.lockSession(hash);
     if (!isOpen(session, ctx.clock.now())) throw notFound();
-    return viewFor(tx, session, subdomain, selection, ctx.clock.now());
+    return guardedView(ctx, tx, storeId, session, subdomain, selection);
   });
 }
 
@@ -201,14 +240,18 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
       if (await tx.storePaused()) throw new AppError('conflict', 'checkout.store_paused');
       if ((await tx.activeZones()).length === 0 && (await tx.pickupLocations()).length === 0) throw new AppError('invalid', 'checkout.no_zones');
       // What the shopper saw is what they pay: the same quote, now. A method the store does not offer for this total is refused; a total they saw that is not this one stops the order.
-      const quote = await viewFor(tx, session, subdomain, { zoneId: form.zoneId, methodId: form.methodId, pickupId: form.pickupId, slotId: form.slotId, method, coupon: form.coupon, phone: form.phone }, now);
-      if (!quote.methods.includes(method)) throw new AppError('invalid', showsInstructions(method) ? 'pages.manual_unavailable' : 'pages.method_unavailable');
+      const quote = await guardedView(ctx, tx, storeId, session, subdomain, { zoneId: form.zoneId, methodId: form.methodId, pickupId: form.pickupId, slotId: form.slotId, method, coupon: form.coupon, phone: form.phone, giftCodes: form.giftCodes, redeemPoints: form.redeemPoints, ip: request.ip });
+      // A code that does not apply stops the order: the shopper is never charged what they meant a card to pay.
+      if (quote.giftError !== undefined) throw new AppError(quote.giftError.kind, quote.giftError.code);
+      if (!quote.paidByGift && !quote.methods.includes(method)) throw new AppError('invalid', showsInstructions(method) ? 'pages.manual_unavailable' : 'pages.method_unavailable');
       if (form.seenTotal !== '' && quote.couponError === undefined && sameDelivery(quote, form) && quote.totals !== undefined && quote.totals.totalMinor !== form.seenTotal) {
         throw new AppError('conflict', 'pages.total_changed');
       }
     }
     // The order takes the visit session of this cart (spec 18.11): the database copies it from this name.
     await tx.attributeOrder(session.cartId);
+    const codes = typedCodes(form.giftCodes);
+    const redeem = await redeemOf(ctx, storeId, session.id, form.redeemPoints);
     const order = await ctx.placeOrder({
       storeId,
       checkoutSession: session.id,
@@ -225,8 +268,11 @@ export async function placeFromSession(ctx: SessionsContext, request: PlaceReque
         ...(form.coupon.trim() === '' ? {} : { couponCode: form.coupon.trim() }),
         ...(form.pickupId === '' ? (form.methodId === '' ? {} : { methodId: form.methodId }) : { pickup: { locationId: form.pickupId } }),
         ...(form.slotId === '' ? {} : { slotId: form.slotId }),
+        ...(codes.length === 0 ? {} : { giftCardCodes: codes }),
+        ...(redeem === undefined ? {} : { redeem }),
       },
     });
+    if (form.marketingConsent === true) await tx.recordMarketingConsent(order.orderId, now);
     if (!used) {
       await tx.consumeSession(session.id, key, now);
       if (session.cartId !== null) {

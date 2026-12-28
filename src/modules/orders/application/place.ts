@@ -13,7 +13,7 @@ import { canonical } from './canonical.ts';
 import { type OrdersContext } from './context.ts';
 import { cleanAddress, cleanCustomer, mergeLines, requireChannel, requireDelivery, requireIp, requireKey, requireLanguage } from './input.ts';
 import type { AddressInput, CustomerInput } from '../domain/types.ts';
-import { announceCreated, autoConfirm, checkCaps, checkNotBlocked, claimKey, finishKey, insertOrder, priceAndHold, reserveStock, type Placement } from './place-steps.ts';
+import { announceCreated, autoConfirm, checkCaps, checkNotBlocked, claimKey, finishKey, insertOrder, priceAndHold, reserveStock, settleByGift, type Placement } from './place-steps.ts';
 
 export { IDEMPOTENCY_HOURS, MAX_ORDERS_PER_DEVICE_PER_HOUR, MAX_ORDERS_PER_IP_PER_HOUR, MAX_PENDING_PER_PHONE } from './place-steps.ts';
 
@@ -79,7 +79,8 @@ export async function placeOrder(ctx: OrdersContext, input: PlaceOrderInput): Pr
     const quote = await priceAndHold(tx, placement, currency);
     await insertOrder(tx, ctx, placement, quote, settings);
     await announceCreated(tx, placement, quote);
-    await autoConfirm(ctx, tx, placement, settings);
+    if (quote.paidByGift === true) await settleByGift(ctx, tx, placement);
+    else await autoConfirm(ctx, tx, placement, settings);
     return finishKey(tx, placement, settings);
   });
 }

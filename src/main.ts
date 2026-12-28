@@ -70,10 +70,13 @@ import { shippingRoutes } from './modules/checkout/http/shipping-routes.ts';
 import { shipmentRoutes } from './modules/orders/http/shipment-routes.ts';
 import { createPostgresCheckout, postgresHoldData } from './modules/checkout/infra/postgres-checkout.ts';
 import { createPostgresSessions } from './modules/checkout/infra/postgres-sessions.ts';
+import { composeM27b } from './compose/m27b.ts';
 import { composeM23 } from './compose/m23.ts';
 import { composeM24 } from './compose/m24.ts';
 import { composeM25 } from './compose/m25.ts';
 import { composeM26a } from './compose/m26a.ts';
+import { checkoutTenders, codeAttempts, composeM27a } from './compose/m27a.ts';
+import { composeM27c, messageFactsOf } from './compose/m27c.ts';
 import { composeM25b } from './compose/m25b.ts';
 import { createCheckoutHold, createCheckoutPages, createCheckoutService, type CheckoutHold } from './modules/checkout/index.ts';
 import { createPostgresContent } from './modules/content/infra/postgres-content.ts';
@@ -159,7 +162,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   // Checkout: the cart, coupons, zones and the pricing orders call on their own transaction (spec 10.1, 10.2).
   const checkout = createCheckoutService({ repository: createPostgresCheckout(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, clock: systemClock });
   // Orders take THIS hold into their order transaction (`priceAndHold` / `releaseHold`): it is returned in `Application`.
-  const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock });
+  const checkoutHold = createCheckoutHold({ data: postgresHoldData, clock: systemClock, tenders: checkoutTenders });
   // Orders (spec 10): the order transaction calls checkout's hold above on its own connection's transaction.
   // The shopper's checkout pages call `orders.placeOrder` and `orders.trackOrder`; the worker that calls `orders.expireDue` is in compose/background.ts.
   // The carrier apps are composed first: the orders service asks them for a store's carrier, and is bound to them after it exists (spec 18.7.1).
@@ -171,7 +174,8 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const m25b = composeM25b({ db, clock: systemClock });
   const payments = composePayments({ db, checkoutHold, clock: systemClock, gateways: options.paymentGateways, holdMinutes: options.paymentHoldMinutes, storeProviders: appsFramework.storeProviders, inbound: appsFramework.inbound });
   appsFramework.bindPayments(payments.payments);
-  const pages = createCheckoutPages({ sessions: createPostgresSessions(db), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock });
+  const pages = createCheckoutPages({ sessions: createPostgresSessions(db, checkoutTenders), stores: { resolve: (subdomain) => db.resolveStore(subdomain) }, orders, clock: systemClock, codeAttempts: codeAttempts(fairUseOf(db).counter) });
+  const m27a = composeM27a({ db, clock: systemClock, urls: config.urls, keyring: config.secrets, mail: mail.gifts });
   // What a running build has pulled from its workshop: the runner writes it, the storefront shows it on the preview address only (spec 11.8).
   // It lives in a table, so any instance may build and any may show it (SCL-7).
   const live = createPostgresLiveSnapshots({ db });
@@ -182,7 +186,10 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
   const mediaStorage = createMediaStorage(config.media);
   const m25 = composeM25({ db, clock: systemClock, files: mediaStorage.blobs, mismatch: () => observe.metrics.reportsMismatch() });
   const m26a = composeM26a({ db, clock: systemClock, keyring: config.secrets, orders, catalog, fetch: options.webhooksFetch });
-  const background = composeBackground({ config, db, clock: systemClock, webhooks: m26a, reports: m25, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, traffic: m25b.jobs, apps: appsFramework.apps, ...(m24.einvoice === undefined ? {} : { einvoice: m24.einvoice }), checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
+  const m27c = composeM27c({ db, clock: systemClock, urls: config.urls, apps: appsFramework.apps, orders, customers: m23.customers });
+  appsFramework.bindMessageFacts(messageFactsOf(m27c));
+  const m27b = composeM27b({ db, clock: systemClock, urls: config.urls, media: () => media, mail: mail.marketing, payments: payments.payments, emailOf: async (actor) => (await services.identity.emailsOf([actor.id])).get(actor.id) });
+  const background = composeBackground({ config, db, clock: systemClock, marketing: m27a, campaigns: m27b.jobs, pixels: m27c, webhooks: m26a, reports: m25, idempotency, stores: services.stores, orders, tracking: { apps: SHIPPING_APPS.filter((a) => a.manifest.push === false).map((a) => a.manifest.id), sweep: (sweepOptions) => orders.sweepTracking(sweepOptions) }, payments: payments.payments, traffic: m25b.jobs, apps: appsFramework.apps, ...(m24.einvoice === undefined ? {} : { einvoice: m24.einvoice }), checkout, live, intervals: options.background, jobRun: observe.metrics.jobRun, providers: observe.providers });
   const m7 = composeM7({ config, db, services, background });
   const media = createMediaService({
     repository: mediaRepository,
@@ -210,14 +217,14 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
     notFoundPage: platformNotFound(config.urls),
     telemetry: observe.telemetry,
     apiKeys: { keys: m26a.keys, counter: fairUseOf(db).counter },
-    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, m23.messages, m24.messages, m25.messages, m25b.messages, m26a.messages, payments.messages, appsFramework.messages, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
+    messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, IDENTITY_MESSAGES, STORES_MESSAGES, CATALOG_MESSAGES, MEDIA_MESSAGES, CONTENT_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, m23.messages, m24.messages, m25.messages, m25b.messages, m26a.messages, m27a.messages, m27b.messages, m27c.messages, payments.messages, appsFramework.messages, THEME_EDITOR_MESSAGES, ...m7.messages, ...(options.extraMessages === undefined ? [] : [options.extraMessages]))),
     // Requests are logged by path only: a query string may carry a phone number or an address (spec 17).
     logger: { level: 'info', serializers: { req: (request) => ({ method: request.method, path: request.url.split('?')[0], id: request.id }) } },
   });
   // At most so many sign-ins, registrations and recoveries a minute from one address (spec 16), before any body is read.
   installIndexing(server.app, { indexing: config.indexing, urls: config.urls });
   installRouteLimits(server.app, { counter: fairUseOf(db).counter, rules: APP_IP_RULES });
-  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), shippingRoutes({ checkout }), ordersRoutes({ orders }), shipmentRoutes({ orders }), ...m23.plugins, ...m24.plugins, ...m25.plugins, ...m25b.plugins, ...m26a.plugins, ...appsFramework.plugins, ...payments.plugins, ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
+  const plugins = [kernelRoutes, healthRoutes({ db, clock: systemClock, drain }), identityRoutes({ identity: services.identity }), storeRoutes({ stores: services.stores }), catalogRoutes({ catalog }), mediaRoutes({ media, urls: config.urls }), contentRoutes({ content }), checkoutRoutes({ checkout }), shippingRoutes({ checkout }), ordersRoutes({ orders }), shipmentRoutes({ orders }), ...m23.plugins, ...m24.plugins, ...m25.plugins, ...m25b.plugins, ...m26a.plugins, ...m27a.plugins, ...m27b.plugins, ...m27c.plugins, ...appsFramework.plugins, ...payments.plugins, ...composePanelHome({ db, stores: services.stores, urls: config.urls, clock: services.clock }), ...composeThemeEditor({ db, urls: config.urls, clock: services.clock, catalog, content, emailsOf: (ids) => services.identity.emailsOf(ids), presets, ...(studio === undefined ? {} : { draft: studio.editorDraft, heads: studio.editorDraft }) }), ...m7.plugins,
     // The merchant page and the /api routes it calls (spec 13).
     compatRoutes({ identity: services.identity, stores: services.stores, clock: services.clock, urls: config.urls, ...(studio === undefined ? {} : { studio: studio.studio }) }, STREAM_TIMINGS, studio?.start),
     // `'self'`: the frame a ready theme's «معاينة» opens is a page of this host (its card picture).
@@ -238,7 +245,7 @@ export async function startApplication(config: AppConfig, options: ApplicationOp
 
   const apps: Readonly<Record<string, FastifyInstance | undefined>> = {
     app: server.app,
-    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }, m25b.storefront),
+    storefront: storefrontServer(config, db, renderer, media, content, services.stores, checkout, pages, m7.policyPages, live, { telemetry: observe.telemetry, pageCache: observe.metrics.pageCache, idempotency }, m25b.storefront, m27a, m27b.pages, m27b.orderExtras, m27c.storefront),
     metrics: config.ports.metrics === undefined ? undefined : observe.metricsServer(),
     relay: studio?.relay,
     tools: studio?.tools,

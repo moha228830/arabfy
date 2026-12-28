@@ -1,7 +1,7 @@
 // The storefront's listener: the stores' host (spec 11): store pages, theme files, the media host,
 // the shopper's forms, cart and checkout pages, and the platform's own fonts.
 import { fileURLToPath } from 'node:url';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { AppConfig } from '../config.ts';
 import { systemClock } from '../kernel/clock.ts';
 import type { Database } from '../kernel/db/index.ts';
@@ -19,6 +19,7 @@ import { CHECKOUT_MESSAGES } from '../modules/checkout/http/messages.ts';
 import { checkoutPagesRoutes } from '../modules/checkout/http/checkout-pages-routes.ts';
 import { PAGES_MESSAGES } from '../modules/checkout/http/pages-messages.ts';
 import { storefrontCartRoutes } from '../modules/checkout/http/storefront-cart-routes.ts';
+import type { OrderExtras } from '../modules/checkout/http/tracking-routes.ts';
 import type { CheckoutPages, StorefrontCheckout } from '../modules/checkout/index.ts';
 import { storefrontFormRoutes } from '../modules/content/http/storefront-form-routes.ts';
 import type { FormIntake } from '../modules/content/index.ts';
@@ -38,6 +39,8 @@ import { createCartReader } from '../storefront-cart.ts';
 import { fairUseOf, storeAdmission, storefrontRefusalPage, STOREFRONT_IP_RULES } from './fair-use.ts';
 import { logLine } from './log.ts';
 import type { TrafficStorefront } from './m25b.ts';
+import type { M27aComposition } from './m27a.ts';
+import type { M27cStorefront } from './m27c.ts';
 import { createHotPath } from '../modules/themes/application/storefront/hot-path.ts';
 
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
@@ -51,7 +54,7 @@ export interface StorefrontWatch {
   readonly pageCache: (result: 'hit' | 'miss') => void;
 }
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront): FastifyInstance {
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront, marketing?: Pick<M27aComposition, 'storefront' | 'orderExtras' | 'messages' | 'cartPoints'>, checkoutHostExtras: readonly FastifyPluginAsync[] = [], orderExtras?: OrderExtras, pixels?: M27cStorefront): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -61,13 +64,14 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     ...ports,
     previews,
     renderer,
-    cart: createCartReader(cart),
+    cart: createCartReader(cart, marketing?.cartPoints),
     ...(policies === undefined ? {} : { policies }),
     ...(live === undefined ? {} : { live }),
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
     ...(watch === undefined ? {} : { onPageCache: watch.pageCache }),
     log: { error: (event, fields) => logLine(event, fields) },
     ...(traffic === undefined ? {} : { beacon: traffic.tag }),
+    ...(pixels === undefined ? {} : { pixels: (storeId, page) => pixels.pixels(storeId, page) }),
   });
   // Behind the proxy the visitor's address is the one the proxy names: the form limit counts it (spec 9.5).
   const app = buildServer({ listener: 'storefront', ...(config.trustProxy === undefined ? {} : { trustProxy: config.trustProxy }), ...(watch === undefined ? {} : { telemetry: watch.telemetry }) });
@@ -85,6 +89,10 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // The visit script, its beacon and the cart's events (spec 18.11): before the routes it counts, so its hook sees them.
   // A host's store is remembered for a few seconds, as the storefront remembers it, so a beacon costs one write.
   traffic?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, config.urls);
+  // The affiliate's link and page (spec 18.14): before the routes, so its hook sees them.
+  marketing?.storefront(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores);
+  // Pixels (spec 18.16): the script, the claim of a purchase and the tags of the checkout host's pages, before the routes they count.
+  pixels?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores);
   // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
@@ -95,8 +103,12 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     return store === undefined ? undefined : previewBarHtml({ urls: config.urls, storeId: store.id, locale: input.language });
   };
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
-  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)), previewBar }));
+  // Gift cards (m27 A) and the review link and offer (m27 B) each add a section to an order's page.
+  const extraSources = [marketing?.orderExtras, orderExtras].filter((source): source is OrderExtras => source !== undefined);
+  const pageExtras: OrderExtras | undefined = extraSources.length === 0 ? undefined : async (visit) => (await Promise.all(extraSources.map((source) => source(visit)))).join('');
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES, ...(marketing === undefined ? [] : [marketing.messages]))), previewBar, ...(pageExtras === undefined ? {} : { orderExtras: pageExtras }) }));
   // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
+  for (const plugin of checkoutHostExtras) void app.register(plugin);
   void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;
 }

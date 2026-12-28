@@ -11,6 +11,8 @@ import { createDevelopersApi } from './developers-api.ts';
 import { createSecurityApi } from './security-api.ts';
 import { createActivityApi } from './activity-api.ts';
 import { createCustomersApi } from './customers-api.ts';
+import { createRewardsApi } from './rewards-api.ts';
+import { createEngagementApi } from './engagement-api.ts';
 import { createThemeEditorApi } from './theme-editor-api.ts';
 import { createHomeApi } from './home-api.ts';
 import type { Http } from './http.ts';
@@ -21,6 +23,7 @@ import { createPlanApi, type Download } from './plan-api.ts';
 import { createTaxApi } from './tax-api.ts';
 import { createReportsApi } from './reports-api.ts';
 import { createTrafficApi } from './traffic-api.ts';
+import { createMarketingApi } from './marketing-api.ts';
 import { createEinvoiceApi } from './einvoice-api.ts';
 import { BlockedPhone, CheckoutSettings, CollectionList, CouponPage, HistoryEntry, OrderDetail, OrderPage, OrderSettings, OrderSheet, PaymentLedger, RefundResult, WhatsappLink, ZonePage, Coupon, Zone, type RefundBody } from './sales-schemas.ts';
 import { Account, DeleteOutcome, EntryState, Collection, ContentType, Entry, EntryPage, FormDescription, Location, MediaItem, MediaPage, type OptionDef, Product, ProductPage, SearchHit, StockView, StoreSummary, SubmissionPage } from './schemas.ts';
@@ -227,13 +230,16 @@ export function createApi(http: Http, download: Download = NO_DOWNLOAD) {
     tax: createTaxApi(http, download),
     reports: createReportsApi(http),
     traffic: createTrafficApi(http),
+    marketing: createMarketingApi(http),
     einvoice: createEinvoiceApi(http),
     ...createAccountApi(http),
     ...createStaffApi(http),
     developers: createDevelopersApi(http),
+    ...createRewardsApi(http),
     ...createSecurityApi(http),
     ...createActivityApi(http),
     ...createCustomersApi(http),
+    ...createEngagementApi(http),
     ...createBulkApi(http),
     ...createCatalogApi(http),
     themeEditor: createThemeEditorApi(http),

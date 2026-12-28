@@ -37,7 +37,7 @@
 | `collections` | `collections['handle']` أو `collections.handle` لتصنيف واحد، و`{% for c in collections %}` للكل (مرقَّمة) |
 | `content` | `content.<type>` قائمة إدخالات مرقَّمة، ولكل إدخال `id` وحقوله باسمها |
 | `page` | `handle` و`title` و`content` و`paragraphs` (قائمة الفقرات: كتل يفصل بينها سطر فارغ) و`url` و`suggested` |
-| `cart` | `item_count` و`items` و`total_price` و`currency` و`taxes_included` (م24، مثل `shop.taxes_included`؛ ولا `total_tax` لأن التوصيل غير معروف في صفحة السلة) (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
+| `cart` | `item_count` و`items` و`total_price` و`currency` و`taxes_included` (م24، مثل `shop.taxes_included`؛ ولا `total_tax` لأن التوصيل غير معروف في صفحة السلة) (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، و`loyalty_points` (م27: النقاط التي يكسبها هذا الطلب، وصفر حين لا برنامج ولاء)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
 | `search` | `terms` و`results` و`results_count` (مرقَّمة) |
 | `settings` | قيم `config/settings_data.json` تحت `current` |
 | `request` | `locale` و`path` و`host` و`page_type` |
@@ -145,3 +145,11 @@
 ## إضافة م24 (الضريبة)
 
 - `shop.taxes_included` و`cart.taxes_included`: منطقيان، صحيحان فقط حين يكون المتجر مسجَّلًا في الضريبة وأسعاره تشملها، ويكتب الثيم منهما «شامل الضريبة». إضافتان لا تكسران ثيمًا قائمًا (الثيم القديم لا يقرؤهما). **لا `cart.total_tax`:** مجموع الضريبة يحتاج التوصيل وهو غير معروف في صفحة السلة؛ سطر الضريبة الكامل في صفحة الإتمام وحالة الطلب. الاختبار: `test/themes/taxes-included.test.ts`.
+
+## إضافة م27 (التقييمات)
+
+المصدر هو المواصفة 18.15. إضافات على العقد 1 لا تكسر ثيمًا كُتب قبلها.
+
+| الكائن | ما أُضيف |
+| --- | --- |
+| `product` | `rating` (له `average` بمنزلة عشرية واحدة و`count` و`stars`، ولا يكون لمنتج بلا تقييم ظاهر)، و`reviews` (المعتمدة وحدها، الأحدث أولًا، تُقسَّم بـ`{% paginate %}`، وفي الواحد `id` و`rating` و`title` و`body` و`author` و`reply` و`date` و`photos` و`stars`)، و`rating_json_ld` (البيانات المنظَّمة، وتكون فارغة بلا تقييم) |

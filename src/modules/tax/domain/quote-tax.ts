@@ -15,11 +15,11 @@ export interface CartForTax {
 }
 
 /** What the cart carries in tax, or none when the store is not registered. */
-export function taxOfCart(setup: TaxSetup | undefined, exemptProductIds: ReadonlySet<string>, cart: CartForTax): QuoteTax | undefined {
+export function taxOfCart(setup: TaxSetup | undefined, exemptProductIds: ReadonlySet<string>, cart: CartForTax, giftProductIds: ReadonlySet<string> = new Set()): QuoteTax | undefined {
   if (setup === undefined) return undefined;
   const result = computeTax({
     terms: setup.terms,
-    lines: cart.lines.map((l) => ({ lineTotalMinor: l.lineTotalMinor, exempt: exemptProductIds.has(l.productId) })),
+    lines: cart.lines.map((l) => ({ lineTotalMinor: l.lineTotalMinor, exempt: exemptProductIds.has(l.productId) || giftProductIds.has(l.productId), undiscounted: giftProductIds.has(l.productId) })),
     discountMinor: cart.discountMinor,
     deliveryMinor: cart.deliveryMinor,
     codFeeMinor: cart.codFeeMinor,

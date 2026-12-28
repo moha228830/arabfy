@@ -58,6 +58,10 @@ export interface QuoteInput {
   readonly cod: CodTerms;
   /** A registered store's tax terms and the products it exempts (spec 18.8): a step AFTER the cash fee, so steps 1 to 4 keep their meaning. */
   readonly tax?: { readonly setup: TaxSetup | undefined; readonly exemptProductIds: ReadonlySet<string> } | undefined;
+  /** Gift card products (spec 18.14): never discounted or taxed, and an order of nothing else is not delivered. */
+  readonly giftProductIds?: ReadonlySet<string> | undefined;
+  /** What redeemed points take off the goods, after the discounts (the free delivery threshold does not see it). */
+  readonly pointsMinor?: bigint | undefined;
 }
 
 /** `ceiling`: the most a line of a weight product may hold, which counts grams (spec 18.5). */
@@ -95,11 +99,18 @@ export function computeQuote(input: QuoteInput): Quote {
 
   const subtotalMinor = lines.reduce((sum, line) => sum + line.lineTotalMinor, 0n);
   const rules: DiscountRule[] = [...(input.coupon === undefined ? [] : [legacyRule(input.coupon)]), ...(input.discounts ?? [])];
-  const outcome = combineDiscounts(rules, lines, input.collections ?? new Map(), input.currency, { feeMinor: input.zone.feeMinor, freeThresholdMinor: input.zone.freeThresholdMinor });
-  const { discountMinor, deliveryMinor, applied } = outcome;
+  const gifts = input.giftProductIds ?? new Set<string>();
+  const goods = lines.filter((line) => !gifts.has(line.productId));
+  const outcome = combineDiscounts(rules, goods, input.collections ?? new Map(), input.currency, { feeMinor: input.zone.feeMinor, freeThresholdMinor: input.zone.freeThresholdMinor });
+  const { applied } = outcome;
+  const deliveryMinor = goods.length === 0 ? 0n : outcome.deliveryMinor;
+  const left = goods.reduce((sum, line) => sum + line.lineTotalMinor, 0n) - outcome.discountMinor;
+  const asked = input.pointsMinor ?? 0n;
+  const pointsMinor = asked > left ? left : asked;
+  const discountMinor = outcome.discountMinor + pointsMinor;
   const afterDiscount = subtotalMinor - discountMinor;
   const codFeeMinor = paymentMethodRule(input.paymentMethod).carriesCodFee && input.cod.enabled ? input.cod.feeMinor : 0n;
-  const tax = taxOfCart(input.tax?.setup, input.tax?.exemptProductIds ?? new Set(), { lines, discountMinor, deliveryMinor, codFeeMinor });
+  const tax = taxOfCart(input.tax?.setup, input.tax?.exemptProductIds ?? new Set(), { lines, discountMinor, deliveryMinor, codFeeMinor }, gifts);
   const totalMinor = afterDiscount + deliveryMinor + codFeeMinor + (tax?.taxAddedMinor ?? 0n);
   return {
     currency: input.currency,
@@ -116,5 +127,6 @@ export function computeQuote(input: QuoteInput): Quote {
     discounts: applied,
     couponId: (applied.find((d) => d.viaCode) ?? applied[0])?.couponId ?? null,
     ...(tax === undefined ? {} : { tax }),
+    ...(pointsMinor === 0n ? {} : { pointsMinor }),
   };
 }

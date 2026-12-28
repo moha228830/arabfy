@@ -59,6 +59,12 @@ export function sessionMethods(tx: Tx, storeId: string): SessionData {
       return record;
     },
 
+    async recordMarketingConsent(orderId, at) {
+      await sql`
+        UPDATE customers c SET marketing_consent = 'yes', marketing_consent_source = 'checkout', marketing_consent_at = ${at}, updated_at = ${at}
+          FROM orders o
+         WHERE o.store_id = ${storeId} AND o.id = ${orderId} AND c.store_id = o.store_id AND c.id = o.customer_id AND c.erased_at IS NULL AND c.marketing_consent <> 'yes'`.execute(tx);
+    },
     async consumeSession(id, key, at) {
       await sql`UPDATE checkout_sessions SET consumed_at = ${at}::timestamptz, consumed_key = ${key} WHERE store_id = ${storeId} AND id = ${id}::uuid`.execute(tx);
     },

@@ -1,0 +1,8 @@
+{%- comment -%} Usage: {% render 'rating', rating: product.rating %} (spec 18.15: nothing without a review) {%- endcomment -%}
+{%- if rating -%}
+  <p class="rating">
+    <span class="rating__stars" aria-hidden="true">{{ rating.stars }}</span>
+    <span class="rating__value"><span class="visually-hidden">{{ 'reviews.average' | t: average: rating.average }}</span><bdi aria-hidden="true">{{ rating.average }}</bdi></span>
+    <span class="rating__count">(<bdi>{{ rating.count }}</bdi><span class="visually-hidden"> {{ 'reviews.count_label' | t }}</span>)</span>
+  </p>
+{%- endif -%}

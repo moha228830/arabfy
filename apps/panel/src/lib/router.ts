@@ -36,11 +36,18 @@ export type Route =
   | { readonly screen: 'customers'; readonly storeId: string }
   | { readonly screen: 'customer'; readonly storeId: string; readonly customerId: string }
   | { readonly screen: 'abandoned'; readonly storeId: string }
+  | { readonly screen: 'gift-cards'; readonly storeId: string }
+  | { readonly screen: 'loyalty'; readonly storeId: string }
+  | { readonly screen: 'affiliates'; readonly storeId: string }
+  | { readonly screen: 'reviews'; readonly storeId: string }
+  | { readonly screen: 'campaigns'; readonly storeId: string }
+  | { readonly screen: 'offers'; readonly storeId: string }
   | { readonly screen: 'discounts'; readonly storeId: string }
   | { readonly screen: 'shipping'; readonly storeId: string }
   | { readonly screen: 'payment'; readonly storeId: string }
   | { readonly screen: 'apps'; readonly storeId: string }
   | { readonly screen: 'tax'; readonly storeId: string }
+  | { readonly screen: 'tracking'; readonly storeId: string }
   | { readonly screen: 'reports'; readonly storeId: string }
   | { readonly screen: 'report'; readonly storeId: string; readonly kind: ReportKind }
   | { readonly screen: 'traffic'; readonly storeId: string }
@@ -91,6 +98,7 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   }
   if (first !== undefined) return NOT_FOUND;
   if (area === 'collections') return { screen: 'collections', storeId };
+  if (area === 'reviews' || area === 'campaigns' || area === 'offers') return { screen: area, storeId };
   if (area === 'submissions') return { screen: 'submissions', storeId };
   if (area === 'media') return { screen: 'media', storeId };
   if (area === 'settings') return { screen: 'sales-settings', storeId };
@@ -99,7 +107,9 @@ function inStore(storeId: string, rest: readonly string[], query: URLSearchParam
   if (area === 'plan' || area === 'policies' || area === 'notifications') return { screen: area, storeId };
   if (area === 'discounts' || area === 'shipping' || area === 'payment' || area === 'apps' || area === 'tax') return { screen: area, storeId };
   if (area === 'abandoned') return { screen: 'abandoned', storeId };
+  if (area === 'tracking') return { screen: 'tracking', storeId };
   if (area === 'traffic') return { screen: 'traffic', storeId };
+  if (area === 'gift-cards' || area === 'loyalty' || area === 'affiliates') return { screen: area, storeId };
   if (area === 'activity') return { screen: 'activity', storeId };
   if (area === 'admin-access') return { screen: 'admin-access', storeId };
   if (area === 'customize') {
@@ -205,6 +215,10 @@ export function hashOf(route: Route): string {
       return `#/stores/${route.storeId}/customers/${route.customerId}`;
     case 'abandoned':
       return `#/stores/${route.storeId}/abandoned`;
+    case 'reviews':
+    case 'campaigns':
+    case 'offers':
+      return `#/stores/${route.storeId}/${route.screen}`;
     case 'sales-settings':
       return `#/stores/${route.storeId}/settings`;
     case 'store-settings':
@@ -220,6 +234,10 @@ export function hashOf(route: Route): string {
     case 'apps':
     case 'tax':
     case 'traffic':
+    case 'gift-cards':
+    case 'loyalty':
+    case 'affiliates':
+    case 'tracking':
     case 'admin-access':
     case 'customize':
       return `#/stores/${route.storeId}/${route.screen}`;

@@ -1,5 +1,6 @@
 // The returns of an order (spec 18.7): the merchant asks back some of what was delivered, decides, and records what came back, line by
 // line, to the shelf or to the bin. The money goes back with the lines that came, by the server's own figure; the panel adds nothing up.
+import { RefundDestination, type RefundTo } from './refund-destination.tsx';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { OrderDetail } from '../api/sales-schemas.ts';
 import type { Return } from '../api/shipping-schemas.ts';
@@ -165,6 +166,7 @@ function ReceiveForm({ order, entry, onDone }: { readonly order: OrderDetail; re
   const asked = Object.fromEntries(entry.lines.map((l) => [l.orderLineId, l.quantity]));
   const [typed, setTyped] = useState<Readonly<Record<string, { readonly quantity: string; readonly disposition: 'restock' | 'write_off' }>>>(() => Object.fromEntries(entry.lines.map((l) => [l.orderLineId, { quantity: String(l.quantity), disposition: 'restock' as const }])));
   const [problem, setProblem] = useState<MessageKey | undefined>(undefined);
+  const [refundTo, setRefundTo] = useState<RefundTo>('original');
   const action = useAction();
   const set = (lineId: string, patch: Partial<{ quantity: string; disposition: 'restock' | 'write_off' }>): void => {
     setTyped((was) => ({ ...was, [lineId]: { quantity: '', disposition: 'restock', ...was[lineId], ...patch } }));
@@ -178,7 +180,7 @@ function ReceiveForm({ order, entry, onDone }: { readonly order: OrderDetail; re
       setProblem(made.error);
       return;
     }
-    const saved = await action.run(() => api.returns.receive(store.id, order.id, entry.id, made.body));
+    const saved = await action.run(() => api.returns.receive(store.id, order.id, entry.id, { ...made.body, ...(refundTo === 'gift_card' ? { refundTo } : {}) }));
     if (saved === undefined) return;
     notify(tr('rtn.received'));
     await onDone();
@@ -206,6 +208,7 @@ function ReceiveForm({ order, entry, onDone }: { readonly order: OrderDetail; re
         </p>
       )}
       <ErrorNotice error={action.error} />
+      <RefundDestination orderId={order.id} value={refundTo} onChange={setRefundTo} />
       <button type="submit" className="primary" disabled={action.busy}>
         {tr('rtn.receive.go')}
       </button>

@@ -50,6 +50,7 @@
       </div>
       <aside class="cart__summary">
         <p class="cart__subtotal"><span>{{ 'cart.subtotal' | t }}</span> <strong>{{ cart.total_price | money }}</strong></p>
+        {% if cart.loyalty_points > 0 %}<p class="muted">{{ 'cart.earn_points' | t: points: cart.loyalty_points }}</p>{% endif %}
         {% form 'checkout' %}
           <button class="button button--primary button--block" type="submit">{{ 'cart.checkout' | t }}</button>
         {% endform %}

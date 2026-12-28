@@ -12,8 +12,10 @@ import type {
   MoneyView,
   PageView,
   ProductView,
+  ReviewView,
   VariantView,
 } from '../../domain/storefront-data.ts';
+import { SafeHtml } from './safe.ts';
 import type { RenderEnv } from './env.ts';
 import type { Obj } from './theme-files.ts';
 
@@ -70,7 +72,7 @@ const PRODUCT_KEYS = [
   'id', 'handle', 'title', 'description', 'url', 'images', 'featured_image', 'options', 'variants',
   'selected_or_first_available_variant', 'available', 'price', 'price_min', 'price_max', 'compare_at_price', 'suggested', 'fields',
   'brand', 'tags', 'preorder', 'preorder_expected_on', 'sold_by_weight', 'unit', 'quantity_step', 'min_quantity', 'max_quantity',
-  'addon_groups', 'has_addons', 'attributes', 'attribute',
+  'addon_groups', 'has_addons', 'attributes', 'attribute', 'rating', 'reviews', 'rating_json_ld',
 ] as const;
 const COLLECTION_KEYS = ['id', 'handle', 'title', 'description', 'url', 'image', 'products', 'products_count', 'suggested', 'fields', 'parent', 'children', 'filters'] as const;
 
@@ -96,13 +98,30 @@ function fieldValue(env: RenderEnv, value: FieldValue): unknown {
   return money(value);
 }
 
+function ratingObject(view: ProductView): Obj | undefined {
+  if (view.rating === undefined || view.rating.count === 0) return undefined;
+  const full = Math.min(Math.max(Math.round(Number(view.rating.average)), 0), 5);
+  return { average: view.rating.average, count: view.rating.count, stars: '★'.repeat(full) + '☆'.repeat(5 - full) };
+}
+
+function reviewObject(review: ReviewView): Obj {
+  return { id: review.id, rating: review.rating, stars: '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating), title: review.title, body: review.body, author: review.author, reply: review.reply, date: review.date, photos: [...review.photos] };
+}
+
+/** The rating as search engines read it (spec 18.15): only when there is a review. `<` is written escaped, so no title can end the script. */
+function ratingJsonLd(view: ProductView): SafeHtml | undefined {
+  if (view.rating === undefined || view.rating.count === 0) return undefined;
+  const data = { '@context': 'https://schema.org', '@type': 'Product', name: view.title, aggregateRating: { '@type': 'AggregateRating', ratingValue: view.rating.average, reviewCount: view.rating.count } };
+  return new SafeHtml(`<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`);
+}
+
 export function productObject(env: RenderEnv, view: ProductView): Obj {
   const variants = view.variants.map(variantObject);
   const cheapest = view.variants
     .filter((v) => v.compareAtPrice !== undefined)
     .toSorted((a, b) => money(a.price) - money(b.price))[0];
   const firstAvailable = view.variants.findIndex((v) => v.available);
-  return {
+  const product: Obj = {
     id: view.id,
     handle: view.handle,
     title: env.titleOf(view.title, view.suggested),
@@ -134,7 +153,15 @@ export function productObject(env: RenderEnv, view: ProductView): Obj {
     attributes: (view.attributes ?? []).map(attributeObject),
     // The same fields by key, for a template that asks for one: `product.attribute.color.value`.
     attribute: Object.fromEntries((view.attributes ?? []).map((a) => [a.key, attributeObject(a)])),
+    rating: ratingObject(view),
+    rating_json_ld: ratingJsonLd(view),
   };
+  // Read only when a template asks: a page of them under the paging in force.
+  lazy(product, 'reviews', () => {
+    const load = env.data.productReviews?.bind(env.data);
+    return load === undefined ? [] : env.list(`reviews:${view.id}`, (page) => load(view.id, page), reviewObject);
+  });
+  return product;
 }
 
 function filterObjects(env: RenderEnv, view: CollectionView): Obj[] {

@@ -14,18 +14,27 @@ export interface TrackingRouteDeps {
   readonly pages: CheckoutPages;
   readonly replies: PageReplies;
   readonly onCheckoutHost: { readonly host: RegExp };
+  readonly orderExtras?: OrderExtras | undefined;
 }
+
+/** HTML other modules add to an order's page (spec 18.14 gift cards, 18.15 review link and offer), already escaped; the composition root supplies it. */
+export type OrderExtras = (visit: { readonly subdomain: string; readonly token: string; readonly currency: string; readonly language: 'ar' | 'en' }) => Promise<string>;
 
 const ORDER_NUMBER = /^\d{1,12}$/u;
 
 export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
-  const { pages, replies, onCheckoutHost } = deps;
+  const { pages, replies, onCheckoutHost, orderExtras } = deps;
   return async (app: FastifyInstance): Promise<void> => {
     app.get('/o/:store/:token', { constraints: onCheckoutHost }, async (request, reply) => {
       try {
         const page = await pages.track({ subdomain: paramText(request, 'store'), ip: request.ip, query: { token: paramText(request, 'token') } });
         const language = replies.languageOf(request);
-        return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language)));
+        // The order's page is shown with or without what others add to it.
+        const extra = await orderExtras?.({ subdomain: page.subdomain, token: paramText(request, 'token'), currency: page.view.currency, language }).catch((error: unknown) => {
+          request.log.warn({ errorName: error instanceof Error ? error.name : 'unknown' }, 'checkout.pages.order_extras_failed');
+          return '';
+        });
+        return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language), extra));
       } catch (error) {
         return replies.problem(request, reply, error);
       }

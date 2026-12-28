@@ -83,6 +83,7 @@ function sendPage(request: FastifyRequest, reply: FastifyReply, response: PageRe
   if (response.noindex) reply.header('x-robots-tag', 'noindex');
   if (response.retryAfterSeconds !== undefined) reply.header('retry-after', String(response.retryAfterSeconds));
   if (response.location !== undefined) reply.header('location', response.location);
+  if (response.policy !== undefined) reply.header('content-security-policy', response.policy);
   reply.header('content-type', 'text/html; charset=utf-8');
   if (response.etag !== undefined) {
     reply.header('etag', response.etag);
@@ -124,7 +125,9 @@ export function storefrontRoutes(deps: StorefrontRoutesDeps): FastifyPluginAsync
 
     // Every response, of any status, says what it may do and what it is.
     app.addHook('onSend', async (_request, reply, payload) => {
-      setStorefrontHeaders(reply, deps.urls, csp);
+      // A page of a store with pixels carries its own policy (set with the page).
+      const own = reply.getHeader('content-security-policy');
+      setStorefrontHeaders(reply, deps.urls, typeof own === 'string' ? own : csp);
       return payload;
     });
 

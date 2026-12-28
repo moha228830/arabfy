@@ -11,12 +11,15 @@ import type { Selection } from './quote-preview.ts';
 import { openCheckout, placeFromSession, startCheckout, sweepSessions, type CheckoutView, type PlacedPage, type PlaceRequest } from './sessions.ts';
 import type { SessionRepository } from './session-ports.ts';
 import { styleOf } from './page-style.ts';
+import { NO_VERIFIED_SHOPPER, type CodeAttempts, type VerifiedShopper } from './tenders.ts';
 import type { PageStyle } from '../domain/page-style.ts';
 import { shopOf, trackPage, type TrackedPage, type TrackingContext, type TrackingQuery } from './tracking.ts';
 
 export interface CheckoutPagesDeps extends Omit<CheckoutDeps, 'repository'> {
   readonly sessions: SessionRepository;
   readonly orders: Pick<OrdersService, 'placeOrder' | 'trackOrder'>;
+  readonly shoppers?: VerifiedShopper;
+  readonly codeAttempts?: CodeAttempts;
 }
 
 export interface CheckoutPages {
@@ -41,6 +44,8 @@ export function createCheckoutPages(deps: CheckoutPagesDeps): CheckoutPages {
     stores: deps.stores,
     placeOrder: deps.orders.placeOrder,
     trackOrder: deps.orders.trackOrder,
+    shoppers: deps.shoppers ?? NO_VERIFIED_SHOPPER,
+    codeAttempts: deps.codeAttempts,
   };
   return {
     start: (input) => startCheckout(ctx, input),

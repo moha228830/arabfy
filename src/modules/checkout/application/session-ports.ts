@@ -2,6 +2,7 @@
 // A session is found by the SHA-256 of its token; the checkout host does not know the store
 // before it has looked the session up, so one question is asked with the platform role.
 import type { CheckoutTx } from './ports.ts';
+import type { Tenders } from './tenders.ts';
 
 /** One line the session keeps: the variant, how many, and the add-ons and note chosen. The price is never kept (spec 10.1). */
 export interface SessionLine {
@@ -37,12 +38,16 @@ export interface ShopFacts {
 }
 
 export interface SessionData {
+  /** Gift cards and points on this transaction (spec 18.14); absent where they are not composed. */
+  readonly tenders?: Tenders | undefined;
   /** Removes the cart's sessions that have not made an order: one open session per cart. */
   deleteOpenSessions(cartId: string): Promise<void>;
   insertSession(input: { readonly id: string; readonly cartId: string; readonly tokenHash: string; readonly formKey: string; readonly lines: readonly SessionLine[]; readonly at: Date; readonly expiresAt: Date }): Promise<void>;
   /** The session with this token hash, its row locked until the transaction ends: two submits of one session take turns. */
   lockSession(tokenHash: string): Promise<SessionRecord | undefined>;
   consumeSession(id: string, key: string, at: Date): Promise<void>;
+  /** The customer of the order said yes to marketing mail on the checkout page (spec 18.15). */
+  recordMarketingConsent(orderId: string, at: Date): Promise<void>;
   /** The cart's lines are gone once its order is made. */
   clearCart(cartId: string): Promise<void>;
   /** Names the cart of the order made next in this transaction, for the visit session it takes (spec 18.11); null names none. */

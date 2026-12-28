@@ -12,6 +12,7 @@ import { previewBarHtml } from '../../src/modules/themes/application/storefront/
 import { checkoutPagesRoutes, type PageFonts } from '../../src/modules/checkout/http/checkout-pages-routes.ts';
 import { CHECKOUT_MESSAGES } from '../../src/modules/checkout/http/messages.ts';
 import { PAGES_MESSAGES } from '../../src/modules/checkout/http/pages-messages.ts';
+import type { OrderExtras } from '../../src/modules/checkout/http/tracking-routes.ts';
 import { storefrontCartRoutes } from '../../src/modules/checkout/http/storefront-cart-routes.ts';
 import { createPostgresSessions } from '../../src/modules/checkout/infra/postgres-sessions.ts';
 import { createCheckoutPages, type CheckoutPages } from '../../src/modules/checkout/index.ts';
@@ -56,7 +57,7 @@ export interface PostOptions {
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 export const sessionHash = hashOf;
 
-export async function startPages(setup: { readonly trustProxy?: readonly string[]; readonly platformFonts?: PageFonts; readonly previewBar?: boolean } = {}): Promise<Pages> {
+export async function startPages(setup: { readonly trustProxy?: readonly string[]; readonly platformFonts?: PageFonts; readonly previewBar?: boolean; readonly orderExtras?: OrderExtras } = {}): Promise<Pages> {
   const rig = await createCheckoutRig();
   const td = rig.catalog.stores.td;
   const clock = rig.clock;
@@ -65,7 +66,7 @@ export async function startPages(setup: { readonly trustProxy?: readonly string[
   const messages = createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES));
   const app = Fastify({ logger: false, ...(setup.trustProxy === undefined ? {} : { trustProxy: [...setup.trustProxy] }) });
   await app.register(storefrontCartRoutes({ checkout: rig.service, urls: URLS }));
-  await app.register(checkoutPagesRoutes({ pages, urls: URLS, messages, ...(setup.platformFonts === undefined ? {} : { platformFonts: setup.platformFonts }), ...(setup.previewBar === true ? { previewBar: async ({ subdomain, language }: { readonly subdomain: string; readonly language: 'ar' | 'en' }) => { const store = await td.db.resolveStore(subdomain); return store === undefined ? undefined : previewBarHtml({ urls: URLS, storeId: store.id, locale: language }); } } : {}) }));
+  await app.register(checkoutPagesRoutes({ pages, urls: URLS, messages, ...(setup.orderExtras === undefined ? {} : { orderExtras: setup.orderExtras }), ...(setup.platformFonts === undefined ? {} : { platformFonts: setup.platformFonts }), ...(setup.previewBar === true ? { previewBar: async ({ subdomain, language }: { readonly subdomain: string; readonly language: 'ar' | 'en' }) => { const store = await td.db.resolveStore(subdomain); return store === undefined ? undefined : previewBarHtml({ urls: URLS, storeId: store.id, locale: language }); } } : {}) }));
   await app.ready();
 
   const send = (method: 'GET' | 'POST', host: string, path: string, headers: Record<string, string>, payload?: string, ip?: string): Promise<LightMyRequestResponse> =>

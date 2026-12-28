@@ -24,6 +24,7 @@ export const RESOURCES = [
   'staff', // members and their scopes
   'studio', // build jobs: start, answer, stop
   'traffic', // visits, sources and the store funnel (spec 18.11)
+  'marketing', // gift cards, loyalty, affiliates, reviews, campaigns, offers and the marketing apps (spec 18.14 to 18.16)
 ] as const;
 /** Resources that are only read: the reports (spec 18.10), whose numbers are the store's money, and the activity log (spec 18.13). */
 export const READ_ONLY_RESOURCES = ['reports', 'activity'] as const;
@@ -75,9 +76,10 @@ export const STAFF_GROUPS = {
   theme: ['write_themes', 'write_studio', 'read_products', 'read_content'],
   settings: ['write_settings', 'write_payments'],
   reports: ['read_reports'],
+  marketing: ['write_marketing', 'read_customers', 'read_orders', 'read_products'],
 } as const satisfies Readonly<Record<string, readonly Scope[]>>;
 export type StaffGroup = keyof typeof STAFF_GROUPS;
-export const STAFF_GROUP_NAMES: readonly StaffGroup[] = ['catalog', 'orders', 'content', 'theme', 'settings', 'reports'];
+export const STAFF_GROUP_NAMES: readonly StaffGroup[] = ['catalog', 'orders', 'content', 'theme', 'settings', 'reports', 'marketing'];
 
 export function scopesOfGroups(groups: Iterable<StaffGroup>): ReadonlySet<Scope> {
   const scopes: Scope[] = [];

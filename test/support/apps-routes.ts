@@ -16,10 +16,12 @@ export const APPS_DOUBLE: AppsApi['apps'] = {
   resume: () => Promise.resolve(VIEW),
   remove: () => Promise.resolve(VIEW),
   receive: () => Promise.resolve(),
+  challenge: () => Promise.resolve('double'),
 };
 
 export const APPS_ROUTE_PLUGINS: readonly RoutePlugin[] = [appsRoutes({ apps: APPS_DOUBLE })];
 
 export const APPS_EXPLICIT_COVERAGE: Readonly<Record<string, string>> = {
   'POST /v1/apps/:storeId/:appId/notify': 'test/apps/routes.test.ts',
+  'GET /v1/apps/:storeId/:appId/notify': 'test/apps/routes.test.ts',
 };

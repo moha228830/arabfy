@@ -177,6 +177,21 @@ function withBeacon(html: string, deps: StorefrontDeps, chosen: Plan, route: Ret
   return at === -1 ? html + tag : html.slice(0, at) + tag + html.slice(at);
 }
 
+/** The page with the store's pixel tag at the end of its head, and the policy that lets the providers load. */
+async function withPixels(html: string, deps: StorefrontDeps, target: Target, chosen: Plan, route: ReturnType<typeof matchRoute>, facts: HeadFacts): Promise<{ readonly html: string; readonly policy: string | undefined }> {
+  if (deps.pixels === undefined || target.preview || target.pendingReview) return { html, policy: undefined };
+  const subject = chosen.template !== '404' && route.subject === 'product' && facts.subject.status === 'found' ? facts.subject : undefined;
+  const added = await deps.pixels(target.storeId, {
+    page: (route.policy !== undefined && chosen.template !== '404' ? 'page' : BEACON_PAGES.get(chosen.template.split('.')[0] ?? '')) ?? 'other',
+    language: chosen.locale === 'en' ? 'en' : 'ar',
+    subdomain: target.subdomain,
+    ...(subject?.id === undefined ? {} : { product: { id: subject.id, amount: subject.price?.amount, currency: subject.price?.currency } }),
+  });
+  if (added === undefined) return { html, policy: undefined };
+  const at = html.indexOf('</head>');
+  return { html: at === -1 ? `${added.tag}${html}` : `${html.slice(0, at)}${added.tag}${html.slice(at)}`, policy: added.policy };
+}
+
 /** A page the cache answered: it costs the store nothing against its cap (spec 16) and is counted as a hit. */
 function fromCache(deps: StorefrontDeps, target: Target, page: PageResponse): PageResponse {
   deps.onPageCache?.('hit');
@@ -257,7 +272,9 @@ async function renderPage(deps: StorefrontDeps, hot: HotPath | undefined, target
       if (!result.ok) return { failed: result.failure, ms: result.ms, template: chosen.template };
       const rendered = carryLanguage({ html: result.html, locale, primary: facts.shop.primaryLocale, multilingual: facts.shop.locales.length > 1 });
       // Only real visits of a store that is open: never a preview, never a store awaiting approval (spec 18.11).
-      const carried = target.preview || target.pendingReview ? rendered : withBeacon(rendered, deps, chosen, route, facts);
+      const counted = target.preview || target.pendingReview ? rendered : withBeacon(rendered, deps, chosen, route, facts);
+      const pixeled = await withPixels(counted, deps, target, chosen, route, facts);
+      const carried = pixeled.html;
       return {
         kind: 'page',
         status: chosen.template === '404' ? 404 : 200,
@@ -268,6 +285,7 @@ async function renderPage(deps: StorefrontDeps, hot: HotPath | undefined, target
         etag: target.preview || personal ? undefined : weakEtag(id, carried),
         retryAfterSeconds: undefined,
         location: undefined,
+        ...(pixeled.policy === undefined ? {} : { policy: pixeled.policy }),
         engine: undefined,
       };
     };

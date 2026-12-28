@@ -35,6 +35,9 @@ export const PAYMENT_METHOD_RULES: readonly PaymentMethodRule[] = [
 /** The method whose fee the order keeps (`cod_fee_minor`): the one rule with `carriesCodFee`. */
 export const COD_METHOD: PaymentMethod = 'cod';
 
+/** What an order paid wholly by gift cards is recorded as: no method was chosen, and nothing is left to collect (spec 18.14). */
+export const GIFT_ONLY_METHOD: PaymentMethod = 'manual';
+
 /** The method a shopper gets when they pick none (or one that is not offered). */
 export const DEFAULT_PAYMENT_METHOD: PaymentMethod = 'cod';
 

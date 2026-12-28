@@ -54,6 +54,8 @@ export interface AppManifest {
   readonly method?: 'card';
   /** For a shipping app: false when the carrier sends no notifications, so the base asks it about open parcels on a timer (spec 18.7.1). Absent means it pushes. */
   readonly push?: boolean;
+  /** The provider checks the notification address with a GET the app answers (spec 18.16). */
+  readonly verifiesByGet?: boolean;
 }
 
 const ID = /^[a-z][a-z0-9_]{0,39}$/u;

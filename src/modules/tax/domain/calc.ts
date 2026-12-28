@@ -21,6 +21,8 @@ export interface TaxLineInput {
   readonly lineTotalMinor: bigint;
   /** A product of the `exempt` class: zero tax, still part of the discount's spread. */
   readonly exempt: boolean;
+  /** A line no discount applies to (a gift card, spec 18.14): it takes no part of the discount's spread. */
+  readonly undiscounted?: boolean;
 }
 
 export interface TaxInput {
@@ -89,7 +91,7 @@ export function spread(amount: bigint, weights: readonly bigint[]): readonly big
 
 export function computeTax(input: TaxInput): TaxResult {
   const hundredths = rateHundredths(input.terms.rate);
-  const shares = spread(input.discountMinor, input.lines.map((l) => l.lineTotalMinor));
+  const shares = spread(input.discountMinor, input.lines.map((l) => (l.undiscounted === true ? 0n : l.lineTotalMinor)));
   const lines = input.lines.map((line, index): TaxLineResult => {
     const discountShareMinor = shares[index] ?? 0n;
     const taxableMinor = line.lineTotalMinor - discountShareMinor;

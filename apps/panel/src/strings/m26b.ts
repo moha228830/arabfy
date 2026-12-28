@@ -31,6 +31,7 @@ export const M26B = {
   'roles.resource.studio': { ar: 'استوديو الذكاء', en: 'AI studio' },
   'roles.resource.traffic': { ar: 'الزيارات والمصادر', en: 'Visits and sources' },
   'roles.resource.reports': { ar: 'التقارير', en: 'Reports' },
+  'roles.resource.marketing': { ar: 'التسويق', en: 'Marketing' },
   'roles.resource.activity': { ar: 'سجل النشاط', en: 'Activity log' },
 
   'team.mfa.col': { ar: 'التحقق بخطوتين', en: 'Two-step sign-in' },

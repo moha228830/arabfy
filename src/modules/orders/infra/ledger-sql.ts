@@ -18,6 +18,7 @@ interface EntryRow {
   readonly id: string;
   readonly kind: string;
   readonly amount_minor: string;
+  readonly gift_minor: string;
   readonly currency: string;
   readonly provider: string;
   readonly provider_ref: string | null;
@@ -68,8 +69,8 @@ export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods 
   return {
     async appendLedger(row, who) {
       const written = await sql<{ id: string }>`
-        INSERT INTO payment_transactions (store_id, id, order_id, kind, amount_minor, currency, provider, provider_ref, idempotency_key, refund_id, actor_kind, actor_id, at)
-        VALUES (${storeId}, ${row.id}::uuid, ${row.orderId}::uuid, ${row.kind}, ${row.amountMinor.toString()}::bigint, ${row.currency}, ${row.provider}, ${row.providerRef},
+        INSERT INTO payment_transactions (store_id, id, order_id, kind, amount_minor, gift_minor, currency, provider, provider_ref, idempotency_key, refund_id, actor_kind, actor_id, at)
+        VALUES (${storeId}, ${row.id}::uuid, ${row.orderId}::uuid, ${row.kind}, ${row.amountMinor.toString()}::bigint, ${(row.giftMinor ?? 0n).toString()}::bigint, ${row.currency}, ${row.provider}, ${row.providerRef},
                 ${row.idempotencyKey}, ${row.refundId}::uuid, ${who.kind}, ${who.id}, ${at}::timestamptz)
         ON CONFLICT (store_id, provider, idempotency_key) DO NOTHING
         RETURNING id`.execute(tx);
@@ -85,13 +86,14 @@ export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods 
 
     async ledgerEntries(orderId) {
       const r = await sql<EntryRow>`
-        SELECT id, kind, amount_minor::text AS amount_minor, currency, provider, provider_ref, refund_id, actor_kind, actor_id, at
+        SELECT id, kind, amount_minor::text AS amount_minor, gift_minor::text AS gift_minor, currency, provider, provider_ref, refund_id, actor_kind, actor_id, at
           FROM payment_transactions WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid ORDER BY at, id`.execute(tx);
       return r.rows.map(
         (e): LedgerEntryView => ({
           id: e.id,
           kind: pick<LedgerKind>(['capture', 'refund', 'correction'], e.kind, 'ledger kind'),
           amountMinor: e.amount_minor,
+          giftMinor: e.gift_minor,
           currency: e.currency,
           provider: paymentMethod(e.provider),
           providerRef: e.provider_ref,
@@ -100,6 +102,12 @@ export function ledgerMethods(tx: Tx, storeId: string, at: Date): LedgerMethods 
           at: e.at,
         }),
       );
+    },
+
+    async giftOutstanding(orderId) {
+      const r = await sql<{ held: string }>`
+        SELECT coalesce(sum(amount_minor - returned_minor), 0)::text AS held FROM order_gift_tenders WHERE store_id = ${storeId} AND order_id = ${orderId}::uuid`.execute(tx);
+      return BigInt(r.rows[0]?.held ?? '0');
     },
 
     async ledgerKeyOrder(provider, key) {

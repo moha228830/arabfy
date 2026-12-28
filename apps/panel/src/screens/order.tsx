@@ -5,13 +5,16 @@ import type { HistoryEntry, OrderDetail, WhatsappLink } from '../api/sales-schem
 import { named } from '../lib/i18n.ts';
 import type { Lang } from '../lib/lang.ts';
 import { formatMinor } from '../lib/money.ts';
+import { canOpen } from '../lib/access.ts';
 import { hashOf } from '../lib/router.ts';
 import { usePanel, useStore } from '../ui/context.tsx';
 import { Loaded, PageHead } from '../ui/parts.tsx';
 import { useLoad } from '../ui/use-load.ts';
+import { ConfirmationCard } from './confirmation.tsx';
 import { OrderActions } from './order-actions.tsx';
 import { OrderCustomerCard } from './order-customer.tsx';
 import { OrderPayments } from './order-payments.tsx';
+import { OrderGiftCardsCard } from './order-gift-cards.tsx';
 import { OrderReturns } from './order-returns.tsx';
 import { OrderShipments, showsParcels } from './order-shipments.tsx';
 import { Fact, LinesTable, Pills, ReturnOutcomeNote, Totals, deliveryText, methodName, statusWord, zoneText } from './order-parts.tsx';
@@ -38,11 +41,13 @@ function Body({ order, onChanged }: { readonly order: OrderDetail; readonly onCh
       </PageHead>
       <OrderActions key={`${order.id}|${String(order.version)}|${order.status}|${order.fulfilmentStatus}|${order.paymentStatus}`} order={order} role={store.role} onChanged={onChanged} />
       <OrderTools order={order} />
+      {order.paymentMethod === 'cod' && canOpen(store, 'tracking') ? <ConfirmationCard orderId={order.id} version={`${String(order.version)}|${order.status}`} /> : null}
       <OrderFacts order={order} />
       {showsParcels(order) ? <OrderShipments key={`parcels|${order.id}|${String(order.version)}`} order={order} onChanged={onChanged} /> : null}
       {order.shipments.some((p) => p.status === 'delivered') ? <OrderReturns key={`returns|${order.id}`} order={order} onOrder={onChanged} /> : null}
       <OrderCustomerCard orderId={order.id} currency={order.currency} cashOnDelivery={order.paymentMethod === 'cod'} />
       <OrderPayments key={`${order.id}|${String(order.version)}`} order={order} />
+      {canOpen(store, 'gift-cards') ? <OrderGiftCardsCard orderId={order.id} currency={order.currency} version={String(order.version)} /> : null}
       <History key={`${order.id}|${String(order.version)}|${order.status}`} orderId={order.id} />
     </>
   );

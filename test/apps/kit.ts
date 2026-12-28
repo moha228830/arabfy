@@ -45,16 +45,17 @@ export function ringOf(which: 'k1' | 'k2' | 'both-k2-active'): Keyring {
 }
 
 /** One fetch for both stand-ins: a request goes to the one that owns its host. */
-function routed(moyasar: MoyasarStub, paymob: PaymobStub, myfatoorah: MyFatoorahStub): GuardedFetch {
+function routed(moyasar: MoyasarStub, paymob: PaymobStub, myfatoorah: MyFatoorahStub, graph?: GuardedFetch): GuardedFetch {
   return (url, options) => {
     const host = new URL(url).hostname;
+    if (graph !== undefined && host === 'graph.facebook.com') return graph(url, options);
     if (host === 'api.moyasar.com') return moyasar.fetch(url, options);
     return host.endsWith('.myfatoorah.com') ? myfatoorah.fetch(url, options) : paymob.fetch(url, options);
   };
 }
 
-function composeWith(rig: PaymentsRig, keyring: Keyring, moyasar: MoyasarStub, paymob: PaymobStub, myfatoorah: MyFatoorahStub): AppsComposition {
-  return composeApps({ db: rig.catalog.stores.td.db, clock: rig.catalog.stores.clock, urls: URLS, providers: createProviderCalls(), keyring, fetch: routed(moyasar, paymob, myfatoorah) });
+function composeWith(rig: PaymentsRig, keyring: Keyring, moyasar: MoyasarStub, paymob: PaymobStub, myfatoorah: MyFatoorahStub, graph?: GuardedFetch): AppsComposition {
+  return composeApps({ db: rig.catalog.stores.td.db, clock: rig.catalog.stores.clock, urls: URLS, providers: createProviderCalls(), keyring, fetch: routed(moyasar, paymob, myfatoorah, graph) });
 }
 
 /** The same apps on the same database under another keyring: what a program started after a key rotation sees. */
@@ -65,7 +66,7 @@ export function composeAgain(rig: AppsRig, keyring: Keyring): AppsComposition {
 }
 
 /** `production`: only the providers a real program has (cash and transfer), so a card is payable only through an installed gateway. */
-export async function createAppsRig(options: { holdMinutes?: number; production?: boolean } = {}): Promise<AppsRig> {
+export async function createAppsRig(options: { holdMinutes?: number; production?: boolean; graph?: GuardedFetch } = {}): Promise<AppsRig> {
   const keyring = ringOf('k1');
   // The payments rig needs the composition's providers, and the composition needs the rig's database: build the rig first with
   // late-bound handles, then compose.
@@ -83,7 +84,7 @@ export async function createAppsRig(options: { holdMinutes?: number; production?
   const moyasar = moyasarStub(MOYASAR_KEY, MOYASAR_TOKEN, () => rig.catalog.stores.clock.now());
   const paymob = paymobStub(PAYMOB_SECRET, PAYMOB_HMAC, () => rig.catalog.stores.clock.now());
   const myfatoorah = myfatoorahStub(MYFATOORAH_TOKEN, MYFATOORAH_SECRET, 'KWD', () => rig.catalog.stores.clock.now());
-  composition = composeWith(rig, keyring, moyasar, paymob, myfatoorah);
+  composition = composeWith(rig, keyring, moyasar, paymob, myfatoorah, options.graph);
   composition.bindPayments(rig.payments);
   const merchant: Actor = { kind: 'staff', id: rig.shop.owner.id, storeId: rig.shop.storeId, scopes: new Set(OWNER_SCOPES) };
   return Object.assign(rig, { composition, keyring, moyasar, paymob, myfatoorah, merchant });

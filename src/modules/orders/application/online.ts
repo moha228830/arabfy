@@ -46,6 +46,8 @@ export async function prepareOnline(ctx: OnlineContext, tx: Pick<OnlineTransacti
   requireDelivery(input.request);
   const method = input.request.paymentMethod;
   if (!paidOnline(method)) throw new AppError('invalid', 'orders.payment_method_invalid');
+  // Gift cards and points are not held while a gateway is paid: neither goes with a method paid online yet (spec 18.14).
+  if ((input.request.giftCardCodes?.length ?? 0) > 0 || input.request.redeem !== undefined) throw new AppError('invalid', 'giftcards.not_online');
   const customer = cleanCustomer(input.customer, await tx.currency());
   const address = cleanAddress(input.address);
   const placement: Placement = {

@@ -10,6 +10,7 @@ export const KEY_RESOURCES = [
   { name: 'settings', write: true },
   { name: 'traffic', write: true },
   { name: 'reports', write: false },
+  { name: 'marketing', write: true },
 ] as const;
 
 export const WEBHOOK_TOPICS = [

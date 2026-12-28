@@ -1,6 +1,7 @@
 // The «المدفوعات» section of an order (spec 18.3): the rows of its payment ledger (what moved, how much, when, by whom),
 // what can still go back, and the refund by lines for a collected payment. The server decides every amount: a line is
 // refunded at its unit price, the refundable amount is the server's, and refunding all of it is cancel or return.
+import { RefundDestination, type RefundTo } from './refund-destination.tsx';
 import { useState, type ReactElement } from 'react';
 import type { OrderDetail, PaymentLedger } from '../api/sales-schemas.ts';
 import { named, pick } from '../lib/i18n.ts';
@@ -80,6 +81,7 @@ function RefundForm({ order, ledger, onDone }: { readonly order: OrderDetail; re
   const [shipping, setShipping] = useState('');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<'none' | 'bad' | undefined>(undefined);
+  const [refundTo, setRefundTo] = useState<RefundTo>('original');
   const digits = digitsOf(order.currency);
   const shippedBefore = ledger.refunds.reduce((sum, r) => sum + BigInt(r.shippingMinor), 0n);
   const shippingLeft = (shippingCapOf(order) - shippedBefore).toString();
@@ -104,6 +106,7 @@ function RefundForm({ order, ledger, onDone }: { readonly order: OrderDetail; re
         lines: chosen.map((a) => ({ lineId: a.line.id, quantity: a.quantity, restock: restock[a.line.id] === true })),
         ...(shippingMinor === '0' ? {} : { shippingMinor }),
         ...(reason.trim() === '' ? {} : { reason: reason.trim() }),
+        ...(refundTo === 'gift_card' ? { refundTo } : {}),
       }),
     );
     if (done === undefined) return;
@@ -157,6 +160,7 @@ function RefundForm({ order, ledger, onDone }: { readonly order: OrderDetail; re
         disabled={BigInt(shippingLeft) === 0n}
       />
       <TextField label={tr('pay.refund.reason')} value={reason} onChange={setReason} maxLength={500} />
+      <RefundDestination orderId={order.id} value={refundTo} onChange={setRefundTo} />
       {total === undefined || total === 0n ? null : (
         <p>
           <strong dir="ltr">{tr('pay.refund.total', { amount: formatMinor(total.toString(), order.currency, lang) })}</strong>
