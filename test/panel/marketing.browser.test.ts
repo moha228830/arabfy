@@ -1,4 +1,4 @@
-// The gift card, loyalty and affiliate screens (spec 18.14, GFT-12, LOY-10, AFF-10) in real Chromium, in Arabic and in
+// The gift card, loyalty and affiliate screens (spec 18.14, GFT-14, LOY-12, AFF-10) in real Chromium, in Arabic and in
 // English. Run in the `browser` service.
 // The functions handed to `evaluate` run in the page, so they cannot be lifted out of it.
 // oxlint-disable unicorn/consistent-function-scoping

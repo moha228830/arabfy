@@ -2726,3 +2726,227 @@
   text: "شاشة سجل النشاط في اللوحة بالعربية والإنجليزية"
   tests:
     - test/panel/team-security.browser.test.ts
+
+- id: GFT-1
+  milestone: m27
+  text: "الرمز من الأبجدية بمجموعاته ويُقرأ كما يكتبه المشتري، ولا يُحفظ إلا بصمته وآخر أربعة، ويظهر مرة واحدة"
+  tests:
+    - test/giftcards/code.test.ts
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-2
+  milestone: m27
+  text: "بطاقة لكل وحدة مدفوعة بعد التحصيل، مرة واحدة، في صفحة الطلب والبريد"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-3
+  milestone: m27
+  text: "إلغاء طلب الشراء يوقف غير المستعمل، ويُرفض إن صُرف، ولا تدفع بطاقة ثمن بطاقة"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-4
+  milestone: m27
+  text: "الدفع ببعض الإجمالي أو كله، وحتى ثلاث بطاقات، ومن صفحة الإتمام"
+  tests:
+    - test/giftcards/giftcards.test.ts
+    - test/giftcards/checkout-page.test.ts
+
+- id: GFT-5
+  milestone: m27
+  text: "طلبان متزامنان على بطاقة لا يصرفان أكثر من رصيدها"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-6
+  milestone: m27
+  text: "الرصيد المخزَّن يساوي مجموع الدفتر بعد أي خليط من صرف وإلغاء واسترداد"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-7
+  milestone: m27
+  text: "الإلغاء قبل التحصيل يعيد المبلغ مرة واحدة مهما تكرر"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-8
+  milestone: m27
+  text: "الاسترداد إلى البطاقة أو الأصلية، ولا يتجاوز ما دفعته البطاقات"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-9
+  milestone: m27
+  text: "الإلغاء بعد التحصيل والإرجاع يعيدان للبطاقة ما دفعته"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-10
+  milestone: m27
+  text: "التقارير لا تعدّ البطاقة مبيعًا مرتين"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-11
+  milestone: m27
+  text: "محاولات الرمز محدودة برسالة واحدة"
+  tests:
+    - test/giftcards/checkout-page.test.ts
+
+- id: GFT-12
+  milestone: m27
+  text: "الرمز لا يظهر في السجلات ولا النشاط ولا الأحداث"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-13
+  milestone: m27
+  text: "محو بيانات المتسوّق يمحو الملاحظة والعميل من بطاقاته"
+  tests:
+    - test/giftcards/giftcards.test.ts
+
+- id: GFT-14
+  milestone: m27
+  text: "شاشة البطاقات بالعربية والإنجليزية: إصدار وحركات وإيقاف"
+  tests:
+    - test/panel/marketing.browser.test.ts
+
+- id: LOY-1
+  milestone: m27
+  text: "الاكتساب بالمعدل على البضاعة، مقرَّبًا إلى الأسفل بخانات العملة"
+  tests:
+    - test/loyalty/points.test.ts
+
+- id: LOY-2
+  milestone: m27
+  text: "معلّقة من الطلب ومتاحة عند اكتماله، ومرة واحدة"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-3
+  milestone: m27
+  text: "لا تتاح قبل مهلة الإرجاع"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-4
+  milestone: m27
+  text: "الإرجاع يسحب ما اكتُسب، والرصيد المدين يُسدَّد من التالي"
+  tests:
+    - test/loyalty/loyalty.test.ts
+    - test/loyalty/points.test.ts
+
+- id: LOY-5
+  milestone: m27
+  text: "الاستبدال خصم ضمن الأقل والنسبة والرصيد، ويعود مع الإلغاء"
+  tests:
+    - test/loyalty/loyalty.test.ts
+    - test/loyalty/points.test.ts
+
+- id: LOY-6
+  milestone: m27
+  text: "طلبان متزامنان لا يصرفان أكثر من الرصيد، والمخزَّن يساوي مجموع الدفتر"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-7
+  milestone: m27
+  text: "يُرفض بلا متسوّق موثّق، ويعمل به"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-8
+  milestone: m27
+  text: "التعديل بسبب ولا ينزل عن الصفر، وأعلى الأرصدة، والنطاقات، ومتجر آخر 404"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-9
+  milestone: m27
+  text: "الانتهاء يصرف ما فات تاريخه ولم يُصرف، مرة واحدة"
+  tests:
+    - test/loyalty/loyalty.test.ts
+    - test/loyalty/points.test.ts
+
+- id: LOY-10
+  milestone: m27
+  text: "سطر السلة يظهر حين يعمل البرنامج فقط"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-11
+  milestone: m27
+  text: "محو المتسوّق يمحو ما كُتب عنه في أسباب الدفتر"
+  tests:
+    - test/loyalty/loyalty.test.ts
+
+- id: LOY-12
+  milestone: m27
+  text: "شاشة الولاء بالعربية والإنجليزية تحفظ الإعدادات"
+  tests:
+    - test/panel/marketing.browser.test.ts
+
+- id: AFF-1
+  milestone: m27
+  text: "الرابط يحفظ المسوّق ويعدّ الزيارة، وآخر رابط يغلب"
+  tests:
+    - test/affiliates/affiliates.test.ts
+
+- id: AFF-2
+  milestone: m27
+  text: "رابط أقدم من المدة أو رمز لا يعرفه أحد لا ينسب شيئًا"
+  tests:
+    - test/affiliates/affiliates.test.ts
+
+- id: AFF-3
+  milestone: m27
+  text: "العمولة على البضاعة بنصف إلى الأعلى، ولا شيء لملغى، وتنقص مع الاسترداد"
+  tests:
+    - test/affiliates/affiliates.test.ts
+    - test/affiliates/commission.test.ts
+
+- id: AFF-4
+  milestone: m27
+  text: "معلّقة ثم مستحقة ثم مدفوعة"
+  tests:
+    - test/affiliates/affiliates.test.ts
+    - test/affiliates/commission.test.ts
+
+- id: AFF-5
+  milestone: m27
+  text: "الدفع لا يتكرر، والإرجاع بعده سطر سالب في التالي"
+  tests:
+    - test/affiliates/affiliates.test.ts
+
+- id: AFF-6
+  milestone: m27
+  text: "طلب المسوّق نفسه لا يكسب"
+  tests:
+    - test/affiliates/affiliates.test.ts
+
+- id: AFF-7
+  milestone: m27
+  text: "صفحة المسوّق بلا بيانات متسوّق، وتتوقف بعد الإلغاء، ومحدودة"
+  tests:
+    - test/affiliates/affiliates.test.ts
+    - test/kernel/route-limits.test.ts
+
+- id: AFF-8
+  milestone: m27
+  text: "النطاقات، ومتجر آخر لا يرى (404)"
+  tests:
+    - test/affiliates/affiliates.test.ts
+
+- id: AFF-9
+  milestone: m27
+  text: "حذف المسوّق يمحو بياناته ورابطه"
+  tests:
+    - test/affiliates/affiliates.test.ts
+
+- id: AFF-10
+  milestone: m27
+  text: "شاشة المسوّقين بالعربية والإنجليزية"
+  tests:
+    - test/panel/marketing.browser.test.ts
