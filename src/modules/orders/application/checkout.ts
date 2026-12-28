@@ -28,6 +28,8 @@ export interface QuoteRequest {
   readonly zoneId: string;
   readonly paymentMethod: PaymentMethod;
   readonly couponCode?: string;
+  readonly giftCardCodes?: readonly string[];
+  readonly redeem?: { readonly customerId: string; readonly points: bigint };
   readonly methodId?: string;
   readonly address?: { readonly country?: string; readonly region?: string; readonly city?: string };
   readonly pickup?: { readonly locationId: string };
@@ -100,6 +102,10 @@ export interface Quote {
   readonly discounts: readonly AppliedDiscount[];
   /** The tax the quote carries (spec 18.8); absent for a store that is not registered. Its total already holds what exclusive prices add. */
   readonly tax?: QuoteTax;
+  /** Gift card money in the total, points inside the discount, and a total the cards cover (spec 18.14). */
+  readonly giftMinor?: bigint;
+  readonly pointsMinor?: bigint;
+  readonly paidByGift?: boolean;
 }
 
 /** The hold, for one store on the order's transaction (see HoldPort in the checkout contract). */

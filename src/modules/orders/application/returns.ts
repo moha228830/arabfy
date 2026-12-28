@@ -6,12 +6,13 @@ import { AppError } from '../../../kernel/errors.ts';
 import { isCollected } from '../domain/machines.ts';
 import { refundable } from '../domain/ledger.ts';
 import type { OrderView } from '../domain/types.ts';
+import type { RefundTo } from '../domain/refunds.ts';
 import { lineRefund } from './refunds.ts';
 import { DISPOSITIONS, RETURNED, returnableQuantity, returnLineAmount, type Disposition, type ReturnView } from '../domain/returns.ts';
 import { SHIPPED } from '../domain/shipments.ts';
 import { applyAction } from './actions.ts';
 import { asActor, knownOrderId, type OrdersContext } from './context.ts';
-import { sumsOf } from './ledger.ts';
+import { giftShare, sumsOf } from './ledger.ts';
 import type { MoveTransaction, OrdersTransaction } from './ports.ts';
 import type { ReceivedLine } from './return-ports.ts';
 
@@ -28,6 +29,8 @@ export interface ReceiveInput {
   readonly lines: readonly { readonly lineId: string; readonly receivedQuantity: number; readonly disposition: Disposition }[];
   /** The merchant ticks that the money went back to the shopper: it is recorded as paid by the ledger. */
   readonly note?: string | undefined;
+  /** Where the money goes when gift cards paid part of the order (spec 18.14). */
+  readonly refundTo?: RefundTo | undefined;
 }
 
 function text(value: string | undefined, what: string): string {
@@ -118,6 +121,7 @@ async function refundFor(
   ret: ReturnView,
   received: readonly ReceivedLine[],
   who: { readonly kind: string; readonly id: string },
+  to: RefundTo | undefined,
 ): Promise<{ readonly refundId: string; readonly refundedMinor: bigint } | null> {
   const prior = await tx.refundsOf(order.id);
   const lines = order.lines.map((l) => ({ id: l.id, quantity: l.quantity, lineTotalMinor: BigInt(l.lineTotalMinor) }));
@@ -131,7 +135,8 @@ async function refundFor(
   const shipping = BigInt(ret.refundShippingMinor);
   const amount = parts.reduce((sum, p) => sum + p.amount, 0n) + shipping;
   if (amount === 0n) return null;
-  if (amount > refundable(sumsOf(await tx.ledgerEntries(order.id)))) throw new AppError('conflict', 'payments.refund_exceeds');
+  const entries = await tx.ledgerEntries(order.id);
+  if (amount > refundable(sumsOf(entries))) throw new AppError('conflict', 'payments.refund_exceeds');
   const id = ctx.newId();
   await tx.addRefund(
     {
@@ -149,7 +154,7 @@ async function refundFor(
     who,
   );
   const written = await tx.appendLedger(
-    { id: ctx.newId(), orderId: order.id, kind: 'refund', amountMinor: amount, currency: order.currency, provider: order.paymentMethod, providerRef: null, idempotencyKey: `refund:${id}`, refundId: id },
+    { id: ctx.newId(), orderId: order.id, kind: 'refund', amountMinor: amount, giftMinor: giftShare(entries, amount, to), currency: order.currency, provider: order.paymentMethod, providerRef: null, idempotencyKey: `refund:${id}`, refundId: id },
     who,
   );
   if (!written) throw new AppError('internal', 'payments.refund_not_written');
@@ -178,7 +183,7 @@ export async function receiveReturn(ctx: OrdersContext, actor: Actor | undefined
       if (!Number.isInteger(got.receivedQuantity) || got.receivedQuantity < 0 || got.receivedQuantity > asked.quantity) throw new AppError('invalid', 'returns.received_invalid');
       return { orderLineId: asked.orderLineId, receivedQuantity: got.receivedQuantity, disposition: got.disposition, refundMinor: 0n };
     });
-    const refund = await refundFor(ctx, tx, order, ret, received, by);
+    const refund = await refundFor(ctx, tx, order, ret, received, by, input.refundTo);
     const amounts = new Map<string, bigint>();
     if (refund !== null) {
       const lines = order.lines.map((l) => ({ id: l.id, quantity: l.quantity, lineTotalMinor: BigInt(l.lineTotalMinor) }));

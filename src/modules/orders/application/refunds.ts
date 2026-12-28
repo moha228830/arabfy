@@ -9,7 +9,7 @@ import { isCollected } from '../domain/machines.ts';
 import type { PaymentLedgerView, RefundInput, RefundLineView, RefundResult, RefundView } from '../domain/refunds.ts';
 import type { OrderView } from '../domain/types.ts';
 import { asActor, knownOrderId, type OrdersContext } from './context.ts';
-import { sumsOf } from './ledger.ts';
+import { giftShare, sumsOf, tenderSums } from './ledger.ts';
 
 const MAX_REASON = 500;
 const DIGITS = /^[0-9]{1,15}$/u;
@@ -76,14 +76,15 @@ export async function refundOrder(ctx: OrdersContext, actor: Actor | undefined, 
     const order = await tx.lockOrder(knownOrderId(orderId));
     if (order === undefined) throw new AppError('not_found', 'orders.not_found');
     if (!isCollected(order.paymentStatus)) throw new AppError('conflict', 'payments.refund_not_collected');
-    const sums = sumsOf(await tx.ledgerEntries(order.id));
+    const entries = await tx.ledgerEntries(order.id);
+    const sums = sumsOf(entries);
     const refundableNow = refundable(sums);
     const chosen = plan(order, await tx.refundsOf(order.id), refundableNow, input);
     const id = ctx.newId();
     const by = { kind: who.kind, id: who.id };
     await tx.addRefund({ id, orderId: order.id, amountMinor: chosen.amount, shippingMinor: chosen.shipping, reason, lines: chosen.lines }, by);
     const written = await tx.appendLedger(
-      { id: ctx.newId(), orderId: order.id, kind: 'refund', amountMinor: chosen.amount, currency: order.currency, provider: order.paymentMethod, providerRef: null, idempotencyKey: `refund:${id}`, refundId: id },
+      { id: ctx.newId(), orderId: order.id, kind: 'refund', amountMinor: chosen.amount, giftMinor: giftShare(entries, chosen.amount, input.refundTo), currency: order.currency, provider: order.paymentMethod, providerRef: null, idempotencyKey: `refund:${id}`, refundId: id },
       by,
     );
     if (!written) throw new AppError('internal', 'payments.refund_not_written');
@@ -117,6 +118,7 @@ export function paymentLedger(ctx: OrdersContext, actor: Actor | undefined, orde
       netCapturedMinor: netCaptured(sums).toString(),
       refundedMinor: sums.refunded.toString(),
       refundableMinor: refundable(sums).toString(),
+      giftRefundableMinor: tenderSums(entries).giftLeft.toString(),
     };
   });
 }

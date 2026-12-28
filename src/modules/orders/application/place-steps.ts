@@ -4,6 +4,7 @@
 // The locks are taken in that order and no other, so two orders crossing cannot deadlock.
 import { AppError } from '../../../kernel/errors.ts';
 import { textIn } from '../../../kernel/localized-text.ts';
+import { isCollected } from '../domain/machines.ts';
 import { paymentMethodRule, showsInstructions } from '../domain/payment-methods.ts';
 import type { AddressInput, Channel, Language, OrderSettings, PlacedOrder, Who } from '../domain/types.ts';
 import { applyAction } from './actions.ts';
@@ -19,6 +20,8 @@ export const MAX_ORDERS_PER_DEVICE_PER_HOUR = 5;
 export const MAX_ORDERS_PER_IP_PER_HOUR = 30;
 export const IDEMPOTENCY_HOURS = 24;
 const HOUR_MS = 60 * 60 * 1000;
+
+export const GIFT_METHOD_NAME = { ar: 'بطاقة هدية', en: 'Gift card' } as const;
 
 const AUTO_CONFIRM: Who = { kind: 'system', id: 'auto_confirm' };
 
@@ -121,6 +124,8 @@ export function assertQuote(quote: Quote, wanted: readonly RequestedLine[], curr
     sums === quote.subtotalMinor &&
     total === quote.totalMinor &&
     [quote.subtotalMinor, quote.discountMinor, quote.deliveryMinor, quote.codFeeMinor, quote.totalMinor].every((m) => m >= 0n) &&
+    (quote.giftMinor ?? 0n) >= 0n &&
+    (quote.giftMinor ?? 0n) <= quote.totalMinor &&
     (isUuid(quote.zoneId) || (quote.delivery?.mode === 'pickup' && quote.zoneId === '')) &&
     zoneKept &&
     taxSound(quote);
@@ -137,13 +142,15 @@ export async function priceAndHold(tx: HoldPort, placement: Placement, currency:
 /** 6. The number, last of the locks, then the order with its snapshot (the zone and the method as they are today). */
 export async function insertOrder(tx: Pick<OrderStore, 'nextNumber' | 'insertOrder'>, ctx: Pick<OrdersContext, 'newId'>, placement: Placement, quote: Quote, settings: OrderSettings): Promise<number> {
   const number = await tx.nextNumber();
+  // Cards that cover the whole order leave no method to choose: it is filed as a payment already made (spec 18.14).
+  const method = quote.paidByGift === true ? 'manual' : placement.request.paymentMethod;
   await tx.insertOrder({
     id: placement.orderId,
     number,
     channel: placement.channel,
-    paymentMethod: placement.request.paymentMethod,
+    paymentMethod: method,
     quote,
-    paymentMethodName: paymentMethodRule(placement.request.paymentMethod).name,
+    paymentMethodName: quote.paidByGift === true ? GIFT_METHOD_NAME : paymentMethodRule(method).name,
     phone: placement.customer.phone,
     name: placement.customer.name,
     email: placement.customer.email,
@@ -177,6 +184,15 @@ export async function autoConfirm(ctx: Pick<OrdersContext, 'newId'>, tx: MoveTra
   await applyAction(ctx, tx, created, 'confirm', { reason: 'auto_confirm' }, placement.at, AUTO_CONFIRM);
 }
 
+/** 8, for an order gift cards paid whole: nothing is left to wait for, so it is confirmed and its money taken at once (spec 18.14). */
+export async function settleByGift(ctx: Pick<OrdersContext, 'newId'>, tx: MoveTransaction, placement: Placement): Promise<void> {
+  for (const action of ['confirm', 'collect'] as const) {
+    const order = await tx.order(placement.orderId);
+    if (order === undefined) throw new AppError('internal', 'orders.vanished');
+    await applyAction(ctx, tx, order, action, { reason: 'gift_card' }, placement.at, { kind: 'system', id: 'gift_card' });
+  }
+}
+
 /** What the shopper is told: the order as it now stands, and for a manual payment what the merchant wrote. */
 export function placedOf(order: Awaited<ReturnType<OrderStore['order']>>, instructions: string, trackingToken: string): PlacedOrder {
   if (order === undefined) throw new AppError('internal', 'orders.vanished');
@@ -197,7 +213,9 @@ export function placedOf(order: Awaited<ReturnType<OrderStore['order']>>, instru
 /** 9. The answer, kept under the key so a second request gets the same one. */
 export async function finishKey(tx: Pick<OrderStore, 'order'> & Pick<PlacementGuards, 'finishKey'>, placement: Placement, settings: OrderSettings): Promise<PlacedOrder> {
   const instructions = textIn(placement.language, settings.manualPaymentInstructions, settings.manualPaymentInstructionsEn);
-  const response = placedOf(await tx.order(placement.orderId), instructions, placement.trackingToken);
+  const order = await tx.order(placement.orderId);
+  // An order gift cards paid has nothing left for the shopper to do.
+  const response = placedOf(order, order !== undefined && isCollected(order.paymentStatus) ? '' : instructions, placement.trackingToken);
   await tx.finishKey(placement.session, placement.key, placement.orderId, response);
   return response;
 }

@@ -14,18 +14,23 @@ export interface TrackingRouteDeps {
   readonly pages: CheckoutPages;
   readonly replies: PageReplies;
   readonly onCheckoutHost: { readonly host: RegExp };
+  readonly orderExtras?: OrderExtras | undefined;
 }
+
+/** More sections for the page of an order opened by its link (spec 18.14: gift card codes, what cards paid). */
+export type OrderExtras = (input: { readonly subdomain: string; readonly token: string; readonly currency: string; readonly language: 'ar' | 'en' }) => Promise<string>;
 
 const ORDER_NUMBER = /^\d{1,12}$/u;
 
 export function trackingRoutes(deps: TrackingRouteDeps): FastifyPluginAsync {
-  const { pages, replies, onCheckoutHost } = deps;
+  const { pages, replies, onCheckoutHost, orderExtras } = deps;
   return async (app: FastifyInstance): Promise<void> => {
     app.get('/o/:store/:token', { constraints: onCheckoutHost }, async (request, reply) => {
       try {
         const page = await pages.track({ subdomain: paramText(request, 'store'), ip: request.ip, query: { token: paramText(request, 'token') } });
         const language = replies.languageOf(request);
-        return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language)));
+        const extra = await orderExtras?.({ subdomain: page.subdomain, token: paramText(request, 'token'), currency: page.view.currency, language });
+        return replies.html(reply, 200, trackingPageHtml(page, language, replies.sayFor(language), extra));
       } catch (error) {
         return replies.problem(request, reply, error);
       }

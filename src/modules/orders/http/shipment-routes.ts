@@ -39,6 +39,7 @@ const SETTLEMENT = z.strictObject({
 const DECISION = z.strictObject({ note: TEXT.optional() });
 const RECEIVE = z.strictObject({
   lines: z.array(z.strictObject({ lineId: ID, receivedQuantity: z.number().int().min(0).max(1000), disposition: z.enum(DISPOSITIONS) })).min(1).max(50),
+  refundTo: z.enum(['gift_card', 'original']).optional(),
 });
 
 /** The path words of the parcel buttons: one POST each, naming the move of the parcel's table it presses. */

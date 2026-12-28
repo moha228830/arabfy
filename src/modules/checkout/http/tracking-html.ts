@@ -40,7 +40,7 @@ function parcelsHtml(view: TrackedPage['view'], language: Language, say: Say): s
   return `<section class="card" aria-label="${esc(say('pages.parcels'))}">\n<h2>${esc(say('pages.parcels'))}</h2>\n<ul class="parcels">\n${items.join('\n')}\n</ul>\n</section>\n`;
 }
 
-export function trackingPageHtml(page: TrackedPage, language: Language, say: Say): string {
+export function trackingPageHtml(page: TrackedPage, language: Language, say: Say, extraHtml = ''): string {
   const { view } = page;
   const lines = view.lines.map((l) => {
     const variant = pick(language, l.variantTitleAr, l.variantTitleEn);
@@ -57,7 +57,7 @@ export function trackingPageHtml(page: TrackedPage, language: Language, say: Say
 <p class="muted">${esc(say(`pages.fulfilment.${view.fulfilmentStatus}`))} &middot; ${esc(say(`pages.payment_status.${view.paymentStatus}`))} &middot; ${esc(say(`pages.method.${view.paymentMethod}`))}</p>
 ${courier}</section>
 ${instructions}
-${parcelsHtml(view, language, say)}<section class="card">
+${extraHtml}${parcelsHtml(view, language, say)}<section class="card">
 <h2>${esc(say('pages.items'))}</h2>
 <ul class="lines">
 ${lines.join('\n')}

@@ -20,11 +20,14 @@ import { chooseDiscounts } from './discounts.ts';
 import type { CheckoutHold, HoldPort, Quote, QuoteRequest } from '../domain/quote.ts';
 import { cartWeightGrams } from '../domain/rates.ts';
 import { chooseDelivery } from './delivery.ts';
+import { applyTenders, commitTenders, type Tenders } from './tenders.ts';
 import type { HoldData, HoldDataFactory, VariantFacts } from './ports.ts';
 
 export interface HoldDeps<Scope> {
   readonly data: HoldDataFactory<Scope>;
   readonly clock?: Clock;
+  /** Gift cards and points (spec 18.14), bound to the same transaction; none where they are not composed. */
+  readonly tenders?: (scope: Scope, storeId: string) => Tenders;
 }
 
 function checkLines(request: QuoteRequest): void {
@@ -77,11 +80,11 @@ function requireOffered(setup: PaymentSetup, quote: Quote, request: QuoteRequest
 export function createCheckoutHold<Scope>(deps: HoldDeps<Scope>): CheckoutHold<Scope> {
   const clock = deps.clock ?? systemClock;
   return {
-    on: (scope, storeId) => holdOn(deps.data(scope, storeId), clock),
+    on: (scope, storeId) => holdOn(deps.data(scope, storeId), clock, deps.tenders?.(scope, storeId)),
   };
 }
 
-function holdOn(data: HoldData, clock: Clock): HoldPort {
+function holdOn(data: HoldData, clock: Clock, tenders: Tenders | undefined): HoldPort {
   return {
     async priceAndHold(orderId, request): Promise<Quote> {
       checkLines(request);
@@ -94,46 +97,52 @@ function holdOn(data: HoldData, clock: Clock): HoldPort {
       const subtotalMinor = lines.reduce((sum, l) => sum + l.unitPriceMinor * BigInt(l.quantity), 0n);
       const delivery = await chooseDelivery(data, request, { weightGrams, subtotalMinor }, now);
       const zone = delivery.zone;
+      const gifts = (await tenders?.giftProducts(lines.map((l) => l.productId))) ?? new Set<string>();
       const choice = await chooseDiscounts(data, {
         typed: request.couponCode,
         phone: request.customerPhone,
-        lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, lineTotalMinor: l.unitPriceMinor * BigInt(l.quantity) })),
+        lines: lines.filter((l) => !gifts.has(l.productId)).map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, lineTotalMinor: l.unitPriceMinor * BigInt(l.quantity) })),
         currency,
         delivery: { feeMinor: zone.feeMinor, freeThresholdMinor: zone.freeThresholdMinor },
         now,
       });
       if (choice.typedError !== undefined) throw choice.typedError;
 
-      const quote = computeQuote({
-        currency,
-        lines,
-        zone,
-        discounts: choice.rules,
-        collections: choice.collections,
-        paymentMethod: request.paymentMethod,
-        cod: codTermsOf(setup),
-        tax,
+      const tendered = await applyTenders(tenders, {
+        compute: (paymentMethod, pointsMinor) =>
+          computeQuote({ currency, lines, zone, discounts: choice.rules, collections: choice.collections, paymentMethod, cod: codTermsOf(setup), tax, giftProductIds: gifts, pointsMinor }),
+        method: request.paymentMethod,
+        codes: request.giftCardCodes ?? [],
+        redeem: request.redeem,
+        giftProductIds: gifts,
+        at: now,
       });
-      requireOffered(setup, quote, request);
+      const quote = tendered.quote;
+      // An order the cards cover needs no payment method, so no method of the store's is asked for.
+      if (quote.paidByGift !== true) requireOffered(setup, quote, request);
       if (delivery.slot !== undefined && !(await data.bookSlot({ orderId, slotId: delivery.slot.id, at: now }))) throw new AppError('conflict', 'checkout.slot_full');
       if (quote.couponId !== null) {
         const refused = await data.holdDiscounts({
           orderId,
           phone: request.customerPhone ?? '',
           primaryId: quote.couponId,
-          discountMinor: quote.discountMinor,
+          // What the coupons took: the points are not a discount of theirs.
+          discountMinor: quote.discountMinor - (quote.pointsMinor ?? 0n),
           applied: quote.discounts.map((d) => ({ couponId: d.couponId, amountMinor: d.amountMinor })),
           at: now,
         });
         if (refused === 'already_held') throw new AppError('conflict', 'checkout.coupon_already_held');
         if (refused !== undefined) throw new AppError('conflict', refused.why === 'used_up' ? 'checkout.coupon_used_up' : 'checkout.coupon_customer_limit');
       }
+      await commitTenders(tenders, orderId, tendered, now);
       return { ...quote, delivery: delivery.snapshot };
     },
 
     async releaseHold(orderId): Promise<void> {
       await data.releaseCoupon(orderId, clock.now());
       await data.releaseSlot(orderId, clock.now());
+      await tenders?.releaseCards(orderId, clock.now());
+      await tenders?.releaseRedemption(orderId, clock.now());
     },
   };
 }

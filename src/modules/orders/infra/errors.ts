@@ -35,6 +35,8 @@ const RAISED: readonly (readonly [string, AppError['kind'], string])[] = [
   ['payments.refund_line_exceeds', 'conflict', 'payments.refund_quantity_exceeds'],
   ['payments.refund_line_amount', 'conflict', 'payments.refund_line_amount'],
   ['payments.refund_mismatch', 'conflict', 'payments.refund_mismatch'],
+  ['giftcards.already_spent', 'conflict', 'giftcards.already_spent'],
+  ['giftcards.line_not_refundable', 'conflict', 'giftcards.line_not_refundable'],
   ['orders.settlement_exceeds', 'conflict', 'orders.settlement_exceeds'],
   ['orders.settlement_parcel_invalid', 'conflict', 'orders.settlement_parcel_invalid'],
   ['catalog.out_of_stock', 'conflict', 'orders.out_of_stock'],

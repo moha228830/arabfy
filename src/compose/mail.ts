@@ -8,6 +8,7 @@ import type { MailConfig } from '../config.ts';
 import { createHttpMailPost, type HttpMailPost, type MailTraceLog } from '../kernel/mail/http-mail.ts';
 import type { ProviderCalls } from '../kernel/providers/provider-calls.ts';
 import type { FormMailer } from '../modules/content/index.ts';
+import type { GiftCardMail } from '../modules/giftcards/index.ts';
 import { createLogFormMailer } from '../modules/content/infra/log-form-mailer.ts';
 import type { MailSender } from '../modules/identity/index.ts';
 import { createLogMailSender } from '../modules/identity/infra/log-mail-sender.ts';
@@ -18,6 +19,8 @@ export interface Mailers {
   readonly confirmations: MailSender;
   readonly notifications: Mailer;
   readonly forms: FormMailer;
+  /** A bought gift card to its buyer (spec 18.14). The text holds the code: it is never logged. */
+  readonly gifts: GiftCardMail;
 }
 
 const KIND_WORDS: Readonly<Record<string, string>> = { contact: 'رسالة تواصل', newsletter: 'اشتراك في النشرة' };
@@ -25,7 +28,7 @@ const KIND_WORDS: Readonly<Record<string, string>> = { contact: 'رسالة تو
 
 export function composeMail(config: MailConfig, log: MailTraceLog, providers: ProviderCalls, fetchImpl?: typeof fetch): Mailers {
   if (config.transport === 'log') {
-    return { confirmations: createLogMailSender(log), notifications: createLogMailer(log), forms: createLogFormMailer(log) };
+    return { confirmations: createLogMailSender(log), notifications: createLogMailer(log), forms: createLogFormMailer(log), gifts: { send: (mail) => Promise.resolve(log('mail.gift_card', { to: mail.to })) } };
   }
   const make = (attempts: number): HttpMailPost => createHttpMailPost({ url: config.url, key: config.key, from: config.from, attempts, log, providers, ...(fetchImpl === undefined ? {} : { fetchImpl }) });
   const once = make(1);
@@ -40,6 +43,7 @@ export function composeMail(config: MailConfig, log: MailTraceLog, providers: Pr
         }),
     },
     notifications: { send: (mail) => once({ to: mail.to, subject: mail.subject, text: mail.text }) },
+    gifts: { send: (mail) => once({ to: mail.to, subject: mail.subject, text: mail.text }) },
     forms: {
       send: (mail) => {
         const { submission } = mail;

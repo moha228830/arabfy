@@ -138,7 +138,8 @@ export async function applyAction(
   const restock = action === 'return_after' ? input.restock === true : order.restocked;
   // Read before the move: the rows as they are decide the amount, and a correction after a refund is refused before anything changes.
   const movesMoney = action === 'collect' || action === 'fix_uncollect' || transition.refund === 'required';
-  const money = movesMoney ? planMoney(order, action, transition, await tx.ledgerEntries(order.id), input.payment) : undefined;
+  const held = action === 'collect' ? await tx.giftOutstanding(order.id) : 0n;
+  const money = movesMoney ? planMoney(order, action, transition, await tx.ledgerEntries(order.id), input.payment, held) : undefined;
 
   const courier = action === 'ship' || action === 'retry' ? courierAfter(order, input) : null;
   await mirrorOrderAction(tx, order, action, next, courier, who, reason);

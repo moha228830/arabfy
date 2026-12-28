@@ -66,6 +66,8 @@ export interface CartSnapshot {
   readonly totalPrice: number;
   readonly items: readonly CartSnapshotItem[];
   readonly notices: readonly CartSnapshotNotice[];
+  /** The points an order of this cart would earn (spec 18.14); absent when the store gives none. */
+  readonly loyaltyPoints?: number;
 }
 
 export interface RenderRequest {

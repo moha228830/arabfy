@@ -3,12 +3,16 @@
 import type { LedgerKind } from './ledger.ts';
 import type { PaymentMethod } from './machines.ts';
 
+/** Where money goes back when gift cards paid part of the order: the cards, or the way the rest was paid (spec 18.14). */
+export type RefundTo = 'gift_card' | 'original';
+
 /** What the merchant asks: a quantity of some lines, optionally with the shipping, and why. */
 export interface RefundInput {
   readonly lines: readonly { readonly lineId: string; readonly quantity: number; readonly restock?: boolean | undefined }[];
   /** Minor units of the delivery fee to give back too, as digits. */
   readonly shippingMinor?: string | undefined;
   readonly reason?: string | undefined;
+  readonly refundTo?: RefundTo | undefined;
 }
 
 export interface RefundLineView {
@@ -33,6 +37,8 @@ export interface LedgerEntryView {
   readonly id: string;
   readonly kind: LedgerKind;
   readonly amountMinor: string;
+  /** How much of the row is gift card money. */
+  readonly giftMinor: string;
   readonly currency: string;
   readonly provider: PaymentMethod;
   readonly providerRef: string | null;
@@ -49,6 +55,8 @@ export interface PaymentLedgerView {
   readonly netCapturedMinor: string;
   readonly refundedMinor: string;
   readonly refundableMinor: string;
+  /** What gift cards paid and have not had back: the merchant may choose where a refund goes (spec 18.14). */
+  readonly giftRefundableMinor: string;
 }
 
 export interface RefundResult {

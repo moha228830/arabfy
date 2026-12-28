@@ -93,6 +93,7 @@ function transaction(over: Partial<OrdersTransaction> = {}): OrdersTransaction {
     claimKey: nope('claimKey'), finishKey: nope('finishKey'), lockShopper: nope('lockShopper'), pendingFor: nope('pendingFor'), placedTimes: nope('placedTimes'), isBlocked: nope('isBlocked'), phoneReturns: nope('phoneReturns'),
     reserve: nope('reserve'), release: nope('release'),
     priceAndHold: nope('priceAndHold'), releaseHold: nope('releaseHold'),
+    giftOutstanding: nope('giftOutstanding'),
     nextNumber: nope('nextNumber'), insertOrder: nope('insertOrder'), lockOrder: nope('lockOrder'), order: nope('order'), moveOrder: nope('moveOrder'), recordReturn: nope('recordReturn'),
     shipmentsOf: nope('shipmentsOf'), moveShipment: nope('moveShipment'), insertShipment: nope('insertShipment'), setRedraft: nope('setRedraft'), carrierEvent: nope('carrierEvent'), openCarrierParcels: nope('openCarrierParcels'), recordCarrierEvent: nope('recordCarrierEvent'), attempt: nope('attempt'), returnsOf: nope('returnsOf'), insertReturn: nope('insertReturn'), decideReturn: nope('decideReturn'), receiveReturn: nope('receiveReturn'), setShipmentLine: nope('setShipmentLine'), saveCarrier: nope('saveCarrier'), shipmentByWaybill: nope('shipmentByWaybill'), claimCarrierPoll: nope('claimCarrierPoll'),
     settlementCandidates: nope('settlementCandidates'), settlementsRecorded: nope('settlementsRecorded'), insertSettlement: nope('insertSettlement'),

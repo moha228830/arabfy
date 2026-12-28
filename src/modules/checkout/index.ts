@@ -4,6 +4,8 @@
 // infra/ and is built in the composition root.
 export { createCheckoutHold } from './application/hold.ts';
 export type { HoldDeps } from './application/hold.ts';
+export { MAX_GIFT_CARDS, NO_VERIFIED_SHOPPER } from './application/tenders.ts';
+export type { CodeAttempts, Tenders, VerifiedShopper } from './application/tenders.ts';
 export { createCheckoutService } from './application/service.ts';
 export type { CheckoutService, MerchantCheckout, StorefrontCheckout } from './application/service.ts';
 export type { CheckoutDeps } from './application/context.ts';

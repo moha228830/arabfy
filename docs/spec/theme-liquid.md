@@ -37,7 +37,7 @@
 | `collections` | `collections['handle']` أو `collections.handle` لتصنيف واحد، و`{% for c in collections %}` للكل (مرقَّمة) |
 | `content` | `content.<type>` قائمة إدخالات مرقَّمة، ولكل إدخال `id` وحقوله باسمها |
 | `page` | `handle` و`title` و`content` و`paragraphs` (قائمة الفقرات: كتل يفصل بينها سطر فارغ) و`url` و`suggested` |
-| `cart` | `item_count` و`items` و`total_price` و`currency` و`taxes_included` (م24، مثل `shop.taxes_included`؛ ولا `total_tax` لأن التوصيل غير معروف في صفحة السلة) (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
+| `cart` | `item_count` و`items` و`total_price` و`currency` و`taxes_included` (م24، مثل `shop.taxes_included`؛ ولا `total_tax` لأن التوصيل غير معروف في صفحة السلة) (في م1 من بيانات المثال، وفي م5 من السلة الحقيقية)، و`loyalty_points` (م27: النقاط التي يكسبها هذا الطلب، وصفر حين لا برنامج ولاء)، وفي كل سطر: `title` و`variant_title` و`url` و`image` و`price` و`line_price` و`quantity` و`variant_id` و`product_handle`؛ و`notices` سطور أُزيلت وحدها (`code` و`title`). الأسعار بأصغر وحدة، وصفحة فيها سلة بها سطور لا تدخل ذاكرة الصفحات المشتركة |
 | `search` | `terms` و`results` و`results_count` (مرقَّمة) |
 | `settings` | قيم `config/settings_data.json` تحت `current` |
 | `request` | `locale` و`path` و`host` و`page_type` |

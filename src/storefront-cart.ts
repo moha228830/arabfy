@@ -14,7 +14,10 @@ const NOTICE_CODES = {
 /** Minor units as a number, the way the theme's other prices are (a price too large for a number does not occur in a cart). */
 const minor = (amount: string): number => Number(amount);
 
-export function createCartReader(checkout: Pick<StorefrontCheckout, 'readCart'>): CartReader {
+/** The points an order of this cart would earn (spec 18.14); nothing where there is no programme. */
+export type CartPoints = (input: { readonly subdomain: string; readonly amountMinor: bigint; readonly currency: string }) => Promise<number>;
+
+export function createCartReader(checkout: Pick<StorefrontCheckout, 'readCart'>, points?: CartPoints): CartReader {
   return {
     async read({ subdomain, token, locale }): Promise<CartSnapshot> {
       const { cart } = await checkout.readCart({ subdomain, token });
@@ -22,7 +25,10 @@ export function createCartReader(checkout: Pick<StorefrontCheckout, 'readCart'>)
         const [first, second] = locale === 'ar' ? [ar, en] : [en, ar];
         return first.trim() === '' ? second : first;
       };
+      // The line about points never stands between a shopper and their cart.
+      const earned = cart.lines.length === 0 ? 0 : await points?.({ subdomain, amountMinor: BigInt(cart.subtotalMinor), currency: cart.currency }).catch(() => 0);
       return {
+        ...(earned === undefined || earned === 0 ? {} : { loyaltyPoints: earned }),
         itemCount: cart.itemCount,
         currency: cart.currency,
         totalPrice: minor(cart.subtotalMinor),

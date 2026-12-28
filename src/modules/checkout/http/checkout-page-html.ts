@@ -3,6 +3,7 @@
 // every reload, so a second click or a second tab asks for the same order, never another one).
 import type { Language } from '../../../kernel/http/messages.ts';
 import type { CheckoutView } from '../application/sessions.ts';
+import { giftCardFieldHtml, giftCardRowsHtml } from './gift-card-field.ts';
 import { lineExtrasHtml } from './line-extras-html.ts';
 import { amount, esc, pick, shell, type Say } from './pages-layout.ts';
 
@@ -53,6 +54,7 @@ ${row('pages.delivery', t.deliveryMinor)}
 ${t.codFeeMinor === '0' ? '' : row('pages.cod_fee', t.codFeeMinor)}
 ${t.tax === undefined ? '' : row(t.tax.inclusive ? 'pages.tax_included' : 'pages.tax_added', t.tax.taxMinor, 'tax', `${t.tax.rate}%`)}
 ${row('pages.total', t.totalMinor, 'grand')}
+${giftCardRowsHtml(t, row)}
 </table>
 <p class="muted">${esc(say('pages.totals_note'))}</p>`;
 }
@@ -87,7 +89,7 @@ function pickHtml(input: CheckoutPageInput): string {
   const { view, say } = input;
   const methods = view.methods.map((m) => item(esc(say(`pages.pay_${m}`)), m === view.method ? undefined : { name: 'pick_method', value: m }));
   return `<div class="picks">
-${deliveryHtml(input)}${view.methods.length > 1 ? `<h2>${esc(say('pages.payment'))}</h2>\n${choices(methods)}\n` : ''}</div>`;
+${deliveryHtml(input)}${view.methods.length > 1 && !view.paidByGift ? `<h2>${esc(say('pages.payment'))}</h2>\n${choices(methods)}\n` : ''}</div>`;
 }
 
 function formHtml(input: CheckoutPageInput): string {
@@ -111,6 +113,7 @@ ${field(say, typed, 'line1', 'pages.address', 'text', 'address-line1', true)}
 ${field(say, typed, 'line2', 'pages.address2', 'text', 'address-line2', false)}
 ${field(say, typed, 'coupon', 'pages.coupon', 'text', 'off', false)}
 ${input.couponNotice === undefined ? '' : `<p class="error" role="alert">${esc(input.couponNotice)}</p>`}
+${giftCardFieldHtml(view, say, typed)}
 <button type="submit" name="intent" value="preview" class="secondary" formnovalidate>${esc(say('pages.preview'))}</button>
 <label for="f-notes">${esc(say('pages.notes'))}</label>
 <textarea id="f-notes" name="notes" maxlength="1000">${esc(typed['notes'] ?? '')}</textarea>

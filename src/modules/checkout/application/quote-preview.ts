@@ -8,6 +8,7 @@ import { isCurrencyCode, type CurrencyCode } from '../../../kernel/money/currenc
 import { DEFAULT_PAYMENT_METHOD, methodsOffered } from '../../orders/index.ts';
 import type { PaymentMethod, Quote } from '../domain/quote.ts';
 import { codTermsOf } from './hold.ts';
+import { applyTenders, type Tendered, type TenderAsk, type Tenders } from './tenders.ts';
 import { computeQuote, type PricedLine } from '../domain/totals.ts';
 import { priceLine } from './line-pricing.ts';
 import type { CartNotice } from './cart.ts';
@@ -65,6 +66,9 @@ export interface PageTotals {
   readonly totalMinor: string;
   /** The tax the total carries (spec 18.8); absent for a store that is not registered. */
   readonly tax?: { readonly rate: string; readonly inclusive: boolean; readonly taxMinor: string };
+  /** What gift cards pay of the total, and what points took off (inside the discount); absent when nothing (spec 18.14). */
+  readonly giftMinor?: string;
+  readonly pointsMinor?: string;
 }
 
 /** What the shopper picked on the page, as typed: a zone, a method, a coupon code. Anything may be missing or wrong. */
@@ -78,10 +82,16 @@ export interface Selection {
   readonly coupon?: string | undefined;
   /** The shopper's phone as the order will carry it, once typed: the discounts about the customer need it (until then they pass). */
   readonly phone?: string | undefined;
+  /** Gift card codes (only ever posted, never read from an address) and the points of a verified shopper (spec 18.14). */
+  readonly giftCodes?: readonly string[] | undefined;
+  readonly redeem?: TenderAsk['redeem'] | undefined;
+  /** The points as typed, and the address asking: the sessions use them for who is verified and for the limit on wrong codes. */
+  readonly redeemPoints?: string | undefined;
+  readonly ip?: string | undefined;
 }
 
 /** The questions the preview asks of storage: the same few the page's own transaction answers. */
-export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & Partial<Pick<CheckoutTx, 'taxFacts'>> & ShippingReads & Pick<SessionData, 'shopFacts'>;
+export type PreviewReads = Pick<CheckoutTx, 'variants' | 'addonGroups' | 'lineQuantityCap' | 'activeZones' | 'paymentSetup' | keyof DiscountReads> & Partial<Pick<CheckoutTx, 'taxFacts'>> & ShippingReads & Pick<SessionData, 'shopFacts' | 'tenders'>;
 
 export interface QuotePreview {
   /** The shop's names, read with the rest of its facts. */
@@ -100,6 +110,9 @@ export interface QuotePreview {
   readonly whatsapp: string;
   /** Why the typed coupon does not apply (the totals are then without it); absent when none was typed or it applies. */
   readonly couponError: { readonly kind: ErrorKind; readonly code: string } | undefined;
+  /** Why the gift card or the points typed were not applied (the totals are then without them). */
+  readonly giftError: { readonly kind: ErrorKind; readonly code: string } | undefined;
+  readonly paidByGift: boolean;
 }
 
 /** The line as the order would price it; undefined when it no longer can be (its add-ons or its quantity are not allowed now). */
@@ -117,6 +130,18 @@ function couponErrorOf(refused: AppError | undefined, typed: string | undefined,
   if (refused !== undefined) return refused.kind === 'internal' ? undefined : { kind: refused.kind, code: refused.code };
   if (typedCouponCode(typed) === undefined || quote === undefined) return undefined;
   return quote.discounts.some((d) => d.viaCode) ? undefined : { kind: 'conflict', code: 'checkout.coupon_not_applied' };
+}
+
+type TenderPreview = { readonly tendered: Tendered; readonly error: QuotePreview['giftError'] };
+
+/** The tenders applied for the page: a refusal of a code or of points leaves the totals without them and says why. */
+async function previewTenders(tenders: Tenders | undefined, ask: TenderAsk): Promise<TenderPreview> {
+  try {
+    return { tendered: await applyTenders(tenders, ask), error: undefined };
+  } catch (error) {
+    if (!(error instanceof AppError) || error.kind === 'internal') throw error;
+    return { tendered: await applyTenders(tenders, { ...ask, codes: [], redeem: undefined }), error: { kind: error.kind, code: error.code } };
+  }
 }
 
 export async function previewQuote(reads: PreviewReads, sessionLines: readonly SessionLine[], selection: Selection, now: Date): Promise<QuotePreview> {
@@ -167,18 +192,19 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
   const subtotalMinor = priced.reduce((sum, l) => sum + l.unitPriceMinor * BigInt(l.quantity), 0n);
   const chosen = await previewDelivery(reads, { zoneId: selection.zoneId, methodId: selection.methodId, pickupId: selection.pickupId, slotId: selection.slotId }, { weightGrams: cartWeightGrams(weighed), subtotalMinor }, now);
   const terms = chosen.terms;
+  const gifts = (await reads.tenders?.giftProducts(priced.map((l) => l.productId))) ?? new Set<string>();
   const choice =
     terms === undefined || priced.length === 0
       ? undefined
       : await chooseDiscounts(reads, {
           typed: selection.coupon,
           phone: normalizePhoneFor(selection.phone ?? '', currency) ?? undefined,
-          lines: priced.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, lineTotalMinor: l.unitPriceMinor * BigInt(l.quantity) })),
+          lines: priced.filter((l) => !gifts.has(l.productId)).map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, lineTotalMinor: l.unitPriceMinor * BigInt(l.quantity) })),
           currency,
           delivery: { feeMinor: terms.feeMinor, freeThresholdMinor: terms.freeThresholdMinor },
           now,
         });
-  const quoteFor = (paymentMethod: PaymentMethod): Quote | undefined =>
+  const quoteFor = (paymentMethod: PaymentMethod, pointsMinor = 0n): Quote | undefined =>
     terms === undefined || priced.length === 0
       ? undefined
       : computeQuote({
@@ -190,12 +216,18 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
           paymentMethod,
           cod: codTermsOf(setup),
           tax,
+          giftProductIds: gifts,
+          pointsMinor,
         });
   // The limits read the total before the method's own fee, which no method changes: so what is offered is known before the pick.
   const base = quoteFor(DEFAULT_PAYMENT_METHOD);
   const methods = methodsOffered(setup, base === undefined ? undefined : base.totalMinor - base.codFeeMinor);
   const method = methods.find((m) => m === selection.method) ?? methods[0] ?? DEFAULT_PAYMENT_METHOD;
-  const quote = quoteFor(method);
+  const applied =
+    base === undefined
+      ? undefined
+      : await previewTenders(reads.tenders, { compute: (m, points) => quoteFor(m, points) ?? base, method, codes: selection.giftCodes ?? [], redeem: selection.redeem, giftProductIds: gifts, at: now });
+  const quote = applied?.tendered.quote;
   const zones = chosen.zones.map((z) => ({ id: z.id, nameAr: z.nameAr, nameEn: z.nameEn, feeMinor: z.feeMinor.toString() }));
   return {
     shop: { nameAr: facts.nameAr, nameEn: facts.nameEn },
@@ -218,8 +250,10 @@ export async function previewQuote(reads: PreviewReads, sessionLines: readonly S
     totals:
       quote === undefined
         ? undefined
-        : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString(), ...(quote.tax === undefined ? {} : { tax: { rate: quote.tax.rate, inclusive: quote.tax.inclusive, taxMinor: quote.tax.taxMinor.toString() } }) },
+        : { discountMinor: quote.discountMinor.toString(), subtotalMinor: quote.subtotalMinor.toString(), deliveryMinor: quote.deliveryMinor.toString(), codFeeMinor: quote.codFeeMinor.toString(), totalMinor: quote.totalMinor.toString(), ...(quote.giftMinor === undefined ? {} : { giftMinor: quote.giftMinor.toString() }), ...(quote.pointsMinor === undefined ? {} : { pointsMinor: quote.pointsMinor.toString() }), ...(quote.tax === undefined ? {} : { tax: { rate: quote.tax.rate, inclusive: quote.tax.inclusive, taxMinor: quote.tax.taxMinor.toString() } }) },
     whatsapp: facts.whatsappNumber,
     couponError: couponErrorOf(choice?.typedError, selection.coupon, quote),
+    giftError: applied?.error,
+    paidByGift: quote?.paidByGift === true,
   };
 }

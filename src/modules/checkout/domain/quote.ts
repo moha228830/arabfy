@@ -35,6 +35,10 @@ export interface QuoteRequest {
   readonly paymentMethod: PaymentMethod;
   /** As typed by the shopper; matched case-insensitively. */
   readonly couponCode?: string;
+  /** Gift card codes as typed, at most three (spec 18.14). */
+  readonly giftCardCodes?: readonly string[];
+  /** Points of a shopper this server verified, to be spent on this order (spec 18.14). */
+  readonly redeem?: { readonly customerId: string; readonly points: bigint };
   /** The delivery method of the zone the shopper picked; none means the zone's own default method (spec 18.7). */
   readonly methodId?: string;
   /** Where the shopper is: the zone is chosen from it when no zone is named (spec 18.7). */
@@ -126,6 +130,11 @@ export interface Quote {
   readonly discounts: readonly AppliedDiscount[];
   /** The tax the quote carries (spec 18.8); absent for a store that is not registered. `totalMinor` already holds what exclusive prices add. */
   readonly tax?: QuoteTax;
+  /** What gift cards pay of the total (a tender, not a discount) and what points took off (inside `discountMinor`); absent when nothing. */
+  readonly giftMinor?: bigint;
+  readonly pointsMinor?: bigint;
+  /** The cards cover the whole total: the order needs no payment method. */
+  readonly paidByGift?: boolean;
 }
 
 /**

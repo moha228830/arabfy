@@ -1,0 +1,36 @@
+import type { Dictionary, Language } from '../../../kernel/http/messages.ts';
+
+export const GIFTCARD_MESSAGES: Readonly<Record<Language, Dictionary>> = {
+  ar: {
+    'giftcards.not_found': 'البطاقة غير موجودة',
+    'giftcards.value_invalid': 'قيمة البطاقة مبلغ أكبر من صفر',
+    'giftcards.note_too_long': 'الملاحظة أطول من 500 حرف',
+    'giftcards.expiry_invalid': 'تاريخ الانتهاء يوم قادم',
+    'giftcards.customer_unknown': 'العميل غير موجود',
+    'giftcards.product_not_found': 'المنتج غير موجود',
+    'giftcards.code_invalid': 'رمز البطاقة غير صالح',
+    'giftcards.too_many_attempts': 'محاولات كثيرة، انتظر قليلًا ثم أعد المحاولة',
+    'giftcards.balance_changed': 'تغيّر رصيد البطاقة، راجع المبلغ وأعد الإرسال',
+    'giftcards.too_many': 'أقصى ثلاث بطاقات في الطلب الواحد',
+    'giftcards.already_spent': 'استُعملت بطاقة اشتُريت بهذا الطلب، فلا يمكن إلغاؤه أو إرجاعه كاملًا',
+    'giftcards.line_not_refundable': 'بطاقة الهدية لا تُسترد بالبند: ألغِ الطلب أو أرجعه كاملًا',
+    'giftcards.sales_unavailable': 'بيع بطاقات الهدايا غير متاح الآن',
+    'giftcards.not_online': 'لا تُستعمل بطاقة الهدية مع هذه الطريقة',
+  },
+  en: {
+    'giftcards.not_found': 'Gift card not found',
+    'giftcards.value_invalid': 'The card value is an amount above zero',
+    'giftcards.note_too_long': 'The note is longer than 500 characters',
+    'giftcards.expiry_invalid': 'The expiry date is a day to come',
+    'giftcards.customer_unknown': 'Customer not found',
+    'giftcards.product_not_found': 'Product not found',
+    'giftcards.code_invalid': 'This gift card code is not valid',
+    'giftcards.too_many_attempts': 'Too many attempts. Wait a little and try again',
+    'giftcards.balance_changed': 'The card balance changed. Check the amount and submit again',
+    'giftcards.too_many': 'At most three cards on one order',
+    'giftcards.already_spent': 'A card bought with this order was already used, so the order cannot be cancelled or returned whole',
+    'giftcards.line_not_refundable': 'A gift card is not refunded by line: cancel or return the whole order',
+    'giftcards.sales_unavailable': 'Gift cards cannot be sold just now',
+    'giftcards.not_online': 'A gift card cannot be used with this method',
+  },
+};

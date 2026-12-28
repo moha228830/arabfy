@@ -11,6 +11,8 @@ export interface NewLedgerRow {
   readonly kind: LedgerKind;
   /** Positive minor units. */
   readonly amountMinor: bigint;
+  /** How much of the row is gift card money (spec 18.14); none when absent. */
+  readonly giftMinor?: bigint | undefined;
   readonly currency: string;
   readonly provider: PaymentMethod;
   readonly providerRef: string | null;
@@ -38,6 +40,8 @@ export interface PaymentLedger {
   appendLedger(row: NewLedgerRow, who: Who): Promise<boolean>;
   /** The rows of one order, oldest first. */
   ledgerEntries(orderId: string): Promise<readonly LedgerEntryView[]>;
+  /** What the order's gift cards hold for it now: what a capture takes as gift card money. */
+  giftOutstanding(orderId: string): Promise<bigint>;
   /** The order a provider's key was used for, when it was. */
   ledgerKeyOrder(provider: PaymentMethod, key: string): Promise<string | undefined>;
 }

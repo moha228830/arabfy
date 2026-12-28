@@ -29,6 +29,7 @@ export const STOREFRONT_IP_RULES: readonly RouteLimit[] = [
   rule('cart', ['POST'], /^\/cart\/(?:add|change|update)$/u, 120),
   rule('checkout', ['POST'], /^\/(?:checkout|c\/[^/]+)$/u, 30),
   rule('tracking', ['GET', 'HEAD', 'POST'], /^\/(?:track|o)\/.+$/u, 60),
+  rule('partner', ['GET', 'HEAD'], /^\/partner\/.+$/u, 30),
   rule('form', ['POST'], /^\/(?:contact|newsletter)$/u, 20),
   // The visit beacon (spec 18.11): a flood from one address cannot fill the hits table.
   rule('traffic', ['POST'], /^\/_t\/h$/u, 300),

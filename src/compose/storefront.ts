@@ -38,6 +38,7 @@ import { createCartReader } from '../storefront-cart.ts';
 import { fairUseOf, storeAdmission, storefrontRefusalPage, STOREFRONT_IP_RULES } from './fair-use.ts';
 import { logLine } from './log.ts';
 import type { TrafficStorefront } from './m25b.ts';
+import type { M27aComposition } from './m27a.ts';
 import { createHotPath } from '../modules/themes/application/storefront/hot-path.ts';
 
 const SAMPLE_MEDIA_ROOT = fileURLToPath(new URL('../../themes/sample-media/', import.meta.url));
@@ -51,7 +52,7 @@ export interface StorefrontWatch {
   readonly pageCache: (result: 'hit' | 'miss') => void;
 }
 
-export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront): FastifyInstance {
+export function storefrontServer(config: AppConfig, db: Database, renderer: RenderPool, media: MediaService, forms: FormIntake, stores: StoresService, cart: StorefrontCheckout, pages: CheckoutPages, policies?: PolicyPageSource, live?: LiveSnapshotReader, watch?: StorefrontWatch, traffic?: TrafficStorefront, marketing?: Pick<M27aComposition, 'storefront' | 'orderExtras' | 'messages' | 'cartPoints'>): FastifyInstance {
   const ports = createPostgresStorefrontPorts(db);
   const previews = createPreviewTokens({ store: createPostgresPreviewTokenStore(db), clock: systemClock });
   const fair = fairUseOf(db).counter;
@@ -61,7 +62,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     ...ports,
     previews,
     renderer,
-    cart: createCartReader(cart),
+    cart: createCartReader(cart, marketing?.cartPoints),
     ...(policies === undefined ? {} : { policies }),
     ...(live === undefined ? {} : { live }),
     cache: createPageCache({ maxBytes: PAGE_CACHE_BYTES }),
@@ -85,6 +86,8 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
   // The visit script, its beacon and the cart's events (spec 18.11): before the routes it counts, so its hook sees them.
   // A host's store is remembered for a few seconds, as the storefront remembers it, so a beacon costs one write.
   traffic?.install(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores, config.urls);
+  // The affiliate's link and page (spec 18.14): before the routes, so its hook sees them.
+  marketing?.storefront(app, createHotPath({ stores: ports.stores, revisions: ports.revisions }).stores);
   // The two form actions of the theme's `{% form %}` tags: a static route here wins over the storefront's wildcard.
   void app.register(storefrontFormRoutes({ intake: forms, urls: config.urls }));
   // The cart's three actions and its JSON (spec 10.1): the forms of the theme's `{% form 'cart_add' %}` and `'cart_update'`.
@@ -95,7 +98,7 @@ export function storefrontServer(config: AppConfig, db: Database, renderer: Rend
     return store === undefined ? undefined : previewBarHtml({ urls: config.urls, storeId: store.id, locale: input.language });
   };
   // The checkout host's pages and the store host's `POST /checkout` that starts them (spec 10.2, 10.4): a host constraint keeps them off every other host.
-  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES)), previewBar }));
+  void app.register(checkoutPagesRoutes({ pages, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), messages: createMessageCatalog(mergeMessages(KERNEL_MESSAGES, CATALOG_MESSAGES, CHECKOUT_MESSAGES, ORDERS_MESSAGES, PAGES_MESSAGES, ...(marketing === undefined ? [] : [marketing.messages]))), previewBar, ...(marketing === undefined ? {} : { orderExtras: marketing.orderExtras }) }));
   // The platform's fonts at /_fonts/*: no theme loads a font from another site (spec 11.5).
   void app.register(storefrontRoutes({ storefront, urls: config.urls, platformFonts: createPlatformFonts({ dir: PLATFORM_FONTS_DIR }), ...(config.sampleMedia ? { sampleMedia: createSampleMedia(SAMPLE_MEDIA_ROOT) } : {}) }));
   return app;

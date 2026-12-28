@@ -47,6 +47,7 @@
     "title": "Collections"
   },
   "cart": {
+    "earn_points": "You earn {{ points }} points with this order",
     "title": "Your cart",
     "empty": "Your cart is empty.",
     "quantity": "Quantity",
