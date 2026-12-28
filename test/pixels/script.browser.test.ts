@@ -5,7 +5,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BROWSER } from '../traffic/kit.ts';
-import { bootPixels, enablePixel, merchantOf, IDS, type Program, type Shop } from './program.ts';
+import { bootPixels, enablePixel, merchantOf, placeOrder, IDS, type Program, type Shop } from './program.ts';
 
 let program: Program;
 let shop: Shop;
@@ -76,6 +76,24 @@ describe('PXL: the pixel script in a browser', () => {
     await page.locator('form[action="/cart/add"] [type="submit"]').first().click();
     await expect.poll(async () => (await queues(page)).meta.filter((row) => row[1] === 'AddToCart').length).toBe(1);
     expect((await queues(page)).tiktok.map((row) => row[1])).toContain('AddToCart');
+    await context.close();
+  });
+
+  it('sends Purchase once on the thank-you page of the checkout host, and not again on reload', async () => {
+    const made = await placeOrder(program, shop);
+    const { context, page, refused } = await visitor();
+    const thanks = `http://checkout.${program.domains.stores}:${String(program.storefrontPort)}${made.thanksPath}`;
+    const purchases = async (): Promise<unknown[][]> => (await queues(page)).meta.filter((row) => row[1] === 'Purchase');
+    await page.goto(thanks, { waitUntil: 'load' });
+    await expect.poll(async () => (await purchases()).length).toBe(1);
+    const order = await program.td.admin.query<{ id: string }>('SELECT id FROM orders WHERE tracking_token = $1', [made.token]);
+    expect((await purchases())[0]?.[3]).toEqual({ eventID: order.rows[0]?.id });
+    expect((await purchases())[0]?.[2]).toMatchObject({ currency: 'SAR' });
+    const claimed = page.waitForResponse((r) => r.url().endsWith('/_px/claim'));
+    await page.reload({ waitUntil: 'load' });
+    expect((await claimed).status()).toBe(204);
+    expect(await purchases()).toEqual([]);
+    expect(refused).toEqual([]);
     await context.close();
   });
 

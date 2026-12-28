@@ -18,7 +18,7 @@ export const metaPixel: TrackingApp = {
   manifest: manifest(
     'meta_pixel',
     { ar: 'بكسل ميتا', en: 'Meta Pixel' },
-    { ar: 'قِس إعلانات فيسبوك وإنستغرام: مشاهدة المنتج والإضافة للسلة وبدء الدفع والشراء. رمز الوصول يرسل الشراء من الخادم أيضًا (Conversions API).', en: 'Measure your Facebook and Instagram ads: product views, add to cart, checkout and purchase. With an access token the purchase is also sent from the server (Conversions API).' },
+    { ar: 'قِس إعلانات فيسبوك وإنستغرام: مشاهدة المنتج والإضافة للسلة وبدء الدفع والشراء. ومع رمز الوصول يُرسل الشراء من الخادم أيضًا.', en: 'Measure your Facebook and Instagram ads: product views, add to cart, checkout and purchase. With an access token the purchase is also sent from the server (Conversions API).' },
     [
       idField('pixel_id', { ar: 'معرّف البكسل', en: 'Pixel ID' }, '^[0-9]{10,20}$', 20, { ar: 'من «مدير الأحداث» في ميتا: أرقام فقط', en: 'In Meta Events Manager: digits only' }),
       { key: 'access_token', label: { ar: 'رمز الوصول (اختياري)', en: 'Access token (optional)' }, secret: true, required: false, maxLength: 500, pattern: '^[A-Za-z0-9_\\-]{20,500}$', help: { ar: 'من «مدير الأحداث»، إعدادات واجهة التحويلات', en: 'In Events Manager, Conversions API settings' } },
@@ -72,7 +72,7 @@ export const googleTag: TrackingApp = {
   manifest: manifest(
     'google_tag',
     { ar: 'وسم قوقل', en: 'Google tag' },
-    { ar: 'إحصاءات قوقل (GA4) أو إعلانات قوقل: أدخل معرّف القياس أو معرّف الإعلانات.', en: 'Google Analytics (GA4) or Google Ads: enter the measurement ID or the Ads ID.' },
+    { ar: 'إحصاءات قوقل أو إعلانات قوقل: أدخل معرّف القياس أو معرّف الإعلانات.', en: 'Google Analytics (GA4) or Google Ads: enter the measurement ID or the Ads ID.' },
     [idField('tag_id', { ar: 'معرّف الوسم', en: 'Tag ID' }, '^(G-[A-Z0-9]{6,12}|AW-[0-9]{8,12})$', 20, { ar: 'يبدأ بـ G- أو AW-', en: 'Starts with G- or AW-' })],
     ['www.googletagmanager.com'],
   ),
